@@ -1,0 +1,71 @@
+### Gradle ###
+.gradle
+.gradle-local*/
+.gradle-user/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/**/build/
+
+### IntelliJ IDEA ###
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/**/out/
+
+.run/
+
+### Eclipse ###
+.apt_generated
+.classpath
+.eclipse/
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/**/bin/
+
+### VS Code ###
+.vscode/
+
+### Mac OS ###
+.DS_Store
+
+### Minecraft Modding ###
+run/
+run-regional-verification/
+run-packaged-verification/
+run-packaged-client/
+run-regional-client/
+run-static-climate-verification/
+run-scientific-verification/
+run-short-outlet-verification/
+run-tall-registry-probe/
+run-tall-client-class-probe/
+run-tall-world-probe/
+run-tall-production-deny-probe/
+!**/src/**/run/
+**/src/generated/**/.cache/
+repo/
+!**/src/**/repo/
+
+# Playwright MCP scratch output
+.playwright-mcp/
+
+# Machine-local runtime/dependency state, not project source.
+.gradle-play-home/
+run-*/
+logs/
+net/
+tmp-*/
+.github-export/
+.env
+.env.*
+*.pem
+*.key
+server.properties
+usercache.json
+launcher_accounts.json

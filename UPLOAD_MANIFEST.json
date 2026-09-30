@@ -1,0 +1,3130 @@
+{
+  "date": "2026-09-30",
+  "repository": "NKVDS/GeoLab-Scientific-Terrain",
+  "visibility": "private",
+  "included_directories": [
+    "src",
+    "docs",
+    "tools",
+    "gradle",
+    "dist"
+  ],
+  "root_files": [
+    "README.md",
+    ".gitignore",
+    ".gitattributes",
+    "build.gradle",
+    "gradle.properties",
+    "gradlew",
+    "gradlew.bat",
+    "settings.gradle",
+    ".codex.patch",
+    "tmp.patch"
+  ],
+  "excluded": [
+    "parent Git repository/history/unrelated projects",
+    "Gradle/dependency caches",
+    "build outputs except dist packages",
+    "run directories and all Minecraft saves/accounts",
+    "raw runtime logs",
+    "net and tmp-* decompiled third-party sources",
+    ".github-export",
+    "credentials/private keys"
+  ],
+  "credential_pattern_scan_passed": true,
+  "note": "Pattern scan is a precaution, not a complete security audit",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 6611,
+      "sha256": "6373d26527ca7bb493713e13bd2a37e6c3e4dd402c9fc156dbc7a65525985474"
+    },
+    {
+      "path": ".gitignore",
+      "bytes": 1059,
+      "sha256": "0bedde219a0f1505afc7d5fb4bfc161ccf55f1a6ce0c4599734555e6ab0b2c02"
+    },
+    {
+      "path": ".gitattributes",
+      "bytes": 257,
+      "sha256": "f6a0003ffc9606f7134a05cd022e0db6f6b6b7d3ae4b6cdfe58cdb9c12acb28e"
+    },
+    {
+      "path": "build.gradle",
+      "bytes": 64049,
+      "sha256": "e17ca28e5ad483bcb5ff8e60aa2a99d02f3750158c7150f1059810e69490e0da"
+    },
+    {
+      "path": "gradle.properties",
+      "bytes": 1626,
+      "sha256": "3ea6131ba0680f6ee5e199f634a3a835f92fe1d0ca97fd16219e10295894380d"
+    },
+    {
+      "path": "gradlew",
+      "bytes": 8984,
+      "sha256": "28d2c82e7f9cca986ee8da10ba939cf9260d682f73936b2b6d2545e35360ce7b"
+    },
+    {
+      "path": "gradlew.bat",
+      "bytes": 2937,
+      "sha256": "1d297e00bd21de3ace22b4d7f2de1f9dfa858883d66bbf7c1ccbecccec8f4f3b"
+    },
+    {
+      "path": "settings.gradle",
+      "bytes": 171,
+      "sha256": "fe5410a4f8375ad1d0ceb4d3739cf1c3ddb67ee303a98511e6dd379a29377e54"
+    },
+    {
+      "path": ".codex.patch",
+      "bytes": 1624,
+      "sha256": "92db99713909093f05c1828521d69c2179c97cf9847b0bdeaebb4ca7d6962668"
+    },
+    {
+      "path": "tmp.patch",
+      "bytes": 745,
+      "sha256": "0b69d698cd422894dfed5fe73423bbdbb44af690af8015c7a928a8ecfa23be19"
+    },
+    {
+      "path": "src/main/java/com/geolab/client/GeoLabClientEvents.java",
+      "bytes": 887,
+      "sha256": "acfc338ca7f768277ccf1ff01e67e0eb82d57af275e5a9456aad35f71eb87ce5"
+    },
+    {
+      "path": "src/main/java/com/geolab/client/ScientificDestructionPositions.java",
+      "bytes": 302,
+      "sha256": "85e73de12a2673ed94254cfd4537059d9c836b58e40a2125da239cefe1c6ec43"
+    },
+    {
+      "path": "src/main/java/com/geolab/client/ScientificPredictionAccess.java",
+      "bytes": 260,
+      "sha256": "712b3d30969ae08abc1894a4262ae046b2ca82c7d2667a213ef0f029a8bedefa"
+    },
+    {
+      "path": "src/main/java/com/geolab/client/ScientificTerrainPresetScreen.java",
+      "bytes": 7063,
+      "sha256": "ebc35aca443e3e2dcd83d40376cb6a1e756ea28734aaabc84b7d2f8ca56f7b73"
+    },
+    {
+      "path": "src/main/java/com/geolab/client/TallClientClassRuntimeProbe.java",
+      "bytes": 4165,
+      "sha256": "78711c2355b04686d64a180884fa479167e80ce78c71aca5f6594c1f858665a6"
+    },
+    {
+      "path": "src/main/java/com/geolab/client/TallClientInteractionController.java",
+      "bytes": 7137,
+      "sha256": "036245662f4f339b3f116ecaca37304ae62fe093619ba590916ee9a819a87704"
+    },
+    {
+      "path": "src/main/java/com/geolab/client/TallClientPlayRuntimeProbe.java",
+      "bytes": 12202,
+      "sha256": "d4e350321113baa31bed6ed97932cfc4b19cd5caaa168707ad2c16f7b7f518e0"
+    },
+    {
+      "path": "src/main/java/com/geolab/client/TallClientPositionStateRuntimeProbe.java",
+      "bytes": 13755,
+      "sha256": "32a12580e5fd576f5fdcf46304aa17edb7eaaf9d890ec112985f4dff7fd998fd"
+    },
+    {
+      "path": "src/main/java/com/geolab/client/TallClientRenderController.java",
+      "bytes": 7214,
+      "sha256": "33ebc3746bf3000babe492e400b637fe4955ed8f6eb4e51f12c0348ab62f05f7"
+    },
+    {
+      "path": "src/main/java/com/geolab/client/TallClientRenderRuntimeProbe.java",
+      "bytes": 13494,
+      "sha256": "09038d60a68d11e980c9f24ec9e515631bbf80dc54e6c91968ae77d5ecccfde4"
+    },
+    {
+      "path": "src/main/java/com/geolab/client/TallClientSectionStorageRuntimeProbe.java",
+      "bytes": 4263,
+      "sha256": "a5b0b455922c827a15a4e6fb11526d26d7d26ffdbeb738c6f4437f909e65b132"
+    },
+    {
+      "path": "src/main/java/com/geolab/GeoLab.java",
+      "bytes": 3608,
+      "sha256": "c24eb762de0ba8dfa2d2d8bb40450014b3978f3acaf32c04638aa94cf814f8b3"
+    },
+    {
+      "path": "src/main/java/com/geolab/GeoLabClient.java",
+      "bytes": 1108,
+      "sha256": "4d4e839861c332e9fd899a2c3a5574428953e61f3e1cd7b10fbc13358c508688"
+    },
+    {
+      "path": "src/main/java/com/geolab/GeoLabCommands.java",
+      "bytes": 15891,
+      "sha256": "6982e2865105359658e4e2c63b52de933afd9b0d1c1d849c1c8fb75256a14ee1"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/BiomeStaticClimateMixin.java",
+      "bytes": 2055,
+      "sha256": "17bd2d9bcc2283e759e2ccb487b0c85f068ea0c01932b38127537eb18aee43ef"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ClientNewWorldIdentityMixin.java",
+      "bytes": 1662,
+      "sha256": "c8201a6998408df5e663f60e0eb03d14dcf2c505e9b835cab4c519837d71de6f"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/CreateWorldScreenTallWorldGateMixin.java",
+      "bytes": 4210,
+      "sha256": "78847e1747cd257415469f4a5d95207a80f1459b1ad97a2ca8f085ce9adfc222"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/DedicatedNewWorldIdentityMixin.java",
+      "bytes": 2045,
+      "sha256": "bbca78feb4beb045c9abe6c4529c38ea47626e0eb3da6d8cf00ab23c4c320f53"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/DedicatedScientificWorldCreationMixin.java",
+      "bytes": 1691,
+      "sha256": "dc009468d45e86064a720e5f65a6b49b9a4913971988962a1085b7c6cd09cba2"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/DedicatedWorldSelectionMixin.java",
+      "bytes": 964,
+      "sha256": "bf0e0656a529c348e12dacc9d2943859e7939f5b3adfe3e1efbdefa9638a3687"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/FriendlyByteBufTallPositionMixin.java",
+      "bytes": 1249,
+      "sha256": "d9892f9a53811545d30567fd00b5fc838ccbae3d1ec7426835efc862536385bc"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/IceStaticClimateMixin.java",
+      "bytes": 908,
+      "sha256": "ff544c7eb9267e2089caecbbef075cbc8c2cffe9d79c1e72b3547363e533d010"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/MinecraftServerTallWorldGateMixin.java",
+      "bytes": 1049,
+      "sha256": "dd2df1517b0a8d88d7a34855c5d68cc612440ef02ac826c820765860bba1f9b3"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/PrimaryLevelDataTallIdentityMixin.java",
+      "bytes": 6060,
+      "sha256": "dcfe9d9fb117d0d90c1ee9abbf3976fb5213285968b9c1f7698b314e8055e1d6"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/RandomStateSeedMixin.java",
+      "bytes": 1066,
+      "sha256": "518c703127cb3989429cdd785a203f3069754672b1ba3112c54ac89e3a063393"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificAcquirePoiRetryMixin.java",
+      "bytes": 1690,
+      "sha256": "af8b9fd40ee9680c4d6ddfa43643dd8d8b5e7a30a1d6941d8d003b6f08c8b138"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificAuxiliaryLightNbtMixin.java",
+      "bytes": 1950,
+      "sha256": "91d4607701056ad51efb7e11aa8161e2555c59854684d709e83ee17658dc36fa"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificBeeRetryMixin.java",
+      "bytes": 1166,
+      "sha256": "ddef27c52cfb3b685b264983d4ed16090f175497c5eac4cf056afc07c4e845d3"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificBlockIntersectionMixin.java",
+      "bytes": 955,
+      "sha256": "ce34b08855ed4ad78935cdfae627962489290aa2003d39b0df4b601f87baf52d"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificBlockLightEngineMixin.java",
+      "bytes": 3298,
+      "sha256": "80c3f398757bac3ebbf18a16a32ce1575a38dec0263424ddf1632e60181c06c9"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificBlockLightSourceMixin.java",
+      "bytes": 845,
+      "sha256": "59e9bc25feb8f2cd0c78b0fad2b56dd45ab926cc2cba04c2c4e0080da2e70d7d"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificBlockLightStorageMixin.java",
+      "bytes": 3392,
+      "sha256": "b6bf25bdc111cd237d8752c2836af8cd465b72dd0a7407e0eb3fb1537d8a3456"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificChunkMapRuntimeMixin.java",
+      "bytes": 2030,
+      "sha256": "9e788e1d6221310ed99f72b4bf82c7cde264e19715c9401fef1ddb774ccff178"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificClientPositionMapsMixin.java",
+      "bytes": 3294,
+      "sha256": "2fe9ccf88bcb878c2693d8ad858579b502c73b9fae1657f863b2a3c69fa952fe"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificClientSectionIteratorMixin.java",
+      "bytes": 1679,
+      "sha256": "f6297346b01b2ce0f7399d95443d46bd7cfce6d5b37b2ab980b3f401ae699409"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificDestructionRenderMixin.java",
+      "bytes": 1559,
+      "sha256": "7f093054dabe5e81fd7ca0aa16098e65e16db6d078a83037a48388042ad08bde"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificDimensionBoundsMixin.java",
+      "bytes": 2387,
+      "sha256": "74961f321056f3c1a2f6abd6ccbd78b073825c10b84c21a5e759cb5c10a4aa01"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificEntityIntersectionMixin.java",
+      "bytes": 2027,
+      "sha256": "09c4b6b5af02030de987f5fb4dce779c2377fa3e8e60b4b2f0b70902af8d4292"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificFlyNodeEvaluatorMixin.java",
+      "bytes": 2187,
+      "sha256": "53e6bcbd6595252d3edf2f122c305ae6a0e053eacdcaa103d5e4ff9475b014b4"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificNearestBedRetryMixin.java",
+      "bytes": 1148,
+      "sha256": "1c9989d53aa45cbeb64796e16da8d756c9feb1c2895c088606d1764b9aebdc47"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificNodeEvaluatorMixin.java",
+      "bytes": 2743,
+      "sha256": "1a07f11196b306fb2a2b0f1a6887ae360bc787476f48a93b5220d1b2f91bad65"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificNoiseBoundsMixin.java",
+      "bytes": 2154,
+      "sha256": "0c9f35c19afe76f4f334b2156f7bcfe80bea2c21db607756a358b4f0d8e10dea"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificPacketSplitterScopeMixin.java",
+      "bytes": 6932,
+      "sha256": "7f9ac695b389293938170d142651dc031b82f554afa4cd0c7b7bba4df57d29f3"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificPathNavigationRegionMixin.java",
+      "bytes": 674,
+      "sha256": "e735476b3ffd1993ded11a946e7c4c28e6eb7758a8f024b8d5abf3915a89790e"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificPathTypeCacheMixin.java",
+      "bytes": 2317,
+      "sha256": "7c2003e2822e02715304ce8d50e227b071c577336ff4d4f44abcd2597e1f769f"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificPredictionPositionMixin.java",
+      "bytes": 2343,
+      "sha256": "0fda2590fd15ce1360972c063e7ad45b736e0a974140b382de6416024a97bed9"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificSetClosestHomeRetryMixin.java",
+      "bytes": 1261,
+      "sha256": "3fc7010df1a06aad5903d6b8f0cb2f01612cb6314bdf7f4148fb0bc76f66098b"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificSkyLightEngineMixin.java",
+      "bytes": 3385,
+      "sha256": "dfc69f4192253acdee33440f6bc24d3fdd071f08a795158001306e3f5644f91f"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificSkyLightSectionMetadataMixin.java",
+      "bytes": 1125,
+      "sha256": "b85d4fbb2970985130056e39148006fecc29304bd6fdd01b283c0a47f9434a9b"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificSkyLightSourceMixin.java",
+      "bytes": 1025,
+      "sha256": "146ff0004236a8f37647d1d7d8b15104d4920b267dc46f4e10064c787f340249"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificSkyLightStorageMixin.java",
+      "bytes": 5109,
+      "sha256": "e7fb035b9b126e7e5de35665f1255f44502da892a9b697d3adf11cf721d88ebc"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificSwimNodeEvaluatorMixin.java",
+      "bytes": 2108,
+      "sha256": "a9c011654648c865fc78c86c4b77fa56badc3ce3341d5f26c9dc3f81de6cc077"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificWalkNodeEvaluatorInvoker.java",
+      "bytes": 648,
+      "sha256": "5a6705600a04177d0457709d61df1fc48b4d6ad9b1323decf7583dfa0f9a455d"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/ScientificWalkNodeEvaluatorMixin.java",
+      "bytes": 2217,
+      "sha256": "11d998732676db3756bd782d6df5f7415533b5bb526a14249b5376cdbeaae5c1"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/SerializableChunkDataTallSectionMixin.java",
+      "bytes": 1556,
+      "sha256": "5c2b82b7eb1d3b6cd4a9287673424f8ce08bf2d06885e16dd7c2b1f8cc68c4fa"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/SnowStaticClimateMixin.java",
+      "bytes": 923,
+      "sha256": "71dffb422bef898f02e47b15e4382992660305eb2abd9ba9d65b3153894fed07"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/TallChunkPacketLimitsMixin.java",
+      "bytes": 2378,
+      "sha256": "30cce712d4de94f18e3ef6d4c021537a69ec129948136295eea32e31322310a3"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/TallConnectionTransportLifecycleMixin.java",
+      "bytes": 1198,
+      "sha256": "9c412e72720ddd1da58f15eccb35672c3703458027343a781a918f8ac2824da8"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/TallPacketDecoderTransportMixin.java",
+      "bytes": 1552,
+      "sha256": "5c3b694eef0dd661bbde95fdac7b3526b3bc9aacd22fa17103d5ffc4b9094a14"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/TallPacketEncoderTransportMixin.java",
+      "bytes": 1575,
+      "sha256": "5f4690d504f9db2d4384f53c7bcaa656d649506ffde0843c7c9eda3d8cb7949d"
+    },
+    {
+      "path": "src/main/java/com/geolab/mixin/TallServerConfigurationServerAccessMixin.java",
+      "bytes": 696,
+      "sha256": "8601103dd236c484a1f03b6746e381204b0fb72571cc56e4fcd0b490361c508b"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/AlpineRegionPlanner.java",
+      "bytes": 23036,
+      "sha256": "9fc18c9be88e4060b5aaf51bc7ba922cadfcaa99a7eff70651c386c3270502bb"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/AlpineRuntimeAudit.java",
+      "bytes": 17555,
+      "sha256": "e90ab64b3ecb6085d08be08c8c18e3005fa6f30284e4a4cf2e1a08b1810e8ea5"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/AlpineSurfaceFeature.java",
+      "bytes": 16386,
+      "sha256": "e19ecde6bc0a7cba158883c82c58f4d6dd2c8376cdc3ae0ffa2afdffef1b447a"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/AlpineTerrain.java",
+      "bytes": 13038,
+      "sha256": "d811e0744059fb10a5f5a35fc19b496e2ce652ecabf3cadf413cc90d82e538ee"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/BiomeTemperatureCacheScope.java",
+      "bytes": 1450,
+      "sha256": "32d7383bf7730f767ce067d8f2c9709ee7cac874486ff26c7d4a7fa022b5783d"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/exhibit/AlpineExhibitCandidateFactory.java",
+      "bytes": 3126,
+      "sha256": "b21ed766be8e5522abc1d95fc6ed6e3cdb2f141f797ee6a689493b7a979a3314"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/exhibit/ApprovedPlan.java",
+      "bytes": 11889,
+      "sha256": "8006067da3267b1e2b232d3aeba836c3c80333ed32ee8db6436fffaaf60db502"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/exhibit/ApprovedPlanConsumptionGate.java",
+      "bytes": 2846,
+      "sha256": "acc0591174688cb5ab5b5cf21b5f70dc77b130478c04ac7d14c618f31e49bbb0"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/exhibit/ApprovedPlanProvider.java",
+      "bytes": 12060,
+      "sha256": "dea5e21ccc25ad04256be80036cfcdf2fa6d33e4e3f5ae7db14767012b115109"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/exhibit/ExhibitSelection.java",
+      "bytes": 13334,
+      "sha256": "b83e733d3d50815d72cba85724f1143c53e1a641395d074d183e88e20e90c4eb"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/exhibit/ScientificBareRockPlan.java",
+      "bytes": 11683,
+      "sha256": "1cfc90201bf56ce419d6964f0cf6dc5bcb165a8f45a3eaab3a7b14134a49248b"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/exhibit/WorldRecipe.java",
+      "bytes": 6302,
+      "sha256": "bfbcec21eb502208a7e0ae1832302792d1e6ba31dc13b4f1a16b1a4b2547826c"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/ai/ScientificAiRetryCacheScope.java",
+      "bytes": 3563,
+      "sha256": "d318c0b4d87a87f7cce942b3e1b502dffaff661aadba0540a1f05861034003ed"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/collision/TallCollisionProbeSource.java",
+      "bytes": 174,
+      "sha256": "21f862b83e9ccf6acf2ede14d355e962293eac33845c3a5b24293952a02588d2"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/collision/TallCollisionRuntimeProbe.java",
+      "bytes": 5645,
+      "sha256": "462e6505022ff68e9fb1dc280a3698098bb72514fe208d0f4c8e24ef18458000"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/collision/TallCollisionVisits.java",
+      "bytes": 2294,
+      "sha256": "b0222834412b798142b2644e01a7d8f3e7cf197030059ce5008980ac7115c929"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/DedicatedWorldSelection.java",
+      "bytes": 202,
+      "sha256": "d866693a24692f308a0dea38f7d996687d2a43013607362a25cf5da23d8a369f"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/FullPositionTokenIndex.java",
+      "bytes": 1713,
+      "sha256": "feaa171975a55f8c48d8db6d775c1cb1936835e868063343511079c69b766ac9"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/GeoBlockKey.java",
+      "bytes": 423,
+      "sha256": "654f8ea0e0b99f82c06012bff214b7b25c80cae5c4d357579946cccd8a55b376"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/lighting/ScientificAuxiliaryLightNbt.java",
+      "bytes": 7586,
+      "sha256": "c7f5544751eca50a935bf2877efe3f29ec6ee043458414daa8ba3a2312bdac47"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/lighting/ScientificBlockLightPipeline.java",
+      "bytes": 8984,
+      "sha256": "a0f2af9d2d78ad72d20169eb350fc217da116045dffa0d03912c880b0d74092f"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/lighting/ScientificBlockLightProbeSource.java",
+      "bytes": 194,
+      "sha256": "4de698d58839e3ec6834e9c909f728f83ee030f6c3be18130f5af5cb6a5b2b2c"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/lighting/ScientificBlockLightRuntime.java",
+      "bytes": 294,
+      "sha256": "e38ebb5bd18eea063dc4c91c1da752ad26525b58f784bf7bbb89867c71a2dfb1"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/lighting/ScientificBlockLightStorage.java",
+      "bytes": 610,
+      "sha256": "ff1c0d88f4fe18328330370d0954176d84e59b254ad837300ea2861fece88a41"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/lighting/ScientificSkyLightPipeline.java",
+      "bytes": 17885,
+      "sha256": "832f10dbf9b31e85c53e81c331994c042d32630745dff230960c46a4f7a0819e"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/lighting/ScientificSkyLightRuntime.java",
+      "bytes": 275,
+      "sha256": "d7f055560a3e309438f62a846738cbf91f626365d09ddf4fd281541afa8b8f15"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/lighting/ScientificSkyLightSectionAccess.java",
+      "bytes": 366,
+      "sha256": "2541f001afc8096d6d2fcf37e2c613cc0ee2d8d344bfdca863f230b3d50410a8"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/lighting/ScientificSkyLightStorage.java",
+      "bytes": 953,
+      "sha256": "2f6f544faecf819b19ce4f7467ca2cec4cb7944fc937b5755f8e888afef93776"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/lighting/TallBlockLightNodes.java",
+      "bytes": 4735,
+      "sha256": "4e31e54a304c6cd0a84345fe2c1e00a8d27724991f6f327ad2d5f10f7d7c562f"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/lighting/TallBlockLightRuntimeProbe.java",
+      "bytes": 9167,
+      "sha256": "137e3e62a001730176509c7ce6344633d1793385c015dfff6d0084561134f9f1"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/lighting/TallSkyLightRuntimeProbe.java",
+      "bytes": 14930,
+      "sha256": "bb235660b4dab1982f49cd70b5c9536fbe1aa341c9e9bf854ab5b1209ab36c96"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/pathfinding/ScientificNodeEvaluatorAccess.java",
+      "bytes": 473,
+      "sha256": "d1b64b431975bf9f11159755cff2ca5922e0f945f643643ed887b2b457f2dc5d"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/pathfinding/ScientificPathfindingKey.java",
+      "bytes": 174,
+      "sha256": "d28b0b1f3d6ad3f03cfb538e88e8db63a6fbdec698519361154f45dfc109f5f4"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/pathfinding/ScientificPathfindingLevelAccess.java",
+      "bytes": 261,
+      "sha256": "642655f0a9af9698a179f8ea3e39e7156db3f5cca86ad59252372dfcf5bcd357"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/pathfinding/ScientificPathfindingProbeSource.java",
+      "bytes": 195,
+      "sha256": "0b43407b1211ec389d81215fecafdadfbc947bb7720706232dbf6598a83c7a20"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/pathfinding/ScientificPathfindingRuntimeProbe.java",
+      "bytes": 12708,
+      "sha256": "049af98ba0eff044d89306578765c7d18867c2d01b44d264ea920b5effa4ca53"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/pathfinding/ScientificPathfindingScope.java",
+      "bytes": 2379,
+      "sha256": "e69ba95cfe34df7ebb2accc1b9396e642c8a062a0ca5046de9b9dd3f76595d6a"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/ScientificPlanningAccess.java",
+      "bytes": 709,
+      "sha256": "17c5d52bb57af133e5907040313fc960220ab55a9b5c06ae548c7912c2b710bb"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/ScientificPlanningBootstrap.java",
+      "bytes": 3161,
+      "sha256": "1fb000ea4bed41da5169558e37276fd0240f2fb3c2473e7e60a768534b7501c8"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/ScientificPlanningLifecycle.java",
+      "bytes": 4989,
+      "sha256": "bfe4998557902a031d70d09e0437aa59a891ecce9bc463282ae87fa35dc0c0da"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/ScientificPlanningLifecycleNbt.java",
+      "bytes": 5257,
+      "sha256": "66fe02da1533e253e9bcd47dbc4fe61df947a717b83b7dbad908bb8bd549c570"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/ScientificTallCodecBounds.java",
+      "bytes": 1595,
+      "sha256": "c6ff8476c467ba843b076901f96b70de3de1b2b42a2260c505259d7b9ba4e62d"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallBiomeTemperatureRuntimeProbe.java",
+      "bytes": 6239,
+      "sha256": "8c92066b1e170d5fefd4504adddcf64823970dbb9d6f6688a717fbfb4a6d5f52"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallBlockEntityTickRuntimeProbe.java",
+      "bytes": 6517,
+      "sha256": "106dee45fc2420fa1355493f1c588511e4e868e3c4dc1507da09b7a5d1cd4883"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallChunkPacketLimits.java",
+      "bytes": 2124,
+      "sha256": "19f33698f58496a2e7ae18e131b8612e00b418a5c14237867ac10cc0f087b58e"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallConfigurationServerAccess.java",
+      "bytes": 245,
+      "sha256": "94b6e81034f5aa0b2147695c6912e202177ad09319e2fc7c7bb3c73e0ee5201c"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallEntitySectionRuntimeProbe.java",
+      "bytes": 5181,
+      "sha256": "83b78bd967798845142c79ceb96499b93d8b7d4b5926422d582aac6f794c8cdb"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallHeightmapRuntimeProbe.java",
+      "bytes": 6985,
+      "sha256": "87f5b089030028f1ec4aeac7ec05f5a3fe10c1e5129027be927eec356b2bb9cb"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallPoiRuntimeProbe.java",
+      "bytes": 9663,
+      "sha256": "6f65861db9f03af8d40e399bff6ef533cebc2da8bbb5e4119ba953266805fdc5"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallProductionProbeContext.java",
+      "bytes": 4358,
+      "sha256": "4b5f4faa87e766d1e74ce56a328440e4717e3c3dfc4c356a0ad4a801502f14f2"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallProductionRuntimeProbe.java",
+      "bytes": 8828,
+      "sha256": "7150a4222d9342783a4bdfa3c14adca45ff25b55bf915e4002e6c12aa36b0f56"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallRegistryRuntimeProbe.java",
+      "bytes": 11608,
+      "sha256": "abe9c4a9057b16f70484b3a10e1a4628322069316b58d11d82718a6ed762a92a"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallRuntimeAdmissionProbe.java",
+      "bytes": 3426,
+      "sha256": "7872eb342d6eb19e9501f54bdca54403595c49e67c9770214eb6af3ac60709e0"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallSectionRuntimeProbe.java",
+      "bytes": 9484,
+      "sha256": "e5ea56b7042d484b1aa5bb4eb3cfd3729fe116700567578e2e2e53437f7fbe17"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallTransportCapabilityPayload.java",
+      "bytes": 1400,
+      "sha256": "c9577e92ac1797e6d23ad753a0d1ff4d3bc35ceb72cf60f5e90e1bf9bf29f917"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallTransportClientNetworkRegistration.java",
+      "bytes": 4835,
+      "sha256": "cf92a089dcff7efca62325582edd2c11949ffc4ec81f051fcce731c812762314"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallTransportConfigurationProbe.java",
+      "bytes": 10521,
+      "sha256": "d4fce248c91aaa4f426cf778e414c24290815cf9771a8342dba62593f52d0a94"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallTransportConfigurationTask.java",
+      "bytes": 9901,
+      "sha256": "0a8c585c361cf4e1e3752c601fb552dd63665cb42cd28c445a621b660b4996e1"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallTransportNetworkRegistration.java",
+      "bytes": 6022,
+      "sha256": "9c6e4f36ef7545b0efb2fa78e3fa11150e3ca6592d8259d56fc968fd5bbb6ddc"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallTransportPipelineProbe.java",
+      "bytes": 11469,
+      "sha256": "ddb769084b8e05806ade49ac6b1dbf7aa4549919d642aac20a948fc8ed1263dc"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallTransportRuntimeProbe.java",
+      "bytes": 10129,
+      "sha256": "b35cecfe69fc0d5c638387387934a68cb6c55c7f43a0a506295f67e339a808b8"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldAdmission.java",
+      "bytes": 2053,
+      "sha256": "df4f7cb7ddde61d6e0e5c7330503c38db4ca694e8dba4ba2cb6723ffbcde9009"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldCapabilities.java",
+      "bytes": 2826,
+      "sha256": "7adbb63e70d332ad197af9f75f100594de8cd067d5ec16226c63a515846319e8"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldEngineAdapter.java",
+      "bytes": 1164,
+      "sha256": "a47ee56e1930f0b21657198ba10243a3d983ca1be67c93fef6f6232a5e91afc7"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldEngineGate.java",
+      "bytes": 4003,
+      "sha256": "c6db4fb43a9643c8885403b39c575458c178cb7a12b1568323aaa6c3fc6be6ef"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldHandshake.java",
+      "bytes": 1142,
+      "sha256": "668bcb55603e0e95dcab965a5b1626f845f84f804a42f8d0f16df24a3492e0e3"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldIdentityAccess.java",
+      "bytes": 395,
+      "sha256": "fde3dcf14cdd480c1ab09498e2c55cd7cece8ea2620854ac3deac35622d1ba2d"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldIdentityNbt.java",
+      "bytes": 2263,
+      "sha256": "5fc1a754cdd9c2df9ce0efe766050fba7ebcc89df1996ff1eb7a3099702ec33c"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldIdentityRuntimeProbe.java",
+      "bytes": 11266,
+      "sha256": "e80d8dce9e186a1f1089bcf497bbc3126c00f2c087e264fb246489b388cd200c"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldPositionAdapter.java",
+      "bytes": 1301,
+      "sha256": "90e17aee88cadf567fa9c066c19e47c7c4d9d1c51c62ed156d71b7b70802f5a4"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldPositionCodec.java",
+      "bytes": 2317,
+      "sha256": "4eaefa06dcf8c593ca8170a8dd60b48a150f92beff00f3c7b1d3339015d415b5"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldProductionAdmission.java",
+      "bytes": 3454,
+      "sha256": "14adf7deeca4c4b97f8f8cab1cf61b600c9844cbb3be5146eb9103924c0aac72"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldRecipeGate.java",
+      "bytes": 1148,
+      "sha256": "99e2103e7e2252566a4e8279db855fb8f4d51c2b6cd8f6c2c0e559d57f5d5964"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldRuntimeGate.java",
+      "bytes": 6461,
+      "sha256": "ce4808334e047ee68c4c39b3e08e77e6302b83bed747939112fb5e6d74467f0f"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldSectionBounds.java",
+      "bytes": 1416,
+      "sha256": "cb425f153b9c32904a95e255c629d797218c62330c67fc00d92aaab75a50013b"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldSectionNbt.java",
+      "bytes": 2796,
+      "sha256": "d8f5db0183e229ac518ec9ddc718ed93d5bc1f3bfd0f42b68ae87516aed0ba60"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldSectionStorageAdapter.java",
+      "bytes": 2723,
+      "sha256": "a9456e6e58da0d6ec42d168fc9061efb4d21fc7085ae4673076f84c2f455f4a8"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldSpec.java",
+      "bytes": 5588,
+      "sha256": "70813d9774cf198d48ab1016e429968dd93e2481df755c23b744c787c8c7982f"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldTransportConnectionState.java",
+      "bytes": 11222,
+      "sha256": "d9afface558af95d8df4f1d2b7c749da4a4a2c9c9a916c085472c8a683d24e72"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldTransportHandshakeCodec.java",
+      "bytes": 953,
+      "sha256": "dc22f05a1cee65e5715b25e5bdda607eccff2cf365f25820a73902e86a45b814"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldTransportScope.java",
+      "bytes": 2905,
+      "sha256": "827b251b30ad22ef7b57710cbb13c95e968f5a39b368df7790fe4001da80ce4c"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldWorldMetadata.java",
+      "bytes": 3474,
+      "sha256": "9890c0a882fae1232722454f22beb9a89d0e970fc56e79293d65f5bc73aa36a1"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/HornPeakDensityFunction.java",
+      "bytes": 27521,
+      "sha256": "9deb3c477ed64bcb3b408d3822d43e4b0cd82b50c66fb9a616265961e404ba82"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/ApprovedMetreCatalogue.java",
+      "bytes": 9962,
+      "sha256": "7f6197e1c821abc34c7d272e72656f1534f9e8639fd4984c4585fd2ff9808615"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/ApprovedMetreChunkRuntimeProbe.java",
+      "bytes": 5921,
+      "sha256": "f08b3f6b41531c41f505e4e8baed7d8e60e041b85b3ad8b7fc422769e094a83a"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/ApprovedMetreChunkWriter.java",
+      "bytes": 3192,
+      "sha256": "db2698380807e8d07a427d584f79792494d6df584c085c3d2011388519574d25"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/ApprovedMetreColumnGenerator.java",
+      "bytes": 8954,
+      "sha256": "bd078cd05b974a3fad21eb6fa713f9c47f40b6e2ff708e2e2edda839a86cc028"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreCatchmentCompiler.java",
+      "bytes": 29781,
+      "sha256": "b30fef2bd6645b97391e78ca313d546487b2306c9e4d86e655258007d7250b5e"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreCatchmentDiscovery.java",
+      "bytes": 22402,
+      "sha256": "33c4e6ae1fe8679d705cf7003454426b90df60be27b7a4966e9898df0b675446"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreCirqueDryAdapter.java",
+      "bytes": 5192,
+      "sha256": "3c4802335b764ca0aac8a2d692511e8620c3530c55600d2cefd5071c0139a881"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreErosionInventory.java",
+      "bytes": 4132,
+      "sha256": "eec2dcc4ae8e635552e0fe753427fb33a1dbdd071f58391e950cc67efe276c75"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreSummitTopology.java",
+      "bytes": 8434,
+      "sha256": "744055de6637e0df6a3756c1cbb95a96e22478506f5cc1ecb88f320c9477b135"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreValleyNetwork.java",
+      "bytes": 19292,
+      "sha256": "d3abb5968bd4fd22f80e7ad2d2c649de33eae0cac32b3570ef1bb15c55b6619b"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/NativeMetreColumnSource.java",
+      "bytes": 12612,
+      "sha256": "f4d84b76c83fda1a42a68ccbcd26523ce34e517e948a2456a004c629adcf48fa"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/ScientificMetrePublication.java",
+      "bytes": 2601,
+      "sha256": "962079d05639fcfa46f1a962aea8085139b99343d66744003e705b6ce2f6fa6a"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/SpatialMetreMaterialLedger.java",
+      "bytes": 15829,
+      "sha256": "af495a4b0171350dde93e4cc0d7d43668cdc5b0ec7def004e774e86a68a8cb05"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/SpatialMetrePlanCompiler.java",
+      "bytes": 21703,
+      "sha256": "beedc402ac2a6713ea350cd5e90b828eec068a7d16a42c79abc51ed55efffb70"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/StagedMetreHydrology.java",
+      "bytes": 12633,
+      "sha256": "d6e38b27224c68995f8fbb49ecfd68eab7879eba5e19376294862508c0d5ace5"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/StagedMetrePatch.java",
+      "bytes": 10235,
+      "sha256": "a3649f25391870201bf0dc157ac7bf653a9eeda31c9e417c98f925bd9f5e99b5"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/ScientificChunkMapRuntimeBinder.java",
+      "bytes": 5247,
+      "sha256": "f7ef72f58629733faccaaf8fc2f96f677262f79dfe0be758406dcf178031a2f2"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/ScientificGenerationBridge.java",
+      "bytes": 6414,
+      "sha256": "18a03aa8f173f2f51a9ca962f7eba12f12b9d914d642c424392003add377d2f6"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/ScientificMoraineRuntimeAudit.java",
+      "bytes": 7006,
+      "sha256": "524bb990bedec99d147ed23f24f2a58fbca83ac84c34956c0a9e7cffc36fa077"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/ScientificPublicationBootstrap.java",
+      "bytes": 7619,
+      "sha256": "a344bf7d706b335ff08d5d89987c63677e1b091e0bc5f78c832818a927566b02"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/ScientificRuntimeAudit.java",
+      "bytes": 74623,
+      "sha256": "3601c4e7e0e45553db1f820553b290ac774a7dd5c21341bd95296b1a0124d8ee"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/SeepageNetwork.java",
+      "bytes": 21163,
+      "sha256": "efa711248052780b57467a13e6db3f2432c0b002d2124e883fe1eed267dc0c5b"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/ShortOutletRuntimeAudit.java",
+      "bytes": 3777,
+      "sha256": "a201d9fb60f12b48888ebab5b3815ea79c4045505a50ebe95dabae93939da70b"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/StaticClimateControl.java",
+      "bytes": 1053,
+      "sha256": "25b889c1548bcba9efa89b79b39303629900ada0cf48b445813221990931a5a7"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/StaticClimateRuntimeAudit.java",
+      "bytes": 10388,
+      "sha256": "7b3de86e7e6a34cb083ce289398d75e6217b6c0850bd663057e69972122e20f8"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/TargetTerrainValidation.java",
+      "bytes": 3769,
+      "sha256": "b81077910661b35bf785381a5685392164e0d158bd04b20b22465741a42b84cb"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/AccommodationFill.java",
+      "bytes": 12993,
+      "sha256": "71e169cbb5fc126fbb7b7626e2762966a5dc0912fb3a2bcb42805ffcbdc49949"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/BasinFloorAudit.java",
+      "bytes": 1859,
+      "sha256": "076c27d4a2c046701d9681ffd5c4a7f2cff5d3ce7788d956d7336194db3ded7b"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/BasinMorphologyObservation.java",
+      "bytes": 5618,
+      "sha256": "6b63a11b6c5ee9dc932ff847afea27a0947b535d2eec0dd1aa6251cd92ea1abd"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/BasinWaterFootprint.java",
+      "bytes": 1354,
+      "sha256": "d0c9d589ddc34b012fbaf9c7c8efa087f814008f915696b101d4400880edc89a"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/BroadTroughObservation.java",
+      "bytes": 6235,
+      "sha256": "34fafae05f3a5a92334135877ecf98731100ffe2c1aa47ddbe81a27d5abc5bad"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/CausalGraph.java",
+      "bytes": 17380,
+      "sha256": "bc50311a49f7af24300a9e271b5c204d34c46433dc46116490c06e905e936e46"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/CirqueFloorIncision.java",
+      "bytes": 7273,
+      "sha256": "d59257b59e39b3323224e69928a9b26b3ab078db30efec51241208cef35bb9fb"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/CirqueMorphology.java",
+      "bytes": 2921,
+      "sha256": "95889c62969c79b0d771bd9e1408a7116671979628ef0f406aca086bf3fc6f8e"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/CirqueWallDebris.java",
+      "bytes": 2091,
+      "sha256": "ea536466bb2abd5d02b10f55cfab902ca3d06ff468815c0d0d1d9b86ff6e2eaa"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/DepositFootprint.java",
+      "bytes": 1251,
+      "sha256": "a7c6f3f5a142b5a336a8e0517ec240ff1c37f4bdb83ae9e414aa090f254f92a0"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/DepositGeometry.java",
+      "bytes": 481,
+      "sha256": "a99190b54f6a6fca75c2fe8de65d3b73a55615c1a5eec32766142981277e5dd5"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/DrainageGeometry.java",
+      "bytes": 10247,
+      "sha256": "1d5723511f46ac841cc4bb65d278fb85a9fc5840c21c37e25b2b0f92371645de"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/ErosionChronology.java",
+      "bytes": 1422,
+      "sha256": "18fb507ee036b17ab30b9ff0ac8d71184f1937aa0b869f98f279ceac3fa404de"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/FinalSolidSurface.java",
+      "bytes": 1499,
+      "sha256": "5681027e6cb618373fa3d08970b307ea17dd23dfe12965e6365fd5af74b83b76"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/FiveScaleAtlas.java",
+      "bytes": 14622,
+      "sha256": "a5c5c7ee8f16c3c91dc56d0a74b76f02394f5aef92b30737a17e006cab328dca"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/FractureAperturePlan.java",
+      "bytes": 5351,
+      "sha256": "7e45c87169baecc0a893609735af5f4684a3b02c509a867e3c9f009fa45f215b"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/GenerationSeedScope.java",
+      "bytes": 813,
+      "sha256": "0be224a6a25c934accebfb766467b34a1da3edec51ab07a7cdb99d9e1f4991be"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/GlacialAbrasionField.java",
+      "bytes": 3741,
+      "sha256": "73aad507f02e8b0b96c1e389961190448fb72f40101d500f13d30382994b1935"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/GlacialAbrasionProfile.java",
+      "bytes": 1215,
+      "sha256": "4107edef96f65f3df97c996350ea91cc1b491942bf79e0d57246493a97469028"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/GlacialBedHistory.java",
+      "bytes": 4517,
+      "sha256": "89ade841938082e17e64ec3915105955cdd1ea9ce100c1ab8de0a32ff3b39e41"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/GlacialRockAssemblage.java",
+      "bytes": 6533,
+      "sha256": "15070b2e507b769e55e23e1bdab5292dee2aeccafff3050baf0efa89208dbc9d"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/HierarchicalDrainage.java",
+      "bytes": 9755,
+      "sha256": "5ff5182917fcfd7c3326b23f199cdb86e15fb533eea8398547e23b6be76131c4"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/IcePatchObservation.java",
+      "bytes": 2692,
+      "sha256": "9e2c4f66f1e3724681dd5f00374b2142aa224ec7b036877b509ac340a7c7f667"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/InheritedSpurPlan.java",
+      "bytes": 4412,
+      "sha256": "206a6289f27ff988e8faaa21d8d73c861ac46ddef97d2b435ed242c29a570150"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/LakeIcePlan.java",
+      "bytes": 9478,
+      "sha256": "cb43713b9ccb6377dc8300611a0cf85eb34fc1afe9d1ca281968298643a12bd4"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/LateralMorainePlacement.java",
+      "bytes": 7498,
+      "sha256": "81af8ca779ccda29d778d112655e5b1d9c4c318df05bf86793c7d23f850a516a"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/MaterialExposure.java",
+      "bytes": 6273,
+      "sha256": "25735341b2c3e0a1f438d2245b20d00970679c402568890e62986b979c1ef382"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/MaterialLedger.java",
+      "bytes": 4816,
+      "sha256": "b2d9858e3baf5e173600d7d4540ce69bdddd614c8dcb79fa81ea26790e39f106"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/MoraineHistory.java",
+      "bytes": 9631,
+      "sha256": "5faf24d41b5ee0d76589f75a69d30b622041591d02de0d5a6b1de9c50d9a08ce"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/MoraineObservation.java",
+      "bytes": 11904,
+      "sha256": "17a8ab0cacbc27fa0200687c5d6b720a00afaa8447e3e0f3df887aad0ecd29fc"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/MoraineRemnants.java",
+      "bytes": 8720,
+      "sha256": "d2b399819199330118746e1c9fc84bbe326066b1ba42ba9f64f46868ad1b828f"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/NearestLandformSearch.java",
+      "bytes": 7576,
+      "sha256": "ac0112b35eca6f35f54aae0612dfeaba5a0181ed6f6939780d036049566ca5f5"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/Overdeepening.java",
+      "bytes": 14017,
+      "sha256": "345a7ab537a540829ed32d45ab700ace60bc420668e14fe03531a34dbb2369a8"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/PeakCrown.java",
+      "bytes": 13042,
+      "sha256": "9f32b4ef792fc020eb42f8291ea8d3da847fda862a2f6c258cb058e9a864e11b"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/RelictTongue.java",
+      "bytes": 16740,
+      "sha256": "d5ece11fd8a098d8db7f0795193c955687dde9acd09aec5738e99690c8634dff"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/ResidualRidgeNetwork.java",
+      "bytes": 18381,
+      "sha256": "cd0fcc7ccdd4f19c0a02d656bb0507f2f1644e29f7ee73e730b80e464432b030"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/SampledDepositGeometry.java",
+      "bytes": 2203,
+      "sha256": "6a79ba6b6d64bf7910ecc289700f078a74e037e222b17b80aa1e3768ec782d41"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/ScientificTerrainV3.java",
+      "bytes": 116972,
+      "sha256": "61209ce11dc513b6b1072178050f3875942ff286111005a73e437c65026c3a35"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/ShoulderCollapse.java",
+      "bytes": 14839,
+      "sha256": "51b2a0481b795bfb4bd2715c4527573a8d224c4b012549bd627cd8f6f65bf4bc"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/SpringOutletPlan.java",
+      "bytes": 7038,
+      "sha256": "02e02f999cdb45cc1057f7574e63db9886102fc8733e326eb6bffd06778fa032"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/SpurConnection.java",
+      "bytes": 2121,
+      "sha256": "30604b44b2e563c9ef8b11f3b5f68d7286d8ab9619b51254bc4f4aa862177516"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/SpurDissection.java",
+      "bytes": 6301,
+      "sha256": "c54b720231db3157759166ffa5a7acab7f9f2c45be7777a4d3d9265adc181036"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/StaticBasinFractures.java",
+      "bytes": 3138,
+      "sha256": "e3c7a3f2bbdb5a643995086c8293f832cb591bb13cbd6f28ac7c3aa42acc01b4"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/StaticBasinSolver.java",
+      "bytes": 15295,
+      "sha256": "2716ba2dd30c8b8d4a277d6b857c2ac86759d0bf690b2153eb2729774872f0ec"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/StaticFractureNetwork.java",
+      "bytes": 17005,
+      "sha256": "911398c20497bfe3d6dd9918eef594c8f322e56af09c8bd57f9d231bdc278287"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/StaticHydraulicGraph.java",
+      "bytes": 6602,
+      "sha256": "3d7072ac4fd4d6fb39ee06c5aa76118946cabbf1594287b71d60e5afd7a7808a"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/StaticSnowPlan.java",
+      "bytes": 12769,
+      "sha256": "278a03cd103a7f29d3d4444a314a104d79fead2d519f5e86d9f9425a431e82e8"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/TalusAccumulation.java",
+      "bytes": 11815,
+      "sha256": "9e6105020bdfbe423db088a619032911b206e10cf31ce9eceadcddb5ea49eeab"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/TalusFootprint.java",
+      "bytes": 2919,
+      "sha256": "bfddb7857db1d6de0463910a8f1a67c75eef290c803a701422305c4e9fdf1a2c"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/TalusMorphology.java",
+      "bytes": 5356,
+      "sha256": "1e9c2c8a8060b6e45b31e03e24e6fa95227e31eb7bff51887fb2d226a3d4607f"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/TalusRouting.java",
+      "bytes": 3515,
+      "sha256": "958b7517bacf00a492e3e36bff40dae0818d1f0acf31dad9949d709f08d397fd"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/TargetTerrainCheck.java",
+      "bytes": 1339,
+      "sha256": "510190101d035052d716cc2b2f4ac426dc45b4b0d181a39a82df9446b2289b63"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/TillCover.java",
+      "bytes": 8623,
+      "sha256": "4e3b5a42c45bba7ba931149d859706797d81fcfd0e9dc577c5033024852aaea0"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/TillCoverObservation.java",
+      "bytes": 7879,
+      "sha256": "382d0fb29daca9a3e1aebaf41640a02982c1c587b31fc3f725336249ded74b71"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/TillFabric.java",
+      "bytes": 4536,
+      "sha256": "7f3540ab45884aca3601bbf636557244a73c56a781d3cb0959bb3b1cab3ad22d"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/TruncatedSpur.java",
+      "bytes": 10467,
+      "sha256": "64d8b523d2ab3bc1fe12ed3b06fa16d5d068d9263aa8ef6c125eb841ed8a3889"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/ValleyLongProfile.java",
+      "bytes": 8436,
+      "sha256": "90ccc79a0a863b7af17d18d4c791a82404274dc49b8dac7869455707cf2b3fd1"
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/WindSnowTransport.java",
+      "bytes": 11581,
+      "sha256": "907f911c2bd7f504375543e1f7a21acb2c46a49e52a63e662cbbc4da7a923b88"
+    },
+    {
+      "path": "src/main/resources/assets/geolab/lang/en_us.json",
+      "bytes": 2430,
+      "sha256": "5b8275f58e5594aaa452352a50d011bfc91dff957802e01d3859f7362c8f6c73"
+    },
+    {
+      "path": "src/main/resources/assets/geolab/lang/zh_cn.json",
+      "bytes": 2340,
+      "sha256": "47097ca806cc90f7948a9e1dd96357c948639a5e4b17fd892cb492565fc54944"
+    },
+    {
+      "path": "src/main/resources/data/geolab/dimension_type/scientific_tall_overworld.json",
+      "bytes": 1560,
+      "sha256": "f982a5db461134bb8f1738c1e6dc44d1436753a0f2d920c4a2b95440a454efcc"
+    },
+    {
+      "path": "src/main/resources/data/geolab/tags/worldgen/biome/static_climate.json",
+      "bytes": 222,
+      "sha256": "df929be6531319e1d85457c7f1102bd4534b4b3cdc56f1d14d70edb7a3c31cd1"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/biome/alpine_bare_rock.json",
+      "bytes": 1391,
+      "sha256": "17204498e280a91ee7c7101769f76c6078d9eb05f38ea5af3c1fb53f661f49fb"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/biome/cirque_lake.json",
+      "bytes": 1391,
+      "sha256": "17204498e280a91ee7c7101769f76c6078d9eb05f38ea5af3c1fb53f661f49fb"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/biome/horn_peak_alpine.json",
+      "bytes": 1391,
+      "sha256": "17204498e280a91ee7c7101769f76c6078d9eb05f38ea5af3c1fb53f661f49fb"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/biome/ridge_labyrinth.json",
+      "bytes": 1391,
+      "sha256": "17204498e280a91ee7c7101769f76c6078d9eb05f38ea5af3c1fb53f661f49fb"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/biome/talus_rock_glacier.json",
+      "bytes": 1391,
+      "sha256": "17204498e280a91ee7c7101769f76c6078d9eb05f38ea5af3c1fb53f661f49fb"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/biome/u_valley_alpine.json",
+      "bytes": 1391,
+      "sha256": "17204498e280a91ee7c7101769f76c6078d9eb05f38ea5af3c1fb53f661f49fb"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/configured_feature/alpine_surface.json",
+      "bytes": 54,
+      "sha256": "218ebc0ad0163f924950929642b9fc719f14c59ba52f68bf0cd2fead58eea42f"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/noise/regional_seed.json",
+      "bytes": 58,
+      "sha256": "21e8e1482a6883f0d3226531023b17da114b97417aff3eebf4b7128c74f3a981"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/noise_settings/cirque_lake.json",
+      "bytes": 5329,
+      "sha256": "d1fd2b65f5586b0f07295abc7d58da427f77ba8bd04f90b10a659c7ba1ebc7af"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/noise_settings/horn_peak.json",
+      "bytes": 5325,
+      "sha256": "9fdf1419722a951228885ec08a317313c14475590a90d65900da14788cb9e0ad"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/noise_settings/horn_peaks.json",
+      "bytes": 5341,
+      "sha256": "f4919849a24b46b5b890879d2b112565b167bf8e22fffc21b1dbea893392988a"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/noise_settings/ridge_labyrinth.json",
+      "bytes": 5337,
+      "sha256": "88149e01b19d9a6e4ae9022b5c0acc19e13fc0661f9e77fffbf9d6fa5b74b75e"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/noise_settings/scientific_tall_bare_rock.json",
+      "bytes": 5419,
+      "sha256": "c33ee25003f0a318e3d78e9b595c1dd64703633b8c8eac525fe8a7cb5c2e77c8"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/noise_settings/talus_rock_glacier.json",
+      "bytes": 5343,
+      "sha256": "bc72553afff7c50bc4879ffedb5590e84fde37980ec82a7e723b6a29160dc08b"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/noise_settings/typical_landscape.json",
+      "bytes": 5343,
+      "sha256": "615febf77ace6d0dcfa01b2679b4d6ab4a1e83cc175e430b5f42a79eb1105766"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/noise_settings/u_valley.json",
+      "bytes": 5323,
+      "sha256": "07a84c2f457179e7d0c0f821628226900db2b94f31ac382183655528d15a2f41"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/noise_settings/v3/cirque_lake.json",
+      "bytes": 5395,
+      "sha256": "916c5acaed50779a472b2ac9898bdc1d0282041ff7af00a90fc980bc3f03b0b8"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/noise_settings/v3/horn_peak.json",
+      "bytes": 5391,
+      "sha256": "69d12dfccd92dc24e352b6d659a5b477581b2e4c651135db29b4fc96728d6152"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/noise_settings/v3/ridge_labyrinth.json",
+      "bytes": 5403,
+      "sha256": "97b1c30b9ce429adf6d70d5cf2d1f0c62dbeab80599d25d334a4b87d18236e28"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/noise_settings/v3/talus_rock_glacier.json",
+      "bytes": 5409,
+      "sha256": "4609de03ce051c82d53be85e9ff2ac78c1fe02e220befab7ad5908af02eb1da8"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/noise_settings/v3/typical_landscape.json",
+      "bytes": 5409,
+      "sha256": "fb504298e990d3d902faf50f8b94b09260aa35bd2b23daff32dcbd6597b5df9b"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/noise_settings/v3/u_valley.json",
+      "bytes": 5389,
+      "sha256": "0b220bed49ad0673298cfa0a2c2defad72824bb5654401803403213753128ec8"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/placed_feature/alpine_surface.json",
+      "bytes": 60,
+      "sha256": "035535b961d655679e97a1d9394048a827005756dbaf2de30fd4de3c8f2561ad"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/world_preset/horn_peaks.json",
+      "bytes": 838,
+      "sha256": "0380764296468de248a17ff713ae446a07d3fe26b7dbaee38adefc392687f745"
+    },
+    {
+      "path": "src/main/resources/data/geolab/worldgen/world_preset/scientific_region_terrain.json",
+      "bytes": 875,
+      "sha256": "aec08880e07f87cf11954b42525bd7a570e3e889f2defb66908e05c030e24828"
+    },
+    {
+      "path": "src/main/resources/data/minecraft/tags/worldgen/world_preset/normal.json",
+      "bytes": 81,
+      "sha256": "a0896488867c3df209c32977b0fda60c4cfea4c30bd21d720bea9a176fbc455b"
+    },
+    {
+      "path": "src/main/resources/geolab.mixins.json",
+      "bytes": 2096,
+      "sha256": "2005eba5cb5ce699157a0919f50e07765a3c84d2c943176215c931e36a5b9f65"
+    },
+    {
+      "path": "src/main/resources/META-INF/geolab-phase1.properties",
+      "bytes": 561,
+      "sha256": "d10940d5092ff643260e502a4838c0b2eed43127c8e35befea4b12f96965ffb6"
+    },
+    {
+      "path": "src/main/templates/META-INF/neoforge.mods.toml",
+      "bytes": 4016,
+      "sha256": "bbce5cdae87dc565db678b61bd5d65fa2a41d8008ab5b89615d8c33ac2b452fc"
+    },
+    {
+      "path": "src/nativeWaterQa/java/com/geolab/qa/water/NativeStandingWaterFmlProbeMod.java",
+      "bytes": 5981,
+      "sha256": "9bd049d9872ce168125f12a5d55eb895fccba196d2f0cf1ad7f22793876c43bb"
+    },
+    {
+      "path": "src/nativeWaterQa/resources/META-INF/neoforge.mods.toml",
+      "bytes": 521,
+      "sha256": "60ec418e2c75a02c0aee20f508b0eff91d2993a4e245e909f828f9b1658bbc04"
+    },
+    {
+      "path": "src/tallWorldQa/java/com/geolab/qa/tall/mixin/QaAdmissionMixin.java",
+      "bytes": 1063,
+      "sha256": "138eaf1aa65579ff2820b1d04243a5d9404424bce4ab99c0b860ed499949ddd1"
+    },
+    {
+      "path": "src/tallWorldQa/java/com/geolab/qa/tall/mixin/QaRuntimeGateMixin.java",
+      "bytes": 920,
+      "sha256": "7a6921c4b5dd1f806ab308fcf44235b764a646721cf032716ef516a5cf30c8d9"
+    },
+    {
+      "path": "src/tallWorldQa/java/com/geolab/qa/tall/network/TallTransportTcpQa.java",
+      "bytes": 34723,
+      "sha256": "e3b551053af4ebb4254945984e76ee38b759be72ce6c4941d460dbd580954682"
+    },
+    {
+      "path": "src/tallWorldQa/java/com/geolab/qa/tall/TallAuxiliaryLightLifecycleProbe.java",
+      "bytes": 2508,
+      "sha256": "1d952284d2e5d0163f691a22edb59ecc77469b513d656999e1cd7794b5bdc6d7"
+    },
+    {
+      "path": "src/tallWorldQa/java/com/geolab/qa/tall/TallAuxiliaryLightNbtProbe.java",
+      "bytes": 12527,
+      "sha256": "860decf0f2a6b3b251b91fc09826ba7ee62801c51a8be1b569ba9b04473a2edf"
+    },
+    {
+      "path": "src/tallWorldQa/java/com/geolab/qa/tall/TallClientInteractionQaController.java",
+      "bytes": 11908,
+      "sha256": "9241fbdd2caa6e6b7194bd7b1183da9251c630910b747fc98248247371f0547c"
+    },
+    {
+      "path": "src/tallWorldQa/java/com/geolab/qa/tall/TallClientPlayQaObserver.java",
+      "bytes": 9520,
+      "sha256": "baf95b9d05aadf0106380be88087b027a6ba87704ef5ab24c920e6f3092f8c81"
+    },
+    {
+      "path": "src/tallWorldQa/java/com/geolab/qa/tall/TallClientRenderQaController.java",
+      "bytes": 13401,
+      "sha256": "6bee1b562518863473c4729d1c68f0fd560c9ea63da07e54fcc40a7b03f140a0"
+    },
+    {
+      "path": "src/tallWorldQa/java/com/geolab/qa/tall/TallSplitPacketProbe.java",
+      "bytes": 22124,
+      "sha256": "7c5ac47d97e59d0692e50d9cba5fc736a3d4b76d1f62bf1a50e35c35e0ff3413"
+    },
+    {
+      "path": "src/tallWorldQa/java/com/geolab/qa/tall/TallWorldChunkPacketCapacityProbe.java",
+      "bytes": 15540,
+      "sha256": "131d8bcfb650264c30a2468f37ff43754b9f417e7fa66da2ed184f97c5d4dc1b"
+    },
+    {
+      "path": "src/tallWorldQa/java/com/geolab/qa/tall/TallWorldQaMod.java",
+      "bytes": 39230,
+      "sha256": "7ff7a4672f71c296b4323848009d23aa7657fadef7704f5065c5696db4171e6a"
+    },
+    {
+      "path": "src/tallWorldQa/java/com/geolab/qa/tall/TallWorldQaPermit.java",
+      "bytes": 10437,
+      "sha256": "1dfc92d8c1a622c19acf34654f45824e9ff1d33336eb89082dd9d2765cb36944"
+    },
+    {
+      "path": "src/tallWorldQa/resources/geolab-tall-qa.mixins.json",
+      "bytes": 218,
+      "sha256": "ab6f06870fd319cf0e0bc505fec0b2635d777457754411ccc0e50be034f7dd83"
+    },
+    {
+      "path": "src/tallWorldQa/resources/META-INF/neoforge.mods.toml",
+      "bytes": 535,
+      "sha256": "27f203c01a5756745f741feefd1a93d13625d8d9bc1be3cdbf8399b7f98ad237"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/AlpineHydrologyTest.java",
+      "bytes": 4023,
+      "sha256": "33c04879fe5a19b771191a517c623384e7129f7fcea2286a2d088541b5f80119"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/AlpineRegionPlannerTest.java",
+      "bytes": 4769,
+      "sha256": "45b44f9914b52b23b74f6ac5a25f7f85532982d7b4c0e4025d571e27a588438a"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/AlpineTerrainTest.java",
+      "bytes": 4607,
+      "sha256": "6798e3d262423c9e5ed47542e7adda312cc88e7953f038858eef1187c4d31c5f"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/BiomeTemperatureCacheScopeTest.java",
+      "bytes": 1743,
+      "sha256": "5854362889a9b2f33c0bdd6ce17ac4722e49518539fd94897bfe064b2bef7dc6"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/exhibit/AlpineExhibitCandidateFactoryTest.java",
+      "bytes": 1294,
+      "sha256": "031258c45c8b21d07030f874ecd1c24319e44581576200fda9ca29b8f2d2e9e3"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/exhibit/ApprovedPlanConsumptionGateTest.java",
+      "bytes": 6397,
+      "sha256": "0ccd7579f8de188165c28a0670c8f2e785a60642813cb938a2a7013ba3a5bd33"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/exhibit/ApprovedPlanProviderTest.java",
+      "bytes": 16392,
+      "sha256": "382d6229da248533b19f94d652fe5d782f62bf0bb2d21b26ecfa631a40e367ff"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/exhibit/ApprovedPlanTest.java",
+      "bytes": 5700,
+      "sha256": "e29f290fc8f3a3db96103296b4aa6c220eedf75dcfd535d6acbd02ccce44c079"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/exhibit/ExhibitSelectionTest.java",
+      "bytes": 8873,
+      "sha256": "49321216bd2eabd58f050f0ae5acfdfc0ede244819f3f5a8aae5e751ab3687c4"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/exhibit/ScientificBareRockPlanTest.java",
+      "bytes": 3233,
+      "sha256": "9c3bed008fcfb07a89473a381e4ba82ce2b71643195c92313d0db0387cccb80d"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/exhibit/WorldRecipeTest.java",
+      "bytes": 7975,
+      "sha256": "29e77788b3e95c8340e38b8ff5382870ebef3b18216d23851086e7ab41c6405a"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/ai/ScientificAiRetryCacheScopeProbe.java",
+      "bytes": 5979,
+      "sha256": "bf9d065ae009041664c59ebbc9035fcf8a6c01d3277f2bf69c04b88215ba1020"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/FullPositionTokenIndexTest.java",
+      "bytes": 2413,
+      "sha256": "193c32ad9e9b5e879c5dc02596c077f666458affbb144a59adbb86744fe1528d"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/OrdinaryWorldIsolationTest.java",
+      "bytes": 3984,
+      "sha256": "f5edac79cb57345bd7538b04d531db490caa2fe09902814979a1f7fb16a6c6dc"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/OrdinaryWorldSaveReopenTest.java",
+      "bytes": 29890,
+      "sha256": "af1739a8dcfac79563a67f4a9c055379d5ab37c3702020e070a36b47309b970d"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/ScientificBlockLightPipelineProbe.java",
+      "bytes": 4918,
+      "sha256": "e53f7636d310d78b71229ece97ac3050bb51be4aa9f6b199ffa97594dbdc8e8c"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/ScientificPlanningBootstrapTest.java",
+      "bytes": 3933,
+      "sha256": "be44cfae6dc4c31f1a28898d408c08bf5a5e72c0dacf3d37a480ce723944b3f2"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/ScientificPlanningLifecycleNbtTest.java",
+      "bytes": 2457,
+      "sha256": "ad87aae484883942dfa30a117d7bc6b089ab35ac9d3af325f1d5950d6e1527d7"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/ScientificPlanningLifecycleTest.java",
+      "bytes": 2831,
+      "sha256": "746e6fc4c7ecfd5996e39d94c6a891b4512589813e5441eacb3f8fb960ed42bf"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/TallChunkPacketLimitsConnectionTest.java",
+      "bytes": 3868,
+      "sha256": "f170ad761a088e3d0446d41956c07dcf5969d19f19091ee640a68220a9b03106"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/TallChunkPacketLimitsTest.java",
+      "bytes": 3469,
+      "sha256": "fe97cd30a48d0decc960466e195e08aad98748dd651f1b7cddc50f27694c4a8a"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/TallProductionProbeContextTest.java",
+      "bytes": 4055,
+      "sha256": "6f011f72135e5485b47c66a82b45080ddab1ef0dbb7ba1d3035a48348faade48"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/TallTransportLocalClientClaimTest.java",
+      "bytes": 11088,
+      "sha256": "7dae126dc24335ef2a44eb1d9431b60779d8421cf81a16cba553c874c3542bea"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/TallTransportSavedClientContractTest.java",
+      "bytes": 7482,
+      "sha256": "04fc405fcb3589f8eaad8b5b5a21edec1ba742982d1a18eac932517a14136af4"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/TallWorldAdmissionTest.java",
+      "bytes": 5866,
+      "sha256": "6441d37d9972daaa79ba507add60422b35865f9c7adab3daa69459fa8866f8cd"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/TallWorldContractTest.java",
+      "bytes": 2454,
+      "sha256": "173487fbdc701fa2adf37988f0a511db8fb86cf7764c3115f29809effdc731c1"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/TallWorldEngineAdapterTest.java",
+      "bytes": 6544,
+      "sha256": "0fd0ff728b447f38218071fcee69d904d27cf36a964df2e1205540c648422815"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/TallWorldEngineGateTest.java",
+      "bytes": 7743,
+      "sha256": "b1e6938abd7622c35daad0727179620be8536a1c19c3e5ece8f094490e51f55e"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/TallWorldLightQueueCollisionProbe.java",
+      "bytes": 7884,
+      "sha256": "4c8bacd78b3763cb1f8eb9f023460f88c1236ca5408f61200174514b6f589989"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/TallWorldMinecraftProbe.java",
+      "bytes": 7438,
+      "sha256": "a4249203ef93c6837e2d2e6bca082b7645596d09dce5ff57c13e67af4d8254dc"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/TallWorldPositionCodecTest.java",
+      "bytes": 2208,
+      "sha256": "58d5495088e6c77687a545e128ce215e94051959f33260523a93bdf923916f9d"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/TallWorldRecipeGateTest.java",
+      "bytes": 1522,
+      "sha256": "df75162b5d9975f795e307ad9aefa6c6da67ba051e5eff50bd9a9a276da55a31"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/TallWorldSectionBoundsTest.java",
+      "bytes": 1789,
+      "sha256": "44c3a425e0bdc1548a269e5e1604d1f79fcae2daf47acce90a278cffeba59d57"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/TallWorldSectionNbtTest.java",
+      "bytes": 1843,
+      "sha256": "bcde6fb2627b492bd254059c79576fd791f783a326dddfa7c841608bf0ae9e1b"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/height/TallWorldTransportScopeTest.java",
+      "bytes": 5736,
+      "sha256": "5209ae7d287ecdc105ada9b6cc29aa8cd52780d6f83c2a88a3e6e228f180c2d8"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/metre/ApprovedMetreCatalogueTest.java",
+      "bytes": 5053,
+      "sha256": "a78479277d639dd237305a79d344723e5d59bd702998c94d771e8d6010fe16d0"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/metre/ApprovedMetreColumnGeneratorTest.java",
+      "bytes": 5527,
+      "sha256": "8e604173db6a52670df6c48238694481937dd8c92eb1551253873ad49de4d03f"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/metre/MetreCatchmentCompilerTest.java",
+      "bytes": 7221,
+      "sha256": "1da68bd066e84bb9b57a8910515778420eecb88316a2965f3f0430d22aba1bc7"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/metre/MetreCatchmentDiscoveryTest.java",
+      "bytes": 8754,
+      "sha256": "6d927bcaaa96ec8b3ed6f69c5033595c87993fe3cc960127f24a5e611944d504"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/metre/MetreCatchmentMaskedCompilerTest.java",
+      "bytes": 8461,
+      "sha256": "0e125220c1ea6ba9a2f883fe2eb73bd6672c80f232af0982e6d3e50254c10e09"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/metre/MetreSummitTopologyTest.java",
+      "bytes": 3432,
+      "sha256": "2b8c2d97bbc22a99d8ab88a78bb1d1f81fe52021a48cf00b8f2e1e855fae04f5"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/metre/MetreValleyPrototypeTest.java",
+      "bytes": 10499,
+      "sha256": "96299a5038df9661788cc1ed0a2e2f20813701cd530e83c4845c93a5619f0303"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/metre/NativeMetreColumnSourceTest.java",
+      "bytes": 10843,
+      "sha256": "9619fcc836e2e1fa7d507e0a92a77d11f5a580fe2a50ae7eb828c88d26e44396"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/metre/SpatialMetrePlanCompilerTest.java",
+      "bytes": 19263,
+      "sha256": "e941c2a4c02cadb1c15e77c6aad7ccb9d9c14c44114a2e1151b85f99a12ccdad"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/metre/StagedMetreHydrologyTest.java",
+      "bytes": 17025,
+      "sha256": "75cd33be64b4c4529fef3fa797397ad66d1755fa4ca39ebee7a85709c8789e8a"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/metre/StagedMetrePatchTest.java",
+      "bytes": 9714,
+      "sha256": "26dea4fa19349d49c6dcf5e14b4bfb74620c136ecb75ef46abaf5d8c0971edf2"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/NativeStandingWaterRealizationTest.java",
+      "bytes": 12706,
+      "sha256": "fedbbea3ef25c91f81ace0f1115cefe33e75a618f4a9754b1dba4fc7c68ef723"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/QaCavityLocator.java",
+      "bytes": 4842,
+      "sha256": "46e0b8096e7237f902e46b890d26d3138000e411e1674968b758868c49ba1b00"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/QaClientWorldPreparation.java",
+      "bytes": 1319,
+      "sha256": "3dbcb0bc91e3f98b1ce0acc5f13125bcf5953c630bc846622d6e282b197d535a"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/SeepageNetworkTest.java",
+      "bytes": 6264,
+      "sha256": "9a0814fac363a1db73405bbffb51ca4c392d1067572fc254564740a40465c37c"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/AccommodationFillTest.java",
+      "bytes": 6883,
+      "sha256": "d86de2042d962dcce529d8868651645d5695b713dfba82a777e4bd103d1393f7"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/BasinFloorAuditTest.java",
+      "bytes": 1706,
+      "sha256": "9614e45100bd73a2c2f96de4c6191a036a95e03afbe270df529bfd15670cfeed"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/BasinMorphologyObservationTest.java",
+      "bytes": 5978,
+      "sha256": "0a82ce717665774b1eabead237ea04b38f54b460be67aa3c87adc36e5f83ccea"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/BasinWaterFootprintTest.java",
+      "bytes": 1773,
+      "sha256": "ba6496718a772ac19dd68d8e661db99d460e123b71cdeb6bac1b6325391531df"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/BlockWaterRealizationTest.java",
+      "bytes": 3727,
+      "sha256": "dec76cd184da283302e87250c48eec2bb232e1a61dc2d36ea476bd8749ab685f"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/BroadTroughObservationTest.java",
+      "bytes": 3277,
+      "sha256": "12e84d57ec5cbc5911e58af51ceea3c91faff20cd479ea13285d0be37bd0049e"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/CausalGraphTest.java",
+      "bytes": 11123,
+      "sha256": "32dce065500dbf85c283e158dd9df85ef9e752cc601cd8def32eb9847508673f"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/CirqueFloorIncisionTest.java",
+      "bytes": 7268,
+      "sha256": "204b2af0977938b9d184c11dca46aeb636a71222a023aa5f729dcde11a277bb1"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/CirqueMorphologyTest.java",
+      "bytes": 2241,
+      "sha256": "2fa55a55dc1bac73d923c5c81310a9ee746b245bc0898c687d13f57d76856e99"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/CirqueWallDebrisTest.java",
+      "bytes": 1774,
+      "sha256": "0ad36fbd598405b305ac361d6ef6b21933b770f97614d042432899a0d4d7f120"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/DepositFootprintTest.java",
+      "bytes": 1119,
+      "sha256": "64ed234064923642a668e56d45757a7f38a7aa80c233fdf7610e2cc759d7622c"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/DrainageGeometryTest.java",
+      "bytes": 2735,
+      "sha256": "3d164441736f687a1fa2db818b6423f202de889ac5e8d5b7010128822104dd87"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ErosionChronologyTest.java",
+      "bytes": 1187,
+      "sha256": "396feede27eb8db4a5d9f9c2f05aae0c8740f572b0d95a3449ed7de42b546f1c"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/FinalSolidSurfaceTest.java",
+      "bytes": 1870,
+      "sha256": "48a7ea3b6b11d08896dac5a9662e806a9f0d7c79fe76b884dce712b7c6ae5b41"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/FiveScaleAtlasTest.java",
+      "bytes": 7755,
+      "sha256": "9136a7ef887c20dcf7e0078e615e33a2bb3eaab10f50e4f22963d50b7dc345c2"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/FractureAperturePlanTest.java",
+      "bytes": 3701,
+      "sha256": "7bffd3bdb781950dbb982176cefc7e20c0d5c4961d499441597a9df5c4f80661"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/GenerationSeedScopeTest.java",
+      "bytes": 960,
+      "sha256": "6739d119eccd9bc418fd6ec63791ea691aa6eeafebebd5f89171313bd3031707"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/GlacialAbrasionFieldTest.java",
+      "bytes": 3870,
+      "sha256": "139dd6353e277ee7127f37ba3bd8fc926ca0ea72b08554bb766429f1eb3af39d"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/GlacialBedHistoryTest.java",
+      "bytes": 3877,
+      "sha256": "c8702ac878da21189394a0c2dae02ed9498dbd0b3fcc53437d954ff28f7b0920"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/GlacialRockAssemblageTest.java",
+      "bytes": 3237,
+      "sha256": "db66dea2274b524b4ae213801296379121408f76925d9e2dcbebaa5063e88a2c"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/HierarchicalDrainageTest.java",
+      "bytes": 3888,
+      "sha256": "1a2b0fd840e7f8e8a9afdce1d2b646657a25a6fa5a8db6e1e35a3fad5f214f18"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/IcePatchObservationTest.java",
+      "bytes": 1822,
+      "sha256": "49da74d6a8316a774bad56d97388cdaa1e2610c604e0d5c7d27480249ad9d0e0"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/LakeIcePlanTest.java",
+      "bytes": 7932,
+      "sha256": "b4d10958ebabc9e49e28fbb326546a1f2f22979b5f39c64b2f6933c019d1e7e4"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/LateralMorainePlacementTest.java",
+      "bytes": 3708,
+      "sha256": "41885b66b877ef3efefb2302b7036fb7026fdadb6fb925486fde1613d29ae480"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/MaterialExposureTest.java",
+      "bytes": 4455,
+      "sha256": "9f355424fa1abbba37b8a04ef1427a2e256ea40ff528c9c486e0d564673b4807"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/MaterialLayerTest.java",
+      "bytes": 6439,
+      "sha256": "1ca76bf8c67a2c32107eaa4b773935a0147827a6b30bf8dee188eb30118698bd"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/MaterialLedgerTest.java",
+      "bytes": 2819,
+      "sha256": "6cac0dc53e8a066233819b3dfac4bb1dec0328d8691f72b92218a9a71a7ab9c4"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/MoraineCoexistenceTest.java",
+      "bytes": 2596,
+      "sha256": "700be657206af3d9768254f79c9229f4a88682aaabe5293b3ee4855e3bfe9700"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/MoraineHistoryTest.java",
+      "bytes": 5964,
+      "sha256": "6b8714427bb32b39b2021e86a52bc3c1fb1afcc81f5a84e521617f3c80ab06a1"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/MoraineObservationTest.java",
+      "bytes": 5866,
+      "sha256": "2663ecad4b312d38b607b895361038af943b61e943ae81fa45edae27cbaecca1"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/MoraineRemnantsTest.java",
+      "bytes": 5239,
+      "sha256": "7f19d60cea60d01fd4c2d55ba56d1555a8bf1a5e3284ce98aa79cc79f1aaf5ac"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/MorainicRidgeBoundaryTest.java",
+      "bytes": 1562,
+      "sha256": "fe91446a79bba80f9bc76ba7a1d7f8b0216e31935d5278f9cfb248b24984abcc"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/NearestLandformSearchTest.java",
+      "bytes": 5454,
+      "sha256": "bdf6ae3f6df8e42740964c8140af052576bf7686e337d3f409f8b24d39495f8c"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/OutletEvaluationTest.java",
+      "bytes": 5031,
+      "sha256": "96d578f97c33d876f6d588d811ad0abd863117b9d68700b1f28d65f9119628ff"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/OverdeepeningTest.java",
+      "bytes": 8032,
+      "sha256": "54ccb12984a29891c2622220ed8821f4a202d0280ec92f1a550528acd98014d7"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/PeakCrownTest.java",
+      "bytes": 5971,
+      "sha256": "3b41b2b2c59f6ac9d38f2a8489030d738cc5bdd6571b6e1fb30ae3936a232e63"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/RelictTongueTest.java",
+      "bytes": 6729,
+      "sha256": "6421798a7d613aa52503ef2e0f754e1c4d8c65aa2cb5251e2eb8f62fa86d6347"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ResidualRidgeNetworkTest.java",
+      "bytes": 6956,
+      "sha256": "f3ec25b17fd8e7009f8dd9d97732b03c0fa8c77e0805629bd32ab9ee3c568d4a"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificBasinMorphologyTest.java",
+      "bytes": 2579,
+      "sha256": "877736459f1bdc0cdd01dc0c99aaf93652a8580bfcce324cb587a5d6589344be"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificCollapseTest.java",
+      "bytes": 2740,
+      "sha256": "66ca0437be3ca82494609388c4bcc01d825cc5d6092cd072301b1f9140e84d96"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificFractureHeadTest.java",
+      "bytes": 2465,
+      "sha256": "da758d85271941a0c0d25fb0a615c8a65636662f1f1598dde38d559edb3e0754"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificInfillTest.java",
+      "bytes": 10958,
+      "sha256": "6ffda19f65b7c833655feb4ae2d689d07bc17f7313e4305ae5f12bfb1e8aa1e2"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificLakeIceTest.java",
+      "bytes": 5760,
+      "sha256": "27201f5e735aa3db4892a4ec040dd575c1c02721d3ea3b60fe816fa117a7a9d4"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificLateralMoraineTest.java",
+      "bytes": 7977,
+      "sha256": "3ceb9b0212052936597626473e4485951ebfb06cdf69c876e155f24b5cc5ce24"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificMaterialTest.java",
+      "bytes": 7234,
+      "sha256": "fe7c2e424ea88b0c2a2712bfbdfdd0650ebabf352cdc50dbf83e6758503c6f72"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificMoraineHistoryTest.java",
+      "bytes": 4116,
+      "sha256": "a124c962cef369bc414e6d0c586694f50e269a01c2fc3c6362ab4098302c55e7"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificMoraineObservationTest.java",
+      "bytes": 6338,
+      "sha256": "f7f0c6ba7b8d2221e5471145c3282b225aa665f277791f1d512dabf62034cde1"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificMoraineRemnantsTest.java",
+      "bytes": 8118,
+      "sha256": "f743e064cdd7e4e6568ac00ae08b09d4e5c309157d8b58562b12b5939c697325"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificOverdeepeningTest.java",
+      "bytes": 4837,
+      "sha256": "36519cdf40679c01272fa0523c6021bae47e1a14dad736332dda16b74e758898"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificPeakTest.java",
+      "bytes": 4184,
+      "sha256": "0520dc6f7742c3a38ab03524e3c27351e291adbda56f298b4e18eb3889c004b0"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificRelictTest.java",
+      "bytes": 2347,
+      "sha256": "fbd3d56530152226462ade9f9e6b3d63b4d3092dc15349dcd758b9a0eacfede7"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificRidgeTest.java",
+      "bytes": 5060,
+      "sha256": "b296296dd91d3fcc218c78051866b61f9e2014402929f719b2c6abc0a46561e7"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificSpurTest.java",
+      "bytes": 6572,
+      "sha256": "d3665aaa2423c51fb22322d04c80e05a54665ebd6fc227977dc356d17c26ad99"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificSubsurfaceTest.java",
+      "bytes": 6638,
+      "sha256": "874e74c8303d381567d09d303cdda41dacb909cb1d701728bb94aa3bd9f0f560"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificTalusTest.java",
+      "bytes": 4130,
+      "sha256": "8fe1b7b69c951dc805fe1a0c9ca50c48af24e677ea293f788c354dc7cd826cb5"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificTerrainV3Test.java",
+      "bytes": 3705,
+      "sha256": "6613f37d7aa85a85b97815a3ccaf3990a92a36dcba9720a902a80911650675bc"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificTillCoverObservationTest.java",
+      "bytes": 5291,
+      "sha256": "6543ad6b5eaa70595c7333c74235d344f90f93a9097ed66f6ccddd9390d00197"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificTillCoverTest.java",
+      "bytes": 5259,
+      "sha256": "26b26207fd1a3f5ece2a25bca0b744a4714afa76b4e2a44ee5638dbf29bf2a80"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ScientificTroughTest.java",
+      "bytes": 2086,
+      "sha256": "4ec4514c4df6e6b2e6cef8cb4e750fbb798dca0b42a88b9160504131d4ea40c7"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ShortOutletRegressionTest.java",
+      "bytes": 3341,
+      "sha256": "35a0f3e3781ea4570b3a40950dec20508c0ab3813e8116cb990780cb15d2a757"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ShoulderCollapseTest.java",
+      "bytes": 7930,
+      "sha256": "7dbf8ecdaf5097d2e80e4ecea3a4ca928cf27db615a2650685e107e47eb0f3e2"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/SpringOutletPlanTest.java",
+      "bytes": 4166,
+      "sha256": "00146272b660588a13d364ce883fbaba247418f575bff8c8645dd7c609035c87"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/StaticBasinFracturesTest.java",
+      "bytes": 4799,
+      "sha256": "b4825ce6818e1c7c26ad7be70c61729a2d535d52e08a91331a858d1d76828f5d"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/StaticBasinSolverTest.java",
+      "bytes": 9385,
+      "sha256": "7c9eb44054a26b70746b310d8e30d2374131303b9e795f904a90d42a8b2de444"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/StaticFractureNetworkTest.java",
+      "bytes": 5683,
+      "sha256": "ab9619e6cfe8833d1379ae5529c3480590f294bf39cb4191b824f167abf3e19c"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/StaticHydraulicGraphTest.java",
+      "bytes": 2498,
+      "sha256": "2a609ceebd122587f49515b9d300c3bddb48c24ace53e9b79375dca28b1e4fe3"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/StaticMultiOutletHydraulicTest.java",
+      "bytes": 2547,
+      "sha256": "ac2c7ecd5eda970e7af50428b4c66f537b39a4c78811314423c66f195bf344ed"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/StaticSnowPlanTest.java",
+      "bytes": 12090,
+      "sha256": "05e56e5e966f06e737ae7e7c4a414f2e9707fe8e40e5900daae2c59afa21fe6c"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/TalusAccumulationTest.java",
+      "bytes": 5570,
+      "sha256": "990366f5157956dbf9a8bfd6bf7ebce25cac7258d9f467a96185c63495b414bf"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/TalusFootprintTest.java",
+      "bytes": 3181,
+      "sha256": "5d5278511d1a7cd3e86d4d1f49b4114bd4c6f61c503309c824d9c968bf9fea9e"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/TalusMorphologyTest.java",
+      "bytes": 5923,
+      "sha256": "12ec385ebff49aa980c4034a7a04889ed6ba099ce676029976e12280ead62c72"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/TalusRoutingTest.java",
+      "bytes": 2334,
+      "sha256": "284042f9e8d5527dcfcf1379da6ef645d4b6fe2ba63d3782a8bfe056afe47b2f"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/TargetTerrainCheckTest.java",
+      "bytes": 1647,
+      "sha256": "3dd6ed22b53efaea111f1376d5467409035ba6a61b81280c018ab6ad7f4d5368"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/TillCoverObservationTest.java",
+      "bytes": 4342,
+      "sha256": "7dd57a80a65a6f9a171ae40cd003c8bf67e67f520c3dfb714186342477b345d6"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/TillCoverTest.java",
+      "bytes": 4551,
+      "sha256": "0a6b09a93732244fb9f891802f8d89e174106c41cc7df9dc7241599e1c4903e5"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/TillFabricTest.java",
+      "bytes": 3508,
+      "sha256": "2772ce2aa6c686fdb7703b57576c983176e1b4288a1f6d8c3fdbcfad996b3128"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/TruncatedSpurTest.java",
+      "bytes": 4448,
+      "sha256": "78afe5c8acefcffe686e4f767262e2f8da61ecbaf1b2d071582898bcb485d254"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/ValleyLongProfileTest.java",
+      "bytes": 5888,
+      "sha256": "8a304187fd29d4b2a9ec690f9115e55352605ca9ac8cbf3b2a49f9ad1e52f737"
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v3/WindSnowTransportTest.java",
+      "bytes": 7684,
+      "sha256": "f6a6ff38f7e4755865a1660373bfb5460bbaa900ffc821e4f675818abde377eb"
+    },
+    {
+      "path": "docs/ACCEPTANCE_0.2.0.md",
+      "bytes": 3883,
+      "sha256": "58098798d7c05f75926cf58f9702cb7469c68a98aeb476a495008e97dd517b87"
+    },
+    {
+      "path": "docs/ACCEPTANCE_0.3.0.md",
+      "bytes": 2736,
+      "sha256": "96019f9d22fa7607bfec9ec4ff273218fec4e2812342d6a24cc7635ec2cfc38f"
+    },
+    {
+      "path": "docs/design/01-FIVE-SCALE-EVENT-ARCHITECTURE.md",
+      "bytes": 33350,
+      "sha256": "214956a4d7bf33dd0d282c990a65f5143aa313f975d3a4f5202c2287a08d4061"
+    },
+    {
+      "path": "docs/design/02-EVENT-AND-LANDFORM-CATALOG.md",
+      "bytes": 41005,
+      "sha256": "49ebd0f39b7686778c063ca8c8bf2d51b64994c5dc05d0c036ab5e1436f5ba44"
+    },
+    {
+      "path": "docs/design/03-IMPLEMENTATION-AND-ACCEPTANCE.md",
+      "bytes": 24735,
+      "sha256": "1088d156224ba7c6c5f347b9b7a02b50ec529b3df9846508b69d88652caf1be2"
+    },
+    {
+      "path": "docs/design/04-SCIENCE-AND-EVIDENCE.md",
+      "bytes": 30580,
+      "sha256": "fbd009e645d8562e16f4e93b905aa5f7573dcfaba1c4bf57d4931c24255e3649"
+    },
+    {
+      "path": "docs/design/05-EXTENSION-VARIANTS-AND-PARAMETERS.md",
+      "bytes": 26575,
+      "sha256": "fcb4bf1f883648c8975db42089a4b7f037700c33df69b1ccd75987de46583788"
+    },
+    {
+      "path": "docs/design/06-FIVE-LAYER-STATIC-CONTENT-REVIEW.md",
+      "bytes": 34350,
+      "sha256": "e4565eb37beb14c3c3b9e9434fcf44be76344cc19c5ea72d2995c9e6271da436"
+    },
+    {
+      "path": "docs/design/07-LANDFORM-VISUAL-REWORK.md",
+      "bytes": 49749,
+      "sha256": "507102c9bbb7d5edb6c50af7a32537dde61bfdcbe8b49b3558b813642c6077b7"
+    },
+    {
+      "path": "docs/design/08-ADVERSARIAL-REVIEW-2026-09-24.md",
+      "bytes": 9181,
+      "sha256": "3eb58926c3d31c3352bc5f5a0b3cc23e8119c46ef21cacf30839dcca2fcc0650"
+    },
+    {
+      "path": "docs/design/08-CONSTRAINED-EXHIBIT-PLANNING.md",
+      "bytes": 50150,
+      "sha256": "8248ce444e4cc04b80e3f7b68d849b21fe41533fba8dde624405190f1f12488c"
+    },
+    {
+      "path": "docs/design/09-BARE-ROCK-SCOPE-AND-HEIGHT.md",
+      "bytes": 34190,
+      "sha256": "9fecf865c4f9dae7428faf0219d779776ed5b1b0b9389f73674b8583de2a3fec"
+    },
+    {
+      "path": "docs/design/10-GEOGRAPHIC-SCALE-CONVENTION.md",
+      "bytes": 17222,
+      "sha256": "216a2d97a3379e1ef45c8f59dae7445559cecf28a287c83ffcc17899a72047f6"
+    },
+    {
+      "path": "docs/design/11-METRE-SCALE-TALL-WORLD-FEASIBILITY.md",
+      "bytes": 24620,
+      "sha256": "d068a8dbd5d9653d7ebbab98ebb564289a8a386a2804c31e0d7031e151fcd7ff"
+    },
+    {
+      "path": "docs/design/evidence/exhibit_contract_fixture.py",
+      "bytes": 6245,
+      "sha256": "c48c286520e8dbb95107b4cafe2be55a1c9739832e507b7c5a687e5fe36fcc9a"
+    },
+    {
+      "path": "docs/handoff/01-START.md",
+      "bytes": 7100,
+      "sha256": "0ea113fde81f652cf5ec5db6b596456333c1b98159ca4af93cf7018394729e8e"
+    },
+    {
+      "path": "docs/handoff/02-EVENTS-AND-CONTINUITY.md",
+      "bytes": 18927,
+      "sha256": "b87903d28202d2be950b10d03f6cc9fcfa46d089d7bce515a02a3fccb4e065f9"
+    },
+    {
+      "path": "docs/handoff/03-WATER-AND-BLOCKS.md",
+      "bytes": 9039,
+      "sha256": "6aea70612caa2445240e83c11df49e2e633b9abfc73cbc119b37b2f50357e699"
+    },
+    {
+      "path": "docs/handoff/04-CODE-AND-PARAMETERS.md",
+      "bytes": 7783,
+      "sha256": "bb14df1f45d7e49ea03953108964a9226440f349e73d9463626356419300b931"
+    },
+    {
+      "path": "docs/handoff/05-TEST-RELEASE-TROUBLESHOOT.md",
+      "bytes": 13981,
+      "sha256": "5b4be7873f3878a37c2d8ebc557f5fb9ce41b43821e55ff836c3994e505ef9a6"
+    },
+    {
+      "path": "docs/handoff/06-STATUS-AND-LIMITS.md",
+      "bytes": 8501,
+      "sha256": "3ba21f1b0a31543ec7e1014c5bf25626c190c12e2bdc5ce64316aa42f0c29e71"
+    },
+    {
+      "path": "docs/handoff/DOCUMENTATION_CHECK_2026-09-11.md",
+      "bytes": 2596,
+      "sha256": "24f9a4d29fe9cd80b2713b3b070ab67178ef86a9cd2db29cefe482d68c6a1ed5"
+    },
+    {
+      "path": "docs/implementation/ACCOMMODATION_FILL_0.3.0.md",
+      "bytes": 7318,
+      "sha256": "478e18f5829b124a17832f0024f4801dbb1bdbb9dfe53e9069b18cb33138ed7a"
+    },
+    {
+      "path": "docs/implementation/BASIN_MORPHOLOGY_0.3.0.md",
+      "bytes": 5214,
+      "sha256": "8716fd234b2a901592432bbfb73a0958b665c170618c7c2d9994453f9c263717"
+    },
+    {
+      "path": "docs/implementation/BROAD_TROUGH_0.3.0.md",
+      "bytes": 5665,
+      "sha256": "96683ce7962a972364da929ecf400abca655b34a3ea7ffeb445be0faba249973"
+    },
+    {
+      "path": "docs/implementation/CATALOG_CENSUS_0.3.0.md",
+      "bytes": 6122,
+      "sha256": "f1e376f3a235d31646fff89a59da0414325da3cbb139ad68ac4f479638f9485d"
+    },
+    {
+      "path": "docs/implementation/CONTENT_COVERAGE_0.3.0.md",
+      "bytes": 13910,
+      "sha256": "7fe397be5de0068e5aa4684f6c200bdf168dd2013e6530ea8064167084b16f6c"
+    },
+    {
+      "path": "docs/implementation/evidence/2026-09-30-playtest-build.txt",
+      "bytes": 1343,
+      "sha256": "5b35f13af18acee78178ceb3150fbac3b5149a7ffb801138783d74f68df3229c"
+    },
+    {
+      "path": "docs/implementation/FLOOR_SLOT_0.3.0.md",
+      "bytes": 4495,
+      "sha256": "7ca1384721f7309d13af8fa9e4596ed05ca624793c6103f4a73ffd27ffc8f1cf"
+    },
+    {
+      "path": "docs/implementation/FRACTURE_HEAD_COUPLING_0.3.5.md",
+      "bytes": 5590,
+      "sha256": "8b717884cf0d69843ab2270740dcd39330bb15c050df0745ff06505901edd31f"
+    },
+    {
+      "path": "docs/implementation/GLACIAL_ABRASION_0.3.5.md",
+      "bytes": 6988,
+      "sha256": "d5ab2c67bca4420874b44beb564de5ec58e06007aecd13bc5986ab5885b113b0"
+    },
+    {
+      "path": "docs/implementation/INFILL_WITNESS_0.3.5.md",
+      "bytes": 2856,
+      "sha256": "6086a0e3dbbe21a5101f0d388fee8b7b04fac33275db92fe6dd0ad6fe84c2062"
+    },
+    {
+      "path": "docs/implementation/LAKE_ICE_0.3.3.md",
+      "bytes": 4985,
+      "sha256": "b393eeae762a798f3570ea8de43e0411dbfb2e878dfa0e34c0b1bf2a3695ad54"
+    },
+    {
+      "path": "docs/implementation/MATERIAL_EXPOSURE_0.3.5.md",
+      "bytes": 3333,
+      "sha256": "ac3cade6dafe4f1f11446a887b97acda3fde0c6fa5ca65c88569568417f36be8"
+    },
+    {
+      "path": "docs/implementation/MORAINE_HISTORY_0.3.4.md",
+      "bytes": 16312,
+      "sha256": "cd06b0f0bd28cc62a93ed5709b7c1705395bdc9e12fa5d8af02a706bbf6d0c39"
+    },
+    {
+      "path": "docs/implementation/OUTLET_EVALUATION_PERFORMANCE_0.3.5.md",
+      "bytes": 3691,
+      "sha256": "03fc746bc1008c616a109cecef0d6fa41cfbe609902baf111da623584efec90d"
+    },
+    {
+      "path": "docs/implementation/OVERDEEPENING_0.3.0.md",
+      "bytes": 9355,
+      "sha256": "104fc9032f0feccec2fe74480877a0cbbc573e7f57c38f16ab9db874a9336d80"
+    },
+    {
+      "path": "docs/implementation/PEAK_CROWN_0.3.0.md",
+      "bytes": 9022,
+      "sha256": "7d8ad457c27d74580dc677cc871bff610f86b400384ca059872685da8c8d71fc"
+    },
+    {
+      "path": "docs/implementation/PHASE1_BARE_ROCK_CHECKLIST.md",
+      "bytes": 35516,
+      "sha256": "2ba942f8a10c60eba3097fcfd6b9de9a102b6a2afd4e7d3377552b0d80daa502"
+    },
+    {
+      "path": "docs/implementation/RELICT_TONGUE_0.3.0.md",
+      "bytes": 7754,
+      "sha256": "cc61f88857dac3e3ec14a6119147aec4cdf11418e0111331114bcacea814f8f2"
+    },
+    {
+      "path": "docs/implementation/RESIDUAL_RIDGES_0.3.0.md",
+      "bytes": 8460,
+      "sha256": "25450320ca211948865ba3cd7e6297e841580fc74327f7867ba689ae96ce4ca2"
+    },
+    {
+      "path": "docs/implementation/RUNTIME_0.3.3.md",
+      "bytes": 5378,
+      "sha256": "2f15a187ff61123a75c161ceb41a6b3e7b848bfc4c73b86316cd37a432dbd83d"
+    },
+    {
+      "path": "docs/implementation/SHORT_OUTLET_HOTFIX_0.3.4.md",
+      "bytes": 5437,
+      "sha256": "1e6ba780be78d17feba714d61dd89f3eb679339152795967ea5568786d543dc0"
+    },
+    {
+      "path": "docs/implementation/SHOULDER_COLLAPSE_0.3.0.md",
+      "bytes": 8669,
+      "sha256": "cdc3c3ca0e4a8dd0234f23b3fa4bbd73fef198b320896b06ea3f98f4f148784d"
+    },
+    {
+      "path": "docs/implementation/SPRING_OUTLET_0.3.0.md",
+      "bytes": 5669,
+      "sha256": "64a3dabb0a8fbde30eaad62ee05b3a9593070be8314d361d5e46a459510c21f3"
+    },
+    {
+      "path": "docs/implementation/STATUS_0.3.0.md",
+      "bytes": 244338,
+      "sha256": "318708264834bac0523f6a3f75084682eb566f02547f5d0ca0dead53f740747e"
+    },
+    {
+      "path": "docs/implementation/TALUS_ACCUMULATION_0.3.0.md",
+      "bytes": 8472,
+      "sha256": "91ea4532f926f7ae7b652364e23a0cffcd7f2a9b76299f1c17aa40220845648f"
+    },
+    {
+      "path": "docs/implementation/TILL_COVER_0.3.5.md",
+      "bytes": 13054,
+      "sha256": "97fd48e42aa0bef4aacc2bfe42894c9a3fc06bbdb65190d1b99d4a7436cbd599"
+    },
+    {
+      "path": "docs/implementation/TP_COMMAND_CONTRACT.md",
+      "bytes": 14695,
+      "sha256": "4859786d4822c1b1cf0d7e670fb195697c7dc18d4f74424fd1e1baece0988be0"
+    },
+    {
+      "path": "docs/implementation/TRUNCATED_SPUR_0.3.4.md",
+      "bytes": 13044,
+      "sha256": "65c198fecc8acbce5352fc2a2381490235fc85a670aea03c8762325937bb7a10"
+    },
+    {
+      "path": "docs/implementation/VALLEY_LONG_PROFILE_0.3.0.md",
+      "bytes": 5405,
+      "sha256": "adbf3341866542d4f38037b476ad1a1e8864d23bfed66b3620ae60ac718ada83"
+    },
+    {
+      "path": "docs/implementation/WIND_SNOW_0.3.0.md",
+      "bytes": 13021,
+      "sha256": "779c37ee15ef354ecac21c11aed9c65ce88fe94110901499a8f268eb4ebd3146"
+    },
+    {
+      "path": "docs/IMPLEMENTATION_READINESS.md",
+      "bytes": 1054,
+      "sha256": "4e71a4f42ad129579a1cd7e84e66192784c550f2045fdf4986fc5916c5671cee"
+    },
+    {
+      "path": "docs/INSTALL_RC1_ZH.md",
+      "bytes": 3123,
+      "sha256": "99784628d3024b6a7c6992ef6b258530604a76fac651f2a2f4bcc7dcf795318e"
+    },
+    {
+      "path": "docs/PLAN.md",
+      "bytes": 25423,
+      "sha256": "b54eaec9e2b9b298d9d393b9715c5a8473bc6d1bb8cd88bec601599ea74dbe5a"
+    },
+    {
+      "path": "docs/PLAN_ADVERSARIAL_REVIEW.md",
+      "bytes": 11597,
+      "sha256": "4ad03abc4c51c7867b2c36006ca1984b43884e6946cb2831026bb94c4405d2ce"
+    },
+    {
+      "path": "docs/PLAN_ADVERSARIAL_REVIEW_2.md",
+      "bytes": 12318,
+      "sha256": "47cb62da657dee2173fa07be62b0b4b875973023d812bf845e7c552789ab1984"
+    },
+    {
+      "path": "docs/PLAN_REVIEW_RESPONSE.md",
+      "bytes": 15023,
+      "sha256": "9162f3abc73862f53ee4a48c782ff5347820f47279a4ce5ed978fbcc13921313"
+    },
+    {
+      "path": "docs/PLAYTEST_0.3.3_ZH.md",
+      "bytes": 3195,
+      "sha256": "42d50d34c12e06aedfa100eeedcc73a9340e310a506c9c78ce00d89eccc64a04"
+    },
+    {
+      "path": "docs/PLAYTEST_0.3.6_ZH.md",
+      "bytes": 2060,
+      "sha256": "0184c47fc354687626bec86d59b9360d4831324e541c6cc0686a6c06a08ebbb1"
+    },
+    {
+      "path": "docs/README.md",
+      "bytes": 16005,
+      "sha256": "83c6231bb2155242a29e70f9f657bc17d90a442367089200111a627f3b721800"
+    },
+    {
+      "path": "docs/REGIONAL_EVENTS_V2.md",
+      "bytes": 5082,
+      "sha256": "16733907bd41b4338cd5e1af99e010c0765bbe670f5295236b96e9e2ea7c394a"
+    },
+    {
+      "path": "docs/REGIONAL_EVENTS_V2_ZH.md",
+      "bytes": 5306,
+      "sha256": "bb9c15e5d93c7f125c3c9b92ee57f0a4efd03a4addaec6a54b2ddef68d3ad227"
+    },
+    {
+      "path": "docs/RELEASE_0.2.0_ZH.md",
+      "bytes": 5361,
+      "sha256": "ba7ad77d3f84eb80c177cacd55f8d171644e69a95851194b7e72af2fd131ab22"
+    },
+    {
+      "path": "docs/RELEASE_0.3.0_ZH.md",
+      "bytes": 3268,
+      "sha256": "818541439fa74ba1e84a66183c907f51e181a9be6ea660404ac6e94c5a7b86a8"
+    },
+    {
+      "path": "docs/SEEPAGE_REWORK.md",
+      "bytes": 4067,
+      "sha256": "66aa0039cb0102c7fcea967ef3261230fd98ca513452964844ec9ab119eef23d"
+    },
+    {
+      "path": "docs/WATER_FILL_INSPECTION_2026-09-06.md",
+      "bytes": 2827,
+      "sha256": "dabc701ddc5f088952db153d997f80198369706e70067c17e740a7bacd25b0e1"
+    },
+    {
+      "path": "tools/AbrasionOrderProbe.java",
+      "bytes": 2656,
+      "sha256": "d4eba54e36f84700bb6c5850c98e75e8d3cf1e2009ca4f9a18129174f04cf8ac"
+    },
+    {
+      "path": "tools/AbrasionPlanViewProbe.java",
+      "bytes": 4292,
+      "sha256": "41e72b44a57b71d676008a9c2895b5a3bafd9ee655387694801c5bf77836ec50"
+    },
+    {
+      "path": "tools/audit_tall_world_consumers.py",
+      "bytes": 7223,
+      "sha256": "83e76e9d6b1f020adb05bcc186a53edbe7c7939fee9aac866ba052136258e497"
+    },
+    {
+      "path": "tools/BasinAnchorProbe.java",
+      "bytes": 668,
+      "sha256": "2ceee338ba4af566df75b9ad37a04befcb99ca5fd210f43b0e480aed1557e956"
+    },
+    {
+      "path": "tools/BasinAuditFootprintProbe.java",
+      "bytes": 1534,
+      "sha256": "b85c5a93e94b5efd402587564603272181783807be2dcb64d6fbc85e698e76ce"
+    },
+    {
+      "path": "tools/BasinCutShapeProbe.java",
+      "bytes": 3763,
+      "sha256": "f9669bcac0863e8fcd9047a6cadaea936f7183fe7813234386aca7bc6cc39acb"
+    },
+    {
+      "path": "tools/BasinHostTransitionAudit.java",
+      "bytes": 2703,
+      "sha256": "e5ea4062d781494b93eea4849e4fb8f7630e09ee5516e1d1f1b2a9ffb032042e"
+    },
+    {
+      "path": "tools/BasinProductionSectionProbe.java",
+      "bytes": 5600,
+      "sha256": "cf2c1726c10f707c22c1427a5426c9d71c83abf5ed2dac916f07589457777937"
+    },
+    {
+      "path": "tools/CirqueReworkPreview.java",
+      "bytes": 2643,
+      "sha256": "9c8fc91c5bd8a439f058dbc406058814ed4955f6593b0e449e2891da7ab2f565"
+    },
+    {
+      "path": "tools/CollapseCoverageSurvey.java",
+      "bytes": 2317,
+      "sha256": "d1c9bab1e5d9280fe45d07a095c01cc57fa6382f915e43e338b45f761f7fd077"
+    },
+    {
+      "path": "tools/deploy-playtest.ps1",
+      "bytes": 10707,
+      "sha256": "7721b795f7829f8a0169ccbbbe151bc27e477a1a5f5c6ac771d43240295e38a5"
+    },
+    {
+      "path": "tools/ElongatedAbrasionCoverageProbe.java",
+      "bytes": 1756,
+      "sha256": "1f6cb2192e6b46c1eccb3fd586e71ed451368e027b1bb5bfb90a614257c5da23"
+    },
+    {
+      "path": "tools/export-private-snapshot.py",
+      "bytes": 4102,
+      "sha256": "95f8f4a0df47c21bda860891472c9e41420c2ed05338c3cd7598096c8dfe8b4c"
+    },
+    {
+      "path": "tools/FractureHeadCrashProbe.java",
+      "bytes": 1631,
+      "sha256": "73ea410f3314405c36a5cb769304fe50618a1b24baa0e150b688151d8386a8ce"
+    },
+    {
+      "path": "tools/h2_chunk_load_preflight.py",
+      "bytes": 6140,
+      "sha256": "d95943d9c62b35ab64a8aa339d17edf490fdbe472f82338352b93569d5d725a7"
+    },
+    {
+      "path": "tools/InfillHistoryProbe.java",
+      "bytes": 858,
+      "sha256": "a91535cc2e47d8a193a5acdfcdc736a5aef4b24a97882278e443a9b983494535"
+    },
+    {
+      "path": "tools/InfillQualificationProbe.java",
+      "bytes": 1663,
+      "sha256": "6e14512b8ad4a039f58750e4bad42d445a9e630116e9dc30a4d00c73f037e0b7"
+    },
+    {
+      "path": "tools/InfillTillInteractionProbe.java",
+      "bytes": 1576,
+      "sha256": "1876137bd35c29c06d34f4b4f5ac9803002dba3b25e35724bab4de14cdb6d429"
+    },
+    {
+      "path": "tools/LandscapeFeedbackBaseline.java",
+      "bytes": 1696,
+      "sha256": "707bba731535f5cefc0c0588ba38d37880dcbef693d5c82d3d98450745cab10c"
+    },
+    {
+      "path": "tools/MoraineBlockScaleProbe.java",
+      "bytes": 1721,
+      "sha256": "d948b9396963bd3d6337bf68df9c7535afc643cf2b910a8bd58c2f1e306d923a"
+    },
+    {
+      "path": "tools/MoraineHistoryExposureAudit.java",
+      "bytes": 2235,
+      "sha256": "6b871c8c6307227e03e4efed46848f5f0dbe6837e953946f8e2c6ebba9a52034"
+    },
+    {
+      "path": "tools/MoraineHistoryPreview.java",
+      "bytes": 3197,
+      "sha256": "565d445f3b073d987493346e7c660c8ed156726e20e001dcd16c6a62dcc96bba"
+    },
+    {
+      "path": "tools/MoraineHostFingerprint.java",
+      "bytes": 979,
+      "sha256": "520ecd2b0f6d3aa2182ff9a71618d045a34edf94b848d626a89907b75f4d28e9"
+    },
+    {
+      "path": "tools/MoraineObservationProbe.java",
+      "bytes": 819,
+      "sha256": "b90233d8201600659a9e088e184dc6cff8bbd528590f13635d55a102a2bba5d3"
+    },
+    {
+      "path": "tools/MoraineReliefPreview.java",
+      "bytes": 5264,
+      "sha256": "28dc254d4beb7e4a5d7e2b1bc6ce969d229bcb2155a70db349435d6820779462"
+    },
+    {
+      "path": "tools/OverdeepeningAuditProbe.java",
+      "bytes": 1288,
+      "sha256": "697b4b3e543e3eb5502f214579b2978bafaac77cb56cfecb82b2a0b46df24bbc"
+    },
+    {
+      "path": "tools/OverdeepeningPreview.java",
+      "bytes": 2177,
+      "sha256": "3cab5062f01c85b108f4860436b7f27f3a173d61149742461ee056dd72503a4b"
+    },
+    {
+      "path": "tools/package-candidate.py",
+      "bytes": 4113,
+      "sha256": "9cb0173542a3b879990e95feb670bdaccbc2c157296cb03c3c835cedeabd4c13"
+    },
+    {
+      "path": "tools/package-playtest.py",
+      "bytes": 3469,
+      "sha256": "ca514277c025b95c324a121ef45e19dde152e83e73e5488c9445fe5b0d9561a8"
+    },
+    {
+      "path": "tools/package-release.py",
+      "bytes": 5028,
+      "sha256": "50dfe16c6c0286cfd768294ec635a85cec1d8a52ef13cac2309f241fa1322c8c"
+    },
+    {
+      "path": "tools/package-v3.py",
+      "bytes": 3943,
+      "sha256": "f8e78b17c9ada544fa51cd308363209f146bb7d98e5ab236f64a143e4e101719"
+    },
+    {
+      "path": "tools/PeakBlockMismatchProbe.java",
+      "bytes": 714,
+      "sha256": "dbe3afaaeab4629fe0af2774abe1260dd14dee055193667eeb18d24c0c29439c"
+    },
+    {
+      "path": "tools/PeakCrownPreview.java",
+      "bytes": 1318,
+      "sha256": "06dd5d75568b3f76bd9588cd684b0bddc01e63d90aca651b2852de9b4c3614cc"
+    },
+    {
+      "path": "tools/prepare-climate-audit.ps1",
+      "bytes": 2560,
+      "sha256": "aeb3312b69836a6d7b94c4d390e954e7ab2a7a257a69ae18f782f6d6246ac843"
+    },
+    {
+      "path": "tools/prepare-runtime-audit.ps1",
+      "bytes": 2043,
+      "sha256": "64332c54af5c7cad99355e5effeb38949c3aeee468567a4ee29d5bee3d685089"
+    },
+    {
+      "path": "tools/prepare-scientific-audit.ps1",
+      "bytes": 2123,
+      "sha256": "5c818ed6730cb9366c4d2be7053b5baef32eeaa02ec964fde5e47a4b48108238"
+    },
+    {
+      "path": "tools/qa-native-water-fml.init.gradle",
+      "bytes": 8148,
+      "sha256": "6a22e9eaa52d25d34f024220d7a1ed534a7ec530a9b4ca380a884ede88931947"
+    },
+    {
+      "path": "tools/qa-ordinary-ab-control.ps1",
+      "bytes": 9653,
+      "sha256": "2ff5f08304b72e1711c86d6ff980d3dc9ec60d3b63a3a4fd78b25fe5741178db"
+    },
+    {
+      "path": "tools/qa-ordinary-isolation.init.gradle",
+      "bytes": 333,
+      "sha256": "bd7e37f29f3ea202f1214ed54c51d4ebe328ace49f90df511d99aca78e626780"
+    },
+    {
+      "path": "tools/qa-ordinary-legacy-smoke.ps1",
+      "bytes": 6602,
+      "sha256": "0e9e0661618a18535e2896083f3c26ec2a059020761f1c93c387270b2bc270c4"
+    },
+    {
+      "path": "tools/qa-ordinary-world-reopen.init.gradle",
+      "bytes": 19807,
+      "sha256": "bdf9a8af4bf99787bc2fda519dc9910d30600c3b41ac40686a46d3d52213e739"
+    },
+    {
+      "path": "tools/qa-tall-client-interaction.init.gradle",
+      "bytes": 4952,
+      "sha256": "452696b997be67c31e759ea1a5c21b316d6cd54e854977bab108a69fdb2c02bf"
+    },
+    {
+      "path": "tools/qa-tall-client-play.init.gradle",
+      "bytes": 4464,
+      "sha256": "d3883822825d307202bbbcad36a8c201ea12fce044598a07b00bee8c07292592"
+    },
+    {
+      "path": "tools/qa-tall-client-render.init.gradle",
+      "bytes": 6918,
+      "sha256": "4251203418626878351467e568a7b3de5fed7fcedb74e99ac59483aab305ad7b"
+    },
+    {
+      "path": "tools/qa-tall-production-positive.init.gradle",
+      "bytes": 8834,
+      "sha256": "99e4e460e8177aa31625dd5499db276db97f611b85a22b4e22eaca7c0b537415"
+    },
+    {
+      "path": "tools/qa-tall-tcp.init.gradle",
+      "bytes": 1434,
+      "sha256": "231051121d01078fd3f1bc8e5abdfc7e7fb203a0eff8e70b90434b034705289f"
+    },
+    {
+      "path": "tools/read_saved_column.py",
+      "bytes": 4269,
+      "sha256": "64ab805522cf978d3fbdcbfeda295d69d22324552b18bf5b2e5a440796fc8114"
+    },
+    {
+      "path": "tools/RelictPreview.java",
+      "bytes": 1852,
+      "sha256": "9b94154c2e8a35cc6ae2779ca51c54cfa223102087af0db9920a6a6627136f2f"
+    },
+    {
+      "path": "tools/RelictRegressionProbe.java",
+      "bytes": 1547,
+      "sha256": "80aa167c7a40aa896566383f7a6515eedf7a563c9abb07b3381d8c3ade3460ac"
+    },
+    {
+      "path": "tools/render-basin-sections.py",
+      "bytes": 1707,
+      "sha256": "2717631cf66fea94b54fcd1b53ce1c9afc23a7d9921d5715114aa5004d97cbae"
+    },
+    {
+      "path": "tools/render-cirque-rework.py",
+      "bytes": 2932,
+      "sha256": "ebafe131a1cb8533f70923cd7a633f0007afbdf8fe59c29770d3a9a941fb9e8b"
+    },
+    {
+      "path": "tools/render-feedback-baseline.py",
+      "bytes": 1570,
+      "sha256": "e214c27016a59a904ff83833783909440af3d14dbe3e8675519b5078ae4c294f"
+    },
+    {
+      "path": "tools/render-heightfield.py",
+      "bytes": 1986,
+      "sha256": "492df9f11e88500dfcd10ca5aa7e022840e8f30f8b5d5e068229bc771aa33c40"
+    },
+    {
+      "path": "tools/render-rock-assemblage.py",
+      "bytes": 1314,
+      "sha256": "f38277f5f6334f77c14af09fa733ff59a7617bedf4124f4480a511d002fd5d32"
+    },
+    {
+      "path": "tools/render-talus-route.py",
+      "bytes": 1809,
+      "sha256": "3d4778b3242abd9a200413b7e982825b9efd75d87b9b4ee2b16fbfd462f5ad5b"
+    },
+    {
+      "path": "tools/RockAssemblagePreview.java",
+      "bytes": 1841,
+      "sha256": "00f4afbfc9710655971b464f3ecbda63aacb8bb2ed3e409aace82680e03a9633"
+    },
+    {
+      "path": "tools/ScientificCatalogCensus.java",
+      "bytes": 2537,
+      "sha256": "f7380b71729bd2c70650d34c07f6e804a952120de78a8d40f15977d22977d7c8"
+    },
+    {
+      "path": "tools/ShortOutletCrashProbe.java",
+      "bytes": 818,
+      "sha256": "dacc3f8a46670e9550c94e08d7b27ff696c9f57c710ba5b20fcad8c9cc969af5"
+    },
+    {
+      "path": "tools/ShoulderCollapsePreview.java",
+      "bytes": 1907,
+      "sha256": "872e434459936e382e0a1297dde7810b79dfd355d58431f857fce3eb8a6ac1a7"
+    },
+    {
+      "path": "tools/SmallWaterCensusProbe.java",
+      "bytes": 1447,
+      "sha256": "9812068d7a7ce6eff05944898360e374d86cd51d23175e5961d27ab3cbece4f1"
+    },
+    {
+      "path": "tools/SpringOutletAudit.java",
+      "bytes": 1288,
+      "sha256": "4f679fa03feb0adeba6f3d5e1301d347179cd85fc6dd2cf3c5e7a978c6a99bdb"
+    },
+    {
+      "path": "tools/SpringOutletPreview.java",
+      "bytes": 1020,
+      "sha256": "ecf44bf566a6a23ec06ccc31fdf3e940a6cecfd60cdfa6921dc5f2951c53f0b3"
+    },
+    {
+      "path": "tools/SpurConnectionProbe.java",
+      "bytes": 1169,
+      "sha256": "00066ef2d0282dfac50deca601358505fc906ac51257ff86171b8df3fb7738d8"
+    },
+    {
+      "path": "tools/SpurOrderReplay.java",
+      "bytes": 1965,
+      "sha256": "9a079e9126f98d98a9cbcf4feaf5eccac686b75b222e03377cac905e90a15fb4"
+    },
+    {
+      "path": "tools/tall-handshake-contract.init.gradle",
+      "bytes": 328,
+      "sha256": "65cffcd1dd69a270a77a0dc6d59ed8d590dffaa43a570cb7e6fbc8e268174f72"
+    },
+    {
+      "path": "tools/tall-local-client-claim.init.gradle",
+      "bytes": 322,
+      "sha256": "e3d1b9a2aa738ec354f68f8aec2fb7da88a6af9f7229bdf6880e2797138f914c"
+    },
+    {
+      "path": "tools/TalusOwnerDiagnostic.java",
+      "bytes": 2100,
+      "sha256": "ce1360b8b6cab3469b686d9cab3791fe255a2053a59bbaa8735e78d7f24d026a"
+    },
+    {
+      "path": "tools/TalusPreview.java",
+      "bytes": 1678,
+      "sha256": "01622b498c464d98a6727425136cd3db8b0bb3673c11049dc4a50870d474ab88"
+    },
+    {
+      "path": "tools/test-regions.ps1",
+      "bytes": 1410,
+      "sha256": "7c7373165036bd0eb43ea05f1180d6c0d8f520bc4a0c3d501e7724ca62e8d9de"
+    },
+    {
+      "path": "tools/test-seepage.ps1",
+      "bytes": 781,
+      "sha256": "5842bffd70ec897d9994b0b90f88df3d18acd47637d4a3904300c86b34b6dd12"
+    },
+    {
+      "path": "tools/test-v3.ps1",
+      "bytes": 1072,
+      "sha256": "101b53c48a91d63ab7a0a7d120881ffa12d205ac59a94955024f73adafa08ff9"
+    },
+    {
+      "path": "tools/test_audit_tall_world_consumers.py",
+      "bytes": 1824,
+      "sha256": "9df8684aab31645a195f8a6106d6451412d9419ba8c81a9749a8904d7067e294"
+    },
+    {
+      "path": "tools/test_integrated_profile_ui.py",
+      "bytes": 11514,
+      "sha256": "1bce59a07d41634d461a45561c09f47989543605fa73ed3e0fad5c9f43157c63"
+    },
+    {
+      "path": "tools/test_verify_candidate_jar.py",
+      "bytes": 5314,
+      "sha256": "98c6ea134270b2d3845e235f45c320ee95113d82ebc0da31c75e792164d3c6e3"
+    },
+    {
+      "path": "tools/test_verify_runtime_log.py",
+      "bytes": 12713,
+      "sha256": "4d703c9b938b844b0f982df2a55cb253ca05ddc6765d12a37a5df387458f24ca"
+    },
+    {
+      "path": "tools/TillCoverCompatibilityProbe.java",
+      "bytes": 1991,
+      "sha256": "7a0a6b69b368a1c6a0e37b4d88bb988148a66b91d342a3d0bdb45c245076bf59"
+    },
+    {
+      "path": "tools/TillCoverObservationPreview.java",
+      "bytes": 3737,
+      "sha256": "3e4c33ac76a321fc8ce4349fce82da3a44575d0f36e47790da5c2c80c6730fd6"
+    },
+    {
+      "path": "tools/TillFabricPreview.java",
+      "bytes": 2230,
+      "sha256": "3c8b17b151f6a43e18d90c4b1ed7830f3eab52657a6f5d2d4d5f1735d3d91e38"
+    },
+    {
+      "path": "tools/TruncatedSpurPreview.java",
+      "bytes": 3297,
+      "sha256": "66e77a42c637b87d7a02b6da51f6f6195c8700cb94cd7737d4a495290ede9bfc"
+    },
+    {
+      "path": "tools/TruncatedSpurProbe.java",
+      "bytes": 2465,
+      "sha256": "7ef62f00c085daf172b1cc8f3b6e17d302a87d659f6c41d473e2dc4df2974de2"
+    },
+    {
+      "path": "tools/verify_candidate_jar.py",
+      "bytes": 3840,
+      "sha256": "1767dd6957f3dd56ef31e90077657842d7ac6c84857e5e1153f20c81e32e00f0"
+    },
+    {
+      "path": "tools/verify_runtime_log.py",
+      "bytes": 14559,
+      "sha256": "88aa4d6fee838c2144388de7ac448709cec86c2e473cea28b5b7bf0df6c9b11e"
+    },
+    {
+      "path": "gradle/wrapper/gradle-wrapper.jar",
+      "bytes": 43764,
+      "sha256": "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172"
+    },
+    {
+      "path": "gradle/wrapper/gradle-wrapper.properties",
+      "bytes": 259,
+      "sha256": "12477f32fffa5c8d0de945ce81005a4a7a19a55182d916644a0fcfe0fab946a6"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-Handoff-Docs-20260911.zip",
+      "bytes": 99420,
+      "sha256": "ca3febf375a81e9b13b8cda139c3f6edd575559e89a3dac7f13164bedbdcfd1c"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-Handoff-Docs-20260911.zip.sha256",
+      "bytes": 106,
+      "sha256": "2cc7ff690df78367bec58a80d3d85c0c3baa3b87189a886c745fe9b001774040"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-MC26.2-NeoForge/geolab-0.2.0.jar",
+      "bytes": 116582,
+      "sha256": "76d18ed749e7a553eb052208256239306f469dd3c358c01ce36625e3dd4d0902"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-MC26.2-NeoForge/README-安装与功能说明.md",
+      "bytes": 4896,
+      "sha256": "2f857728034490ebe2b8f07e9d660bfe2bc431e177d60fccd1f0a530516f4d3b"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-MC26.2-NeoForge/screenshots/地下含水空隙-夜视诊断.png",
+      "bytes": 36957,
+      "sha256": "90fe3ca4696aa7bf7b632cd2df326f2c06bfb26b4af7d548cabb6cc095a67ab6"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-MC26.2-NeoForge/screenshots/深湖与岸冰-正午.png",
+      "bytes": 1629821,
+      "sha256": "2250f8ab7acb796e18e9f998792ab12f975ce3f29f9c5016400cf3b262c5bde2"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-MC26.2-NeoForge/screenshots/说明.txt",
+      "bytes": 179,
+      "sha256": "7e33f5d5d3f925062ce452fcd664561033aee8152f9728f31e6e47e405eee5a7"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-MC26.2-NeoForge/screenshots/配置页面.png",
+      "bytes": 60613,
+      "sha256": "bb4486910a860cefd0606d937a992c858e923cb4cbf97ce0354c5de5c39263c9"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-MC26.2-NeoForge/SHA256SUMS.txt",
+      "bytes": 867,
+      "sha256": "27139ebae512560d41a2e0dc362e2ce5b50620139ba818ef125f5a313e56626f"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-MC26.2-NeoForge/地下水检查说明.md",
+      "bytes": 2436,
+      "sha256": "d94ba20653bb122c6e99416bc091b2bf09944f30814bb4caf9e0631526f1d97a"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-MC26.2-NeoForge/最终运行验收摘要.txt",
+      "bytes": 9563,
+      "sha256": "297dbd6f5a1c921f93c01d7cc51b38d19ba56564a927f3fa6c28beba290e9353"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-MC26.2-NeoForge/逐项验收记录.md",
+      "bytes": 3492,
+      "sha256": "a9bfdceba313b57d418afa682db6f58d4bdf8fe0f3ce94c232ca2d84635a9bdc"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-MC26.2-NeoForge.zip",
+      "bytes": 1786686,
+      "sha256": "d6e1f6c0e264c00cdd9c4e3e3cc847ca4f9d364e23becfc61c514c530708440d"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-MC26.2-NeoForge.zip.sha256",
+      "bytes": 100,
+      "sha256": "fb0fa1764619fb5eb44ef90f883c2f7f48454a247d01c3d05dfd68e83a804d46"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-RC1-MC26.2-NeoForge/geolab-0.2.0.jar",
+      "bytes": 109316,
+      "sha256": "de29a74d25725bc6da8fc4df2a0d350ce6a914d95f614a7767ca4bf178331bdd"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-RC1-MC26.2-NeoForge/README-安装与验收说明.md",
+      "bytes": 2732,
+      "sha256": "eca5a781bf4cb7b033c13e5ea1d7d666d8d2e8b5dc86daacab124ca839c3f8e3"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-RC1-MC26.2-NeoForge/screenshots/地下含水空隙-夜视诊断.png",
+      "bytes": 36957,
+      "sha256": "90fe3ca4696aa7bf7b632cd2df326f2c06bfb26b4af7d548cabb6cc095a67ab6"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-RC1-MC26.2-NeoForge/screenshots/深蓝湖面与岸冰-正午.png",
+      "bytes": 1629821,
+      "sha256": "2250f8ab7acb796e18e9f998792ab12f975ce3f29f9c5016400cf3b262c5bde2"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-RC1-MC26.2-NeoForge/screenshots/配置页面.png",
+      "bytes": 60613,
+      "sha256": "bb4486910a860cefd0606d937a992c858e923cb4cbf97ce0354c5de5c39263c9"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-RC1-MC26.2-NeoForge/SHA256SUMS.txt",
+      "bytes": 691,
+      "sha256": "f124e3fad4b322a8cd0f866dcb5542cf3f14c622e35ddef64aa7eccdf6e45b75"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-RC1-MC26.2-NeoForge/渗漏系统改造说明.md",
+      "bytes": 3511,
+      "sha256": "691fae369bd337e198b0469364778fca3bd5292497bb7ff78b5f56a782c7c7ae"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-RC1-MC26.2-NeoForge/运行验收摘要.txt",
+      "bytes": 8062,
+      "sha256": "b5ca754bb4ce4f35e6b353e44b9cb2bc61455837f5ffb6ff3216e7e2f8968479"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-RC1-MC26.2-NeoForge.zip",
+      "bytes": 1776418,
+      "sha256": "4b06c240005f4ba0dd9015e953c8935fbbaa5462e3f301c4021c65dab7ef42b8"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-RC1-MC26.2-NeoForge.zip.sha256",
+      "bytes": 104,
+      "sha256": "e925ee6c805395ffafe793522f951e575ea7c8a86536ab5aa2e02b86809ba379"
+    },
+    {
+      "path": "dist/GeoLab-0.2.0-RC1-MC26.zip.sha256",
+      "bytes": 93,
+      "sha256": "edd5e2fb677d99af3f053578398725dbea7a062c476bff43be1a6fad09712ddf"
+    },
+    {
+      "path": "dist/GeoLab-0.3.0-MC26.2-NeoForge/geolab-0.3.0.jar",
+      "bytes": 286417,
+      "sha256": "92778d42aba7e723f63d2645e74d1f9868961eb98e2202757acbad04895423ac"
+    },
+    {
+      "path": "dist/GeoLab-0.3.0-MC26.2-NeoForge/NOT_FINAL.md",
+      "bytes": 441,
+      "sha256": "b71193bf8d21cc5f4c416047e7c50f24d8e3e500811cc743158775ef6c5cb159"
+    },
+    {
+      "path": "dist/GeoLab-0.3.0-MC26.2-NeoForge/README-安装与功能说明.md",
+      "bytes": 2872,
+      "sha256": "de46d2b4eefce139434533c2205cd3caf22c0b54c5b98502dad340c2ffb53a19"
+    },
+    {
+      "path": "dist/GeoLab-0.3.0-MC26.2-NeoForge/SHA256SUMS.txt",
+      "bytes": 541,
+      "sha256": "28e1ef02a45c16003dce34fe82eb900086dd91ad34fb76aa8c37668ace12beee"
+    },
+    {
+      "path": "dist/GeoLab-0.3.0-MC26.2-NeoForge/V3运行验收日志.txt",
+      "bytes": 28139,
+      "sha256": "b347346049929411a87ad183177b91fbf330577d40cb3d5d1e27ab6f99103229"
+    },
+    {
+      "path": "dist/GeoLab-0.3.0-MC26.2-NeoForge/地貌定位指令说明.md",
+      "bytes": 3288,
+      "sha256": "c61cdf59e7ed45b0e3eb927f5b3ff79e63f61ed9840cbe4403d055146d798499"
+    },
+    {
+      "path": "dist/GeoLab-0.3.0-MC26.2-NeoForge/逐项验收记录.md",
+      "bytes": 2447,
+      "sha256": "7061ac348c67880c77fadde69218b6088df5a25c2c1f56bdc258b54d8056b538"
+    },
+    {
+      "path": "dist/GeoLab-0.3.0-MC26.2-NeoForge.zip.sha256.unverified",
+      "bytes": 100,
+      "sha256": "e5b8f46da692c4356c572f19eb8541cf8f3c8a3e15a31dd6d89f592167d30c58"
+    },
+    {
+      "path": "dist/GeoLab-0.3.0-MC26.2-NeoForge.zip.unverified",
+      "bytes": 272990,
+      "sha256": "aab636895fe33babf0fa55e573b22ceac07eb25392f80f17e8cd9bfe3a924a80"
+    },
+    {
+      "path": "dist/GeoLab-0.3.0-MC26.zip.sha256.unverified",
+      "bytes": 89,
+      "sha256": "e9fd48fbe3a77a9011446a9717ffcab985adf3c975de4b3fb3086dd51b4c2537"
+    },
+    {
+      "path": "dist/GeoLab-0.3.0-MC26.zip.unverified",
+      "bytes": 272939,
+      "sha256": "87de1aeba98d903e9f784f63762e731ffd91147f7667c5c0dee1fc7b9935114b"
+    },
+    {
+      "path": "dist/GeoLab-0.3.3-audit.1/geolab-0.3.3-audit.1.jar",
+      "bytes": 719621,
+      "sha256": "4ed2b3dae238a9da8c7d0512050cbf7f15d9399bd44e1d49badb51b2df3819d1"
+    },
+    {
+      "path": "dist/GeoLab-0.3.3-audit.1/SHA256SUMS.txt",
+      "bytes": 91,
+      "sha256": "3a58b3fba1e7b40b15cfc50b4c0ffb90fcccb54a716d56df3c75d0d4bde84888"
+    },
+    {
+      "path": "dist/GeoLab-0.3.3-playtest.1/geolab-0.3.3-playtest.1.jar",
+      "bytes": 718313,
+      "sha256": "76e5a0cb8c9c7dc047cbf43bf400b22a0b99fcf130f74f129bd949545b898311"
+    },
+    {
+      "path": "dist/GeoLab-0.3.3-playtest.1/SHA256SUMS.txt",
+      "bytes": 94,
+      "sha256": "983b777108240dd9339d58a2835339674926f64cf408ab8f3fdffd5c66254175"
+    },
+    {
+      "path": "dist/GeoLab-0.3.4-audit.1/geolab-0.3.4-audit.1.jar",
+      "bytes": 808370,
+      "sha256": "cb580c18cad47f3ef70b7b5caf081d3b066c1428505fc8412d88588c5f857fa2"
+    },
+    {
+      "path": "dist/GeoLab-0.3.4-playtest.1/geolab-0.3.4-playtest.1.jar",
+      "bytes": 810406,
+      "sha256": "2ffd21c49e1c33d3bca5854aa4e2fd8093adaec9a9d1f3b5f1e61507af97fc53"
+    },
+    {
+      "path": "dist/GeoLab-0.3.4-playtest.1/RELEASE-NOTES.md",
+      "bytes": 2213,
+      "sha256": "c8b089dccfac77c49469f5713726a3a0fe887f305b84d7441ff7837d07a6a4db"
+    },
+    {
+      "path": "dist/GeoLab-0.3.4-playtest.1/SHA256SUMS.txt",
+      "bytes": 94,
+      "sha256": "30c94a829fd07ea7906a45f1b765cc21c872772f2f0fb273c2c58a084d85fef5"
+    },
+    {
+      "path": "dist/GeoLab-0.3.4-playtest.2/geolab-0.3.4-playtest.2.jar",
+      "bytes": 819646,
+      "sha256": "3410a24dfd3335fb7e1f44bce9746778854d4cbee9ec65d34fb0517b1e4ab71f"
+    },
+    {
+      "path": "dist/GeoLab-0.3.4-playtest.2/RELEASE-NOTES.md",
+      "bytes": 1993,
+      "sha256": "3390ea647fd5600c0bd6947b9e4610b4b260556a0bff2d5d055127e8cbb4b088"
+    },
+    {
+      "path": "dist/GeoLab-0.3.4-playtest.2/SHA256SUMS.txt",
+      "bytes": 94,
+      "sha256": "85b775faa5cd9e76088074092d778ac445c500aabe1833a291ebc059551f9e71"
+    },
+    {
+      "path": "dist/GeoLab-0.3.6-playtest.1/artifact-receipt.json",
+      "bytes": 708,
+      "sha256": "aaa6ff0f252824b5ff1c66daae13bcf30525e7715af7ac03b9f54d420c83fe56"
+    },
+    {
+      "path": "dist/GeoLab-0.3.6-playtest.1/geolab-0.3.6-playtest.1.jar",
+      "bytes": 1509681,
+      "sha256": "e06c2889e41ebe82080f2c6e1e5fd7a1bf2e0d76d9473b3f5146ce9c08868d3a"
+    },
+    {
+      "path": "dist/GeoLab-0.3.6-playtest.1/geolab-0.3.6-playtest.1.jar.sha256",
+      "bytes": 95,
+      "sha256": "ed9f0c4f0d199ae5d47121d4b6e26c11c9b7f1dfa3b193b8117bc8e3b2afce74"
+    },
+    {
+      "path": "dist/GeoLab-0.3.6-playtest.1/README-测试说明.md",
+      "bytes": 2060,
+      "sha256": "0184c47fc354687626bec86d59b9360d4831324e541c6cc0686a6c06a08ebbb1"
+    }
+  ],
+  "file_count": 618,
+  "total_bytes": 17643397
+}

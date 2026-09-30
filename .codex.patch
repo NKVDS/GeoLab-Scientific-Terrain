@@ -1,0 +1,29 @@
+*** Begin Patch
+*** Update File: src/test/java/com/geolab/worldgen/metre/ApprovedMetreChunkWriterTest.java
+*** Move to: src/main/java/com/geolab/worldgen/metre/ApprovedMetreChunkRuntimeProbe.java
+@@
+-/** Minimal real ChunkAccess witness for the approved metre surface seam. */
+-public final class ApprovedMetreChunkWriterTest {
++/** Disposable server-backed ChunkAccess witness for the approved metre surface seam. */
++public final class ApprovedMetreChunkRuntimeProbe {
+@@
+-    private ApprovedMetreChunkWriterTest() {}
++    private ApprovedMetreChunkRuntimeProbe() {}
+@@
+     public static void run(RegistryAccess registries) {
++        if (!Boolean.getBoolean("geolab.tallRegistryProbe"))
++            throw new IllegalStateException("Approved metre chunk probe is QA-only");
+@@
+-        System.out.println("APPROVED_METRE_CHUNK_WRITER_OK assertions=" + assertions
++        System.out.println("GEOLAB_APPROVED_METRE_CHUNK_WRITER_OK assertions=" + assertions
+*** Update File: src/main/java/com/geolab/worldgen/height/TallRegistryRuntimeProbe.java
+@@
+             int heightmapAssertions = TallHeightmapRuntimeProbe.run(registries);
++            com.geolab.worldgen.metre.ApprovedMetreChunkRuntimeProbe.run(registries);
+*** Update File: build.gradle
+@@
+                         'GEOLAB_TALL_HEIGHTMAP_PROBE_OK', 'GEOLAB_TALL_ENTITY_SECTIONS_PROBE_OK',
+-                        'GEOLAB_TALL_BLOCK_ENTITY_TICKS_PROBE_OK', 'GEOLAB_TALL_POI_PROBE_OK']
++                        'GEOLAB_TALL_BLOCK_ENTITY_TICKS_PROBE_OK', 'GEOLAB_TALL_POI_PROBE_OK',
++                        'GEOLAB_APPROVED_METRE_CHUNK_WRITER_OK']
+*** End Patch

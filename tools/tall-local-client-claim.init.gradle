@@ -1,0 +1,7 @@
+gradle.projectsEvaluated {
+    rootProject.tasks.register('verifyTallTransportLocalClientClaim', JavaExec) {
+        dependsOn rootProject.tasks.named('testClasses')
+        classpath = rootProject.sourceSets.test.runtimeClasspath
+        mainClass = 'com.geolab.worldgen.height.TallTransportLocalClientClaimTest'
+    }
+}

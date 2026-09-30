@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.geolab.qa.tall.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "server": ["QaAdmissionMixin", "QaRuntimeGateMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

@@ -1,0 +1,23 @@
+package com.geolab;
+
+import com.geolab.client.GeoLabClientEvents;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+
+/** Client-only entrypoint kept separate so dedicated servers never load GUI classes. */
+@Mod(value = GeoLab.MODID, dist = Dist.CLIENT)
+public final class GeoLabClient {
+    public GeoLabClient(IEventBus modEventBus) {
+        modEventBus.addListener(GeoLabClientEvents::registerPresetEditor);
+        modEventBus.addListener(com.geolab.worldgen.height.TallTransportClientNetworkRegistration::registerPayloads);
+        if (Boolean.getBoolean("geolab.tallClientClassProbe"))
+            modEventBus.addListener(com.geolab.client.TallClientClassRuntimeProbe::onGather);
+        if (Boolean.getBoolean("geolab.tallClientPlayProbe"))
+            com.geolab.client.TallClientPlayRuntimeProbe.install();
+        if (Boolean.getBoolean("geolab.tallClientRenderProbe")) {
+            com.geolab.client.TallClientRenderRuntimeProbe.install();
+            com.geolab.client.TallClientRenderController.install();
+        }
+    }
+}

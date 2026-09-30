@@ -1,0 +1,284 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.security.MessageDigest
+import java.time.Duration
+import java.util.concurrent.atomic.AtomicReference
+
+// Pinned: ModDevGradle 2.0.146 RunGameTask extends JavaExec (local javap checked).
+// loadedMods=[] excludes project mods; baseline also requires an empty mods folder.
+// https://github.com/neoforged/ModDevGradle#running-the-game
+// https://docs.gradle.org/9.2.1/dsl/org.gradle.api.tasks.JavaExec.html#org.gradle.api.tasks.JavaExec:standardInput
+// Console grammar checked against the locked 26.2 ExecuteCommand, TickCommand,
+// BlockPosArgument and DedicatedServer sources. No QA mod or runtime bypass is loaded.
+gradle.beforeProject { project ->
+    if (project != gradle.rootProject) return
+    project.afterEvaluate {
+        def relative = project.providers.gradleProperty('ordinaryReopenQaDir').orNull
+        def phase = project.providers.gradleProperty('ordinaryReopenPhase').orNull
+        def worldName = project.providers.gradleProperty('ordinaryReopenWorld').orNull
+        def expectedSha = project.providers.gradleProperty('ordinaryProductSha').orNull
+        def terrainPreset = project.providers.gradleProperty('ordinaryTerrainPreset').getOrElse('minecraft:normal')
+        def evidenceMode = project.providers.gradleProperty('ordinaryEvidenceMode').getOrElse('strict')
+        def abObservation = evidenceMode == 'ab-observe'
+        if (relative == null || !(phase in ['baseline', 'reopen', 'control'])
+                || worldName == null || !(worldName ==~ /geolab-ordinary-legacy-[A-Za-z0-9_-]+/)
+                || expectedSha == null || !(expectedSha ==~ /[a-f0-9]{64}/)
+                || !(terrainPreset in ['minecraft:normal', 'minecraft:flat'])
+                || !(evidenceMode in ['strict', 'ab-observe'])
+                || (phase == 'control' && !abObservation)
+                || (abObservation && (phase == 'baseline' || terrainPreset != 'minecraft:normal')))
+            throw new GradleException('Required: QA directory, baseline|reopen phase, isolated world name, lowercase product SHA-256')
+        def allowed = project.file('build/ordinary-world-reopen-qa').canonicalFile.toPath()
+        def qa = project.file(relative).canonicalFile.toPath()
+        if (!qa.startsWith(allowed) || qa == allowed)
+            throw new GradleException('Ordinary legacy QA must stay below build/ordinary-world-reopen-qa')
+        def game = qa.resolve('run-ordinary-legacy').toFile()
+        def world = new File(game, worldName)
+        def hashFile = { File file -> MessageDigest.getInstance('SHA-256').digest(file.bytes).encodeHex().toString() }
+        // Runtime evidence belongs to the frozen artifact, never to a moving
+        // build/libs output. In particular do not reference the jar TaskProvider:
+        // a Copy.from(jar) dependency would silently rebuild it between phases.
+        def frozenProduct = qa.resolve('frozen-product.jar').toFile()
+        def frozenIdentity = new Properties()
+        def frozenIdentityFile = qa.resolve('frozen-product.properties').toFile()
+        if (!frozenIdentityFile.isFile()) throw new GradleException('Missing frozen artifact identity; prepare a new QA batch')
+        frozenIdentityFile.withInputStream { frozenIdentity.load(it) }
+        def productName = frozenIdentity.getProperty('filename')
+        if (productName == null || !(productName ==~ /[A-Za-z0-9_.-]+\.jar/)
+                || frozenIdentity.getProperty('sha256') != expectedSha)
+            throw new GradleException('Frozen product filename/hash identity is invalid')
+        def verifyFrozen = { ->
+            if (!frozenProduct.isFile() || hashFile(frozenProduct) != expectedSha)
+                throw new GradleException('The frozen product artifact is missing or changed')
+        }
+        def receipt = qa.resolve(phase + '-launch.json').toFile()
+        def logArchive = qa.resolve(phase + '-server.log').toFile()
+        def commandArchive = qa.resolve(phase + '-commands.txt').toFile()
+        def requiredMarkers = []
+        def token = 'ORDINARY_LEGACY_' + phase.toUpperCase(Locale.ROOT)
+
+        project.neoForge.runs.create('ordinaryWorldReopenProbe') {
+            server()
+            loadedMods = []
+            gameDirectory = game
+            programArgument '--nogui'
+            systemProperty 'terminal.jline', 'false'
+            systemProperty 'terminal.ansi', 'false'
+            jvmArguments.add('-Xmx3G')
+            // Deliberately do not enable geolab.tallRegistryProbe: it stops the
+            // server early and would not establish an unmodified legacy baseline.
+            if (phase == 'reopen') {
+                taskBefore project.tasks.register('stageOrdinaryWorldReopenCandidate', Copy) {
+                    from frozenProduct
+                    rename { productName }
+                    into new File(game, 'mods')
+                    doFirst {
+                        verifyFrozen()
+                        if (!qa.resolve('baseline-verification.txt').toFile().isFile())
+                            throw new GradleException('No verified no-GeoLab baseline; do not stage the product')
+                        def existing = project.fileTree(new File(game, 'mods')) { include '**/*.jar' }.files
+                        if (existing.any { it.name != productName || hashFile(it) != expectedSha })
+                            throw new GradleException('Refusing to replace a different staged artifact')
+                    }
+                }
+            }
+        }
+
+        def runTask = project.tasks.named('runOrdinaryWorldReopenProbe')
+        runTask.configure { task ->
+            timeout = Duration.ofMinutes(9)
+            doFirst {
+                if (receipt.exists() || logArchive.exists() || commandArchive.exists())
+                    throw new GradleException('Refusing to replace phase evidence; use a new isolated QA directory')
+                def props = new Properties()
+                new File(game, 'server.properties').withInputStream { props.load(it) }
+                if (props.getProperty('level-name') != worldName || props.getProperty('server-ip') != '127.0.0.1'
+                        || props.getProperty('server-port') != '0' || props.getProperty('level-type') != terrainPreset)
+                    throw new GradleException('Ordinary QA properties are not isolated ordinary-world settings')
+                if (terrainPreset == 'minecraft:flat' && !(props.getProperty('generator-settings', '') in ['', '{}']))
+                    throw new GradleException('The extra flat fixture requires vanilla default generator settings')
+                def jars = project.fileTree(new File(game, 'mods')) { include '**/*.jar' }.files
+                if (phase == 'baseline') {
+                    if (!jars.empty || new File(world, 'level.dat').exists())
+                        throw new GradleException('Baseline requires no mod JARs and no existing level.dat')
+                } else if (!new File(world, 'level.dat').isFile()
+                        || (phase == 'control' ? !jars.empty : (jars.size() != 1 || jars.first().name != productName || hashFile(jars.first()) != expectedSha))) {
+                    throw new GradleException('Reopen requires the exact product JAR and the existing QA save')
+                }
+                verifyFrozen()
+                if (abObservation) {
+                    def fork = new JsonSlurper().parse(qa.resolve('ab-fork.json').toFile())
+                    def role = phase == 'control' ? 'control' : 'product'
+                    def batch = qa.parent
+                    def baselineManifest = batch.resolve('ab-baseline-manifest.json').toFile()
+                    if (qa.fileName.toString() != role || fork.role != role || fork.world != worldName
+                            || fork.productSha256 != expectedSha || fork.baselineManifestSha256 != hashFile(baselineManifest))
+                        throw new GradleException('A/B fork provenance is missing or mismatched')
+                    def inventory = new JsonSlurper().parse(baselineManifest)
+                    if (inventory.world != worldName || inventory.productSha256 != expectedSha)
+                        throw new GradleException('A/B baseline manifest belongs to another batch')
+                    def verifyCopy = { File directory ->
+                        def files = project.fileTree(directory).files.findAll { it.isFile() }
+                        if (files.size() != inventory.files.size()) throw new GradleException('A/B saved-world file count changed')
+                        inventory.files.each { row ->
+                            def target = new File(directory, row.path).canonicalFile
+                            if (!target.toPath().startsWith(directory.canonicalFile.toPath()) || !target.isFile()
+                                    || target.length() != row.bytes || hashFile(target) != row.sha256)
+                                throw new GradleException('A/B saved-world bytes differ before launch: ' + row.path)
+                        }
+                    }
+                    verifyCopy(new File(batch.resolve('frozen-baseline-game').toFile(), worldName))
+                    verifyCopy(world)
+                    task.ext.baselineManifestSha = hashFile(baselineManifest)
+                }
+                task.ext.startedAt = System.currentTimeMillis()
+                task.ext.controlError = new AtomicReference<Throwable>()
+                def input = new PipedInputStream(16384)
+                def pipe = new PipedOutputStream(input)
+                task.standardInput = input
+                task.ext.consoleInput = input
+                def log = new File(game, 'logs/latest.log')
+                def reader = { ->
+                    log.isFile() && log.lastModified() >= task.ext.startedAt ? log.getText('UTF-8') : ''
+                }
+                def send = { String command ->
+                    commandArchive.append(command + '\n', 'UTF-8')
+                    pipe.write((command + '\n').getBytes(StandardCharsets.UTF_8))
+                    pipe.flush()
+                }
+                def waitText = { String marker, long seconds ->
+                    long deadline = System.nanoTime() + seconds * 1_000_000_000L
+                    String loggedMarker = marker.startsWith('ORDINARY_LEGACY_') ? '[Server] ' + marker : marker
+                    while (!reader().contains(loggedMarker)) {
+                        if (System.nanoTime() > deadline) throw new IllegalStateException('Timed out waiting for ' + marker)
+                        if (reader().contains('Failed to start the minecraft server'))
+                            throw new IllegalStateException('Server startup failed before ' + marker)
+                        Thread.sleep(100)
+                    }
+                }
+                def confirm = { String condition, String suffix ->
+                    String marker = token + '_' + suffix
+                    requiredMarkers.add(marker)
+                    send(condition + ' run say ' + marker)
+                    waitText(marker, 15)
+                }
+                task.ext.controlThread = Thread.startDaemon('ordinary-legacy-qa-console') {
+                    try {
+                        waitText('Done (', 180)
+                        // Freeze before loading the sampled chunks. Both A/B
+                        // branches then observe the same zero-tick window;
+                        // scheduled fluid ticks remain in raw evidence rather
+                        // than being hidden or normalized away.
+                        send('tick freeze')
+                        if (abObservation) send('time query gametime')
+                        send('forceload add -16 -16 31 15')
+                        // Wait for actual native ENTITY_TICKING chunks, not a fixed sleep.
+                        for (def xz : [[8, 8], [24, 8], [-8, -8]]) {
+                            String marker = token + '_LOADED_' + xz.join('_')
+                            long deadline = System.nanoTime() + 120_000_000_000L
+                            while (!reader().contains('[Server] ' + marker)) {
+                                send("execute if loaded ${xz[0]} 80 ${xz[1]} run say ${marker}")
+                                if (System.nanoTime() > deadline) throw new IllegalStateException('Chunk never became loaded: ' + xz)
+                                Thread.sleep(250)
+                            }
+                            requiredMarkers.add(marker)
+                        }
+                        if (phase == 'baseline') {
+                            send('gamerule minecraft:random_tick_speed 0')
+                            send('scoreboard objectives add geolab_iso dummy')
+                            for (def xz : [[8, 8], [24, 8], [-8, -8]]) {
+                                for (def yb : [[-64, 'gold_block'], [0, 'diamond_block'], [319, 'emerald_block']])
+                                    send("setblock ${xz[0]} ${yb[0]} ${xz[1]} minecraft:${yb[1]} strict")
+                                send("setblock ${xz[0] + 1} 80 ${xz[1]} minecraft:chest[facing=north,type=single,waterlogged=false] strict")
+                                send("item replace block ${xz[0] + 1} 80 ${xz[1]} container.0 with minecraft:diamond 7")
+                                send("item replace block ${xz[0] + 1} 80 ${xz[1]} container.26 with minecraft:gold_ingot 11")
+                            }
+                        }
+                        int sample = 0
+                        for (def xz : [[8, 8], [24, 8], [-8, -8]]) {
+                            for (def yb : [[-64, 'gold_block'], [0, 'diamond_block'], [319, 'emerald_block']])
+                                confirm("execute if block ${xz[0]} ${yb[0]} ${xz[1]} minecraft:${yb[1]}", 'BLOCK_' + sample++)
+                            confirm("execute if block ${xz[0] + 1} 80 ${xz[1]} minecraft:chest", 'CHEST_' + sample++)
+                        }
+                        // Store success after resetting to 1: an unexecuted command
+                        // cannot accidentally pass a zero-initialized scoreboard check.
+                        for (def bound : [[-65, 'LOWER'], [320, 'UPPER']]) {
+                            send("scoreboard players set ${bound[1]} geolab_iso 1")
+                            send("execute store success score ${bound[1]} geolab_iso run setblock 8 ${bound[0]} 8 minecraft:gold_block strict")
+                            confirm("execute if score ${bound[1]} geolab_iso matches 0", bound[1] + '_DENIED')
+                        }
+                        send('save-all flush')
+                        String barrier = token + '_SAVED_BARRIER'
+                        requiredMarkers.add(barrier)
+                        send('say ' + barrier)
+                        waitText(barrier, 60)
+                        send('stop')
+                    } catch (Throwable error) {
+                        task.ext.controlError.compareAndSet(null, error)
+                        try { send('stop') } catch (Throwable ignored) { }
+                    } finally {
+                        try { pipe.close() } catch (Throwable ignored) { }
+                    }
+                }
+            }
+            doLast {
+                task.ext.controlThread.join(3000)
+                def log = new File(game, 'logs/latest.log')
+                if (log.isFile()) Files.copy(log.toPath(), logArchive.toPath())
+                if (task.ext.controlThread.alive) throw new GradleException('QA console controller did not terminate')
+                if (task.ext.controlError.get() != null) throw new GradleException('Ordinary QA console failed', task.ext.controlError.get())
+                def text = logArchive.isFile() ? logArchive.getText('UTF-8') : ''
+                if (!requiredMarkers.every { text.contains('[Server] ' + it) } || !text.contains('Stopping server')
+                        || !text.contains('All dimensions are saved') || text.contains('geolab_tall_qa'))
+                    throw new GradleException('Missing shutdown/semantic markers or forbidden QA companion')
+                if (phase != 'reopen' ? (text.contains('GeoLab loading:') || text.contains('(geolab)'))
+                        : !text.contains('GeoLab loading: scientific region terrain enabled'))
+                    throw new GradleException('Runtime mod presence did not match the requested phase')
+                def jars = project.fileTree(new File(game, 'mods')) { include '**/*.jar' }.files
+                if (phase != 'reopen' ? !jars.empty : (jars.size() != 1 || jars.first().name != productName || hashFile(jars.first()) != expectedSha))
+                    throw new GradleException('Mod folder changed during the launch')
+                verifyFrozen()
+                receipt.text = JsonOutput.prettyPrint(JsonOutput.toJson([
+                    schema: 2, phase: phase, world: worldName, terrainPreset: terrainPreset,
+                    evidenceMode: evidenceMode,
+                    abBaselineManifestSha256: abObservation ? task.ext.baselineManifestSha : null,
+                    timingPolicy: 'freeze_before_forceload_zero_simulation_ticks_matched_ab',
+                    fixture: terrainPreset == 'minecraft:flat' ? 'additional_vanilla_default_flat_static_ordinary_chunks' : 'vanilla_normal_dynamic_ordinary_chunks',
+                    server: 'Minecraft 26.2 / NeoForge 26.2.0.76', geolabLoaded: phase == 'reopen',
+                    productSha256: expectedSha, productFileName: productName,
+                    artifactSource: 'qa/frozen-product.jar', serverLogSha256: hashFile(logArchive),
+                    levelDatSha256: hashFile(new File(world, 'level.dat')),
+                    markers: requiredMarkers, scope: 'ordinary_overworld_legacy_no_geolab_to_product',
+                    notProven: 'client,multiplayer,older_minecraft_versions,nether_end_blocks,all_old_worlds,tick_synchronized_causality'
+                ])) + '\n'
+                logger.lifecycle('ORDINARY_LEGACY_LAUNCH_OK phase=' + phase + ' product_sha256=' + expectedSha)
+            }
+        }
+
+        project.tasks.register('verifyOrdinaryWorldSaveReopen', JavaExec) {
+            dependsOn project.tasks.named('testClasses'), runTask
+            classpath = project.sourceSets.test.runtimeClasspath
+            mainClass = 'com.geolab.worldgen.height.OrdinaryWorldSaveReopenTest'
+            args game.absolutePath, phase, worldName, expectedSha, terrainPreset
+            doFirst {
+                if (abObservation) throw new GradleException('A/B is diagnostic observation; use observeOrdinaryWorldAbReopen, not strict verification')
+            }
+        }
+        project.tasks.register('observeOrdinaryWorldAbReopen', JavaExec) {
+            dependsOn project.tasks.named('testClasses'), runTask
+            classpath = project.sourceSets.test.runtimeClasspath
+            mainClass = 'com.geolab.worldgen.height.OrdinaryWorldSaveReopenTest'
+            args game.absolutePath, phase, worldName, expectedSha, terrainPreset, 'ab-observe'
+            doFirst { if (!abObservation) throw new GradleException('A/B observation requires ordinaryEvidenceMode=ab-observe') }
+        }
+        project.tasks.register('compareOrdinaryWorldAbControl', JavaExec) {
+            dependsOn project.tasks.named('testClasses')
+            classpath = project.sourceSets.test.runtimeClasspath
+            mainClass = 'com.geolab.worldgen.height.OrdinaryWorldSaveReopenTest'
+            args '--compare-ab', qa.parent.toString(), worldName, expectedSha
+            doFirst { if (!abObservation) throw new GradleException('A/B comparison requires the explicit diagnostic mode') }
+        }
+    }
+}

@@ -1,0 +1,26 @@
+// Source-only opt-in for the existing isolated tallWorldProbe run.
+// The QA mod must install/start/tick TallTransportTcpQa before this can pass.
+// Does not edit product registration, admission, run directories, or permits.
+allprojects { project ->
+    project.afterEvaluate {
+        project.neoForge.runs.named('tallWorldProbe') {
+            systemProperty 'geolab.tallWorldQa.network', 'true'
+        }
+        project.tasks.named('runTallWorldProbe') {
+            doFirst {
+                ext.tallTcpStartedAt = System.currentTimeMillis()
+            }
+            doLast {
+                def log = project.file('run-tall-world-probe/logs/latest.log')
+                if (!log.isFile() || log.lastModified() < ext.tallTcpStartedAt)
+                    throw new GradleException('TCP QA has no current-launch log')
+                def text = log.getText('UTF-8')
+                def modes = ['AGREED', 'BAD_PROTOCOL', 'BAD_FINGERPRINT', 'NO_CHANNEL', 'BAD_CHANNEL_VERSION']
+                if (!modes.every { text.contains('GEOLAB_TALL_TCP_CASE_OK mode=' + it + ' ') }
+                        || !text.contains('GEOLAB_TALL_TCP_QA_OK cases=5 scope=real_server_login_configuration_tcp_minimal_client')
+                        || text.contains('GEOLAB_TALL_WORLD_QA_FAILED'))
+                    throw new GradleException('Real TCP configuration QA did not pass all five cases; inspect ' + log)
+            }
+        }
+    }
+}

@@ -1,0 +1,73 @@
+// Isolated two-process witness: a real dedicated tall-world server plus a
+// real graphical NeoForge client entering PLAY. The server properties remain
+// fail-closed (server-port=0); this opt-in run argument selects a disposable
+// fixed loopback port without changing the saved QA world or production gate.
+allprojects { project ->
+    project.afterEvaluate {
+    def host = project.providers.gradleProperty('tallClientPlayHost').getOrElse('127.0.0.1')
+    def port = project.providers.gradleProperty('tallClientPlayPort').getOrElse('25565')
+    if (host != '127.0.0.1' || !(port ==~ /[1-9][0-9]{0,4}/)
+            || !(port.toInteger() in 1..65535))
+        throw new GradleException('Invalid tall client PLAY host/port')
+
+    def productSha = project.providers.gradleProperty('tallClientPlayProductSha256').getOrElse('')
+    def harnessSha = project.providers.gradleProperty('tallClientPlayHarnessSha256').getOrElse('')
+    def runId = project.providers.gradleProperty('tallClientPlayRunId').getOrElse('')
+    if (!(productSha ==~ /[0-9a-fA-F]{64}/) || !(harnessSha ==~ /[0-9a-fA-F]{64}/))
+        throw new GradleException('Frozen product and QA harness SHA-256 properties are required')
+    if (!(runId ==~ /[A-Za-z0-9_-]{8,64}/))
+        throw new GradleException('A fresh tall client PLAY run id is required')
+
+    project.neoForge.runs.named('tallWorldProbe') {
+        programArguments.addAll '--port', port
+        systemProperty 'geolab.tallClientPlayProbe', 'true'
+        systemProperty 'geolab.tallHandshakeTrace', 'true'
+        systemProperty 'geolab.tallClientPlayProductSha256', productSha
+        systemProperty 'geolab.tallClientPlayHarnessSha256', harnessSha
+        systemProperty 'geolab.tallClientPlayRunId', runId
+    }
+
+    project.neoForge.runs.create('tallClientPlayProbe') {
+        client()
+        loadedMods = []
+        gameDirectory = project.file('run-tall-client-play-probe')
+        systemProperty 'geolab.tallClientPlayProbe', 'true'
+        systemProperty 'geolab.tallHandshakeTrace', 'true'
+        programArguments.addAll '--username', 'GeoLabTallPlayQA', '--width', '1280', '--height', '720',
+                '--quickPlayMultiplayer', host + ':' + port
+        systemProperty 'geolab.tallClientPlayProductSha256', productSha
+        systemProperty 'geolab.tallClientPlayHarnessSha256', harnessSha
+        systemProperty 'geolab.tallClientPlayRunId', runId
+        taskBefore project.tasks.register('stageTallClientPlayCandidate', Copy) {
+            from project.tasks.named('jar')
+            into project.layout.projectDirectory.dir('run-tall-client-play-probe/mods')
+        }
+    }
+
+    project.tasks.register('verifyTallClientPlayProbe') {
+        dependsOn project.tasks.named('runTallClientPlayProbe')
+        doLast {
+            def log = project.file('run-tall-client-play-probe/logs/latest.log')
+            def serverLog = project.file('run-tall-world-probe/logs/latest.log')
+            def receipt = project.file('run-tall-world-probe/qa-evidence/r22/tall-client-play-' + runId + '.txt')
+            def text = log.isFile() ? log.getText('UTF-8') : ''
+            def serverText = serverLog.isFile() ? serverLog.getText('UTF-8') : ''
+            def receiptText = receipt.isFile() ? receipt.getText('UTF-8') : ''
+            if (!log.isFile() || !serverLog.isFile() || !receipt.isFile()
+                    || !text.contains('GEOLAB_TALL_CLIENT_PLAY_LOGIN_OK run_id=' + runId)
+                    || !text.contains('GEOLAB_TALL_CLIENT_PLAY_OK run_id=' + runId)
+                    || text.contains('GEOLAB_TALL_CLIENT_PLAY_FAILED run_id=' + runId)
+                    || !serverText.contains('GEOLAB_TALL_CLIENT_PLAY_SERVER_OBSERVER_OK run_id=' + runId)
+                    || serverText.contains('GEOLAB_TALL_CLIENT_PLAY_SERVER_OBSERVER_FAILED run_id=' + runId)
+                    || !serverText.contains('product_sha256=' + productSha)
+                    || !serverText.contains('harness_sha256=' + harnessSha)
+                    || !receiptText.contains('run_id=' + runId)
+                    || !receiptText.contains('observer=ok')
+                    || !receiptText.contains('product_sha256=' + productSha)
+                    || !receiptText.contains('harness_sha256=' + harnessSha))
+                throw new GradleException('Real client PLAY witness did not pass; inspect ' + log + ' and ' + serverLog)
+        }
+    }
+
+}
+    }

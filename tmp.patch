@@ -1,0 +1,13 @@
+*** Begin Patch
+*** Update File: src/main/java/com/geolab/worldgen/height/TallTransportConfigurationTask.java
+@@
+             TallWorldTransportConnectionState.begin(connection, local);
+             TallWorldTransportConnectionState.complete(connection, payload.handshake());
+             cancelDeadline(connection);
+             context.reply(new TallTransportCapabilityPayload(local, true));
++            // A configuration task is not complete merely because its payload
++            // exchange succeeded. The client must explicitly advance its own
++            // configuration task queue or it remains in CONFIGURATION forever.
++            context.finishCurrentTask(TYPE);
+         } catch (IllegalStateException mismatch) {
+*** End Patch

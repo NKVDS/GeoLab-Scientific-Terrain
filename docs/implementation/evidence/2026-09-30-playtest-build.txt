@@ -1,0 +1,29 @@
+GeoLab 0.3.6-playtest.1 — 2026-09-30
+
+Direct parent-agent command:
+gradlew.bat jar compileTestJava verifyMetreSummitTopology verifyApprovedMetreCatalogue verifySpatialMetrePlanCompiler verifyNativeMetreColumnSource --no-daemon --no-problems-report
+GRADLE_USER_HOME: project-local .gradle-local-4
+
+Observed terminal result:
+NATIVE_METRE_COLUMN_SOURCE_OK assertions=33 stage_only=true
+APPROVED_METRE_CATALOGUE_OK assertions=11 synthetic_approval=true block_writes=false
+METRE_SUMMIT_TOPOLOGY_OK assertions=12 block_writes=false
+SPATIAL_METRE_PLAN_COMPILER_TEST_OK
+BUILD SUCCESSFUL in 21s
+
+Artifact:
+geolab-0.3.6-playtest.1.jar
+bytes=1509681
+SHA256=e06c2889e41ebe82080f2c6e1e5fd7a1bf2e0d76d9473b3f5146ce9c08868d3a
+JAR metadata version, all JSON, revision4 height envelope and no embedded QA classes checked.
+
+Deployment observed:
+exactly one active GeoLab JAR at the existing test instance mods directory;
+hash equals the project dist copy; old GeoLab JAR backed up.
+Sodium and Iris unchanged, no process closed, no save touched.
+
+Explicit limits:
+No current-JAR game launch, native production generation, client/ray-tracing,
+player route, performance or complete phase-1 release verification was run.
+Native publication factory remains not configured; scientific generation is fail-closed.
+Old-version save compatibility remains out of scope.

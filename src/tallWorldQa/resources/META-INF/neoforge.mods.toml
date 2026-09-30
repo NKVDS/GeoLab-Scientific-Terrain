@@ -1,0 +1,20 @@
+license="All Rights Reserved"
+[[mods]]
+modId="geolab_tall_qa"
+version="1"
+displayName="GeoLab isolated 8192 QA harness - NOT FOR DISTRIBUTION"
+description='''Disposable full-world engine probe. Never include in a product or user instance.'''
+[[mixins]]
+config="geolab-tall-qa.mixins.json"
+[[dependencies.geolab_tall_qa]]
+modId="geolab"
+type="required"
+versionRange="[0.3.5-playtest.1]"
+ordering="AFTER"
+side="SERVER"
+[[dependencies.geolab_tall_qa]]
+modId="minecraft"
+type="required"
+versionRange="[26.2]"
+ordering="NONE"
+side="SERVER"

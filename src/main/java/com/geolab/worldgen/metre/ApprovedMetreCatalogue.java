@@ -1,0 +1,168 @@
+package com.geolab.worldgen.metre;
+
+import com.geolab.worldgen.exhibit.ApprovedPlanProvider;
+import com.geolab.worldgen.exhibit.ExhibitSelection;
+import com.geolab.worldgen.exhibit.WorldRecipe;
+import com.geolab.worldgen.v3.NearestLandformSearch;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
+
+/**
+ * Native revision-4 observation directory. Targets come from the exact approved
+ * final solid columns, including deposits once realized by the column source.
+ * A generic summit is not relabelled as a horn, and a merge saddle is not claimed
+ * to be a walkable pass. Missing support never means absence of a landform.
+ * No region/event anchor, occupancy template or block-position packed key.
+ */
+public final class ApprovedMetreCatalogue {
+    public record Settings(int minimumReliefMetres, int maximumObservedColumns, int searchCellSize) {
+        public Settings {
+            if (minimumReliefMetres < 1 || maximumObservedColumns < 1 || searchCellSize < 16 || searchCellSize > 4096)
+                throw new IllegalArgumentException("Invalid explicit native observation settings");
+        }
+    }
+    public record Observation(NearestLandformSearch.Target target, MetreSummitTopology.Extent extent,
+                              String finalGeometryFingerprint, String scientificScope) {}
+    private final WorldRecipe world;
+    private final ExhibitSelection.Contract contract;
+    private final ApprovedPlanProvider provider;
+    private final String approval;
+    private final Settings settings;
+    private final List<StagedMetrePatch.Bounds> supports;
+    private final List<Observation> observations;
+    private final Map<NearestLandformSearch.Cell, List<NearestLandformSearch.Target>> index;
+
+    private ApprovedMetreCatalogue(WorldRecipe world, ExhibitSelection.Contract contract,
+            ApprovedPlanProvider provider, String approval, Settings settings,
+            List<StagedMetrePatch.Bounds> supports, List<Observation> observations,
+            Map<NearestLandformSearch.Cell, List<NearestLandformSearch.Target>> index) {
+        this.world = world; this.contract = contract; this.provider = provider; this.approval = approval;
+        this.settings = settings; this.supports = List.copyOf(supports);
+        this.observations = List.copyOf(observations); this.index = Map.copyOf(index);
+    }
+
+    public static ApprovedMetreCatalogue bind(WorldRecipe world, ExhibitSelection.Contract contract,
+            ApprovedPlanProvider provider, List<NativeMetreColumnSource.Binding> bindings, Settings settings) {
+        if (settings == null) throw new IllegalArgumentException("Missing explicit native observation settings");
+        // This checks the entire selected identity set and all geometry witnesses,
+        // rather than trusting a caller-supplied approved flag or saved marker.
+        NativeMetreColumnSource source = NativeMetreColumnSource.bind(world, contract, provider, bindings);
+        String approval = source.approvalFingerprint();
+        long total = 0;
+        List<StagedMetrePatch.Bounds> supports = new ArrayList<>();
+        for (var binding : bindings) {
+            var b = binding.dry().bounds(); supports.add(b);
+            total = Math.addExact(total, (long) b.width() * b.depth());
+        }
+        if (total > settings.maximumObservedColumns())
+            throw new IllegalStateException("Native directory observation budget exhausted; no template targets");
+        var search = new NearestLandformSearch(settings.searchCellSize());
+        List<Observation> observations = new ArrayList<>();
+        Set<String> ids = new HashSet<>();
+        for (var binding : bindings.stream().sorted(Comparator.comparing(NativeMetreColumnSource.Binding::planId)).toList()) {
+            String finalFingerprint = digest(approval, binding.planId(), binding.dry().witness().patchFingerprint());
+            var topology = MetreSummitTopology.observeFinalSurface(binding.dry().bounds(), finalFingerprint,
+                    (x, z) -> source.column(x, z).solidTopY(), settings.minimumReliefMetres(), settings.maximumObservedColumns());
+            for (var summit : topology.summits()) {
+                var p = summit.summit();
+                if (source.column(p.x(), p.z()).waterFirstAirY().isEmpty())
+                    add(observations, ids, approval, settings, p, "summit", summit.extent(), finalFingerprint,
+                            "local summit on quantized final surface; not a horn or verified climb");
+                if (summit.hasClosedSaddle()) {
+                    var col = summit.mergeSaddle().orElseThrow();
+                    if (source.column(col.x(), col.z()).waterFirstAirY().isEmpty())
+                        add(observations, ids, approval, settings, col, "col", summit.extent(), finalFingerprint,
+                                "eight-neighbour merge saddle closed within support; walkability unverified");
+                }
+            }
+        }
+        observations.sort(Comparator.comparing(o -> o.target().id()));
+        Map<NearestLandformSearch.Cell, List<NearestLandformSearch.Target>> mutable = new HashMap<>();
+        for (var observation : observations) {
+            var t = observation.target();
+            mutable.computeIfAbsent(search.index(t.x(), t.z()), ignored -> new ArrayList<>()).add(t);
+        }
+        Map<NearestLandformSearch.Cell, List<NearestLandformSearch.Target>> index = new HashMap<>();
+        mutable.forEach((cell, targets) -> index.put(cell, List.copyOf(targets)));
+        var catalogue = new ApprovedMetreCatalogue(world, contract, provider, approval, settings, supports, observations, index);
+        catalogue.requireLive();
+        return catalogue;
+    }
+
+    private static void add(List<Observation> observations, Set<String> ids, String approval, Settings settings,
+            MetreSummitTopology.Point p, String kind, MetreSummitTopology.Extent extent, String fingerprint, String scope) {
+        String hash = digest(approval, settings.toString(), kind, p.toString());
+        String id = "geolab:observed/" + hash;
+        if (!ids.add(id)) return; // same actual saddle seen from several summits counts once
+        var target = new NearestLandformSearch.Target(id, Set.of("geolab:" + kind), p.x() + .5,
+                p.solidTopY(), p.z() + .5, Long.parseUnsignedLong(hash.substring(0, 16), 16));
+        observations.add(new Observation(target, extent, fingerprint, scope));
+    }
+
+    public List<Observation> observations() { requireLive(); return observations; }
+    public List<NearestLandformSearch.Target> targets(NearestLandformSearch.Cell cell) {
+        requireLive(); return index.getOrDefault(cell, List.of());
+    }
+    public NearestLandformSearch.Result search(NearestLandformSearch.Query query, BooleanSupplier cancelled) {
+        requireLive();
+        if (cancelled == null) throw new IllegalArgumentException("Missing cancellation signal");
+        // A conservative square-cover proof prevents a partial survey claiming
+        // "nearest"/"not found" across any unapproved terrain. It may reject a
+        // circle that fits but whose bounding square does not; it never lies.
+        requireCovered(query);
+        return new NearestLandformSearch(settings.searchCellSize()).search(query, this::targets, cancelled);
+    }
+    private void requireCovered(NearestLandformSearch.Query q) {
+        if (q == null) throw new IllegalArgumentException("Missing native directory query");
+        double left = q.x() - q.radius(), right = q.x() + q.radius();
+        double bottom = q.z() - q.radius(), top = q.z() + q.radius();
+        List<Double> breaks = new ArrayList<>(List.of(left, right));
+        for (var b : supports) {
+            double a = b.minX(), z = (long) b.minX() + b.width();
+            if (a > left && a < right) breaks.add(a);
+            if (z > left && z < right) breaks.add(z);
+        }
+        breaks.sort(Double::compare);
+        for (int i = 1; i < breaks.size(); i++) {
+            if (breaks.get(i).equals(breaks.get(i - 1))) continue;
+            double x = (breaks.get(i) + breaks.get(i - 1)) * .5, reached = bottom;
+            var spans = supports.stream().filter(b -> x >= b.minX() && x < (long) b.minX() + b.width())
+                    .sorted(Comparator.comparingInt(StagedMetrePatch.Bounds::minZ)).toList();
+            for (var b : spans) {
+                if (b.minZ() > reached) break;
+                reached = Math.max(reached, (long) b.minZ() + b.depth());
+                if (reached >= top) break;
+            }
+            if (reached < top)
+                throw new IllegalStateException("Search crosses unapproved/unsurveyed support; no nearest or absence claim");
+        }
+    }
+    private void requireLive() {
+        synchronized (provider) {
+            var read = provider.consume(world, contract);
+            if (read.status() != ApprovedPlanProvider.ReadStatus.APPROVED
+                    || !approval.equals(read.plan().orElseThrow().approvalFingerprint()))
+                throw new IllegalStateException("Native observation catalogue requires the same live approval");
+        }
+    }
+    private static String digest(String... values) {
+        try {
+            var md = MessageDigest.getInstance("SHA-256");
+            for (String value : values) {
+                byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+                md.update(java.nio.ByteBuffer.allocate(4).putInt(bytes.length).array()); md.update(bytes);
+            }
+            return HexFormat.of().formatHex(md.digest());
+        } catch (NoSuchAlgorithmException impossible) { throw new AssertionError(impossible); }
+    }
+}

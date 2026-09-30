@@ -1,0 +1,48 @@
+REGION_TEST_OK assertions=23489 variants=20 rejected=993 repaired=62 elapsed_ms=264.0
+GEOMETRY_TEST_OK assertions=1091559 lakes=112 wet_columns=2514 cavities=36 depths=5.0..63.4 seam=0.1137 elapsed_ms=1143.2
+SEEPAGE_NETWORK_TEST_OK assertions=89255 styles=[FRACTURED_SEEPAGE, TALUS_INTERSTICES, COLLAPSED_COLLECTOR, BLOCKED_REROUTED]
+HYDROLOGY_TEST_OK assertions=1891568 fine_networks=355 collapsed_networks=16 wet_columns=239708
+[15:44:01] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LOADED_CODE_SOURCE file:/C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/run-packaged-verification/mods/geolab-0.2.0.jar
+[15:44:02] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_SEEPAGE_SAMPLE style=COLLAPSED_COLLECTOR branches=6 chambers=5 water_samples=179 air_samples=12 inlet=Voxel[x=-7346, y=75, z=-7395] outlet=Voxel[x=-7465, y=62, z=-7240]
+[15:44:02] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=COLLAPSED_SHOULDER x=-7343 z=-7407 water=78.0 bed=27.56359750146636 depth=50.43640249853364
+[15:44:02] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=COLLAPSED_SHOULDER x=-7496 z=-7227 water=65.0 bed=15.560607570247235 depth=49.439392429752765
+[15:44:03] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_SEEPAGE_SAMPLE style=FRACTURED_SEEPAGE branches=6 chambers=0 water_samples=213 air_samples=0 inlet=Voxel[x=-7311, y=97, z=-3573] outlet=Voxel[x=-7389, y=85, z=-3526]
+[15:44:04] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_SEEPAGE_SAMPLE style=FRACTURED_SEEPAGE branches=5 chambers=0 water_samples=193 air_samples=0 inlet=Voxel[x=-7414, y=85, z=-3511] outlet=Voxel[x=-7481, y=74, z=-3451]
+[15:44:04] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=HANGING_TRIBUTARY x=-7298 z=-3596 water=100.0 bed=60.736420599527364 depth=39.263579400472636
+[15:44:04] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=HANGING_TRIBUTARY x=-7408 z=-3524 water=88.0 bed=49.013399922424895 depth=38.986600077575105
+[15:44:04] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=HANGING_TRIBUTARY x=-7513 z=-3446 water=77.0 bed=37.28695728881719 depth=39.71304271118281
+[15:44:04] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=INTACT_HORN x=-7257 z=-2824 water=101.0 bed=63.224055606718345 depth=37.775944393281655
+[15:44:04] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=INTACT_HORN x=-7424 z=-2704 water=90.0 bed=48.78480686590666 depth=41.21519313409334
+[15:44:04] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=BEDROCK_TARN x=-7304 z=-2058 water=73.0 bed=62.03207535600458 depth=10.967924643995417
+[15:44:04] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=BEDROCK_TARN x=-7390 z=-1962 water=64.0 bed=56.209546994264215 depth=7.790453005735785
+[15:44:05] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=BEDROCK_TARN x=-7482 z=-1873 water=54.0 bed=47.59853673792738 depth=6.4014632620726175
+[15:44:05] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=BROAD_TROUGH x=-7301 z=-1297 water=66.0 bed=40.63952085451646 depth=25.360479145483538
+[15:44:05] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=BROAD_TROUGH x=-7376 z=-1186 water=53.0 bed=25.40397422029315 depth=27.59602577970685
+[15:44:05] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=BROAD_TROUGH x=-7455 z=-1080 water=40.0 bed=9.979619078439029 depth=30.02038092156097
+[15:44:06] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_SEEPAGE_SAMPLE style=TALUS_INTERSTICES branches=5 chambers=0 water_samples=202 air_samples=0 inlet=Voxel[x=-7325, y=52, z=489] outlet=Voxel[x=-7283, y=42, z=564]
+[15:44:08] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_PROFILE_AUDIT_OK profile=typical_landscape seed=19870423 variants=20 crest_columns=20 lakes=13 sampled_ice=0 open_routes=2 covered_routes=2
+[15:44:08] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_PROFILE_AUDIT_OK profile=talus_rock_glacier seed=19870423 variants=4 crest_columns=4 lakes=0 sampled_ice=0 open_routes=0 covered_routes=0
+[15:44:09] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_PROFILE_AUDIT_OK profile=ridge_labyrinth seed=19870423 variants=4 crest_columns=4 lakes=0 sampled_ice=0 open_routes=0 covered_routes=0
+[15:44:09] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_SEEPAGE_SAMPLE style=FRACTURED_SEEPAGE branches=5 chambers=0 water_samples=175 air_samples=0 inlet=Voxel[x=-7334, y=69, z=-7391] outlet=Voxel[x=-7375, y=56, z=-7306]
+[15:44:10] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_SEEPAGE_SAMPLE style=COLLAPSED_COLLECTOR branches=7 chambers=5 water_samples=206 air_samples=15 inlet=Voxel[x=-7400, y=56, z=-7269] outlet=Voxel[x=-7455, y=44, z=-7186]
+[15:44:10] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=DEEP_SLOT x=-7334 z=-7415 water=72.0 bed=9.573178378977204 depth=62.426821621022796
+[15:44:10] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=DEEP_SLOT x=-7397 z=-7290 water=59.0 bed=9.022601179162052 depth=49.97739882083795
+[15:44:10] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=DEEP_SLOT x=-7478 z=-7174 water=47.0 bed=9.581904635592409 depth=37.41809536440759
+[15:44:10] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_SEEPAGE_SAMPLE style=FRACTURED_SEEPAGE branches=5 chambers=0 water_samples=198 air_samples=0 inlet=Voxel[x=-7309, y=70, z=-6651] outlet=Voxel[x=-7381, y=60, z=-6567]
+[15:44:11] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=BEDROCK_TARN x=-7304 z=-6670 water=73.0 bed=62.79578660619146 depth=10.204213393808537
+[15:44:11] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=BEDROCK_TARN x=-7396 z=-6561 water=63.0 bed=50.051756568059695 depth=12.948243431940305
+[15:44:11] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=BEDROCK_TARN x=-7500 z=-6465 water=54.0 bed=44.03690403895589 depth=9.963095961044111
+[15:44:11] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=BEDROCK_TARN x=-7302 z=-5890 water=78.0 bed=49.48206886569322 depth=28.517931134306778
+[15:44:11] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=BEDROCK_TARN x=-7491 z=-5718 water=68.0 bed=36.1320802000698 depth=31.8679197999302
+[15:44:11] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=SHALLOW_INFILL x=-7294 z=-5073 water=78.0 bed=73.00219169943173 depth=4.997808300568266
+[15:44:11] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=SHALLOW_INFILL x=-7431 z=-4943 water=68.0 bed=63.00253704921383 depth=4.997462950786172
+[15:44:12] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_SEEPAGE_SAMPLE style=COLLAPSED_COLLECTOR branches=6 chambers=3 water_samples=193 air_samples=6 inlet=Voxel[x=-7284, y=93, z=-4337] outlet=Voxel[x=-7488, y=84, z=-4189]
+[15:44:13] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=BEDROCK_TARN x=-7275 z=-4355 water=96.0 bed=63.354421879165564 depth=32.645578120834436
+[15:44:13] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LAKE_SAMPLE variant=BEDROCK_TARN x=-7502 z=-4187 water=87.0 bed=57.14175313711411 depth=29.858246862885892
+[15:44:13] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_PROFILE_AUDIT_OK profile=cirque_lake seed=19870423 variants=4 crest_columns=4 lakes=12 sampled_ice=0 open_routes=2 covered_routes=2
+[15:44:13] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_PROFILE_AUDIT_OK profile=u_valley seed=19870423 variants=4 crest_columns=4 lakes=0 sampled_ice=0 open_routes=0 covered_routes=0
+[15:44:14] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_PROFILE_AUDIT_OK profile=horn_peak seed=19870423 variants=4 crest_columns=4 lakes=0 sampled_ice=0 open_routes=0 covered_routes=0
+[15:44:14] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_STATIC_WORLD_AUDIT_OK inspected_dimensions=6
+[15:44:24] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_LIVE_FLUID_AUDIT_OK ticks=200 refilled_probes=36
+[15:44:24] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_WORLD_AUDIT_OK inspected_dimensions=6 live_fluid_ticks=200
+BUILD SUCCESSFUL in 1m 6s

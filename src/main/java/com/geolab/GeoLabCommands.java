@@ -1,0 +1,230 @@
+package com.geolab;
+
+import com.geolab.worldgen.AlpineRegionPlanner;
+import com.geolab.worldgen.HornPeakDensityFunction;
+import com.geolab.worldgen.v3.NearestLandformSearch;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+
+/** Bounded read-only plan search off the server thread; only final validation/TP touches chunks. */
+public final class GeoLabCommands {
+    private static final Map<String, String> TARGETS = targetLabels();
+    private static final ExecutorService SEARCH = Executors.newFixedThreadPool(2, task -> {
+        Thread t = new Thread(task, "GeoLab-landform-search"); t.setDaemon(true); return t;
+    });
+    private record Pending(MinecraftServer server, ServerPlayer player, AtomicBoolean cancelled) {}
+    private static final Map<UUID, Pending> PENDING = new ConcurrentHashMap<>();
+    private record Landing(double x, double y, double z) {}
+    public record TeleportResult(boolean moved,String message,double x,double y,double z){}
+    private GeoLabCommands() {}
+
+    public static void register(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("geolab")
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .then(Commands.literal("list").executes(c -> {
+                    c.getSource().sendSuccess(() -> Component.literal("GeoLab地貌：\n" + TARGETS.entrySet().stream()
+                            .map(e -> e.getKey()+" — "+e.getValue()).reduce((a,b)->a+"\n"+b).orElse("")), false);
+                    return TARGETS.size();
+                }))
+                .then(Commands.literal("cancel").executes(c -> {
+                    Pending p=PENDING.get(c.getSource().getPlayerOrException().getUUID());
+                    if(p!=null)p.cancelled.set(true);
+                    return p==null?0:1;
+                }))
+                .then(branch("locate", false)).then(branch("tp", true)));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> branch(String name, boolean teleport) {
+        // Brigadier builders are mutable: never reuse the same argument builder
+        // between locate and tp, or their execution callbacks overwrite each other.
+        return Commands.literal(name).then(Commands.argument("target", StringArgumentType.word())
+                .suggests((c,b)->SharedSuggestionProvider.suggest(TARGETS.keySet(),b))
+                .executes(c->begin(c,8192,teleport))
+                .then(Commands.argument("radius",IntegerArgumentType.integer(256,32768))
+                        .executes(c->begin(c,IntegerArgumentType.getInteger(c,"radius"),teleport))));
+    }
+
+    private static int begin(CommandContext<CommandSourceStack> context, int radius, boolean teleport) throws CommandSyntaxException {
+        CommandSourceStack source=context.getSource();
+        ServerPlayer player=source.getPlayerOrException();
+        String text=StringArgumentType.getString(context,"target").toLowerCase(Locale.ROOT);
+        String target=text.startsWith("geolab:")?text.substring(7):text;
+        if(!TARGETS.containsKey(target)) { source.sendFailure(Component.literal("未知地貌，请用 /geolab list 或Tab补全。")); return 0; }
+        ServerLevel level=source.getLevel();
+        HornPeakDensityFunction density=density(level);
+        if(density==null || (density.terrain()==null&&density.scientific()==null)) { source.sendFailure(Component.literal("当前维度没有GeoLab地形生成器。")); return 0; }
+        MinecraftServer server=source.getServer();
+        Pending pending=new Pending(server,player,new AtomicBoolean());
+        if(PENDING.size()>=8 || PENDING.putIfAbsent(player.getUUID(),pending)!=null) {
+            source.sendFailure(Component.literal("已有搜索尚未结束，或服务器搜索队列已满。可用 /geolab cancel。")); return 0;
+        }
+        double x=source.getPosition().x,z=source.getPosition().z;
+        source.sendSuccess(()->Component.literal("正在查找最近的 "+TARGETS.get(target)+"（半径"+radius+"格，不生成沿途区块）……"),false);
+        SEARCH.execute(()->{
+            try {
+                NearestLandformSearch.Result result=find(density,x,z,target,radius,pending.cancelled);
+                server.execute(()->{
+                    try {
+                        if(pending.cancelled.get() || server.getPlayerList().getPlayer(player.getUUID())!=player || player.level()!=level) return;
+                        finish(source,player,level,result,teleport,radius);
+                    } finally { PENDING.remove(player.getUUID(),pending); }
+                });
+            } catch(Throwable error) {
+                GeoLab.LOGGER.error("GeoLab bounded search failed target={} at={},{}",target,x,z,error);
+                server.execute(()->{
+                    PENDING.remove(player.getUUID(),pending);
+                    if(!pending.cancelled.get())source.sendFailure(Component.literal("地貌搜索失败，未传送；请查看日志中的原因。"));
+                });
+            }
+        });
+        return 1;
+    }
+
+    public static void onStopping(ServerStoppingEvent event) {
+        PENDING.entrySet().removeIf(e->{if(e.getValue().server==event.getServer()){e.getValue().cancelled.set(true);return true;}return false;});
+    }
+
+    public static HornPeakDensityFunction density(ServerLevel level) {
+        HornPeakDensityFunction[] result={null};
+        level.getChunkSource().randomState().router().finalDensity().mapAll(new DensityFunction.Visitor(){
+            @Override public DensityFunction apply(DensityFunction f){if(f instanceof HornPeakDensityFunction h)result[0]=h;return f;}
+        });
+        return result[0];
+    }
+
+    /** Uses the exact bound runtime planner, never a new planner with a different seed fingerprint/profile. */
+    public static NearestLandformSearch.Result find(HornPeakDensityFunction density,double x,double z,String target,int radius,AtomicBoolean cancel) {
+        NearestLandformSearch search=new NearestLandformSearch(AlpineRegionPlanner.REGION_SIZE);
+        String label="geolab:"+target;
+        return search.search(new NearestLandformSearch.Query(x,z,radius,label,4096),cell->{
+            if(density.scientific()!=null){
+                List<NearestLandformSearch.Target> found=new ArrayList<>();
+                // A cross-region object is indexed by its actual observation
+                // anchor, not its owner. Complete owner support is one-cell halo.
+                for(int dz=-1;dz<=1;dz++)for(int dx=-1;dx<=1;dx++) {
+                    if(!density.scientific().containsSite(cell.x()+dx,cell.z()+dz))continue;
+                    for(var object:density.scientific().targets(cell.x()+dx,cell.z()+dz))
+                        if(search.index(object.x(),object.z()).equals(cell))found.add(object);
+                }
+                return found;
+            }
+            AlpineRegionPlanner.Plan plan=density.terrain().planner().plan(cell.x(),cell.z());
+            List<NearestLandformSearch.Target> result=new ArrayList<>();
+            AlpineRegionPlanner.Kind kind=anchorKind(plan.variant().family());
+            AlpineRegionPlanner.Event anchor=plan.events(kind).stream().findFirst().orElse(null);
+            if(anchor==null)return result;
+            double px=(anchor.start().x()+anchor.end().x())*.5,pz=(anchor.start().z()+anchor.end().z())*.5;
+            int bx=(int)Math.floor(px),bz=(int)Math.floor(pz);
+            var actual=density.column(bx,bz);
+            if(plan.variant().family()==AlpineRegionPlanner.Family.LAKE&&!actual.hasWater())return result;
+            Set<String> labels=Set.of("geolab:"+plan.variant().name().toLowerCase(Locale.ROOT),"geolab:"+plan.variant().family().name().toLowerCase(Locale.ROOT));
+            result.add(new NearestLandformSearch.Target("geolab:region/"+cell.x()+"/"+cell.z(),labels,px,actual.surface(),pz,
+                    AlpineRegionPlanner.mix(((long)cell.x()<<32)^(cell.z()&0xffffffffL)^plan.variant().name().hashCode())));
+            return result;
+        },cancel::get);
+    }
+
+    private static AlpineRegionPlanner.Kind anchorKind(AlpineRegionPlanner.Family family) {
+        return switch(family){case LAKE->AlpineRegionPlanner.Kind.LAKE_BASIN;case VALLEY->AlpineRegionPlanner.Kind.VALLEY;
+            case DEBRIS->AlpineRegionPlanner.Kind.DEBRIS_DEPOSIT;case HORN,RIDGE->AlpineRegionPlanner.Kind.CREST;};
+    }
+
+    private static void finish(CommandSourceStack source,ServerPlayer player,ServerLevel level,NearestLandformSearch.Result result,boolean teleport,int radius) {
+        if(result.status()!=NearestLandformSearch.Status.FOUND){
+            source.sendFailure(Component.literal(switch(result.status()){
+                case NOT_FOUND_IN_RADIUS->"半径"+radius+"格内没有此类地貌。";
+                case BUDGET_EXHAUSTED->"搜索达到计算上限，尚未证明最近目标；未传送，可缩小半径或换位置。";
+                case CANCELLED->"已取消搜索。";default->"搜索未完成。";}));return;
+        }
+        var target=result.target().orElseThrow();
+        if(!teleport){source.sendSuccess(()->Component.literal(String.format(Locale.ROOT,"最近地貌观测点：%.0f %.0f %.0f，水平距离%.1f格。",target.x(),target.groundY(),target.z(),result.distance())),false);return;}
+        TeleportResult moved=teleportToTarget(player,target);
+        if(moved.moved())source.sendSuccess(()->Component.literal(String.format(Locale.ROOT,"已到达地貌上方安全落点：%.1f %.1f %.1f（目标水平距离%.1f格）。",moved.x(),moved.y(),moved.z(),result.distance())),false);
+        else source.sendFailure(Component.literal(moved.message()));
+    }
+
+    /** Server-thread commit, shared with opt-in actual-world player regression. */
+    public static TeleportResult teleportToTarget(ServerPlayer player,NearestLandformSearch.Target target){
+        ServerLevel level=player.level();
+        Landing landing=landing(level,player,(int)Math.floor(target.x()),(int)Math.floor(target.z()));
+        if(landing==null)return new TeleportResult(false,"目标附近没有安全干燥落点，未传送。",player.getX(),player.getY(),player.getZ());
+        var event=EventHooks.onEntityTeleportCommand(player,level,landing.x,landing.y,landing.z);
+        if(event.isCanceled())return new TeleportResult(false,"传送被其他模组取消。",player.getX(),player.getY(),player.getZ());
+        double px=event.getTargetX(),py=event.getTargetY(),pz=event.getTargetZ();
+        if(!safe(level,player,px,py,pz))return new TeleportResult(false,"最终传送位置不安全（或被其他模组改动），未传送。",player.getX(),player.getY(),player.getZ());
+        boolean success=player.teleportTo(level,px,py,pz,Set.of(),player.getYRot(),player.getXRot(),true);
+        if(success){player.setDeltaMovement(Vec3.ZERO);player.resetFallDistance();
+            return new TeleportResult(true,"ok",px,py,pz);
+        }
+        return new TeleportResult(false,"传送没有完成。",player.getX(),player.getY(),player.getZ());
+    }
+
+    private static Landing landing(ServerLevel level,ServerPlayer player,int x,int z){
+        // Near the target, not a high-air teleport or a newly built platform.
+        for(int radius=0;radius<=96;radius+=4)for(int dz=-radius;dz<=radius;dz+=4)for(int dx=-radius;dx<=radius;dx+=4){
+            if(Math.max(Math.abs(dx),Math.abs(dz))!=radius)continue;
+            int px=x+dx,pz=z+dz;
+            if(!level.getWorldBorder().isWithinBounds(new BlockPos(px,0,pz)))continue;
+            int top=level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,px,pz);
+            if(safe(level,player,px+.5,top+.05,pz+.5))return new Landing(px+.5,top+.05,pz+.5);
+        }
+        return null;
+    }
+    private static boolean safe(ServerLevel level,ServerPlayer player,double x,double y,double z){
+        if(!Double.isFinite(x)||!Double.isFinite(y)||!Double.isFinite(z)||y<level.getMinY()+1||y>level.getMaxY()-2)return false;
+        BlockPos feet=BlockPos.containing(x,y,z),below=feet.below();
+        if(!level.getWorldBorder().isWithinBounds(feet))return false;
+        var floor=level.getBlockState(below);
+        if(floor.is(Blocks.MAGMA_BLOCK)||floor.is(Blocks.CAMPFIRE)||floor.is(Blocks.SOUL_CAMPFIRE)||floor.is(Blocks.CACTUS)||floor.is(Blocks.POWDER_SNOW))return false;
+        return floor.isFaceSturdy(level,below,Direction.UP)&&level.getBlockState(feet).isAir()&&level.getBlockState(feet.above()).isAir()
+                &&level.noCollision(player,player.getBoundingBox().move(x-player.getX(),y-player.getY(),z-player.getZ()));
+    }
+
+    private static Map<String,String> targetLabels(){
+        Map<String,String> m=new LinkedHashMap<>();
+        m.put("horn","角峰区域");m.put("valley","U形谷区域");m.put("ridge","刃脊区域");m.put("debris","岩屑堆积区域");m.put("lake","冰斗湖区域");
+        m.put("cirque","冰斗");m.put("dry_cirque","干冰斗");m.put("open_cirque","开放排水冰斗");m.put("blunt_peak","非角峰/钝化残峰");
+        m.put("moraine","冰碛堆积残留");m.put("roche_moutonnee","羊背石式基岩丘");m.put("erratic","冰川漂砾");
+        m.put("lateral_moraine","侧向冰碛残留带");m.put("ice_margin_moraine","冰缘阶段残留堤");
+        m.put("breached_moraine","有开口的冰碛残堤");m.put("moraine_sequence","多阶段退缩残堤组");
+        m.put("till_cover","冰碛物覆盖体");m.put("thin_till_cover","薄层冰碛覆盖");
+        m.put("patchy_till_cover","片状冰碛覆盖");m.put("thick_till_cover","厚层冰碛覆盖");
+        m.put("truncated_spur","截头山嘴／冰蚀削截面");
+        m.put("wet_fracture","静态含水裂隙");m.put("dry_fracture","干裂隙");m.put("spring","裂隙泉出口");m.put("no_subsurface_connection","无地下联通对照");
+        m.put("lake_ice","指定湖冰");m.put("shore_ice","岸边连片冰");m.put("lake_ice_patch","开水包围的局部冰斑");
+        String[] names={"完整角峰","偏斜角峰","齿状峰顶","肩部崩塌","宽底槽谷","岩槛阶梯谷","悬谷支流","部分填积谷","碎石坡裙","岩屑锥","巨石崩塌堆积","遗留岩屑舌","窄刃脊","分叉脊","鞍部串联脊","缺口脊","淤填浅盆","基岩冰斗湖","加深盆地","局部深槽"};
+        var variants=AlpineRegionPlanner.Variant.values();for(int i=0;i<variants.length;i++)m.put(variants[i].name().toLowerCase(Locale.ROOT),names[i]);
+        return Collections.unmodifiableMap(m);
+    }
+}

@@ -1,0 +1,62 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.geolab.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "BiomeStaticClimateMixin",
+    "IceStaticClimateMixin",
+    "SnowStaticClimateMixin",
+    "RandomStateSeedMixin",
+    "ScientificChunkMapRuntimeMixin",
+    "SerializableChunkDataTallSectionMixin",
+    "ScientificDimensionBoundsMixin",
+    "ScientificNoiseBoundsMixin",
+    "FriendlyByteBufTallPositionMixin",
+    "MinecraftServerTallWorldGateMixin",
+    "PrimaryLevelDataTallIdentityMixin",
+    "ScientificBlockIntersectionMixin",
+    "ScientificEntityIntersectionMixin",
+    "ScientificBlockLightStorageMixin",
+    "ScientificBlockLightEngineMixin",
+    "ScientificAuxiliaryLightNbtMixin",
+    "ScientificBlockLightSourceMixin",
+    "ScientificSkyLightStorageMixin",
+    "ScientificSkyLightSectionMetadataMixin",
+    "ScientificSkyLightEngineMixin",
+    "ScientificSkyLightSourceMixin",
+    "TallConnectionTransportLifecycleMixin",
+    "TallPacketEncoderTransportMixin",
+    "TallPacketDecoderTransportMixin",
+    "ScientificPacketSplitterScopeMixin",
+    "TallChunkPacketLimitsMixin",
+    "TallServerConfigurationServerAccessMixin",
+    "ScientificPathNavigationRegionMixin",
+    "ScientificPathTypeCacheMixin",
+    "ScientificNodeEvaluatorMixin",
+    "ScientificWalkNodeEvaluatorMixin",
+    "ScientificFlyNodeEvaluatorMixin",
+    "ScientificSwimNodeEvaluatorMixin",
+    "ScientificWalkNodeEvaluatorInvoker",
+    "ScientificAcquirePoiRetryMixin",
+    "ScientificSetClosestHomeRetryMixin",
+    "ScientificNearestBedRetryMixin",
+    "ScientificBeeRetryMixin"
+  ],
+  "client": [
+    "CreateWorldScreenTallWorldGateMixin",
+    "ClientNewWorldIdentityMixin",
+    "ScientificPredictionPositionMixin",
+    "ScientificClientPositionMapsMixin",
+    "ScientificDestructionRenderMixin",
+    "ScientificClientSectionIteratorMixin"
+  ],
+  "server": [
+    "DedicatedScientificWorldCreationMixin",
+    "DedicatedWorldSelectionMixin",
+    "DedicatedNewWorldIdentityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

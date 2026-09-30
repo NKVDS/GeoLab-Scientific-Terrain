@@ -1,0 +1,128 @@
+// Product-only probe: never admits a world or loads the admission-bypass QA mod.
+// Every launch owns a new directory and needs a same-hash stopped receipt.
+allprojects { project ->
+    project.afterEvaluate {
+        def runId = project.providers.gradleProperty('tallProductionRunId').getOrElse('')
+        def phase = project.providers.gradleProperty('tallProductionPhase').getOrElse('fresh')
+        if (!(runId ==~ /[A-Za-z0-9_-]{8,64}/))
+            throw new GradleException('A fresh -PtallProductionRunId (8..64 safe characters) is required')
+        if (!(phase in ['fresh', 'reopen'])) throw new GradleException('tallProductionPhase must be fresh or reopen')
+        def base = project.file('run-tall-production-scientific-probe').toPath().toAbsolutePath().normalize()
+        def root = base.resolve('trials').resolve(runId)
+        def worldName = 'geolab-production-' + runId
+        def digest = { File file -> java.security.MessageDigest.getInstance('SHA-256')
+                .digest(file.bytes).encodeHex().toString() }
+        def stage = project.tasks.register('stageTallProductionScientificCandidate') {
+            dependsOn project.tasks.named('jar')
+            doLast {
+                if (phase == 'reopen') {
+                    if (!java.nio.file.Files.isDirectory(root) || !java.nio.file.Files.isRegularFile(root.resolve(worldName).resolve('level.dat')))
+                        throw new GradleException('Reopen requires the saved fresh production world: ' + root)
+                    def prior = new Properties()
+                    root.resolve('production-stopped.properties').toFile().withInputStream { prior.load(it) }
+                    def product = project.tasks.named('jar', Jar).get().archiveFile.get().asFile
+                    if (prior.getProperty('run_id') != runId || prior.getProperty('world') != worldName
+                            || prior.getProperty('product_sha256') != digest(product)
+                            || prior.getProperty('status') != 'sampled_and_stopped'
+                            || prior.getProperty('scope') != 'production_fresh_sample_save_stop_only')
+                        throw new GradleException('Reopen requires the successful same-hash fresh receipt')
+                    if (java.nio.file.Files.exists(root.resolve('production-reopen-stopped.properties')))
+                        throw new GradleException('Reopen receipt already exists; do not overwrite evidence')
+                    return
+                }
+                // Existing failures are evidence, not scratch space.
+                if (java.nio.file.Files.exists(root, java.nio.file.LinkOption.NOFOLLOW_LINKS))
+                    throw new GradleException('Refusing reused production probe directory: ' + root)
+                def workspace = project.projectDir.toPath().toAbsolutePath().normalize()
+                if (workspace.toRealPath() != workspace || !root.startsWith(workspace))
+                    throw new GradleException('Production probe workspace is redirected or out of scope')
+                // Reject redirected existing ancestors before creating anything.
+                for (def parent = root.parent; parent != workspace; parent = parent.parent) {
+                    if (java.nio.file.Files.exists(parent, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                            && parent.toRealPath() != parent)
+                        throw new GradleException('Production probe parent is redirected: ' + parent)
+                }
+                java.nio.file.Files.createDirectories(root.parent)
+                java.nio.file.Files.createDirectory(root)
+                java.nio.file.Files.createDirectory(root.resolve('mods'))
+                def product = project.tasks.named('jar', Jar).get().archiveFile.get().asFile
+                java.nio.file.Files.copy(product.toPath(), root.resolve('mods').resolve(product.name))
+                root.resolve('server.properties').toFile().setText('''server-ip=127.0.0.1
+server-port=0
+online-mode=false
+enable-rcon=false
+enable-query=false
+management-server-enabled=false
+max-tick-time=180000
+view-distance=2
+simulation-distance=2
+generate-structures=false
+spawn-protection=0
+level-type=geolab:scientific_region_terrain
+level-seed=2609258192
+''' + 'level-name=' + worldName + '\n', 'UTF-8')
+            }
+        }
+        project.neoForge.runs.create('tallProductionScientificProbe') {
+            server()
+            loadedMods = []
+            gameDirectory = root.toFile()
+            programArgument '--nogui'
+            systemProperty 'geolab.tallProductionProbe', 'true'
+            systemProperty 'geolab.tallProductionRunId', runId
+            systemProperty 'geolab.tallProductionPhase', phase
+            taskBefore stage
+        }
+        // The preparation task creates gameDirectory too, so freshness must
+        // be checked before it runs, not only before the Java process starts.
+        project.tasks.named('prepareTallProductionScientificProbeRun') { dependsOn stage }
+        // ModDevGradle RunGameTask extends JavaExec. Check exit AND fresh
+        // evidence: Minecraft can log startup failure yet exit with code zero.
+        // Source: docs.gradle.org/9.2.1/dsl/org.gradle.api.tasks.JavaExec.html
+        def run = project.tasks.named('runTallProductionScientificProbe') {
+            ignoreExitValue = true
+            doFirst {
+                def product = project.tasks.named('jar', Jar).get().archiveFile.get().asFile
+                def jars = root.resolve('mods').toFile().listFiles().findAll { it.name.endsWith('.jar') }
+                if (jars.size() != 1 || jars[0].name != product.name || digest(jars[0]) != digest(product))
+                    throw new GradleException('Product-only probe requires exactly the current product JAR')
+                ext.productSha = digest(product)
+                ext.startedAt = System.currentTimeMillis()
+                systemProperty 'geolab.tallProductionProductSha256', ext.productSha
+            }
+            doLast {
+                if (executionResult.get().exitValue != 0)
+                    throw new GradleException('Product probe process failed; no admission evidence recorded')
+                def log = root.resolve('logs/latest.log').toFile()
+                def receiptName = phase == 'fresh' ? 'production-stopped.properties' : 'production-reopen-stopped.properties'
+                def receiptFile = root.resolve(receiptName).toFile()
+                if (!log.isFile() || log.lastModified() < ext.startedAt
+                        || !receiptFile.isFile() || receiptFile.lastModified() < ext.startedAt)
+                    throw new GradleException('Missing/stale production log or stopped receipt; no admission evidence recorded')
+                def text = log.getText('UTF-8')
+                def identity = 'run_id=' + runId + ' product_sha256=' + ext.productSha
+                if (!text.contains('GEOLAB_TALL_PRODUCTION_OK ' + identity)
+                        || !text.contains('GEOLAB_TALL_PRODUCTION_STOPPED ' + identity)
+                        || text.contains('GEOLAB_TALL_PRODUCTION_FAILED')
+                        || text.contains('Exception in server tick loop') || text.contains('geolab_tall_qa'))
+                    throw new GradleException('Production log lacks same-run success and clean stop, or contains a failure')
+                def receipt = new Properties()
+                receiptFile.withInputStream { receipt.load(it) }
+                if (receipt.getProperty('run_id') != runId || receipt.getProperty('product_sha256') != ext.productSha
+                        || receipt.getProperty('status') != 'sampled_and_stopped'
+                        || receipt.getProperty('min_y') != '-2048' || receipt.getProperty('height') != '8192'
+                        || receipt.getProperty('columns') != '9'
+                        || receipt.getProperty('world') != worldName
+                        || receipt.getProperty('scope') != 'production_' + phase + '_sample_save_stop_only'
+                        || !root.resolve(worldName).resolve('level.dat').toFile().isFile())
+                    throw new GradleException('Production stopped receipt identity, scope, or saved world is incomplete')
+                def product = project.tasks.named('jar', Jar).get().archiveFile.get().asFile
+                if (digest(product) != ext.productSha
+                        || digest(root.resolve('mods').resolve(product.name).toFile()) != ext.productSha)
+                    throw new GradleException('Product changed during the runtime probe')
+                logger.lifecycle('GEOLAB_TALL_PRODUCTION_VERIFIED ' + identity + ' scope=production_' + phase + '_sample_save_stop_only')
+            }
+        }
+        project.tasks.register('verifyTallProductionScientificProbe') { dependsOn run }
+    }
+}

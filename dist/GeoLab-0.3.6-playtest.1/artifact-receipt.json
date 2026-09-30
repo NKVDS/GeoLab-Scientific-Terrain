@@ -1,0 +1,19 @@
+{
+  "version": "0.3.6-playtest.1",
+  "date": "2026-09-30",
+  "jar": "geolab-0.3.6-playtest.1.jar",
+  "sha256": "e06c2889e41ebe82080f2c6e1e5fd7a1bf2e0d76d9473b3f5146ce9c08868d3a",
+  "bytes": 1509681,
+  "jar_structure_verified": true,
+  "metadata_version_verified": true,
+  "all_json_parsed": true,
+  "qa_classes_embedded": false,
+  "configured_height_min": -2048,
+  "configured_height_max": 6143,
+  "native_generation_revision": 4,
+  "native_publication_status": "not-configured",
+  "runtime_verified": false,
+  "full_phase1_complete": false,
+  "scientific_native_world_generation_verified": false,
+  "note": "TEST SNAPSHOT ONLY; current scientific native generation remains fail-closed"
+}

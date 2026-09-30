@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "geolab:alpine_bare_rock",
+    "geolab:horn_peak_alpine",
+    "geolab:u_valley_alpine",
+    "geolab:talus_rock_glacier",
+    "geolab:ridge_labyrinth",
+    "geolab:cirque_lake"
+  ]
+}

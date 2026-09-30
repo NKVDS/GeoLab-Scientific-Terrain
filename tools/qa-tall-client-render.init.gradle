@@ -1,0 +1,98 @@
+// Opt-in graphical render witness. The caller must first freeze a NEW QA
+// revision (r20 or later), never reuse r19 fresh/reopen receipts or its JARs.
+// The server still uses the existing isolated tallWorldProbe run and gate.
+allprojects { project ->
+    project.afterEvaluate {
+        def host = project.providers.gradleProperty('tallClientPlayHost').getOrElse('127.0.0.1')
+        def port = project.providers.gradleProperty('tallClientPlayPort').getOrElse('25565')
+        def productSha = project.providers.gradleProperty('tallClientPlayProductSha256').getOrElse('').toLowerCase(Locale.ROOT)
+        def harnessSha = project.providers.gradleProperty('tallClientPlayHarnessSha256').getOrElse('').toLowerCase(Locale.ROOT)
+        def runId = project.providers.gradleProperty('tallClientPlayRunId').getOrElse('')
+        if (host != '127.0.0.1' || !(port ==~ /[1-9][0-9]{0,4}/) || !(port.toInteger() in 1..65535))
+            throw new GradleException('Invalid tall render loopback host/port')
+        if (!(productSha ==~ /[0-9a-f]{64}/) || !(harnessSha ==~ /[0-9a-f]{64}/)
+                || !(runId ==~ /[A-Za-z0-9_-]{8,64}/))
+            throw new GradleException('Frozen product/harness hashes and a fresh render run id are required')
+
+        def setProbeProperties = { run ->
+            run.systemProperty 'geolab.tallClientPlayProbe', 'true'
+            run.systemProperty 'geolab.tallClientRenderProbe', 'true'
+            run.systemProperty 'geolab.tallClientPlayProductSha256', productSha
+            run.systemProperty 'geolab.tallClientPlayHarnessSha256', harnessSha
+            run.systemProperty 'geolab.tallClientPlayRunId', runId
+        }
+        project.neoForge.runs.named('tallWorldProbe') {
+            programArguments.addAll '--port', port
+            setProbeProperties(delegate)
+        }
+        project.neoForge.runs.create('tallClientRenderProbe') {
+            client()
+            loadedMods = []
+            gameDirectory = project.file('run-tall-client-render-probe')
+            setProbeProperties(delegate)
+            programArguments.addAll '--username', 'GeoLabTallPlayQA', '--width', '1280', '--height', '720',
+                    '--quickPlayMultiplayer', host + ':' + port
+            taskBefore project.tasks.register('prepareTallClientRenderOptions') {
+                doLast {
+                    def options = project.file('run-tall-client-render-probe/options.txt')
+                    if (!options.parentFile.exists()) options.parentFile.mkdirs()
+                    def text = options.isFile() ? options.getText('UTF-8') : ''
+                    def setOption = { String source, String key, String value ->
+                        def line = key + ':' + value
+                        def pattern = '(?m)^' + java.util.regex.Pattern.quote(key) + ':.*$'
+                        source.replaceFirst(pattern, java.util.regex.Matcher.quoteReplacement(line))
+                    }
+                    text = setOption(text, 'onboardAccessibility', 'false')
+                    text = setOption(text, 'pauseOnLostFocus', 'false')
+                    if (!text.contains('onboardAccessibility:false')) text += '\nonboardAccessibility:false\n'
+                    if (!text.contains('pauseOnLostFocus:false')) text += '\npauseOnLostFocus:false\n'
+                    options.setText(text, 'UTF-8')
+                }
+            }
+            taskBefore project.tasks.register('stageTallClientRenderCandidate', Copy) {
+                from project.tasks.named('jar')
+                into project.layout.projectDirectory.dir('run-tall-client-render-probe/mods')
+            }
+        }
+
+        project.tasks.register('verifyTallClientRenderProbe') {
+            dependsOn project.tasks.named('runTallClientRenderProbe')
+            doLast {
+                def root = project.file('run-tall-client-render-probe')
+                def log = new File(root, 'logs/latest.log')
+                def serverLog = project.file('run-tall-world-probe/logs/latest.log')
+                def receipt = project.file('run-tall-world-probe/qa-evidence/render/tall-client-render-' + runId + '.txt')
+                if (!log.isFile() || !serverLog.isFile() || !receipt.isFile())
+                    throw new GradleException('Render witness is missing client/server logs or its fresh controller receipt')
+                def clientText = log.getText('UTF-8')
+                def serverText = serverLog.getText('UTF-8')
+                def receiptText = receipt.getText('UTF-8')
+                if (!clientText.contains('GEOLAB_TALL_CLIENT_RENDER_OK run_id=' + runId + ' stations=4')
+                        || !serverText.contains('GEOLAB_TALL_CLIENT_RENDER_SERVER_OK run_id=' + runId + ' stations=4')
+                        || clientText.contains('GEOLAB_TALL_CLIENT_PLAY_FAILED run_id=' + runId)
+                        || clientText.contains('GEOLAB_TALL_CLIENT_RENDER_STATION_FAILED')
+                        || serverText.contains('GEOLAB_TALL_CLIENT_RENDER_SERVER_FAILED run_id=' + runId)
+                        || !receiptText.contains('run_id=' + runId + '\n')
+                        || !receiptText.contains('product_sha256=' + productSha + '\n')
+                        || !receiptText.contains('harness_sha256=' + harnessSha + '\n')
+                        || !receiptText.contains('observer=ok\n'))
+                    throw new GradleException('Render witness did not complete its real four-station server/client loop')
+                def hashes = []
+                [-2048, 0, 4096, 6143].eachWithIndex { y, station ->
+                    def shot = new File(root, 'screenshots/tall-render-' + runId + '-station-' + station + '-y' + y + '.png')
+                    if (!shot.isFile() || shot.length() == 0)
+                        throw new GradleException('Missing native framebuffer PNG for station ' + station)
+                    def hash = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance('SHA-256').digest(shot.bytes))
+                    def clientMarker = 'GEOLAB_TALL_CLIENT_RENDER_STATION_OK run_id=' + runId + ' station=' + station + ' y=' + y
+                    if (!clientText.readLines().any { it.contains(clientMarker) && it.contains('screenshot_sha256=' + hash) }
+                            || !serverText.readLines().any { it.contains('GEOLAB_TALL_CLIENT_RENDER_SERVER_STATION_ACK run_id=' + runId + ' station=' + station + ' y=' + y)
+                                    && it.contains('screenshot_sha256=' + hash) })
+                        throw new GradleException('Framebuffer hash does not match both sides of station ' + station)
+                    hashes.add(hash)
+                }
+                if (!receiptText.contains('screenshot_sha256=' + hashes.join(',') + '\n'))
+                    throw new GradleException('Controller receipt does not match all four native framebuffer files')
+            }
+        }
+    }
+}

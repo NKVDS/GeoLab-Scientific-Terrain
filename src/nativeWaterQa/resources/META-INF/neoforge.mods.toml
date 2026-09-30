@@ -1,0 +1,18 @@
+license="All Rights Reserved"
+[[mods]]
+modId="geolab_native_water_qa"
+version="1"
+displayName="GeoLab isolated native standing-water fixture - NOT FOR DISTRIBUTION"
+description='''Disposable pinned-FML fixture probe. No world creation or admission bypass.'''
+[[dependencies.geolab_native_water_qa]]
+modId="geolab"
+type="required"
+versionRange="[0.3.5-playtest.1]"
+ordering="AFTER"
+side="SERVER"
+[[dependencies.geolab_native_water_qa]]
+modId="minecraft"
+type="required"
+versionRange="[26.2]"
+ordering="NONE"
+side="SERVER"

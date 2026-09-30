@@ -1,0 +1,268 @@
+package com.geolab.worldgen;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
+import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
+
+/** Chunk-local realization. No neighbor writes, random tick reliance or runtime world mutation. */
+public final class AlpineSurfaceFeature extends Feature<NoneFeatureConfiguration> {
+    public AlpineSurfaceFeature() { super(NoneFeatureConfiguration.CODEC); }
+
+    @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
+        WorldGenLevel level = context.level();
+        HornPeakDensityFunction[] holder = new HornPeakDensityFunction[1];
+        level.getLevel().getChunkSource().randomState().router().finalDensity().mapAll(new DensityFunction.Visitor() {
+            @Override public DensityFunction apply(DensityFunction f) {
+                if (f instanceof HornPeakDensityFunction h
+                        && (h.terrain() != null || h.scientific() != null
+                            || h.generationRevision() == ScientificGenerationBridge.GENERATION_REVISION)) holder[0] = h;
+                return f;
+            }
+        });
+        HornPeakDensityFunction density = holder[0];
+        if (density == null) return false; // also safe when the biome is used in an unrelated world preset
+        if (density.generationRevision() == ScientificGenerationBridge.GENERATION_REVISION) {
+            // Revision 4 is opt-in and must be attached by the scientific
+            // preset bootstrap. A marker alone never creates a publication.
+            ScientificGenerationBridge bridge = density.requireScientificPublication();
+            bridge.requireWorld(level);
+            return placeNativeMaterials(level, context.origin(), bridge);
+        }
+        int minX = Math.floorDiv(context.origin().getX(), 16) * 16;
+        int minZ = Math.floorDiv(context.origin().getZ(), 16) * 16;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int z = minZ; z < minZ + 16; z++) for (int x = minX; x < minX + 16; x++) {
+            AlpineTerrain.Column c = density.column(x, z);
+            for (int y = level.getMinY(); y <= level.getMinY() + 2; y++) {
+                pos.set(x, y, z);
+                level.setBlock(pos, Blocks.BEDROCK.defaultBlockState(), 2);
+            }
+            if (c.hasWater()) {
+                // Water level is the first air layer, matching vanilla fluid-level semantics.
+                int low = Math.max(level.getMinY() + 5, (int)Math.floor(c.waterBottom()) + 1);
+                int high = (int)Math.ceil(c.waterLevel()) - 1;
+                for (int y = low; y <= high; y++) {
+                    pos.set(x, y, z);
+                    if (c.density(y) < 0 && level.getBlockState(pos).isAir()) {
+                        level.setBlock(pos, Blocks.WATER.defaultBlockState(), 2);
+                    }
+                }
+                if (c.shoreIce() && c.cavityRoof() <= c.cavityFloor()) {
+                    pos.set(x, high, z);
+                    if (level.getBlockState(pos).is(Blocks.WATER)) level.setBlock(pos, Blocks.ICE.defaultBlockState(), 2);
+                }
+            }
+            // Separate intervals permit several narrow connections at different
+            // heights without flooding the solid rock between them.
+            for (var span : c.passages()) {
+                if (span.fill() != SeepageNetwork.Fill.WATER) continue;
+                for (int y = span.minY(); y <= span.maxY(); y++) {
+                    pos.set(x, y, z);
+                    if (level.getBlockState(pos).isAir()) level.setBlock(pos, Blocks.WATER.defaultBlockState(), 2);
+                    if (!c.hasWater() && y > c.surface()) level.scheduleTick(pos, net.minecraft.world.level.material.Fluids.WATER, 5);
+                }
+            }
+            int top = (int)Math.floor(c.surface());
+            boolean materialTop=false;
+            for(var layer:density.materials(x,z)){
+                int low=Math.max(level.getMinY()+5,layer.minY()),high=Math.min(top,layer.maxY());
+                for(int y=low;y<=high;y++){
+                    pos.set(x,y,z);
+                    // Intervals describe deposited host, not permission to fill a
+                    // later fracture. Only replace actual, positive-density stone.
+                    if(c.density(y)<=0||!level.getBlockState(pos).is(Blocks.STONE))continue;
+                    long grain=AlpineRegionPlanner.mix(x*73428767L^z*91227153L^y*438289L^layer.sourceId().hashCode());
+                    BlockState state=materialState(layer,x,y,z,grain);
+                    if(state.is(Blocks.GRAVEL)&&FallingBlock.isFree(level.getBlockState(pos.below())))
+                        state=(layer.cover()==com.geolab.worldgen.v3.ScientificTerrainV3.Cover.TILL?Blocks.COBBLESTONE:Blocks.ANDESITE).defaultBlockState();
+                    level.setBlock(pos,state,2);
+                    if(y==top)materialTop=true;
+                }
+            }
+            pos.set(x, top, z);
+            BlockState original = level.getBlockState(pos);
+            if (!materialTop&&!original.is(Blocks.STONE)) continue;
+            long texture = AlpineRegionPlanner.mix(x * 73428767L ^ z * 91227153L);
+            BlockState surface = switch (c.cover()) {
+                case ROCK -> (texture & 15) == 0 ? Blocks.ANDESITE.defaultBlockState() : Blocks.STONE.defaultBlockState();
+                case SCREE -> (texture & 3) == 0 ? Blocks.GRAVEL.defaultBlockState() : Blocks.ANDESITE.defaultBlockState();
+                case BLOCKS, RELICT_DEBRIS -> (texture & 3) == 0 ? Blocks.COBBLESTONE.defaultBlockState() : Blocks.ANDESITE.defaultBlockState();
+                case TILL -> (texture & 3) == 0 ? Blocks.COARSE_DIRT.defaultBlockState() : Blocks.GRAVEL.defaultBlockState();
+                case ERRATIC -> Blocks.GRANITE.defaultBlockState();
+                case SEDIMENT -> Blocks.CLAY.defaultBlockState();
+            };
+            if(!materialTop){
+                if(surface.is(Blocks.GRAVEL)&&FallingBlock.isFree(level.getBlockState(pos.below())))
+                    surface=(c.cover()==AlpineTerrain.Cover.TILL?Blocks.COARSE_DIRT:Blocks.ANDESITE).defaultBlockState();
+                level.setBlock(pos, surface, 2);
+            }
+            if (!c.hasWater() && (density.scientific()!=null?c.snow()>0:top > 155 && (texture & 255) < 25 * c.snow())) {
+                pos.set(x, top + 1, z);
+                BlockState snow=Blocks.SNOW.defaultBlockState().setValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS,
+                        density.scientific()!=null?Math.max(1,Math.min(8,(int)c.snow())):1);
+                if (level.getBlockState(pos).isAir()&&snow.canSurvive(level,pos)) level.setBlock(pos,snow,2);
+            }
+        }
+        return true;
+    }
+
+    /** Revision 4 never enters legacy material, fracture-water or ice paths. */
+    private static boolean placeNativeMaterials(WorldGenLevel level, BlockPos origin,
+                                                    ScientificGenerationBridge bridge) {
+        int minX = Math.floorDiv(origin.getX(), 16) * 16;
+        int minZ = Math.floorDiv(origin.getZ(), 16) * 16;
+        var columns = new com.geolab.worldgen.metre.NativeMetreColumnSource.Column[256];
+        // Validate complete chunk support before making any material writes.
+        for (int dz = 0; dz < 16; dz++) for (int dx = 0; dx < 16; dx++) {
+            var column = bridge.column(minX + dx, minZ + dz);
+            if (column.solidTopY() < level.getMinY() || column.solidTopY() > level.getMaxY()
+                    || (column.waterFirstAirY().isPresent()
+                        && (long) column.waterFirstAirY().getAsInt() > (long) level.getMaxY() + 1))
+                throw new IllegalStateException("Approved native column exceeds the generation envelope");
+            columns[dz * 16 + dx] = column;
+            validateNativeDeposits(level, minX + dx, minZ + dz, column);
+        }
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int dz = 0; dz < 16; dz++) for (int dx = 0; dx < 16; dx++) {
+            int x = minX + dx, z = minZ + dz;
+            bridge.requireWorld(level);
+            // Cached snapshots are not permission: recheck live approval before writes.
+            var column = bridge.column(x, z);
+            if (!column.equals(columns[dz * 16 + dx]))
+                throw new IllegalStateException("Native column changed during realization");
+            Runnable authorization = () -> {
+                bridge.requireWorld(level);
+                if (!column.equals(bridge.column(x, z)))
+                    throw new IllegalStateException("Native column changed before a material write");
+            };
+            for (int y = level.getMinY(); y <= Math.min(column.substrateTopY(), level.getMinY() + 2); y++) {
+                pos.set(x, y, z);
+                authorization.run();
+                level.setBlock(pos, Blocks.BEDROCK.defaultBlockState(), 2);
+            }
+            realizeNativeDeposits(level, x, z, column, authorization);
+            realizeNativeStandingWater(level, x, z, column, authorization);
+        }
+        return true;
+    }
+
+    /** Every frozen deposit voxel must already be positive-density generated stone or its exact material. */
+    private static void validateNativeDeposits(WorldGenLevel level, int x, int z,
+            com.geolab.worldgen.metre.NativeMetreColumnSource.Column column) {
+        if (column.deposits().isEmpty()) return;
+        if (column.substrateTopY() < level.getMinY() || column.solidTopY() > level.getMaxY())
+            throw new IllegalStateException("Approved deposit exceeds the generation envelope");
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (var layer : column.deposits()) {
+            BlockState expected = nativeDepositState(layer.material());
+            for (int y = layer.minY(); y <= layer.maxY(); y++) {
+                pos.set(x, y, z);
+                BlockState actual = level.getBlockState(pos);
+                if (!actual.is(Blocks.STONE) && !actual.equals(expected))
+                    throw new IllegalStateException("Approved deposit conflicts with realized substrate or an edit at " + pos);
+            }
+        }
+    }
+
+    /** Worldgen-only typed deposits. Does not fill missing density solids or replace unrelated/player blocks. */
+    static void realizeNativeDeposits(WorldGenLevel level, int x, int z,
+            com.geolab.worldgen.metre.NativeMetreColumnSource.Column column) {
+        realizeNativeDeposits(level, x, z, column, () -> {});
+    }
+
+    private static void realizeNativeDeposits(WorldGenLevel level, int x, int z,
+            com.geolab.worldgen.metre.NativeMetreColumnSource.Column column, Runnable authorization) {
+        validateNativeDeposits(level, x, z, column);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (var layer : column.deposits()) {
+            BlockState expected = nativeDepositState(layer.material());
+            for (int y = layer.minY(); y <= layer.maxY(); y++) {
+                pos.set(x, y, z);
+                BlockState actual = level.getBlockState(pos);
+                if (actual.equals(expected)) continue;
+                if (!actual.is(Blocks.STONE))
+                    throw new IllegalStateException("Approved deposit conflicts with realized substrate or an edit at " + pos);
+                authorization.run();
+                if (!level.getBlockState(pos).is(Blocks.STONE))
+                    throw new IllegalStateException("Approved deposit changed before material write at " + pos);
+                if (!level.setBlock(pos, expected, 2))
+                    throw new IllegalStateException("Approved deposit write failed at " + pos);
+            }
+        }
+    }
+
+    static BlockState nativeDepositState(com.geolab.worldgen.metre.SpatialMetreMaterialLedger.DepositMaterial material) {
+        return switch (material) {
+            case CLAY -> Blocks.CLAY.defaultBlockState();
+            case COBBLESTONE -> Blocks.COBBLESTONE.defaultBlockState();
+            case ANDESITE -> Blocks.ANDESITE.defaultBlockState();
+            case COARSE_DIRT -> Blocks.COARSE_DIRT.defaultBlockState();
+        };
+    }
+
+    /** Exact staged occupancy: no head shift, dry-column flooding, ice or scheduled flow. */
+    static void realizeNativeStandingWater(WorldGenLevel level, int x, int z,
+            com.geolab.worldgen.metre.NativeMetreColumnSource.Column column) {
+        realizeNativeStandingWater(level, x, z, column, () -> {});
+    }
+
+    private static void realizeNativeStandingWater(WorldGenLevel level, int x, int z,
+            com.geolab.worldgen.metre.NativeMetreColumnSource.Column column, Runnable authorization) {
+        if (column.waterFirstAirY().isEmpty()) return;
+        if (column.solidTopY() < level.getMinY()
+                || (long) column.waterFirstAirY().getAsInt() > (long) level.getMaxY() + 1)
+            throw new IllegalStateException("Approved standing water exceeds the generation envelope");
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        pos.set(x, column.solidTopY(), z);
+        BlockState substrate = level.getBlockState(pos);
+        if (!substrate.is(Blocks.STONE) && !substrate.is(Blocks.BEDROCK))
+            throw new IllegalStateException("Approved standing water has no realized native substrate at " + pos);
+        // Reject conflicting terrain rather than lowering the head, replacing
+        // solid rock, or silently emitting an incomplete approved basin.
+        for (int y = column.solidTopY() + 1; y < column.waterFirstAirY().getAsInt(); y++) {
+            pos.set(x, y, z);
+            BlockState actual = level.getBlockState(pos);
+            if (!actual.isAir() && !actual.is(Blocks.WATER))
+                throw new IllegalStateException("Approved standing water conflicts with realized substrate at " + pos);
+        }
+        for (int y = column.solidTopY() + 1; y < column.waterFirstAirY().getAsInt(); y++) {
+            pos.set(x, y, z);
+            if (level.getBlockState(pos).isAir()) {
+                authorization.run();
+                if (!level.setBlock(pos, Blocks.WATER.defaultBlockState(), 2))
+                    throw new IllegalStateException("Approved standing-water write failed at " + pos);
+            }
+        }
+    }
+
+    static BlockState materialState(com.geolab.worldgen.v3.ScientificTerrainV3.MaterialLayer layer,int x,int y,int z,long grain){
+        if(layer.cover()!=com.geolab.worldgen.v3.ScientificTerrainV3.Cover.TILL)return materialState(layer.cover(),grain);
+        // Coarse dirt is only a fine-matrix color proxy, not a claim of organic
+        // soil. Stone/cobble express intact/broken host fragments, not invented
+        // foreign granite. Unsupported gravel uses a stable fragment above.
+        return switch(com.geolab.worldgen.v3.TillFabric.grain(layer.tillFabric(),x,y,z)){
+            case MATRIX -> Blocks.COARSE_DIRT.defaultBlockState();
+            case GRAVEL -> Blocks.GRAVEL.defaultBlockState();
+            case HOST_CLAST -> Blocks.STONE.defaultBlockState();
+            case BROKEN_CLAST -> Blocks.COBBLESTONE.defaultBlockState();
+        };
+    }
+    static BlockState materialState(com.geolab.worldgen.v3.ScientificTerrainV3.Cover cover,long grain){
+        return switch(cover){
+            case TILL -> ((grain&3)==0?Blocks.COARSE_DIRT:(grain&7)==1?Blocks.ANDESITE:Blocks.GRAVEL).defaultBlockState();
+            case SCREE -> ((grain&3)==0?Blocks.GRAVEL:Blocks.ANDESITE).defaultBlockState();
+            case BLOCKS,RELICT -> ((grain&3)==0?Blocks.COBBLESTONE:Blocks.ANDESITE).defaultBlockState();
+            case ERRATIC -> Blocks.GRANITE.defaultBlockState();
+            // Stable vanilla matrix proxy; not unsorted till or a gravity heap.
+            case SEDIMENT -> Blocks.CLAY.defaultBlockState();
+            case ROCK -> Blocks.STONE.defaultBlockState();
+        };
+    }
+}
+

@@ -1,0 +1,75 @@
+// Native game-mode calls in a real PLAY client; server checks actual blocks and 4096-offset alias sentinels.
+allprojects { project ->
+    project.afterEvaluate {
+        def port = project.providers.gradleProperty('tallClientPlayPort').getOrElse('25565')
+        def product = project.providers.gradleProperty('tallClientPlayProductSha256').getOrElse('').toLowerCase(Locale.ROOT)
+        def harness = project.providers.gradleProperty('tallClientPlayHarnessSha256').getOrElse('').toLowerCase(Locale.ROOT)
+        def runId = project.providers.gradleProperty('tallClientPlayRunId').getOrElse('')
+        if (!(port ==~ /[1-9][0-9]{0,4}/) || !(port.toInteger() in 1..65535)
+                || !(product ==~ /[0-9a-f]{64}/) || !(harness ==~ /[0-9a-f]{64}/)
+                || !(runId ==~ /[A-Za-z0-9_-]{8,64}/))
+            throw new GradleException('Frozen hashes, loopback port and fresh run ID are required')
+        def probeProperties = { run ->
+            run.systemProperty 'geolab.tallClientPlayProbe', 'true'
+            run.systemProperty 'geolab.tallClientInteractionProbe', 'true'
+            run.systemProperty 'geolab.tallClientPlayProductSha256', product
+            run.systemProperty 'geolab.tallClientPlayHarnessSha256', harness
+            run.systemProperty 'geolab.tallClientPlayRunId', runId
+        }
+        project.neoForge.runs.named('tallWorldProbe') {
+            programArguments.addAll '--port', port
+            probeProperties(delegate)
+        }
+        project.neoForge.runs.create('tallClientInteractionProbe') {
+            client()
+            loadedMods = []
+            gameDirectory = project.file('run-tall-client-play-probe')
+            probeProperties(delegate)
+            programArguments.addAll '--username', 'GeoLabTallPlayQA', '--width', '1280', '--height', '720',
+                    '--quickPlayMultiplayer', '127.0.0.1:' + port
+            taskBefore project.tasks.register('prepareTallClientInteractionOptions') {
+                doLast {
+                    def options = project.file('run-tall-client-play-probe/options.txt')
+                    options.parentFile.mkdirs()
+                    def text = options.isFile() ? options.getText('UTF-8') : ''
+                    ['onboardAccessibility':'false', 'pauseOnLostFocus':'false'].each { key, value ->
+                        def pattern = '(?m)^' + java.util.regex.Pattern.quote(key) + ':.*$'
+                        if (text =~ pattern) text = text.replaceAll(pattern, key + ':' + value)
+                        else text += '\n' + key + ':' + value + '\n'
+                    }
+                    options.setText(text, 'UTF-8')
+                }
+            }
+            taskBefore project.tasks.register('stageTallClientInteractionCandidate', Copy) {
+                from project.tasks.named('jar')
+                into project.layout.projectDirectory.dir('run-tall-client-play-probe/mods')
+            }
+        }
+        project.tasks.register('verifyTallClientInteractionProbe') {
+            dependsOn project.tasks.named('runTallClientInteractionProbe')
+            doLast {
+                def client = project.file('run-tall-client-play-probe/logs/latest.log').getText('UTF-8')
+                def server = project.file('run-tall-world-probe/logs/latest.log').getText('UTF-8')
+                def receipt = project.file('run-tall-world-probe/qa-evidence/interaction/tall-interaction-' + runId + '.txt').getText('UTF-8')
+                if (!client.contains('GEOLAB_TALL_INTERACTION_CLIENT_OK run_id=' + runId + ' stations=4')
+                        || !server.contains('GEOLAB_TALL_INTERACTION_SERVER_OK run_id=' + runId + ' stations=4')
+                        || client.contains('GEOLAB_TALL_CLIENT_PLAY_FAILED run_id=' + runId)
+                        || server.contains('GEOLAB_TALL_INTERACTION_SERVER_FAILED run_id=' + runId)
+                        || !receipt.contains('product_sha256=' + product + '\n')
+                        || !receipt.contains('harness_sha256=' + harness + '\n')
+                        || !receipt.contains('run_id=' + runId + '\n')
+                        || !receipt.contains('observer=ok\n') || !receipt.contains('restored=true\n'))
+                    throw new GradleException('Real client/server interaction did not complete')
+                [-2048, 0, 4096, 6143].eachWithIndex { y, station ->
+                    def suffix = 'run_id=' + runId + ' station=' + station + ' y=' + y
+                    ['PLACED', 'BROKEN'].each { step ->
+                        if (!server.contains('GEOLAB_TALL_INTERACTION_SERVER_' + step + ' ' + suffix))
+                            throw new GradleException('Missing server ' + step + ' at ' + y)
+                    }
+                    if (!client.contains('GEOLAB_TALL_INTERACTION_CLIENT_STATION_OK ' + suffix))
+                        throw new GradleException('Missing client confirmation at ' + y)
+                }
+            }
+        }
+    }
+}

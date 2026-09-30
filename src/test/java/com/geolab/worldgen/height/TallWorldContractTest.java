@@ -1,0 +1,44 @@
+package com.geolab.worldgen.height;
+
+public final class TallWorldContractTest {
+    private static int assertions;
+
+    public static void main(String[] args) {
+        TallWorldSpec spec = TallWorldSpec.scientificBareRock();
+        check(spec.appliesToScientificRegionPreset(), "scientific preset is the only owner");
+        check(TallWorldSpec.forPreset(TallWorldSpec.SCIENTIFIC_REGION_PRESET).fingerprint().equals(spec.fingerprint()),
+                "selected scientific preset resolves the canonical recipe");
+        check(spec.minY() == -2048 && spec.maxBlockY() == 6143, "8192 block interval is fixed");
+        check(spec.maxYExclusive() == 6144 && spec.logicalHeight() == 8192, "exclusive and logical bounds");
+        check(spec.naturalMinY() == -1500 && spec.naturalMaxY() == 4000, "natural envelope remains below capacity");
+        check(spec.topConstructionReserve() == 2143, "top reserve is derived, not a generation target");
+        check(spec.containsBlockY(-2048) && spec.containsBlockY(6143), "boundary Y values are included");
+        check(!spec.containsBlockY(-2049) && !spec.containsBlockY(6144), "outside Y values are rejected");
+        TallWorldSpec.ExtendedBlockKey high = spec.extendedKey(29_999_984, 6143, -29_999_984);
+        check(high.x() == 29_999_984 && high.y() == 6143 && high.z() == -29_999_984,
+                "extended key keeps the requested horizontal range and high Y");
+        check(!spec.fingerprint().isBlank() && spec.fingerprint().equals(TallWorldSpec.scientificBareRock().fingerprint()),
+                "recipe fingerprint is stable");
+        rejects(() -> spec.extendedKey(0, 6144, 0));
+        rejects(() -> TallWorldSpec.forPreset("minecraft:normal"));
+        rejects(() -> TallWorldSpec.forPreset(null));
+        rejects(() -> new TallWorldSpec("minecraft:normal", -2048, 8192, 8192, -1500, 4000, 2143));
+        System.out.println("TALL_WORLD_CONTRACT_OK assertions=" + assertions
+                + " fingerprint=" + spec.fingerprint());
+    }
+
+    private static void rejects(Runnable action) {
+        try {
+            action.run();
+        } catch (IllegalArgumentException expected) {
+            assertions++;
+            return;
+        }
+        throw new AssertionError("Expected invalid tall-world input to be rejected");
+    }
+
+    private static void check(boolean condition, String label) {
+        assertions++;
+        if (!condition) throw new AssertionError(label);
+    }
+}

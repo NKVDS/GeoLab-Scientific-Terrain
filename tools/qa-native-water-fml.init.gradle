@@ -1,0 +1,116 @@
+// Isolated pinned-FML fixture entry point: no old-world or production-world probe.
+// Source: https://github.com/neoforged/ModDevGradle#isolated-source-sets
+allprojects { project ->
+    project.afterEvaluate {
+        def runId = project.providers.gradleProperty('nativeWaterFmlRunId').getOrElse('')
+        if (!(runId ==~ /[A-Za-z0-9_-]{8,64}/))
+            throw new GradleException('A fresh -PnativeWaterFmlRunId (8..64 safe characters) is required')
+        def workspace = project.projectDir.toPath().toAbsolutePath().normalize()
+        def root = workspace.resolve('build/native-water-fml-runtime/trials').resolve(runId)
+        def scope = 'approved_fixture_density_real_blockstate_fake_level_writes'
+        def digest = { File file -> java.security.MessageDigest.getInstance('SHA-256')
+                .digest(file.bytes).encodeHex().toString() }
+
+        // Compile only this fixture, not the broad test source set. Both it and the
+        // FML companion are physically absent from the normal main/product JAR.
+        def qaSources = project.sourceSets.create('nativeWaterQa') {
+            java.srcDirs('src/nativeWaterQa/java', 'src/test/java')
+            java.include('com/geolab/qa/water/**', 'com/geolab/worldgen/NativeStandingWaterRealizationTest.java')
+            resources.srcDir('src/nativeWaterQa/resources')
+        }
+        qaSources.compileClasspath += project.sourceSets.main.output + project.sourceSets.main.compileClasspath
+        qaSources.runtimeClasspath += project.sourceSets.main.output + project.sourceSets.main.runtimeClasspath
+        def qaJar = project.tasks.register('nativeWaterQaJar', Jar) {
+            from qaSources.output
+            archiveBaseName = 'geolab-native-water-qa'
+            archiveVersion = '1'
+            destinationDirectory = project.layout.buildDirectory.dir('qa-harness')
+        }
+        def stage = project.tasks.register('stageNativeStandingWaterFmlCandidate') {
+            dependsOn project.tasks.named('jar'), qaJar
+            doLast {
+                if (java.nio.file.Files.exists(root, java.nio.file.LinkOption.NOFOLLOW_LINKS))
+                    throw new GradleException('Refusing reused native-water fixture directory: ' + root)
+                if (workspace.toRealPath() != workspace || !root.startsWith(workspace))
+                    throw new GradleException('Fixture workspace is redirected or out of scope')
+                for (def parent = root.parent; parent != workspace; parent = parent.parent) {
+                    if (java.nio.file.Files.exists(parent, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                            && parent.toRealPath() != parent)
+                        throw new GradleException('Fixture parent is redirected: ' + parent)
+                }
+                java.nio.file.Files.createDirectories(root.parent)
+                java.nio.file.Files.createDirectory(root)
+                java.nio.file.Files.createDirectory(root.resolve('mods'))
+                def product = project.tasks.named('jar', Jar).get().archiveFile.get().asFile
+                def harness = qaJar.get().archiveFile.get().asFile
+                java.nio.file.Files.copy(product.toPath(), root.resolve('mods').resolve(product.name))
+                java.nio.file.Files.copy(harness.toPath(), root.resolve('mods').resolve(harness.name))
+                // No eula.txt write: pinned NeoForge Eula uses IS_RUNNING_IN_IDE
+                // for development runs; do not sign or modify a user EULA file.
+            }
+        }
+        project.neoForge.runs.create('nativeStandingWaterFmlProbe') {
+            server()
+            loadedMods = []
+            gameDirectory = root.toFile()
+            programArgument '--nogui'
+            systemProperty 'geolab.nativeWaterFmlProbe', 'true'
+            systemProperty 'geolab.nativeWaterFmlRunId', runId
+            taskBefore stage
+        }
+        project.tasks.named('prepareNativeStandingWaterFmlProbeRun') { dependsOn stage }
+        def run = project.tasks.named('runNativeStandingWaterFmlProbe') {
+            ignoreExitValue = true
+            doFirst {
+                def product = project.tasks.named('jar', Jar).get().archiveFile.get().asFile
+                def harness = qaJar.get().archiveFile.get().asFile
+                def staged = root.resolve('mods').toFile().listFiles().toList()
+                if (staged.size() != 2 || !staged*.name.containsAll([product.name, harness.name])
+                        || digest(root.resolve('mods').resolve(product.name).toFile()) != digest(product)
+                        || digest(root.resolve('mods').resolve(harness.name).toFile()) != digest(harness))
+                    throw new GradleException('Fixture requires exactly the current product and isolated QA JAR')
+                ext.productSha = digest(product)
+                ext.qaSha = digest(harness)
+                ext.startedAt = System.currentTimeMillis()
+                systemProperty 'geolab.nativeWaterProductSha256', ext.productSha
+                systemProperty 'geolab.nativeWaterQaSha256', ext.qaSha
+            }
+            doLast {
+                if (executionResult.get().exitValue != 0)
+                    throw new GradleException('Pinned FML native-water fixture process failed')
+                def log = root.resolve('logs/latest.log').toFile()
+                def receiptFile = root.resolve('native-water-fml-success.properties').toFile()
+                if (!log.isFile() || log.lastModified() < ext.startedAt
+                        || !receiptFile.isFile() || receiptFile.lastModified() < ext.startedAt)
+                    throw new GradleException('Missing/stale pinned FML fixture log or receipt')
+                def identity = 'run_id=' + runId + ' product_sha256=' + ext.productSha + ' qa_sha256=' + ext.qaSha
+                def text = log.getText('UTF-8')
+                if (!text.contains('NATIVE_STANDING_WATER_REALIZATION_OK assertions=')
+                        || !text.contains('GEOLAB_NATIVE_WATER_FML_OK ' + identity + ' scope=' + scope)
+                        || text.contains('GEOLAB_NATIVE_WATER_FML_FAILED') || text.contains('geolab_tall_qa'))
+                    throw new GradleException('Full same-run fixture marker missing or probe failure/admission bypass present')
+                def receipt = new Properties()
+                receiptFile.withInputStream { receipt.load(it) }
+                if (receipt.getProperty('run_id') != runId || receipt.getProperty('product_sha256') != ext.productSha
+                        || receipt.getProperty('qa_sha256') != ext.qaSha || receipt.getProperty('scope') != scope
+                        || receipt.getProperty('status') != 'completed_before_world_storage')
+                    throw new GradleException('Pinned FML fixture receipt identity/status mismatch')
+                if (root.resolve('world').toFile().exists() || root.resolve('server.properties').toFile().exists())
+                    throw new GradleException('Fixture unexpectedly entered server/world storage setup')
+                def paths = java.nio.file.Files.walk(root)
+                try {
+                    if (paths.anyMatch { path -> path.fileName.toString() in ['level.dat', 'session.lock'] })
+                        throw new GradleException('Fixture unexpectedly created world storage')
+                } finally { paths.close() }
+                def product = project.tasks.named('jar', Jar).get().archiveFile.get().asFile
+                def harness = qaJar.get().archiveFile.get().asFile
+                if (digest(product) != ext.productSha || digest(harness) != ext.qaSha
+                        || digest(root.resolve('mods').resolve(product.name).toFile()) != ext.productSha
+                        || digest(root.resolve('mods').resolve(harness.name).toFile()) != ext.qaSha)
+                    throw new GradleException('Product or fixture changed during the runtime probe')
+                logger.lifecycle('GEOLAB_NATIVE_WATER_FML_VERIFIED ' + identity + ' scope=' + scope)
+            }
+        }
+        project.tasks.register('verifyNativeStandingWaterFmlProbe') { dependsOn run }
+    }
+}
