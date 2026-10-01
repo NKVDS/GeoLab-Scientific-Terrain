@@ -161,7 +161,7 @@
     }
   },
   "ore_veins_enabled": false,
-  "sea_level": 0,
+  "sea_level": -1024,
   "spawn_target": [
     {
       "continentalness": [

@@ -18,10 +18,10 @@ public final class MetreRegionalEnvironment {
             java.util.Objects.requireNonNull(world);java.util.Objects.requireNonNull(valleySearch);
             java.util.Objects.requireNonNull(ridgeSearch);java.util.Objects.requireNonNull(focalPeakSearch);
             finite(seaLevelY,metresPerBlock);
-            if(seaLevelY!=0||metresPerBlock!=1)throw new IllegalArgumentException("Native V4 common datum requires sea Y=0 and one model metre per block");
+            if(seaLevelY!=-1024||metresPerBlock!=1)throw new IllegalArgumentException("Native V4 common datum requires sea Y=-1024 and one model metre per block");
             if(!world.equals(TallWorldSpec.scientificBareRock()))throw new IllegalArgumentException("Common V4 environment requires the canonical 8192 scientific recipe");
         }
-        public static Reference scientific(){return new Reference(TallWorldSpec.scientificBareRock(),0,1,new Band(600,1500),new Band(1800,3000),new Band(3000,3600));}
+        public static Reference scientific(){return new Reference(TallWorldSpec.scientificBareRock(),-1024,1,new Band(600,1500),new Band(1800,3000),new Band(3000,3600));}
         public double altitude(double y){return (y-seaLevelY)*metresPerBlock;}
         public double worldY(double altitude){finite(altitude);return seaLevelY+altitude/metresPerBlock;}
     }
@@ -64,7 +64,7 @@ public final class MetreRegionalEnvironment {
         if(controls.size()!=(long)grid.width()*grid.depth()||maximumEvents<8||maximumEvents>4096)throw new IllegalArgumentException("Incomplete common-field controls or event budget");
         this.seed=seed;this.id=id;this.reference=reference;this.grid=grid;this.controls=List.copyOf(controls);this.maximumEvents=maximumEvents;
         for(var c:controls)requireNatural(reference.worldY(c.groundAltitudeMetres()));
-        fingerprint=MetreGenerationEvents.digest("native-regional-environment-v1",Long.toString(seed),id,reference.toString(),grid.toString(),this.controls.toString(),Integer.toString(maximumEvents));
+        fingerprint=MetreGenerationEvents.digest("native-regional-environment-v2",Long.toString(seed),id,reference.toString(),grid.toString(),this.controls.toString(),Integer.toString(maximumEvents));
         root=MetreGenerationEvents.root(this);
     }
     public static MetreRegionalEnvironment freeze(long seed,String id,Reference reference,Grid grid,List<Control> controls,int maximumEvents){return new MetreRegionalEnvironment(seed,id,reference,grid,controls,maximumEvents);}

@@ -19,7 +19,7 @@ public final class NativeMetreRegionalEnvironmentTest {
     private static final int COLUMNS=129*129;
     private static final StagedMetrePatch.Bounds CORE=new StagedMetrePatch.Bounds(-64,-64,129,129);
     private static MetreRegionalEnvironment.Control control(double y,double ice,double temperature){
-        return new MetreRegionalEnvironment.Control(y,.7,.4,.3,.2,.1,ice,temperature,.0065,1e-7,.3,2.8);
+        return new MetreRegionalEnvironment.Control(MetreRegionalEnvironment.Reference.scientific().altitude(y),.7,.4,.3,.2,.1,ice,temperature,.0065,1e-7,.3,2.8);
     }
     private static MetreRegionalEnvironment environment(String id,MetreRegionalEnvironment.Grid grid,java.util.function.IntBinaryOperator y,int events){
         var c=new ArrayList<MetreRegionalEnvironment.Control>();for(int z=0;z<grid.depth();z++)for(int x=0;x<grid.width();x++)c.add(control(y.applyAsInt(grid.minX()+x*grid.stepMetres(),grid.minZ()+z*grid.stepMetres()),.8,20));
@@ -38,20 +38,20 @@ public final class NativeMetreRegionalEnvironmentTest {
         System.out.println("NATIVE_METRE_REGIONAL_ENVIRONMENT_OK assertions="+assertions+" nodes="+tree.nodes().size()+" synthetic_region=true actual_chunks=false");
     }
     private static void referenceAndSeams(){
-        var ref=MetreRegionalEnvironment.Reference.scientific();check(ref.world().minY()==-2048&&ref.world().maxYExclusive()==6144&&ref.seaLevelY()==0,"one common 8192 envelope and sea datum");
-        check(ref.worldY(1200)==1200&&ref.altitude(-120)==-120,"one metre per block with negative altitudes");
-        var common=environment("high-to-low",new MetreRegionalEnvironment.Grid(0,0,3,2,100),(x,z)->x==0?3200:x==100?1400:200,512);
-        check(common.elevations().minimumHostY()==200&&common.elevations().maximumHostY()==3200,"host has one genuine regional elevation range");
-        check(common.height(50,50)==2300&&common.height(150,50)==800,"continuous high massif to low basin transition");
-        check(common.height(200,50)==200&&!ref.valleySearch().contains(200),"search band never clips or raises lowland host");
+        var ref=MetreRegionalEnvironment.Reference.scientific();check(ref.world().minY()==-2048&&ref.world().maxYExclusive()==6144&&ref.seaLevelY()==-1024,"one common 8192 envelope and sea datum");
+        check(ref.worldY(1200)==176&&ref.altitude(-120)==904,"one metre per block with negative altitudes");
+        var common=environment("high-to-low",new MetreRegionalEnvironment.Grid(0,0,3,2,100),(x,z)->x==0?3200:x==100?1400:-824,512);
+        check(common.elevations().minimumHostY()==-824&&common.elevations().maximumHostY()==3200,"host has one genuine regional elevation range");
+        check(common.height(50,50)==2300&&common.height(150,50)==288,"continuous high massif to low basin transition");
+        check(common.height(200,50)==-824&&!ref.valleySearch().contains(ref.altitude(common.height(200,50))),"search band never clips or raises lowland host");
         var survey=common.survey(ref.valleySearch(),new StagedMetrePatch.Bounds(0,50,201,1),201);
-        check(survey.surveyedColumns()==201&&survey.eligible().stream().allMatch(p->p.groundY()>=600&&p.groundY()<=1500),"common search surveys actual elevations without inventing landforms");
+        check(survey.surveyedColumns()==201&&survey.eligible().stream().allMatch(p->ref.valleySearch().contains(ref.altitude(p.groundY()))),"common search surveys actual elevations without inventing landforms");
         check(common.sample(0,0).temperatureC()<common.sample(200,0).temperatureC()&&common.sample(0,0).ancientIce()==common.sample(200,0).ancientIce(),"modern altitude climate and ancient history are separate");
         var patch=common.hostPatch(new StagedMetrePatch.Bounds(0,0,201,101),20301);
-        check(patch.witness().minSurface()==200&&patch.lineage().isPresent(),"actual frozen host retains low ground and shared identity");
-        var right=environment("adjacent-lowland",new MetreRegionalEnvironment.Grid(200,0,2,2,100),(x,z)->200,512);
+        check(patch.witness().minSurface()==-824&&patch.lineage().isPresent(),"actual frozen host retains low ground and shared identity");
+        var right=environment("adjacent-lowland",new MetreRegionalEnvironment.Grid(200,0,2,2,100),(x,z)->-824,512);
         common.requireSharedEdge(right,101);check(true,"actual field seam agrees at every metre");
-        var bad=environment("bad-edge",right.grid(),(x,z)->201,512);
+        var bad=environment("bad-edge",right.grid(),(x,z)->-823,512);
         rejects(()->common.requireSharedEdge(bad,101),"height seam mismatch");
         rejects(()->common.requireSharedEdge(right,10),"bounded complete seam survey");
         rejects(()->common.survey(ref.valleySearch(),patch.bounds(),1),"elevation search budget is unknown, never partial eligibility");

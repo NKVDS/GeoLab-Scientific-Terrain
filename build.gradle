@@ -721,6 +721,11 @@ tasks.register('verifyNativeMetreRegionalEnvironment', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.metre.NativeMetreRegionalEnvironmentTest'
 }
+tasks.register('verifyNativeMetreRegionalOrganisation', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.NativeMetreRegionalOrganisationTest'
+}
 tasks.register('verifyNativeMetrePeakRidgeBatch', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath

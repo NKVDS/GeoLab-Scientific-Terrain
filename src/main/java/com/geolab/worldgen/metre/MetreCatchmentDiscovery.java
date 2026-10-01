@@ -30,7 +30,7 @@ public final class MetreCatchmentDiscovery {
     public record Point(int x, int z) {}
     public record Search(int minX, int minZ, int width, int depth) {
         public Search {
-            if (width < 3 || depth < 3 || (width + 2L) * (depth + 2L) > 262_144
+            if (width < 3 || depth < 3 || (width + 2L) * (depth + 2L) > 4_194_304
                     || minX == Integer.MIN_VALUE || minZ == Integer.MIN_VALUE
                     || (long) minX + width > Integer.MAX_VALUE
                     || (long) minZ + depth > Integer.MAX_VALUE)
@@ -156,6 +156,7 @@ public final class MetreCatchmentDiscovery {
     /** Largest closed, numerically supported upstream mask; ties use raster order. */
     public static Discovered discover(Search search, Host host, Settings settings) {
         Objects.requireNonNull(settings);
+        requireLocalSearch(search);
         return discoverInternal(search, host, settings, DiscoveryKind.OBSERVED_WATER);
     }
     /**
@@ -166,21 +167,46 @@ public final class MetreCatchmentDiscovery {
      */
     public static Discovered discoverTopographic(Search search, Host host, TopographicSettings settings) {
         Objects.requireNonNull(settings);
+        requireLocalSearch(search);
         return discoverInternal(search, host, new Settings(settings.maximumSamples, settings.maximumWorkUnits,
                 settings.minimumContributingCells, Double.MIN_VALUE), DiscoveryKind.TOPOGRAPHIC_ONLY);
     }
+    /** Bounded regional one-metre scan with one shared routing domain. Work
+     * tiles change sampling order only: they are not divides or catchments.
+     * The full arrays remain in memory; this is not an out-of-core solver.
+     * All original flat/outer-edge uncertainty and dry-water authority rules
+     * apply. At most 4,194,304 samples INCLUDING the one-metre outer halo. */
+    public static Discovered discoverRegionalTopographic(Search search, Host host,
+                                                         TopographicSettings settings, int sampleTileSide) {
+        Objects.requireNonNull(settings);
+        if (sampleTileSide < 1 || sampleTileSide > 510)
+            throw new IllegalArgumentException("Invalid regional sampling tile side");
+        return discoverInternal(search, host, new Settings(settings.maximumSamples, settings.maximumWorkUnits,
+                settings.minimumContributingCells, Double.MIN_VALUE), DiscoveryKind.TOPOGRAPHIC_ONLY, sampleTileSide);
+    }
+    private static void requireLocalSearch(Search search) {
+        Objects.requireNonNull(search);
+        if ((search.width + 2L) * (search.depth + 2L) > 262_144)
+            throw new IllegalArgumentException("Local discovery requires <=262144 samples; use explicit regional discovery");
+    }
     private static Discovered discoverInternal(Search search, Host host, Settings settings, DiscoveryKind kind) {
+        return discoverInternal(search, host, settings, kind, 510);
+    }
+    private static Discovered discoverInternal(Search search, Host host, Settings settings, DiscoveryKind kind, int sampleTileSide) {
         Objects.requireNonNull(search); Objects.requireNonNull(host); Objects.requireNonNull(settings);
         int w = search.width + 2, h = search.depth + 2, n = w * h;
         if (n > settings.maximumSamples)
             throw fail(Failure.SEARCH_EXHAUSTED_UNKNOWN, "required host + halo samples=" + n);
         Budget budget = new Budget(settings.maximumWorkUnits);
         Sample[] samples = new Sample[n];
-        for (int i = 0; i < n; i++) {
-            budget.use(); Point p = point(search, i);
-            try { samples[i] = Objects.requireNonNull(host.sample(p.x, p.z)); }
-            catch (RuntimeException e) { throw fail(Failure.INVALID_SAMPLE, "at " + p + ": " + e.getMessage()); }
-        }
+        for (int tileZ = 0; tileZ < h; tileZ += sampleTileSide)
+            for (int tileX = 0; tileX < w; tileX += sampleTileSide)
+                for (int z = tileZ; z < Math.min(h, tileZ + sampleTileSide); z++)
+                    for (int x = tileX; x < Math.min(w, tileX + sampleTileSide); x++) {
+                        int i = z * w + x; budget.use(); Point p = point(search, i);
+                        try { samples[i] = Objects.requireNonNull(host.sample(p.x, p.z)); }
+                        catch (RuntimeException e) { throw fail(Failure.INVALID_SAMPLE, "at " + p + ": " + e.getMessage()); }
+                    }
         int[] route = new int[n]; Arrays.fill(route, SINK);
         for (int i = 0; i < n; i++) {
             if (edge(i, w, h)) { route[i] = UNKNOWN; continue; }

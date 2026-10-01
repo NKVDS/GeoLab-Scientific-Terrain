@@ -178,6 +178,7 @@ public final class MetreCatchmentCompiler {
         private final List<FrozenBoundary> boundary;
         private final MaskedEvidence evidence;
         private MetreRegionalEnvironment common;
+        private MetreGenerationEvents.Lineage regionalContext;
         private MaskedCompiled(MaskedParent parent, Map<MetreCatchmentDiscovery.Point, Double> host,
                                MetreValleyNetwork network, List<FrozenBoundary> boundary, MaskedEvidence evidence) {
             this.parent = parent; this.host = Map.copyOf(host); this.network = network;
@@ -200,7 +201,14 @@ public final class MetreCatchmentCompiler {
             requireGradeParent(grades, fingerprint); requireSectionParent(sections, fingerprint);
             return inherit(new MaskedCompiled(parent, host, network.withMorphology(grades, sections), boundary, evidence));
         }
-        private MaskedCompiled inherit(MaskedCompiled next) { next.common=common; return next; }
+        private MaskedCompiled inherit(MaskedCompiled next) { next.common=common; next.regionalContext=regionalContext; return next; }
+        MaskedCompiled withRegionalContext(MetreGenerationEvents.Lineage context) {
+            if(common==null||!common.fingerprint().equals(context.environment().fingerprint())
+                    ||context.current().stage()!=MetreGenerationEvents.Stage.REGIONAL_DRAINAGE
+                    ||!context.current().artifactFingerprint().equals(evidence.discoveryFingerprint()))
+                throw new IllegalArgumentException("Regional context must describe this exact common discovery");
+            regionalContext=context; return this;
+        }
         public java.util.Optional<MetreRegionalEnvironment> commonEnvironment() { return java.util.Optional.ofNullable(common); }
         public List<FrozenBoundary> boundary() { return boundary; }
         public OutletConnection outletConnection() { return evidence.outletConnection; }
@@ -222,7 +230,7 @@ public final class MetreCatchmentCompiler {
             for (int z = 0; z < bounds.depth(); z++) for (int x = 0; x < bounds.width(); x++)
                 hostHeight(bounds.minX()+x,bounds.minZ()+z);
             var dry=StagedMetrePatch.sample(network,this::hostHeight,evidence.drainage.fingerprint,bounds,maximumColumns);
-            return common==null?dry:common.adopt(dry,MetreGenerationEvents.append(common.lineage(),MetreGenerationEvents.Stage.CATCHMENT,evidence.toString()),MetreGenerationEvents.Stage.VALLEY,dry.witness().patchFingerprint(),true);
+            return common==null?dry:common.adopt(dry,MetreGenerationEvents.append(regionalContext==null?common.lineage():regionalContext,MetreGenerationEvents.Stage.CATCHMENT,evidence.toString()),MetreGenerationEvents.Stage.VALLEY,dry.witness().patchFingerprint(),true);
         }
     }
 
