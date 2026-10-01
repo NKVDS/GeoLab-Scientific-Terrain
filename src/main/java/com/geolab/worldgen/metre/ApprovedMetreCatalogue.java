@@ -28,6 +28,12 @@ public final class ApprovedMetreCatalogue {
     public static final Set<String> SUPPORTED_LABELS = Set.of("geolab:summit", "geolab:col", "geolab:standing_water",
             "geolab:enclosed_water", "geolab:bedrock_pool", "geolab:deposited_body", "geolab:deposit_clay",
             "geolab:deposit_cobblestone", "geolab:deposit_andesite", "geolab:deposit_coarse_dirt");
+    public static final Set<String> PEAK_RIDGE_LABELS = Set.of("geolab:horn", "geolab:horn_asymmetric", "geolab:horn_symmetric",
+            "geolab:residual_polyhedral_peak", "geolab:tall_narrow_peak", "geolab:low_stocky_peak", "geolab:double_peak",
+            "geolab:toothed_peak", "geolab:blocky_peak", "geolab:blunt_peak", "geolab:residual_peak", "geolab:truncated_peak",
+            "geolab:breached_peak", "geolab:ridge", "geolab:two_sided_ridge", "geolab:one_sided_ridge", "geolab:narrow_ridge",
+            "geolab:wide_ridge", "geolab:wide_col", "geolab:narrow_pass", "geolab:saddle_chain", "geolab:ridge_breach",
+            "geolab:toothed_ridge", "geolab:broken_ridge", "geolab:blocky_ridge", "geolab:blunted_ridge", "geolab:branching_ridge");
     public record Settings(int minimumReliefMetres, int maximumObservedColumns, int searchCellSize) {
         public Settings {
             if (minimumReliefMetres < 1 || maximumObservedColumns < 1 || searchCellSize < 16 || searchCellSize > 4096)
@@ -42,20 +48,31 @@ public final class ApprovedMetreCatalogue {
     private final String approval;
     private final Settings settings;
     private final List<StagedMetrePatch.Bounds> supports;
+    private final List<StagedMetrePatch.Bounds> peakRidgeSupports;
     private final List<Observation> observations;
     private final Map<NearestLandformSearch.Cell, List<NearestLandformSearch.Target>> index;
 
     private ApprovedMetreCatalogue(WorldRecipe world, ExhibitSelection.Contract contract,
             ApprovedPlanProvider provider, String approval, Settings settings,
             List<StagedMetrePatch.Bounds> supports, List<Observation> observations,
-            Map<NearestLandformSearch.Cell, List<NearestLandformSearch.Target>> index) {
+            Map<NearestLandformSearch.Cell, List<NearestLandformSearch.Target>> index,
+            List<StagedMetrePatch.Bounds> peakRidgeSupports) {
         this.world = world; this.contract = contract; this.provider = provider; this.approval = approval;
         this.settings = settings; this.supports = List.copyOf(supports);
+        this.peakRidgeSupports = List.copyOf(peakRidgeSupports);
         this.observations = List.copyOf(observations); this.index = Map.copyOf(index);
     }
 
     public static ApprovedMetreCatalogue bind(WorldRecipe world, ExhibitSelection.Contract contract,
             ApprovedPlanProvider provider, List<NativeMetreColumnSource.Binding> bindings, Settings settings) {
+        return bind(world, contract, provider, bindings, settings, List.of());
+    }
+    /** Opt-in native process contexts; generic callers still cannot claim horn absence.
+     * Every context must match a selected dry patch; reobserve funded final tops.
+     * These targets remain a declared-object directory, not an exhaustive world survey. */
+    public static ApprovedMetreCatalogue bind(WorldRecipe world, ExhibitSelection.Contract contract,
+            ApprovedPlanProvider provider, List<NativeMetreColumnSource.Binding> bindings, Settings settings,
+            List<MetrePeakRidgeCompiler.Result> peakRidges) {
         if (settings == null) throw new IllegalArgumentException("Missing explicit native observation settings");
         // This checks the entire selected identity set and all geometry witnesses,
         // rather than trusting a caller-supplied approved flag or saved marker.
@@ -72,6 +89,7 @@ public final class ApprovedMetreCatalogue {
         var search = new NearestLandformSearch(settings.searchCellSize());
         List<Observation> observations = new ArrayList<>();
         Set<String> ids = new HashSet<>();
+        List<StagedMetrePatch.Bounds> peakRidgeSupports = new ArrayList<>();
         for (var binding : bindings.stream().sorted(Comparator.comparing(NativeMetreColumnSource.Binding::planId)).toList()) {
             String finalFingerprint = digest(approval, binding.planId(), binding.dry().witness().patchFingerprint(),
                     binding.materials() == null ? "" : binding.materials().fingerprint(),
@@ -97,6 +115,30 @@ public final class ApprovedMetreCatalogue {
                     p.solidTopY(), p.z() + .5, Long.parseUnsignedLong(hash.substring(0, 16), 16));
             if (ids.add(target.id())) observations.add(new Observation(target, body.extent(), body.fingerprint(), body.scope()));
         }
+        Set<String> contexts = new HashSet<>();
+        for (var context : peakRidges) {
+            String dry = context.dry().witness().patchFingerprint();
+            var binding = bindings.stream().filter(b -> b.dry().witness().patchFingerprint().equals(dry)
+                    && b.dry().bounds().equals(context.dry().bounds())).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Peak/ridge context is not a selected native dry geometry"));
+            if (!contexts.add(dry)) throw new IllegalArgumentException("Duplicate native peak/ridge context");
+            peakRidgeSupports.add(binding.dry().bounds());
+            String finalFingerprint = digest(approval, binding.planId(), dry,
+                    binding.materials() == null ? "" : binding.materials().fingerprint());
+            var evidence = context.observeFinal(finalFingerprint, (x,z) -> source.column(x,z).solidTopY());
+            for (var peak : evidence.peaks()) addNative(observations, ids, source, approval, settings, peak.anchor().x(), peak.anchor().z(),
+                    peak.labels(), peak.extent(), evidence.finalSurfaceFingerprint(), "declared native crown; final-column geometric proxies; no global prominence or climb proof");
+            for (var ridge : evidence.ridges()) {
+                var anchor = ridge.sections().stream().filter(s -> s.bothSidesResolved()).findFirst();
+                if (anchor.isPresent()) addNative(observations, ids, source, approval, settings, anchor.get().centre().x(), anchor.get().centre().z(),
+                        ridge.labels(), MetreSummitTopology.Extent.CLOSED_IN_SUPPORT, evidence.finalSurfaceFingerprint(), "declared native residual crest; traversal unverified");
+                for (var saddle : ridge.saddles()) addNative(observations, ids, source, approval, settings, saddle.point().x(), saddle.point().z(),
+                        Set.of(saddle.breach()?"geolab:ridge_breach":saddle.wide()?"geolab:wide_col":"geolab:narrow_pass"),
+                        MetreSummitTopology.Extent.CLOSED_IN_SUPPORT, evidence.finalSurfaceFingerprint(), "actual crest low section; pass walkability unverified");
+            }
+            for (var branch : evidence.branches()) addNative(observations, ids, source, approval, settings, branch.point().x(), branch.point().z(),
+                    Set.of("geolab:branching_ridge"), MetreSummitTopology.Extent.CLOSED_IN_SUPPORT, evidence.finalSurfaceFingerprint(), "three surviving distinct actual crest arms");
+        }
         observations.sort(Comparator.comparing(o -> o.target().id()));
         Map<NearestLandformSearch.Cell, List<NearestLandformSearch.Target>> mutable = new HashMap<>();
         for (var observation : observations) {
@@ -105,7 +147,7 @@ public final class ApprovedMetreCatalogue {
         }
         Map<NearestLandformSearch.Cell, List<NearestLandformSearch.Target>> index = new HashMap<>();
         mutable.forEach((cell, targets) -> index.put(cell, List.copyOf(targets)));
-        var catalogue = new ApprovedMetreCatalogue(world, contract, provider, approval, settings, supports, observations, index);
+        var catalogue = new ApprovedMetreCatalogue(world, contract, provider, approval, settings, supports, observations, index, peakRidgeSupports);
         catalogue.requireLive();
         return catalogue;
     }
@@ -118,6 +160,17 @@ public final class ApprovedMetreCatalogue {
         var target = new NearestLandformSearch.Target(id, Set.of("geolab:" + kind), p.x() + .5,
                 p.solidTopY(), p.z() + .5, Long.parseUnsignedLong(hash.substring(0, 16), 16));
         observations.add(new Observation(target, extent, fingerprint, scope));
+    }
+    private static void addNative(List<Observation> observations, Set<String> ids, NativeMetreColumnSource source,
+            String approval, Settings settings, int x, int z, Set<String> labels, MetreSummitTopology.Extent extent,
+            String fingerprint, String scope) {
+        if (labels.isEmpty()) return;
+        var column = source.column(x,z);
+        if (column.waterFirstAirY().isPresent() || !column.deposits().isEmpty()) return; // no exposed bedrock target
+        String hash = digest(approval, settings.toString(), fingerprint, x+"/"+z, labels.stream().sorted().toList().toString());
+        var target = new NearestLandformSearch.Target("geolab:observed/"+hash, labels, x+.5, column.solidTopY(), z+.5,
+                Long.parseUnsignedLong(hash.substring(0,16),16));
+        if (ids.add(target.id())) observations.add(new Observation(target,extent,fingerprint,scope));
     }
 
     public List<Observation> observations() { requireLive(); return observations; }
@@ -143,19 +196,23 @@ public final class ApprovedMetreCatalogue {
     }
     public void requireSearchLabel(String label) {
         requireLive();
-        if (!SUPPORTED_LABELS.contains(label))
+        if (!SUPPORTED_LABELS.contains(label) && (peakRidgeSupports.isEmpty() || !PEAK_RIDGE_LABELS.contains(label)))
             throw new IllegalArgumentException("原生目录尚未实现此类观测判定，不能报告不存在：" + label);
     }
 
     /** Largest integer radius fully surveyed here; zero means even a one-block query is uncovered. */
     public int defaultRadius(double x, double z, int maximumRadius) {
+        return defaultRadius(x,z,maximumRadius,"geolab:summit");
+    }
+    public int defaultRadius(double x, double z, int maximumRadius, String label) {
         requireLive();
+        requireSearchLabel(label);
         // Validate coordinates and limits using the same public query contract.
-        new NearestLandformSearch.Query(x, z, maximumRadius, "geolab:summit", 1);
+        new NearestLandformSearch.Query(x, z, maximumRadius, label, 1);
         int low = 0, high = maximumRadius;
         while (low < high) {
             int middle = low + (high - low + 1) / 2;
-            if (covered(new NearestLandformSearch.Query(x, z, middle, "geolab:summit", 1))) low = middle;
+            if (covered(new NearestLandformSearch.Query(x, z, middle, label, 1))) low = middle;
             else high = middle - 1;
         }
         return low;
@@ -173,7 +230,7 @@ public final class ApprovedMetreCatalogue {
         // Decimal arithmetic prevents a tiny uncovered gap rounding to full
         // area; no epsilon or boundary-wall extrapolation is admitted.
         java.math.BigDecimal area = java.math.BigDecimal.ZERO;
-        for (var b : supports) {
+        for (var b : PEAK_RIDGE_LABELS.contains(q.label()) ? peakRidgeSupports : supports) {
             double x0 = Math.max(left, b.minX()), x1 = Math.min(right, (long) b.minX() + b.width());
             double z0 = Math.max(bottom, b.minZ()), z1 = Math.min(top, (long) b.minZ() + b.depth());
             if (x0 < x1 && z0 < z1) area = area.add(span(x0, x1).multiply(span(z0, z1)));

@@ -101,7 +101,7 @@ public final class GeoLabCommands {
         final int searchRadius;
         try {
             searchRadius = radius != 0 ? radius : density.generationRevision()==ScientificGenerationBridge.GENERATION_REVISION
-                    ? density.requireScientificPublication().defaultSearchRadius(x,z,8192) : 8192;
+                    ? density.requireScientificPublication().defaultSearchRadius(x,z,8192,"geolab:"+target) : 8192;
         } catch(IllegalArgumentException | IllegalStateException blocked) {
             source.sendFailure(Component.literal("原生地形目录尚不可用："+blocked.getMessage())); return 0;
         }
@@ -250,6 +250,15 @@ public final class GeoLabCommands {
         m.put("bedrock_pool","原生基岩底围合积水（未认定冰斗湖）");m.put("deposited_body","原生已扣账连续沉积体");
         m.put("deposit_clay","原生黏土代理沉积体");m.put("deposit_cobblestone","原生圆石代理沉积体");
         m.put("deposit_andesite","原生安山岩代理沉积体");m.put("deposit_coarse_dirt","原生砂土代理沉积体");
+        m.put("horn_symmetric","近对称角峰");m.put("horn_asymmetric","不等侧角峰");
+        m.put("residual_polyhedral_peak","残余多面角峰");m.put("tall_narrow_peak","高窄角峰");m.put("low_stocky_peak","矮壮角峰");
+        m.put("double_peak","同一峰冠的双峰");m.put("toothed_peak","最终齿状峰冠");m.put("blocky_peak","最终块化峰顶");
+        m.put("residual_peak","侵蚀后的残峰");m.put("truncated_peak","削截峰顶");m.put("breached_peak","被切穿的原峰冠");
+        m.put("two_sided_ridge","双侧陡残脊");m.put("one_sided_ridge","单侧陡残脊");
+        m.put("narrow_ridge","窄残脊");m.put("wide_ridge","宽残脊");m.put("branching_ridge","实际多分支残脊");
+        m.put("wide_col","宽鞍部");m.put("narrow_pass","窄垭口（未验证步行）");m.put("saddle_chain","串联鞍部");
+        m.put("ridge_breach","实际脊线缺口");m.put("broken_ridge","高脊已中断");
+        m.put("toothed_ridge","残脊齿列");m.put("blocky_ridge","块化残脊");m.put("blunted_ridge","钝化残脊");
         m.put("horn","角峰区域");m.put("valley","U形谷区域");m.put("ridge","刃脊区域");m.put("debris","岩屑堆积区域");m.put("lake","冰斗湖区域");
         m.put("cirque","冰斗");m.put("dry_cirque","干冰斗");m.put("open_cirque","开放排水冰斗");m.put("blunt_peak","非角峰/钝化残峰");
         m.put("moraine","冰碛堆积残留");m.put("roche_moutonnee","羊背石式基岩丘");m.put("erratic","冰川漂砾");

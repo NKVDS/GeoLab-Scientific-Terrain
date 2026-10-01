@@ -11,6 +11,7 @@ import com.geolab.worldgen.height.TallWorldSpec;
 import com.geolab.worldgen.height.TallWorldWorldMetadata;
 import com.geolab.worldgen.metre.ApprovedMetreCatalogue;
 import com.geolab.worldgen.metre.SpatialMetrePlanCompiler;
+import com.geolab.worldgen.metre.MetrePeakRidgeCompiler;
 import java.util.List;
 import net.minecraft.world.level.WorldGenLevel;
 
@@ -23,6 +24,12 @@ public final class ScientificPublicationBootstrap {
             ScientificPlanningAccess planningAccess, TallWorldWorldMetadata identity,
             SpatialMetrePlanCompiler.Frozen frozen, List<SpatialMetrePlanCompiler.Geometry> staged,
             ApprovedMetreCatalogue.Settings observationSettings) {
+        return compilePublication(level, planningAccess, identity, frozen, staged, observationSettings, List.of());
+    }
+    public static ScientificGenerationBridge compilePublication(WorldGenLevel level,
+            ScientificPlanningAccess planningAccess, TallWorldWorldMetadata identity,
+            SpatialMetrePlanCompiler.Frozen frozen, List<SpatialMetrePlanCompiler.Geometry> staged,
+            ApprovedMetreCatalogue.Settings observationSettings, List<MetrePeakRidgeCompiler.Result> peakRidges) {
         if (level == null || planningAccess == null || identity == null || frozen == null || staged == null)
             throw new IllegalStateException("Native publication requires the actual world, planning access and spatial geometry");
         Object actualData = level.getLevel().getLevelData();
@@ -45,6 +52,9 @@ public final class ScientificPublicationBootstrap {
             throw new IllegalStateException("Fresh native publication requires its exact pending marker");
 
         var compilation = frozen.compile(List.copyOf(staged));
+        for (var context : peakRidges) if (staged.stream().noneMatch(c -> c.dry().bounds().equals(context.dry().bounds())
+                && c.dry().witness().patchFingerprint().equals(context.dry().witness().patchFingerprint())))
+            throw new IllegalArgumentException("Peak/ridge context is not part of the exact candidate pool");
         if (compilation.result().status() != ExhibitSelection.Status.FEASIBLE_FOR_POOL)
             throw new IllegalStateException("Native spatial publication blocked: " + compilation.result().status() + " " + compilation.result().detail());
         var read = compilation.provider().consume(world, compilation.contract());
@@ -56,7 +66,10 @@ public final class ScientificPublicationBootstrap {
         // Validate source/deposit/water bindings and the whole directory FIRST.
         // A failed preparation cannot leave an APPROVED save marker.
         var bridge = ScientificGenerationBridge.bind(identity, active, world, compilation.contract(),
-                compilation.provider(), compilation.bindings(), observationSettings);
+                compilation.provider(), compilation.bindings(), observationSettings,
+                peakRidges.stream().filter(context -> compilation.bindings().stream().anyMatch(b ->
+                        b.dry().bounds().equals(context.dry().bounds()) && b.dry().witness().patchFingerprint()
+                                .equals(context.dry().witness().patchFingerprint()))).toList());
         if (!lifecycle.equals(planningAccess.geolab$scientificPlanningLifecycle().orElse(null)))
             throw new IllegalStateException("Saved planning changed during native preparation");
         if (fresh) planningAccess.geolab$approveScientificPlanning(world.fingerprint(), approval);

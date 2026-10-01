@@ -55,4 +55,8 @@ public final class ScientificMetrePublication {
     public ApprovedMetreCatalogue observe(ApprovedMetreCatalogue.Settings settings) {
         return ApprovedMetreCatalogue.bind(world, contract, provider, bindings, settings);
     }
+    public ApprovedMetreCatalogue observe(ApprovedMetreCatalogue.Settings settings,
+            List<MetrePeakRidgeCompiler.Result> peakRidges) {
+        return ApprovedMetreCatalogue.bind(world, contract, provider, bindings, settings, peakRidges);
+    }
 }

@@ -189,6 +189,13 @@ public final class NativeMetreMountainBatchTest {
                 &&result.network().section(reach,1).bedY()==compiled.network().section(reach,1).bedY(),"rock steps retain upstream/downstream beds");
         check(result.erosionSource("measured-source").solidCubicMetres()==result.dry().witness().removedCubicMetres(),
                 "only final union is offered as erosion supply");
+        var peakRidges=result.peakRidges(new MetrePeakRidgeCompiler.Request(result.dry().witness().patchFingerprint(),
+                "same-frozen-ice-history",List.of(),List.of(),List.of(),MetrePeakRidgeObservation.Settings.teaching(70000,1000000),
+                70000,1000000,16,16,1000000,1000000,1024));
+        check(peakRidges.dry().stagedHeight(0,0)==result.dry().stagedHeight(0,0),"native mountain passes exact frozen ground into crown/crest composition");
+        check(peakRidges.dry().witness().removedCubicMetres()==result.dry().witness().removedCubicMetres(),"empty crown/crest stages cannot invent erosion stock");
+        check(!peakRidges.dry().witness().patchFingerprint().equals(result.dry().witness().patchFingerprint()),"native process context binds placement/history and observation settings");
+        rejects(()->peakRidges.candidate("slot","stale-context",materials(result.dry(),"old-context"),null),"old material identity cannot follow native observation context");
         var old=compiled.stage(bounds,70000);
         var stale=materials(old,"stale");
         rejects(()->result.candidate("slot","candidate",stale,null),"old valley material witness cannot follow altered cirque");

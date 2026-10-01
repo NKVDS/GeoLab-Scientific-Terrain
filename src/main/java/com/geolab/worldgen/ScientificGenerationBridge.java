@@ -11,6 +11,7 @@ import com.geolab.worldgen.height.TallWorldWorldMetadata;
 import com.geolab.worldgen.metre.NativeMetreColumnSource;
 import com.geolab.worldgen.metre.ScientificMetrePublication;
 import com.geolab.worldgen.metre.ApprovedMetreCatalogue;
+import com.geolab.worldgen.metre.MetrePeakRidgeCompiler;
 import com.geolab.worldgen.v3.NearestLandformSearch;
 import java.util.function.BooleanSupplier;
 import java.util.List;
@@ -52,9 +53,18 @@ public final class ScientificGenerationBridge {
             ScientificPlanningLifecycle lifecycle, WorldRecipe world,
             ExhibitSelection.Contract contract, ApprovedPlanProvider provider,
             List<NativeMetreColumnSource.Binding> bindings, ApprovedMetreCatalogue.Settings observationSettings) {
+        return bind(identity, lifecycle, world, contract, provider, bindings, observationSettings, List.of());
+    }
+    public static ScientificGenerationBridge bind(TallWorldWorldMetadata identity,
+            ScientificPlanningLifecycle lifecycle, WorldRecipe world,
+            ExhibitSelection.Contract contract, ApprovedPlanProvider provider,
+            List<NativeMetreColumnSource.Binding> bindings, ApprovedMetreCatalogue.Settings observationSettings,
+            List<MetrePeakRidgeCompiler.Result> peakRidges) {
         ScientificMetrePublication publication = ScientificMetrePublication.bind(
                 identity, lifecycle, world, contract, provider, bindings);
-        ApprovedMetreCatalogue catalogue = observationSettings == null ? null : publication.observe(observationSettings);
+        if (observationSettings == null && !peakRidges.isEmpty())
+            throw new IllegalArgumentException("Native peak/ridge contexts need a bounded observation directory");
+        ApprovedMetreCatalogue catalogue = observationSettings == null ? null : publication.observe(observationSettings, peakRidges);
         return new ScientificGenerationBridge(identity, lifecycle, world,
                 lifecycle.approvalFingerprint(), publication, catalogue);
     }
@@ -120,9 +130,12 @@ public final class ScientificGenerationBridge {
     }
 
     public int defaultSearchRadius(double x, double z, int maximumRadius) {
+        return defaultSearchRadius(x,z,maximumRadius,"geolab:summit");
+    }
+    public int defaultSearchRadius(double x, double z, int maximumRadius, String label) {
         if (catalogue == null) throw new IllegalStateException("Native publication has no observation directory");
         catalogue.requireApproval(approval);
-        return catalogue.defaultRadius(x, z, maximumRadius);
+        return catalogue.defaultRadius(x, z, maximumRadius, label);
     }
 
     public void requireSearchLabel(String label) {

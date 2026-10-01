@@ -30,6 +30,9 @@ public final class MetreMountainDryCompiler {
         public MetreErosionInventory.Source erosionSource(String sourceId) {
             return new MetreErosionInventory.Source(sourceId, dry());
         }
+        public MetrePeakRidgeCompiler.Result peakRidges(MetrePeakRidgeCompiler.Request request) {
+            return MetrePeakRidgeCompiler.compile(this, request);
+        }
         /** Existing native candidate path. Explicit witnesses must bind this final patch. */
         public SpatialMetrePlanCompiler.Geometry candidate(String slotId, String alternativeId,
                 SpatialMetreMaterialLedger materials, StagedMetreHydrology water) {
