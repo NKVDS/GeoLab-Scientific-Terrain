@@ -18,10 +18,16 @@ public final class ScientificPlanningBootstrap {
 
     /** Attach PLANNING exactly once to a newly identified tall world. */
     public static WorldRecipe attachFresh(ScientificPlanningAccess access, long seed) {
+        return attachFresh(access, seed, ScientificBareRockPlan.recipe(seed));
+    }
+
+    /** Freeze the real spatial recipe prepared by the native factory, not the V3 scaffold. */
+    public static WorldRecipe attachFresh(ScientificPlanningAccess access, long seed, WorldRecipe recipe) {
         if (access == null) throw new IllegalArgumentException("Missing scientific planning access");
+        if (recipe == null || recipe.selectionRecipe().seed() != seed)
+            throw new IllegalArgumentException("Fresh scientific recipe must identify the actual world seed");
         if (access.geolab$scientificPlanningLifecycle().isPresent())
             throw new IllegalStateException("Scientific planning lifecycle is already present");
-        WorldRecipe recipe = ScientificBareRockPlan.recipe(seed);
         // This value is explicitly a pending marker, never an approval.
         access.geolab$setScientificPlanningLifecycle(
                 ScientificPlanningLifecycle.planning(recipe.fingerprint(), pendingApproval(recipe)));

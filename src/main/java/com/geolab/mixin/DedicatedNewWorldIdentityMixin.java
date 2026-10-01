@@ -3,6 +3,7 @@ package com.geolab.mixin;
 import com.geolab.worldgen.height.DedicatedWorldSelection;
 import com.geolab.worldgen.height.ScientificPlanningAccess;
 import com.geolab.worldgen.height.ScientificPlanningBootstrap;
+import com.geolab.worldgen.ScientificChunkMapRuntimeBinder;
 import com.geolab.worldgen.height.TallWorldProductionAdmission;
 import com.geolab.worldgen.height.TallWorldIdentityAccess;
 import com.geolab.worldgen.height.TallWorldSpec;
@@ -30,7 +31,7 @@ abstract class DedicatedNewWorldIdentityMixin {
         var data = callback.getReturnValue().cookie().data();
         ((TallWorldIdentityAccess) data)
                 .geolab$identifyNewScientificWorld(selected, TallWorldProductionAdmission.capabilities());
-        ScientificPlanningBootstrap.attachFresh((ScientificPlanningAccess) data,
+        ScientificChunkMapRuntimeBinder.attachFreshPlanning((ScientificPlanningAccess) data,
                 ScientificPlanningBootstrap.requireSeed(callback.getReturnValue().cookie().genSettings()));
     }
 }

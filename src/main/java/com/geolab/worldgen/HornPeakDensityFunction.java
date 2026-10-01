@@ -111,13 +111,19 @@ public final class HornPeakDensityFunction implements DensityFunction.SimpleFunc
     public ScientificGenerationBridge scientificBridge(){return scientificBridge;}
     /** Call only after saved identity and live finite staged approval are available. */
     public synchronized void bindScientificPublication(ScientificGenerationBridge bridge) {
-        if (generationRevision != ScientificGenerationBridge.GENERATION_REVISION)
-            throw new IllegalStateException("Legacy density cannot bind a native-metre publication");
-        if (regionalSeed.isEmpty() || regionalSeed.get().noise() == null || bridge == null)
-            throw new IllegalStateException("Native density requires world-seed binding and a publication");
-        if (scientificBridge != null) throw new IllegalStateException("Native publication is already bound");
+        if (bridge == null) throw new IllegalArgumentException("Missing native scientific publication");
+        requireCanBindScientificPublication(scientificSeed);
         bridge.requireSeed(scientificSeed);
         scientificBridge = bridge;
+    }
+
+    /** Preflight before a fresh world's PLANNING marker is promoted. */
+    public synchronized void requireCanBindScientificPublication(long expectedSeed) {
+        if (generationRevision != ScientificGenerationBridge.GENERATION_REVISION)
+            throw new IllegalStateException("Legacy density cannot bind a native-metre publication");
+        if (regionalSeed.isEmpty() || regionalSeed.get().noise() == null || scientificSeed != expectedSeed)
+            throw new IllegalStateException("Native density requires world-seed binding and a publication");
+        if (scientificBridge != null) throw new IllegalStateException("Native publication is already bound");
     }
 
     public ScientificGenerationBridge requireScientificPublication() {

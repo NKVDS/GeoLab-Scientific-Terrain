@@ -29,6 +29,18 @@ public final class MetreCatchmentMaskedCompilerTest {
             conditionReads.incrementAndGet(); return new MetreCatchmentCompiler.Conditions(.5,.6,.1);
         },COMPILE);
         check(conditionReads.get() == dry.cells().size(),"conditions frozen once per actual upstream cell only");
+        var reachId = compiled.network().reaches().keySet().stream().sorted().findFirst().orElseThrow();
+        var nativeGrade = new MetreValleyGrade("mask-grade-fixture", compiled.evidence().drainage().fingerprint(),
+                MetreValleyGrade.Kind.HANGING_TRIBUTARY, java.util.List.of(new MetreValleyGrade.Knot(0,0),
+                new MetreValleyGrade.Knot(.6,.08), new MetreValleyGrade.Knot(.8,.88), new MetreValleyGrade.Knot(1,1)));
+        var shaped = compiled.withGrades(java.util.Map.of(reachId,nativeGrade));
+        check(shaped.boundary().equals(compiled.boundary()) && shaped.outletConnection().equals(compiled.outletConnection()),
+                "longitudinal proposals preserve actual mask boundaries and unchanged downstream port");
+        check(shaped.network().contributingAreas().equals(compiled.network().contributingAreas())
+                && conditionReads.get() == dry.cells().size(), "profile adapter does not reread conditions or invent catchment area");
+        check(!shaped.evidence().authorizesWaterBudget(), "native grade cannot promote a dry mask to water authority");
+        rejectsAny(() -> shaped.column(6,6));
+        rejectsAny(() -> shaped.hostHeight(.5,0));
         check(compiled.network().contributingAreas().get("real-port") == dry.cells().size(),
                 "one mask square metre once; halo and downstream external cell have no invented area");
         check(compiled.evidence().drainage().contributingAreaSquareMetres() == dry.cells().size()

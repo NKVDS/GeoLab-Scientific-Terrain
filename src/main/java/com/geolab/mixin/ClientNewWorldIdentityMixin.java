@@ -5,6 +5,7 @@ import com.geolab.worldgen.height.TallWorldIdentityAccess;
 import com.geolab.worldgen.height.TallWorldSpec;
 import com.geolab.worldgen.height.ScientificPlanningAccess;
 import com.geolab.worldgen.height.ScientificPlanningBootstrap;
+import com.geolab.worldgen.ScientificChunkMapRuntimeBinder;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.world.level.storage.PrimaryLevelData;
@@ -25,7 +26,7 @@ abstract class ClientNewWorldIdentityMixin {
                 || !TallWorldSpec.SCIENTIFIC_REGION_PRESET.equals(selected.unwrapKey().orElseThrow().identifier().toString())) return data;
         ((TallWorldIdentityAccess) data).geolab$identifyNewScientificWorld(
                 TallWorldSpec.SCIENTIFIC_REGION_PRESET, TallWorldProductionAdmission.capabilities());
-        ScientificPlanningBootstrap.attachFresh((ScientificPlanningAccess) data,
+        ScientificChunkMapRuntimeBinder.attachFreshPlanning((ScientificPlanningAccess) data,
                 uiState.getSettings().options().seed());
         return data;
     }

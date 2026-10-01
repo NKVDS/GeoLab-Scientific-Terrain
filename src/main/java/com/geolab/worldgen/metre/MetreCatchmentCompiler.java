@@ -105,6 +105,11 @@ public final class MetreCatchmentCompiler {
         public Parent parent() { return parent; }
         public MetreValleyNetwork network() { return network; }
         public Evidence evidence() { return evidence; }
+        /** Reuse frozen discovery/host; final staging fingerprint includes the new profiles. */
+        public Compiled withGrades(Map<String, MetreValleyGrade> profiles) {
+            requireGradeParent(profiles, evidence.fingerprint());
+            return new Compiled(parent, host, network.withGrades(profiles), evidence);
+        }
         public double hostHeight(double x, double z) {
             Grid g = parent.grid;
             double u = (x - g.minX) / g.stepMetres, v = (z - g.minZ) / g.stepMetres;
@@ -168,6 +173,11 @@ public final class MetreCatchmentCompiler {
         public MaskedParent parent() { return parent; }
         public MetreValleyNetwork network() { return network; }
         public MaskedEvidence evidence() { return evidence; }
+        /** No new rectangle, local-area credit or invented recharge when adding a native grade. */
+        public MaskedCompiled withGrades(Map<String, MetreValleyGrade> profiles) {
+            requireGradeParent(profiles, evidence.drainage().fingerprint());
+            return new MaskedCompiled(parent, host, network.withGrades(profiles), boundary, evidence);
+        }
         public List<FrozenBoundary> boundary() { return boundary; }
         public OutletConnection outletConnection() { return evidence.outletConnection; }
         public double hostHeight(double x, double z) {
@@ -410,6 +420,10 @@ public final class MetreCatchmentCompiler {
     }
     private static double distance(MetreCatchmentDiscovery.Point a, MetreCatchmentDiscovery.Point b) {
         return Math.hypot((double)a.x()-b.x(),(double)a.z()-b.z());
+    }
+    private static void requireGradeParent(Map<String, MetreValleyGrade> profiles, String fingerprint) {
+        if (profiles == null || profiles.values().stream().anyMatch(g -> g == null || !fingerprint.equals(g.parentEvidence())))
+            throw new IllegalArgumentException("Longitudinal grade does not identify the frozen catchment evidence");
     }
     private static String maskNodeId(MaskedParent p, int i, int root) { return i == root ? p.outletId : p.id+"/mask-node/"+i; }
     private static String maskedFingerprint(MaskedParent p, Settings settings, Conditions[] conditions) {

@@ -1,97 +1,109 @@
 package com.geolab.worldgen;
 
-import com.geolab.worldgen.exhibit.ApprovedPlanProvider;
 import com.geolab.worldgen.exhibit.ExhibitSelection;
 import com.geolab.worldgen.exhibit.ScientificBareRockPlan;
 import com.geolab.worldgen.exhibit.WorldRecipe;
-import com.geolab.worldgen.height.ScientificPlanningLifecycle;
 import com.geolab.worldgen.height.ScientificPlanningAccess;
 import com.geolab.worldgen.height.ScientificPlanningBootstrap;
+import com.geolab.worldgen.height.ScientificPlanningLifecycle;
+import com.geolab.worldgen.height.TallWorldIdentityAccess;
 import com.geolab.worldgen.height.TallWorldSpec;
 import com.geolab.worldgen.height.TallWorldWorldMetadata;
-import com.geolab.worldgen.metre.NativeMetreColumnSource;
+import com.geolab.worldgen.metre.ApprovedMetreCatalogue;
 import com.geolab.worldgen.metre.SpatialMetrePlanCompiler;
-import net.minecraft.world.level.WorldGenLevel;
 import java.util.List;
+import net.minecraft.world.level.WorldGenLevel;
 
-/** Production revision-4 bootstrap: compile, approve, bind; never falls back to V3. */
+/** Compile exact native geometry and prepare all consumers before promoting fresh provenance. */
 public final class ScientificPublicationBootstrap {
     private ScientificPublicationBootstrap() {}
 
-    /** Compile a complete bounded publication and attach it before first density sampling. */
+    /** Does not access chunkSource: safe at the existing ChunkMap-construction seam. */
+    public static ScientificGenerationBridge compilePublication(WorldGenLevel level,
+            ScientificPlanningAccess planningAccess, TallWorldWorldMetadata identity,
+            SpatialMetrePlanCompiler.Frozen frozen, List<SpatialMetrePlanCompiler.Geometry> staged,
+            ApprovedMetreCatalogue.Settings observationSettings) {
+        if (level == null || planningAccess == null || identity == null || frozen == null || staged == null)
+            throw new IllegalStateException("Native publication requires the actual world, planning access and spatial geometry");
+        Object actualData = level.getLevel().getLevelData();
+        if (actualData != planningAccess || !(actualData instanceof TallWorldIdentityAccess identityAccess)
+                || !identity.equals(identityAccess.geolab$tallIdentity().orElse(null)))
+            throw new IllegalStateException("Publication provenance must come from the actual level data");
+        identity.requireMatches(TallWorldSpec.scientificBareRock());
+        WorldRecipe world = frozen.world();
+        if (level.getSeed() != world.selectionRecipe().seed()
+                || world.selectionRecipe().minY() != identity.minY()
+                || world.selectionRecipe().maxYExclusive() != identity.minY() + identity.height())
+            throw new IllegalStateException("Native recipe differs from the actual world seed or envelope");
+        rejectLegacyRecipe(world);
+        var lifecycle = planningAccess.geolab$scientificPlanningLifecycle().orElseThrow(
+                () -> new IllegalStateException("Missing saved native planning provenance"));
+        if (!lifecycle.matchesRecipe(world.fingerprint()) || lifecycle.state() == ScientificPlanningLifecycle.State.REVOKED)
+            throw new IllegalStateException("Saved planning does not identify this live native recipe");
+        boolean fresh = lifecycle.state() == ScientificPlanningLifecycle.State.PLANNING;
+        if (fresh && !lifecycle.approvalFingerprint().equals(ScientificPlanningBootstrap.pendingApproval(world)))
+            throw new IllegalStateException("Fresh native publication requires its exact pending marker");
+
+        var compilation = frozen.compile(List.copyOf(staged));
+        if (compilation.result().status() != ExhibitSelection.Status.FEASIBLE_FOR_POOL)
+            throw new IllegalStateException("Native spatial publication blocked: " + compilation.result().status() + " " + compilation.result().detail());
+        var read = compilation.provider().consume(world, compilation.contract());
+        String approval = read.plan().orElseThrow(
+                () -> new IllegalStateException("Native approval unavailable: " + read.status())).approvalFingerprint();
+        var active = fresh ? ScientificPlanningLifecycle.approved(world.fingerprint(), approval) : lifecycle;
+        active.requireUsable(world.fingerprint(), approval);
+
+        // Validate source/deposit/water bindings and the whole directory FIRST.
+        // A failed preparation cannot leave an APPROVED save marker.
+        var bridge = ScientificGenerationBridge.bind(identity, active, world, compilation.contract(),
+                compilation.provider(), compilation.bindings(), observationSettings);
+        if (!lifecycle.equals(planningAccess.geolab$scientificPlanningLifecycle().orElse(null)))
+            throw new IllegalStateException("Saved planning changed during native preparation");
+        if (fresh) planningAccess.geolab$approveScientificPlanning(world.fingerprint(), approval);
+        bridge.requireWorld(level);
+        return bridge;
+    }
+
+    /** Existing explicit approved-world entry, retained for callers with a known density. */
     public static ScientificGenerationBridge compileApproveAndBind(WorldGenLevel level,
-            TallWorldWorldMetadata savedIdentity, ScientificPlanningLifecycle savedLifecycle,
+            TallWorldWorldMetadata identity, ScientificPlanningLifecycle lifecycle,
             SpatialMetrePlanCompiler.Frozen frozen, List<SpatialMetrePlanCompiler.Geometry> staged,
             HornPeakDensityFunction density) {
-        if (level == null || savedIdentity == null || savedLifecycle == null || frozen == null || staged == null || density == null)
-            throw new IllegalStateException("Revision-4 publication requires live world, saved planning, frozen spatial plan and density");
-        savedIdentity.requireMatches(TallWorldSpec.scientificBareRock());
-        if (!savedLifecycle.usable())
-            throw new IllegalStateException("Revision-4 publication requires an approved saved planning lifecycle");
-        if (level.getSeed() != frozen.world().selectionRecipe().seed())
-            throw new IllegalStateException("Spatial publication seed differs from the live world seed");
-        if (frozen.world().selectionRecipe().minY() != savedIdentity.minY()
-                || frozen.world().selectionRecipe().maxYExclusive() != savedIdentity.minY() + savedIdentity.height())
-            throw new IllegalStateException("Spatial publication envelope differs from saved scientific identity");
-        rejectLegacyRecipe(frozen.world());
-        SpatialMetrePlanCompiler.Compilation compilation = frozen.compile(List.copyOf(staged));
-        if (compilation.result().status() != ExhibitSelection.Status.FEASIBLE_FOR_POOL)
-            throw new IllegalStateException("Revision-4 spatial publication blocked: " + compilation.result().status() + " " + compilation.result().detail());
-        if (!savedLifecycle.matchesRecipe(compilation.world().fingerprint()))
-            throw new IllegalStateException("Saved planning lifecycle does not identify this native-metre recipe");
-        ApprovedPlanProvider.Read read = compilation.provider().consume(compilation.world(), compilation.contract());
-        if (read.status() != ApprovedPlanProvider.ReadStatus.APPROVED)
-            throw new IllegalStateException("Revision-4 spatial approval blocked: " + read.status() + " " + read.detail());
-        if (!savedLifecycle.matchesApproval(read.plan().orElseThrow().approvalFingerprint()))
-            throw new IllegalStateException("Saved planning lifecycle approval differs from native-metre publication");
-        List<NativeMetreColumnSource.Binding> bindings = compilation.bindings();
-        if (bindings.isEmpty()) throw new IllegalStateException("Approved spatial publication has no bounded supports");
-        ScientificGenerationBridge bridge = ScientificGenerationBridge.bindForWorld(level, compilation.world(), compilation.contract(), compilation.provider(), bindings);
-        bridge.bindDensity(density);
-        return bridge;
+        if (lifecycle == null || !lifecycle.usable()) throw new IllegalStateException("Expected approved native provenance");
+        return bindKnownDensity(level, requireAccess(level, lifecycle), identity, frozen, staged, density);
     }
 
-    /**
-     * Fresh-world variant: promote the immutable PLANNING marker only after
-     * exact candidate compilation and approval, then bind the live density.
-     */
     public static ScientificGenerationBridge compileApproveAndBindFresh(WorldGenLevel level,
-            ScientificPlanningAccess planningAccess, TallWorldWorldMetadata savedIdentity,
-            ScientificPlanningLifecycle savedLifecycle, SpatialMetrePlanCompiler.Frozen frozen,
-            List<SpatialMetrePlanCompiler.Geometry> staged, HornPeakDensityFunction density) {
-        if (level == null || planningAccess == null || savedIdentity == null || savedLifecycle == null
-                || frozen == null || staged == null || density == null)
-            throw new IllegalStateException("Revision-4 publication requires live world, saved planning, frozen spatial plan and density");
-        if (!savedLifecycle.matchesRecipe(frozen.world().fingerprint())
-                || savedLifecycle.state() != ScientificPlanningLifecycle.State.PLANNING)
-            throw new IllegalStateException("Fresh revision-4 publication requires matching PLANNING provenance");
-        if (!savedLifecycle.approvalFingerprint().equals(ScientificPlanningBootstrap.pendingApproval(frozen.world())))
-            throw new IllegalStateException("Fresh revision-4 publication requires the pending approval marker");
-        savedIdentity.requireMatches(TallWorldSpec.scientificBareRock());
-        if (level.getSeed() != frozen.world().selectionRecipe().seed())
-            throw new IllegalStateException("Spatial publication seed differs from the live world seed");
-        if (frozen.world().selectionRecipe().minY() != savedIdentity.minY()
-                || frozen.world().selectionRecipe().maxYExclusive() != savedIdentity.minY() + savedIdentity.height())
-            throw new IllegalStateException("Spatial publication envelope differs from saved scientific identity");
-        rejectLegacyRecipe(frozen.world());
-        SpatialMetrePlanCompiler.Compilation compilation = frozen.compile(List.copyOf(staged));
-        if (compilation.result().status() != ExhibitSelection.Status.FEASIBLE_FOR_POOL)
-            throw new IllegalStateException("Revision-4 spatial publication blocked: " + compilation.result().status() + " " + compilation.result().detail());
-        ApprovedPlanProvider.Read read = compilation.provider().consume(compilation.world(), compilation.contract());
-        if (read.status() != ApprovedPlanProvider.ReadStatus.APPROVED)
-            throw new IllegalStateException("Revision-4 spatial approval blocked: " + read.status() + " " + read.detail());
-        String approval = read.plan().orElseThrow().approvalFingerprint();
-        planningAccess.geolab$approveScientificPlanning(compilation.world().fingerprint(), approval);
-        List<NativeMetreColumnSource.Binding> bindings = compilation.bindings();
-        if (bindings.isEmpty()) throw new IllegalStateException("Approved spatial publication has no bounded supports");
-        ScientificGenerationBridge bridge = ScientificGenerationBridge.bindForWorld(level, compilation.world(), compilation.contract(), compilation.provider(), bindings);
-        bridge.bindDensity(density);
-        return bridge;
+            ScientificPlanningAccess access, TallWorldWorldMetadata identity, ScientificPlanningLifecycle lifecycle,
+            SpatialMetrePlanCompiler.Frozen frozen, List<SpatialMetrePlanCompiler.Geometry> staged,
+            HornPeakDensityFunction density) {
+        if (lifecycle == null || lifecycle.state() != ScientificPlanningLifecycle.State.PLANNING
+                || access != requireAccess(level, lifecycle))
+            throw new IllegalStateException("Expected actual fresh native provenance");
+        return bindKnownDensity(level, access, identity, frozen, staged, density);
     }
 
+    private static ScientificGenerationBridge bindKnownDensity(WorldGenLevel level, ScientificPlanningAccess access,
+            TallWorldWorldMetadata identity, SpatialMetrePlanCompiler.Frozen frozen,
+            List<SpatialMetrePlanCompiler.Geometry> staged, HornPeakDensityFunction density) {
+        if (level == null || density == null) throw new IllegalStateException("Missing live native density");
+        synchronized (density) {
+            density.requireCanBindScientificPublication(level.getSeed());
+            var bridge = compilePublication(level, access, identity, frozen, staged, null);
+            bridge.bindDensity(density);
+            return bridge;
+        }
+    }
+    private static ScientificPlanningAccess requireAccess(WorldGenLevel level, ScientificPlanningLifecycle expected) {
+        if (level == null || !(level.getLevel().getLevelData() instanceof ScientificPlanningAccess access)
+                || !expected.equals(access.geolab$scientificPlanningLifecycle().orElse(null)))
+            throw new IllegalStateException("Planning lifecycle is not the actual world provenance");
+        return access;
+    }
     private static void rejectLegacyRecipe(WorldRecipe world) {
         String algorithm = world.algorithmVersion();
-        if (ScientificBareRockPlan.VERSION.equals(algorithm) || algorithm.contains("scientific-terrain-v3") || algorithm.contains("bare-rock-phase1"))
-            throw new IllegalStateException("Revision-4 publication cannot consume the legacy V3 scientific recipe");
+        if (ScientificBareRockPlan.VERSION.equals(algorithm) || algorithm.contains("scientific-terrain-v3")
+                || algorithm.contains("bare-rock-phase1"))
+            throw new IllegalStateException("Native publication cannot consume the legacy V3 recipe");
     }
 }

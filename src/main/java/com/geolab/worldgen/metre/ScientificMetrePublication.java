@@ -16,9 +16,15 @@ import java.util.List;
  */
 public final class ScientificMetrePublication {
     private final NativeMetreColumnSource source;
+    private final WorldRecipe world;
+    private final ExhibitSelection.Contract contract;
+    private final ApprovedPlanProvider provider;
+    private final List<NativeMetreColumnSource.Binding> bindings;
 
-    private ScientificMetrePublication(NativeMetreColumnSource source) {
-        this.source = source;
+    private ScientificMetrePublication(NativeMetreColumnSource source, WorldRecipe world,
+            ExhibitSelection.Contract contract, ApprovedPlanProvider provider, List<NativeMetreColumnSource.Binding> bindings) {
+        this.source = source; this.world = world; this.contract = contract; this.provider = provider;
+        this.bindings = List.copyOf(bindings);
     }
 
     public static ScientificMetrePublication bind(TallWorldWorldMetadata identity,
@@ -38,10 +44,15 @@ public final class ScientificMetrePublication {
         NativeMetreColumnSource source = NativeMetreColumnSource.bind(world, contract, provider, bindings);
         if (!approval.equals(source.approvalFingerprint()))
             throw new IllegalStateException("Native metre source and saved approval differ");
-        return new ScientificMetrePublication(source);
+        return new ScientificMetrePublication(source, world, contract, provider, bindings);
     }
 
     public NativeMetreColumnSource.Column column(int x, int z) {
         return source.column(x, z);
+    }
+
+    /** Survey the exact live column publication, including final deposited tops. */
+    public ApprovedMetreCatalogue observe(ApprovedMetreCatalogue.Settings settings) {
+        return ApprovedMetreCatalogue.bind(world, contract, provider, bindings, settings);
     }
 }

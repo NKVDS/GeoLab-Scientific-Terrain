@@ -20,7 +20,7 @@ import java.util.PriorityQueue;
  * calibrated ice-flow solution. No terrain heights are clipped or rescaled.
  */
 public final class MetreValleyNetwork {
-    public static final String VERSION = "native-metre-valley-v2";
+    public static final String VERSION = "native-metre-valley-v3";
 
     public record Point(double x, double z) {
         public Point { finite(x, z); }
@@ -82,10 +82,18 @@ public final class MetreValleyNetwork {
     private final Map<Cell, List<Segment>> index;
     private final String fingerprint;
     private final String hostFingerprint;
+    private final Map<String, MetreValleyGrade> grades;
 
     public MetreValleyNetwork(List<Node> inputNodes, List<Reach> inputReaches,
                              Settings settings, String hostFingerprint) {
+        this(inputNodes, inputReaches, settings, hostFingerprint, Map.of());
+    }
+
+    /** Optional explicitly inherited long profiles; every key must name a real reach. */
+    public MetreValleyNetwork(List<Node> inputNodes, List<Reach> inputReaches,
+                             Settings settings, String hostFingerprint, Map<String, MetreValleyGrade> grades) {
         this.settings = java.util.Objects.requireNonNull(settings);
+        this.grades = Map.copyOf(grades);
         text(hostFingerprint); this.hostFingerprint = hostFingerprint;
         var ns = new LinkedHashMap<String, Node>();
         inputNodes.stream().sorted(Comparator.comparing(Node::id)).forEach(n -> {
@@ -112,6 +120,9 @@ public final class MetreValleyNetwork {
         if (ns.keySet().stream().filter(n -> !outgoing.containsKey(n)).count() != 1)
             throw new IllegalArgumentException("Prototype requires one declared drainage terminal");
         reaches = Map.copyOf(rs);
+        if (!reaches.keySet().containsAll(this.grades.keySet())
+                || this.grades.values().stream().map(MetreValleyGrade::processId).distinct().count() != this.grades.size())
+            throw new IllegalArgumentException("Unknown grade reach or duplicate erosion process identity");
         var accumulated = new HashMap<String, Double>();
         ns.values().forEach(n -> accumulated.put(n.id, n.localAreaSquareMetres));
         var ready = new PriorityQueue<String>();
@@ -172,6 +183,13 @@ public final class MetreValleyNetwork {
     public String fingerprint() { return fingerprint; }
     public Map<String, Double> contributingAreas() { return areas; }
     public Map<String, Reach> reaches() { return reaches; }
+    public Map<String, MetreValleyGrade> grades() { return grades; }
+
+    /** Replace longitudinal proposals while preserving every discovered node, area and port. */
+    public MetreValleyNetwork withGrades(Map<String, MetreValleyGrade> profiles) {
+        return new MetreValleyNetwork(new ArrayList<>(nodes.values()), new ArrayList<>(reaches.values()),
+                settings, hostFingerprint, profiles);
+    }
 
     /** A same-fingerprint host must be used for staging, consumers and witnesses. */
     public Column column(double x, double z, Host host, String fingerprintOfHost) {
@@ -211,19 +229,19 @@ public final class MetreValleyNetwork {
         Reach r = reaches.get(reachId);
         if (r == null) throw new IllegalArgumentException("Unknown reach");
         Node up = nodes.get(r.upstream), down = nodes.get(r.downstream);
-        return parameters(up, down, areas.get(up.id), areas.get(down.id), fraction);
+        return parameters(up, down, areas.get(up.id), areas.get(down.id), fraction, grades.get(reachId));
     }
 
     private Section section(Segment s, double t) {
-        return parameters(s.up, s.down, s.upArea, s.downArea, lerp(s.startFraction, s.endFraction, t));
+        return parameters(s.up, s.down, s.upArea, s.downArea, lerp(s.startFraction, s.endFraction, t), grades.get(s.reach.id));
     }
-    private Section parameters(Node up, Node down, double upArea, double downArea, double t) {
+    private Section parameters(Node up, Node down, double upArea, double downArea, double t, MetreValleyGrade grade) {
         double area = lerp(upArea, downArea, t), ice = lerp(up.historicalIceWork, down.historicalIceWork, t);
         double resistance = lerp(up.rockResistance, down.rockResistance, t);
         double contrast = lerp(up.lateralContrast, down.lateralContrast, t);
         double width = settings.floorWidthCoefficient * Math.sqrt(area) * ice;
         double slope = .42 + .4 * resistance;
-        return new Section(lerp(up.bedY, down.bedY, t), width,
+        return new Section(lerp(up.bedY, down.bedY, grade == null ? t : grade.descentAt(t)), width,
                 slope * (1 + contrast), slope * (1 - contrast), area);
     }
 
@@ -289,6 +307,10 @@ public final class MetreValleyNetwork {
             // Sorted immutable record values include all geometry and coefficients.
             for (String value : List.of(VERSION, hostFingerprint, settings.toString(), ns.values().toString(), rs.values().toString())) {
                 byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+                md.update(java.nio.ByteBuffer.allocate(4).putInt(bytes.length).array()); md.update(bytes);
+            }
+            for (var entry : new java.util.TreeMap<>(grades).entrySet()) {
+                byte[] bytes = (entry.getKey() + "=" + entry.getValue()).getBytes(StandardCharsets.UTF_8);
                 md.update(java.nio.ByteBuffer.allocate(4).putInt(bytes.length).array()); md.update(bytes);
             }
             return HexFormat.of().formatHex(md.digest());

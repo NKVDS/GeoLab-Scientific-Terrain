@@ -38,10 +38,11 @@ public final class StagedMetrePatch {
                           double minSurface, double maxSurface, String scope) {}
     private final Bounds bounds;
     private final double[] heights;
+    private final double[] hostHeights;
     private final Witness witness;
 
-    private StagedMetrePatch(Bounds bounds, double[] heights, Witness witness) {
-        this.bounds = bounds; this.heights = heights; this.witness = witness;
+    private StagedMetrePatch(Bounds bounds, double[] heights, double[] hostHeights, Witness witness) {
+        this.bounds = bounds; this.heights = heights; this.hostHeights = hostHeights; this.witness = witness;
     }
 
     public static StagedMetrePatch sample(MetreValleyNetwork network, MetreValleyNetwork.Host host,
@@ -50,6 +51,7 @@ public final class StagedMetrePatch {
         if (count > maximumColumns || maximumColumns < 1 || count > Integer.MAX_VALUE)
             throw new IllegalArgumentException("Staging budget exhausted; approval cannot proceed");
         double[] values = new double[(int) count];
+        double[] hosts = new double[(int) count];
         double min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
         long removed = 0;
         try {
@@ -59,13 +61,14 @@ public final class StagedMetrePatch {
             for (int z = 0; z < bounds.depth; z++) for (int x = 0; x < bounds.width; x++) {
                 var c = network.column(bounds.minX + x, bounds.minZ + z, host, hostId);
                 values[z * bounds.width + x] = c.surfaceY();
+                hosts[z * bounds.width + x] = c.hostY();
                 min = Math.min(min, c.surfaceY()); max = Math.max(max, c.surfaceY());
                 removed = Math.addExact(removed, (long) Math.floor(c.hostY()) - (long) Math.floor(c.surfaceY()));
                 bytes.clear(); bytes.putDouble(c.hostY()).putDouble(c.surfaceY()); digest.update(bytes.array());
             }
             var witness = new Witness(HexFormat.of().formatHex(digest.digest()), count, removed, min, max,
                     "analytic_one_block_columns_not_world_blocks");
-            return new StagedMetrePatch(bounds, values, witness);
+            return new StagedMetrePatch(bounds, values, hosts, witness);
         } catch (java.security.NoSuchAlgorithmException impossible) { throw new AssertionError(impossible); }
     }
 
@@ -88,6 +91,7 @@ public final class StagedMetrePatch {
         if (maximumColumns < 1 || count > maximumColumns || count > Integer.MAX_VALUE)
             throw new IllegalArgumentException("Staging budget exhausted; approval cannot proceed");
         double[] values = new double[(int) count];
+        double[] hosts = new double[(int) count];
         double min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
         long removed = 0;
         try {
@@ -98,11 +102,12 @@ public final class StagedMetrePatch {
                 DryColumn c = java.util.Objects.requireNonNull(source.column(bounds.minX() + x, bounds.minZ() + z),
                         "final dry column");
                 values[z * bounds.width() + x] = c.surfaceY();
+                hosts[z * bounds.width() + x] = c.hostY();
                 min = Math.min(min, c.surfaceY()); max = Math.max(max, c.surfaceY());
                 removed = Math.addExact(removed, (long) Math.floor(c.hostY()) - (long) Math.floor(c.surfaceY()));
                 bytes.clear(); bytes.putDouble(c.hostY()).putDouble(c.surfaceY()); digest.update(bytes.array());
             }
-            return new StagedMetrePatch(bounds, values, new Witness(HexFormat.of().formatHex(digest.digest()),
+            return new StagedMetrePatch(bounds, values, hosts, new Witness(HexFormat.of().formatHex(digest.digest()),
                     count, removed, min, max, "analytic_one_block_columns_not_world_blocks"));
         } catch (java.security.NoSuchAlgorithmException impossible) { throw new AssertionError(impossible); }
     }
@@ -111,6 +116,9 @@ public final class StagedMetrePatch {
 
     /** Planning-only read, never a block-write authorization. */
     public double stagedHeight(int x, int z) { return heights[index(x, z)]; }
+
+    /** Original frozen pre-erosion host, so later cuts measure the union once. */
+    public double stagedHostHeight(int x, int z) { return hostHeights[index(x, z)]; }
 
     /**
      * Freeze the selected geometry association. Role classification, full-domain

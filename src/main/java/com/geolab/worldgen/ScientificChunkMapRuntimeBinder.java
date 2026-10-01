@@ -1,6 +1,8 @@
 package com.geolab.worldgen;
 
 import com.geolab.worldgen.height.ScientificPlanningAccess;
+import com.geolab.worldgen.height.ScientificPlanningBootstrap;
+import com.geolab.worldgen.exhibit.WorldRecipe;
 import com.geolab.worldgen.height.TallWorldIdentityAccess;
 import com.geolab.worldgen.height.TallWorldSpec;
 import java.util.ArrayList;
@@ -24,6 +26,10 @@ public final class ScientificChunkMapRuntimeBinder {
     public interface PublicationFactory {
         /** Must compile exact geometry and validate/persist the matching lifecycle. */
         ScientificGenerationBridge create(ServerLevel level);
+        /** Freeze the same seed-bound native recipe before immutable save provenance is attached. */
+        default WorldRecipe recipeForFreshWorld(long seed) {
+            throw new IllegalStateException("Installed scientific factory has no fresh native recipe source");
+        }
     }
 
     private static final AtomicReference<PublicationFactory> INSTALLED = new AtomicReference<>();
@@ -35,6 +41,13 @@ public final class ScientificChunkMapRuntimeBinder {
         if (factory == null) throw new IllegalArgumentException("Missing scientific publication factory");
         if (!INSTALLED.compareAndSet(null, factory))
             throw new IllegalStateException("Scientific publication factory is already installed");
+    }
+
+    /** Creation-time entry; absence still leaves the existing scaffold blocked, never approved. */
+    public static WorldRecipe attachFreshPlanning(ScientificPlanningAccess access, long seed) {
+        PublicationFactory factory = INSTALLED.get();
+        return factory == null ? ScientificPlanningBootstrap.attachFresh(access, seed)
+                : ScientificPlanningBootstrap.attachFresh(access, seed, factory.recipeForFreshWorld(seed));
     }
 
     /** Called after ChunkMap has created its seed-bound RandomState. */
@@ -61,6 +74,7 @@ public final class ScientificChunkMapRuntimeBinder {
                 if (density.generationRevision() != ScientificGenerationBridge.GENERATION_REVISION)
                     throw new IllegalStateException("Scientific ChunkMap cannot bind a legacy density");
                 ScientificGenerationBridge bound = density.scientificBridge();
+                if (bound == null) density.requireCanBindScientificPublication(level.getSeed());
                 if (bound != null) {
                     if (existing != null && existing != bound)
                         throw new IllegalStateException("Scientific router densities have different publications");

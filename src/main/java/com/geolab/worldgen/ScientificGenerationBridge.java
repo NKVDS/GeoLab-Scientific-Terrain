@@ -10,6 +10,9 @@ import com.geolab.worldgen.height.TallWorldSpec;
 import com.geolab.worldgen.height.TallWorldWorldMetadata;
 import com.geolab.worldgen.metre.NativeMetreColumnSource;
 import com.geolab.worldgen.metre.ScientificMetrePublication;
+import com.geolab.worldgen.metre.ApprovedMetreCatalogue;
+import com.geolab.worldgen.v3.NearestLandformSearch;
+import java.util.function.BooleanSupplier;
 import java.util.List;
 import net.minecraft.world.level.WorldGenLevel;
 
@@ -27,22 +30,33 @@ public final class ScientificGenerationBridge {
     private final WorldRecipe world;
     private final String approval;
     private final ScientificMetrePublication publication;
+    private final ApprovedMetreCatalogue catalogue;
 
     private ScientificGenerationBridge(TallWorldWorldMetadata identity,
             ScientificPlanningLifecycle lifecycle, WorldRecipe world,
-            String approval, ScientificMetrePublication publication) {
+            String approval, ScientificMetrePublication publication, ApprovedMetreCatalogue catalogue) {
         this.identity = identity; this.lifecycle = lifecycle; this.world = world;
         this.approval = approval; this.publication = publication;
+        this.catalogue = catalogue;
     }
 
     public static ScientificGenerationBridge bind(TallWorldWorldMetadata identity,
             ScientificPlanningLifecycle lifecycle, WorldRecipe world,
             ExhibitSelection.Contract contract, ApprovedPlanProvider provider,
             List<NativeMetreColumnSource.Binding> bindings) {
+        return bind(identity, lifecycle, world, contract, provider, bindings, null);
+    }
+
+    /** Prepare both generation and a bounded final-surface directory before publishing either. */
+    public static ScientificGenerationBridge bind(TallWorldWorldMetadata identity,
+            ScientificPlanningLifecycle lifecycle, WorldRecipe world,
+            ExhibitSelection.Contract contract, ApprovedPlanProvider provider,
+            List<NativeMetreColumnSource.Binding> bindings, ApprovedMetreCatalogue.Settings observationSettings) {
         ScientificMetrePublication publication = ScientificMetrePublication.bind(
                 identity, lifecycle, world, contract, provider, bindings);
+        ApprovedMetreCatalogue catalogue = observationSettings == null ? null : publication.observe(observationSettings);
         return new ScientificGenerationBridge(identity, lifecycle, world,
-                lifecycle.approvalFingerprint(), publication);
+                lifecycle.approvalFingerprint(), publication, catalogue);
     }
 
     /** Bind from the actual server world and its saved provenance markers. */
@@ -96,6 +110,31 @@ public final class ScientificGenerationBridge {
                 && column.waterFirstAirY().getAsInt() > world.selectionRecipe().maxYExclusive())
             throw new IllegalStateException("Approved standing water exceeds the scientific recipe envelope");
         return column;
+    }
+
+    public NearestLandformSearch.Result search(NearestLandformSearch.Query query, BooleanSupplier cancelled) {
+        if (catalogue == null)
+            throw new IllegalStateException("Native publication has no bounded observation directory; no legacy search fallback");
+        catalogue.requireApproval(approval);
+        return catalogue.search(query, cancelled);
+    }
+
+    public int defaultSearchRadius(double x, double z, int maximumRadius) {
+        if (catalogue == null) throw new IllegalStateException("Native publication has no observation directory");
+        catalogue.requireApproval(approval);
+        return catalogue.defaultRadius(x, z, maximumRadius);
+    }
+
+    public void requireSearchLabel(String label) {
+        if (catalogue == null) throw new IllegalStateException("Native publication has no observation directory");
+        catalogue.requireApproval(approval);
+        catalogue.requireSearchLabel(label);
+    }
+
+    public List<ApprovedMetreCatalogue.Observation> observations() {
+        if (catalogue == null) throw new IllegalStateException("Native publication has no observation directory");
+        catalogue.requireApproval(approval);
+        return catalogue.observations();
     }
 
     private static WorldContext worldContext(WorldGenLevel level) {

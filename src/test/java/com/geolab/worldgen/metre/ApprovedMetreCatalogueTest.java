@@ -43,8 +43,8 @@ public final class ApprovedMetreCatalogueTest {
         check(found.status() == NearestLandformSearch.Status.FOUND && found.distance() == 0,
                 "nearest uses actual observed saddle anchor");
         check(found.target().orElseThrow().groundY() == 1904, "actual native solid top rather than legacy event height");
-        check(catalogue.search(new NearestLandformSearch.Query(1.5, 1.5, 1, "geolab:horn", 100), () -> false)
-                .status() == NearestLandformSearch.Status.NOT_FOUND_IN_RADIUS, "absence only within surveyed support");
+        rejects(() -> catalogue.search(new NearestLandformSearch.Query(1.5, 1.5, 1, "geolab:horn", 100), () -> false),
+                "an unimplemented horn classifier cannot claim absence within surveyed support");
         rejects(() -> catalogue.search(new NearestLandformSearch.Query(3.5, 1.5, 10, "geolab:col", 100), () -> false),
                 "partial support cannot claim global nearest or absence");
         check(catalogue.search(query, () -> true).status() == NearestLandformSearch.Status.CANCELLED, "search cancellation retained");

@@ -25,6 +25,9 @@ import java.util.function.BooleanSupplier;
  * No region/event anchor, occupancy template or block-position packed key.
  */
 public final class ApprovedMetreCatalogue {
+    public static final Set<String> SUPPORTED_LABELS = Set.of("geolab:summit", "geolab:col", "geolab:standing_water",
+            "geolab:enclosed_water", "geolab:bedrock_pool", "geolab:deposited_body", "geolab:deposit_clay",
+            "geolab:deposit_cobblestone", "geolab:deposit_andesite", "geolab:deposit_coarse_dirt");
     public record Settings(int minimumReliefMetres, int maximumObservedColumns, int searchCellSize) {
         public Settings {
             if (minimumReliefMetres < 1 || maximumObservedColumns < 1 || searchCellSize < 16 || searchCellSize > 4096)
@@ -70,7 +73,9 @@ public final class ApprovedMetreCatalogue {
         List<Observation> observations = new ArrayList<>();
         Set<String> ids = new HashSet<>();
         for (var binding : bindings.stream().sorted(Comparator.comparing(NativeMetreColumnSource.Binding::planId)).toList()) {
-            String finalFingerprint = digest(approval, binding.planId(), binding.dry().witness().patchFingerprint());
+            String finalFingerprint = digest(approval, binding.planId(), binding.dry().witness().patchFingerprint(),
+                    binding.materials() == null ? "" : binding.materials().fingerprint(),
+                    binding.hydrology() == null ? "" : binding.hydrology().witness().fingerprint());
             var topology = MetreSummitTopology.observeFinalSurface(binding.dry().bounds(), finalFingerprint,
                     (x, z) -> source.column(x, z).solidTopY(), settings.minimumReliefMetres(), settings.maximumObservedColumns());
             for (var summit : topology.summits()) {
@@ -85,6 +90,12 @@ public final class ApprovedMetreCatalogue {
                                 "eight-neighbour merge saddle closed within support; walkability unverified");
                 }
             }
+        }
+        for (var body : MetreSurfaceBodyObservation.observe(source, supports, settings.maximumObservedColumns())) {
+            var p = body.anchor(); String hash = digest(approval, settings.toString(), body.fingerprint());
+            var target = new NearestLandformSearch.Target("geolab:observed/" + hash, body.labels(), p.x() + .5,
+                    p.solidTopY(), p.z() + .5, Long.parseUnsignedLong(hash.substring(0, 16), 16));
+            if (ids.add(target.id())) observations.add(new Observation(target, body.extent(), body.fingerprint(), body.scope()));
         }
         observations.sort(Comparator.comparing(o -> o.target().id()));
         Map<NearestLandformSearch.Cell, List<NearestLandformSearch.Target>> mutable = new HashMap<>();
@@ -110,11 +121,19 @@ public final class ApprovedMetreCatalogue {
     }
 
     public List<Observation> observations() { requireLive(); return observations; }
+    public String approvalFingerprint() { return approval; }
+    /** Validate live provenance without starting a scan or inventing uncovered targets. */
+    public void requireApproval(String expected) {
+        requireLive();
+        if (!approval.equals(expected)) throw new IllegalStateException("Native directory belongs to another approval");
+    }
     public List<NearestLandformSearch.Target> targets(NearestLandformSearch.Cell cell) {
         requireLive(); return index.getOrDefault(cell, List.of());
     }
     public NearestLandformSearch.Result search(NearestLandformSearch.Query query, BooleanSupplier cancelled) {
         requireLive();
+        if (query == null) throw new IllegalArgumentException("Missing native directory query");
+        requireSearchLabel(query.label());
         if (cancelled == null) throw new IllegalArgumentException("Missing cancellation signal");
         // A conservative square-cover proof prevents a partial survey claiming
         // "nearest"/"not found" across any unapproved terrain. It may reject a
@@ -122,30 +141,47 @@ public final class ApprovedMetreCatalogue {
         requireCovered(query);
         return new NearestLandformSearch(settings.searchCellSize()).search(query, this::targets, cancelled);
     }
+    public void requireSearchLabel(String label) {
+        requireLive();
+        if (!SUPPORTED_LABELS.contains(label))
+            throw new IllegalArgumentException("原生目录尚未实现此类观测判定，不能报告不存在：" + label);
+    }
+
+    /** Largest integer radius fully surveyed here; zero means even a one-block query is uncovered. */
+    public int defaultRadius(double x, double z, int maximumRadius) {
+        requireLive();
+        // Validate coordinates and limits using the same public query contract.
+        new NearestLandformSearch.Query(x, z, maximumRadius, "geolab:summit", 1);
+        int low = 0, high = maximumRadius;
+        while (low < high) {
+            int middle = low + (high - low + 1) / 2;
+            if (covered(new NearestLandformSearch.Query(x, z, middle, "geolab:summit", 1))) low = middle;
+            else high = middle - 1;
+        }
+        return low;
+    }
     private void requireCovered(NearestLandformSearch.Query q) {
+        if (!covered(q))
+            throw new IllegalStateException("Search crosses unapproved/unsurveyed support; no nearest or absence claim");
+    }
+    private boolean covered(NearestLandformSearch.Query q) {
         if (q == null) throw new IllegalArgumentException("Missing native directory query");
         double left = q.x() - q.radius(), right = q.x() + q.radius();
         double bottom = q.z() - q.radius(), top = q.z() + q.radius();
-        List<Double> breaks = new ArrayList<>(List.of(left, right));
+        // Native binding already proves disjoint rectangular supports. Their
+        // exact clipped area therefore proves square coverage in one pass.
+        // Decimal arithmetic prevents a tiny uncovered gap rounding to full
+        // area; no epsilon or boundary-wall extrapolation is admitted.
+        java.math.BigDecimal area = java.math.BigDecimal.ZERO;
         for (var b : supports) {
-            double a = b.minX(), z = (long) b.minX() + b.width();
-            if (a > left && a < right) breaks.add(a);
-            if (z > left && z < right) breaks.add(z);
+            double x0 = Math.max(left, b.minX()), x1 = Math.min(right, (long) b.minX() + b.width());
+            double z0 = Math.max(bottom, b.minZ()), z1 = Math.min(top, (long) b.minZ() + b.depth());
+            if (x0 < x1 && z0 < z1) area = area.add(span(x0, x1).multiply(span(z0, z1)));
         }
-        breaks.sort(Double::compare);
-        for (int i = 1; i < breaks.size(); i++) {
-            if (breaks.get(i).equals(breaks.get(i - 1))) continue;
-            double x = (breaks.get(i) + breaks.get(i - 1)) * .5, reached = bottom;
-            var spans = supports.stream().filter(b -> x >= b.minX() && x < (long) b.minX() + b.width())
-                    .sorted(Comparator.comparingInt(StagedMetrePatch.Bounds::minZ)).toList();
-            for (var b : spans) {
-                if (b.minZ() > reached) break;
-                reached = Math.max(reached, (long) b.minZ() + b.depth());
-                if (reached >= top) break;
-            }
-            if (reached < top)
-                throw new IllegalStateException("Search crosses unapproved/unsurveyed support; no nearest or absence claim");
-        }
+        return area.compareTo(span(left, right).multiply(span(bottom, top))) == 0;
+    }
+    private static java.math.BigDecimal span(double start, double end) {
+        return java.math.BigDecimal.valueOf(end).subtract(java.math.BigDecimal.valueOf(start));
     }
     private void requireLive() {
         synchronized (provider) {

@@ -42,12 +42,31 @@ public final class MetreCirqueDryAdapter implements StagedMetrePatch.FinalDrySou
         }
     }
 
-    private final MetreValleyNetwork.Host host;
+    private final StagedMetrePatch.FinalDrySource host;
     private final StagedMetrePatch.Bounds support;
     private final List<Cut> cuts;
     private final String fingerprint;
 
     public MetreCirqueDryAdapter(MetreValleyNetwork.Host host, String hostIdentity,
+            String nativeParentEvidence, StagedMetrePatch.Bounds support, List<Cut> cuts) {
+        this(asDrySource(host), hostIdentity, nativeParentEvidence, support, cuts);
+    }
+
+    /** Compose on an already frozen valley; retain the original host for material accounting. */
+    public static MetreCirqueDryAdapter onFrozenSubstrate(StagedMetrePatch substrate,
+            String nativeParentEvidence, List<Cut> cuts) {
+        Objects.requireNonNull(substrate, "frozen native substrate");
+        return new MetreCirqueDryAdapter((StagedMetrePatch.FinalDrySource) (x, z) ->
+                new StagedMetrePatch.DryColumn(substrate.stagedHostHeight(x, z), substrate.stagedHeight(x, z)),
+                substrate.witness().patchFingerprint(), nativeParentEvidence, substrate.bounds(), cuts);
+    }
+
+    private static StagedMetrePatch.FinalDrySource asDrySource(MetreValleyNetwork.Host host) {
+        Objects.requireNonNull(host, "native dry host");
+        return (x, z) -> { double y = host.height(x, z); return new StagedMetrePatch.DryColumn(y, y); };
+    }
+
+    private MetreCirqueDryAdapter(StagedMetrePatch.FinalDrySource host, String hostIdentity,
             String nativeParentEvidence, StagedMetrePatch.Bounds support, List<Cut> cuts) {
         this.host = Objects.requireNonNull(host, "native dry host");
         text(hostIdentity); text(nativeParentEvidence);
@@ -71,7 +90,8 @@ public final class MetreCirqueDryAdapter implements StagedMetrePatch.FinalDrySou
         if (x < support.minX() || x >= (long) support.minX() + support.width()
                 || z < support.minZ() || z >= (long) support.minZ() + support.depth())
             throw new IllegalArgumentException("Outside native cirque support; no legacy fallback");
-        double hostY = host.height(x, z), surfaceY = hostY;
+        var inherited = host.column(x, z);
+        double hostY = inherited.hostY(), surfaceY = inherited.surfaceY();
         for (Cut cut : cuts) surfaceY = Math.min(surfaceY, cut.height(x, z));
         return new StagedMetrePatch.DryColumn(hostY, surfaceY);
     }

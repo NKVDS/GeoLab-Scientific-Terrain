@@ -2,6 +2,7 @@ package com.geolab;
 
 import com.geolab.worldgen.AlpineRegionPlanner;
 import com.geolab.worldgen.HornPeakDensityFunction;
+import com.geolab.worldgen.ScientificGenerationBridge;
 import com.geolab.worldgen.v3.NearestLandformSearch;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -70,8 +71,8 @@ public final class GeoLabCommands {
         // between locate and tp, or their execution callbacks overwrite each other.
         return Commands.literal(name).then(Commands.argument("target", StringArgumentType.word())
                 .suggests((c,b)->SharedSuggestionProvider.suggest(TARGETS.keySet(),b))
-                .executes(c->begin(c,8192,teleport))
-                .then(Commands.argument("radius",IntegerArgumentType.integer(256,32768))
+                .executes(c->begin(c,0,teleport))
+                .then(Commands.argument("radius",IntegerArgumentType.integer(1,32768))
                         .executes(c->begin(c,IntegerArgumentType.getInteger(c,"radius"),teleport))));
     }
 
@@ -83,21 +84,49 @@ public final class GeoLabCommands {
         if(!TARGETS.containsKey(target)) { source.sendFailure(Component.literal("未知地貌，请用 /geolab list 或Tab补全。")); return 0; }
         ServerLevel level=source.getLevel();
         HornPeakDensityFunction density=density(level);
-        if(density==null || (density.terrain()==null&&density.scientific()==null)) { source.sendFailure(Component.literal("当前维度没有GeoLab地形生成器。")); return 0; }
+        if(density==null || (density.terrain()==null&&density.scientific()==null
+                && density.generationRevision()!=ScientificGenerationBridge.GENERATION_REVISION)) {
+            source.sendFailure(Component.literal("当前维度没有GeoLab地形生成器。")); return 0;
+        }
+        if(density.generationRevision()==ScientificGenerationBridge.GENERATION_REVISION) {
+            try {
+                density.requireScientificPublication().requireWorld(level);
+                density.requireScientificPublication().requireSearchLabel("geolab:"+target);
+            }
+            catch(IllegalArgumentException | IllegalStateException blocked) {
+                source.sendFailure(Component.literal("原生地形目录尚不可用："+blocked.getMessage())); return 0;
+            }
+        }
+        double x=source.getPosition().x,z=source.getPosition().z;
+        final int searchRadius;
+        try {
+            searchRadius = radius != 0 ? radius : density.generationRevision()==ScientificGenerationBridge.GENERATION_REVISION
+                    ? density.requireScientificPublication().defaultSearchRadius(x,z,8192) : 8192;
+        } catch(IllegalArgumentException | IllegalStateException blocked) {
+            source.sendFailure(Component.literal("原生地形目录尚不可用："+blocked.getMessage())); return 0;
+        }
+        if(searchRadius<1) { source.sendFailure(Component.literal("当前位置没有完整的已观测搜索范围，未传送。")); return 0; }
         MinecraftServer server=source.getServer();
         Pending pending=new Pending(server,player,new AtomicBoolean());
         if(PENDING.size()>=8 || PENDING.putIfAbsent(player.getUUID(),pending)!=null) {
             source.sendFailure(Component.literal("已有搜索尚未结束，或服务器搜索队列已满。可用 /geolab cancel。")); return 0;
         }
-        double x=source.getPosition().x,z=source.getPosition().z;
-        source.sendSuccess(()->Component.literal("正在查找最近的 "+TARGETS.get(target)+"（半径"+radius+"格，不生成沿途区块）……"),false);
+        source.sendSuccess(()->Component.literal("正在查找最近的 "+TARGETS.get(target)+"（半径"+searchRadius+"格，不生成沿途区块）……"),false);
         SEARCH.execute(()->{
             try {
-                NearestLandformSearch.Result result=find(density,x,z,target,radius,pending.cancelled);
+                NearestLandformSearch.Result result=find(density,x,z,target,searchRadius,pending.cancelled);
                 server.execute(()->{
                     try {
                         if(pending.cancelled.get() || server.getPlayerList().getPlayer(player.getUUID())!=player || player.level()!=level) return;
-                        finish(source,player,level,result,teleport,radius);
+                        if(density.generationRevision()==ScientificGenerationBridge.GENERATION_REVISION) {
+                            // An async search result is not authorization after revocation.
+                            var bridge=density.requireScientificPublication();
+                            bridge.requireWorld(level); bridge.observations();
+                        }
+                        finish(source,player,level,result,teleport,searchRadius,
+                                density.generationRevision()==ScientificGenerationBridge.GENERATION_REVISION);
+                    } catch(IllegalArgumentException | IllegalStateException revoked) {
+                        source.sendFailure(Component.literal("地形批准或观测范围已失效，未传送："+revoked.getMessage()));
                     } finally { PENDING.remove(player.getUUID(),pending); }
                 });
             } catch(Throwable error) {
@@ -125,6 +154,9 @@ public final class GeoLabCommands {
 
     /** Uses the exact bound runtime planner, never a new planner with a different seed fingerprint/profile. */
     public static NearestLandformSearch.Result find(HornPeakDensityFunction density,double x,double z,String target,int radius,AtomicBoolean cancel) {
+        if(density.generationRevision()==ScientificGenerationBridge.GENERATION_REVISION)
+            return density.requireScientificPublication().search(
+                    new NearestLandformSearch.Query(x,z,radius,"geolab:"+target,4096),cancel::get);
         NearestLandformSearch search=new NearestLandformSearch(AlpineRegionPlanner.REGION_SIZE);
         String label="geolab:"+target;
         return search.search(new NearestLandformSearch.Query(x,z,radius,label,4096),cell->{
@@ -160,10 +192,10 @@ public final class GeoLabCommands {
             case DEBRIS->AlpineRegionPlanner.Kind.DEBRIS_DEPOSIT;case HORN,RIDGE->AlpineRegionPlanner.Kind.CREST;};
     }
 
-    private static void finish(CommandSourceStack source,ServerPlayer player,ServerLevel level,NearestLandformSearch.Result result,boolean teleport,int radius) {
+    private static void finish(CommandSourceStack source,ServerPlayer player,ServerLevel level,NearestLandformSearch.Result result,boolean teleport,int radius,boolean observedDirectory) {
         if(result.status()!=NearestLandformSearch.Status.FOUND){
             source.sendFailure(Component.literal(switch(result.status()){
-                case NOT_FOUND_IN_RADIUS->"半径"+radius+"格内没有此类地貌。";
+                case NOT_FOUND_IN_RADIUS->observedDirectory ? "半径"+radius+"格内未登记此类观测点。" : "半径"+radius+"格内没有此类地貌。";
                 case BUDGET_EXHAUSTED->"搜索达到计算上限，尚未证明最近目标；未传送，可缩小半径或换位置。";
                 case CANCELLED->"已取消搜索。";default->"搜索未完成。";}));return;
         }
@@ -213,6 +245,11 @@ public final class GeoLabCommands {
 
     private static Map<String,String> targetLabels(){
         Map<String,String> m=new LinkedHashMap<>();
+        m.put("summit","原生最终顶面峰顶（未认定角峰）");m.put("col","原生顶面合并鞍部（未验证通行）");
+        m.put("standing_water","原生连续同水位积水");m.put("enclosed_water","原生方块围合积水（未验证流体稳定）");
+        m.put("bedrock_pool","原生基岩底围合积水（未认定冰斗湖）");m.put("deposited_body","原生已扣账连续沉积体");
+        m.put("deposit_clay","原生黏土代理沉积体");m.put("deposit_cobblestone","原生圆石代理沉积体");
+        m.put("deposit_andesite","原生安山岩代理沉积体");m.put("deposit_coarse_dirt","原生砂土代理沉积体");
         m.put("horn","角峰区域");m.put("valley","U形谷区域");m.put("ridge","刃脊区域");m.put("debris","岩屑堆积区域");m.put("lake","冰斗湖区域");
         m.put("cirque","冰斗");m.put("dry_cirque","干冰斗");m.put("open_cirque","开放排水冰斗");m.put("blunt_peak","非角峰/钝化残峰");
         m.put("moraine","冰碛堆积残留");m.put("roche_moutonnee","羊背石式基岩丘");m.put("erratic","冰川漂砾");

@@ -716,6 +716,11 @@ tasks.register('verifyScientificTerrain', JavaExec) {
     mainClass = 'com.geolab.worldgen.v3.ScientificTerrainV3Test'
 }
 // One bounded native-metre staging witness, not the legacy full validation matrix.
+tasks.register('verifyNativeMetreTerrainIntegration', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.NativeMetreTerrainIntegrationTest'
+}
 tasks.register('verifyMetreValleyPrototype', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
@@ -725,6 +730,11 @@ tasks.register('verifyMetreCatchmentCompiler', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.metre.MetreCatchmentCompilerTest'
+}
+tasks.register('verifyMetreCatchmentMaskedCompiler', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.MetreCatchmentMaskedCompilerTest'
 }
 tasks.register('verifyMetreHydrology', JavaExec) {
     dependsOn tasks.named('testClasses')
