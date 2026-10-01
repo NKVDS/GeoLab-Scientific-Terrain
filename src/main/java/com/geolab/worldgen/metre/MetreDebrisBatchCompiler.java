@@ -93,11 +93,7 @@ public final class MetreDebrisBatchCompiler {
             if(balances.values().stream().anyMatch(b->b.unplacedSolid()!=0))throw new IllegalStateException("Unplaced measured stock requires a witnessed transport/export decision before approval");
             if(water!=null) {
                 if(!water.witness().dryFingerprint().equals(dry().witness().patchFingerprint()))throw new IllegalArgumentException("Re-solve water on post-detachment dry geometry");
-                var b=dry().bounds();
-                for(int z=0;z<b.depth();z++)for(int x=0;x<b.width();x++)
-                    if(!materials.layersAt(b.minX()+x,b.minZ()+z).isEmpty()
-                            &&water.stagedColumn(b.minX()+x,b.minZ()+z).waterFirstAirY().isPresent())
-                        throw new IllegalArgumentException("Deposit/water intersection needs a new coupled candidate");
+                water.requireMaterials(materials);
             }
             return new SpatialMetrePlanCompiler.Geometry(slotId,alternativeId,dry(),water,materials,
                     MetreGenerationEvents.candidate(dry(),materials,water,slotId+"/"+alternativeId,eventTree().orElse(null)));

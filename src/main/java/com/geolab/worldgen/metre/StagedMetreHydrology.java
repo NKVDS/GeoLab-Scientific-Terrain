@@ -78,67 +78,116 @@ public final class StagedMetreHydrology {
     private final StagedMetrePatch dry;
     private final Parent parent;
     private final StaticBasinSolver.Result solution;
-    private final StaticBasinSolver.BlockWater blockWater;
+    private record Component(Parent parent,StaticBasinSolver.Result solution,StaticBasinSolver.BlockWater blocks) {}
+    private final List<Component> components;
+    private final SpatialMetreMaterialLedger materials;
+    private final int[] waterFirstAir;
     private final Witness witness;
+    private final MetreGenerationEvents.Lineage materialTrace;
 
-    private StagedMetreHydrology(StagedMetrePatch dry, Parent parent, StaticBasinSolver.Result solution,
-                                 StaticBasinSolver.BlockWater blockWater, Witness witness) {
-        this.dry = dry; this.parent = parent; this.solution = solution;
-        this.blockWater = blockWater; this.witness = witness;
+    private StagedMetreHydrology(StagedMetrePatch dry,List<Component> components,SpatialMetreMaterialLedger materials,
+                                 int[] waterFirstAir,Witness witness) {
+        this(dry,components,materials,waterFirstAir,witness,null);
     }
-
-    public static StagedMetreHydrology compile(StagedMetrePatch dry, Parent parent, int maximumColumns) {
-        java.util.Objects.requireNonNull(dry); java.util.Objects.requireNonNull(parent);
-        if (!parent.dryFingerprint.equals(dry.witness().patchFingerprint()))
-            throw fail(Failure.SUBSTRATE_MISMATCH, "Dry geometry changed; re-plan water and outlet contracts");
-        var bounds = dry.bounds();
-        long count = (long) bounds.width() * bounds.depth();
-        if (maximumColumns < 1 || count > maximumColumns || count > StaticBasinSolver.MAX_CELLS)
-            throw fail(Failure.SEARCH_EXHAUSTED_UNKNOWN, "Basin exceeds one-metre sampling budget; do not shrink or coarsen it");
-        if (bounds.width() < 3 || bounds.depth() < 3)
-            throw fail(Failure.INVALID_PARENT, "Basin support needs an interior and complete boundary");
-        double[] bed = new double[(int) count];
-        for (int z = 0; z < bounds.depth(); z++) for (int x = 0; x < bounds.width(); x++)
-            bed[z * bounds.width() + x] = dry.stagedHeight(
-                    Math.toIntExact((long) bounds.minX() + x), Math.toIntExact((long) bounds.minZ() + z));
-        var grid = new StaticBasinSolver.Grid(bounds.width(), bounds.depth(), bounds.minX(), bounds.minZ(), 1, bed);
-        int seed = index(bounds, parent.seedX, parent.seedZ);
-        if (grid.boundary(seed)) throw fail(Failure.INVALID_PARENT, "Candidate basin seed is not interior");
-        BitSet approved = new BitSet(grid.size());
-        for (Outlet outlet : parent.outlets) {
-            int i = index(bounds, outlet.x, outlet.z);
-            if (!grid.boundary(i)) throw fail(Failure.INVALID_PARENT, "Shared outlet is not a boundary cell: " + outlet.id);
-            if (Double.compare(grid.bed(i), outlet.bedY) != 0)
-                throw fail(Failure.SUBSTRATE_MISMATCH, "Shared outlet no longer matches final bed: " + outlet.id);
-            approved.set(i);
+    private StagedMetreHydrology(StagedMetrePatch dry,List<Component> components,SpatialMetreMaterialLedger materials,
+                                 int[] waterFirstAir,Witness witness,MetreGenerationEvents.Lineage materialTrace) {
+        this.dry=dry;this.components=List.copyOf(components);this.materials=materials;
+        this.parent=components.get(0).parent();this.solution=components.get(0).solution();
+        this.waterFirstAir=waterFirstAir.clone();this.witness=witness;
+        this.materialTrace=materialTrace;
+    }
+    public static StagedMetreHydrology compile(StagedMetrePatch dry,Parent parent,int maximumColumns) {
+        return compileBasins(dry,null,List.of(parent),maximumColumns,1,maximumColumns);
+    }
+    /** Solve on the deposited final bed without relabelling bedrock as deposits. */
+    public static StagedMetreHydrology compile(StagedMetrePatch dry,SpatialMetreMaterialLedger materials,Parent parent,int maximumColumns) {
+        return compileBasins(dry,materials,List.of(parent),maximumColumns,1,maximumColumns);
+    }
+    /** Independently supplied heads/budgets for disjoint standing-water components.
+     * Connected wet support must be supplied once with a shared head/budget;
+     * overlapping continuous components are rejected, never counted twice.
+     * Internal lobes connected above a saddle are discovered by one solve(). */
+    public static StagedMetreHydrology compileBasins(StagedMetrePatch dry,SpatialMetreMaterialLedger materials,
+                List<Parent> input,int maximumColumns,int maximumBasins,long maximumCellVisits) {
+        java.util.Objects.requireNonNull(dry);input=List.copyOf(input);
+        if(materials!=null&&!materials.binds(dry))throw fail(Failure.SUBSTRATE_MISMATCH,"Final bed materials belong to another dry surface");
+        var bounds=dry.bounds();long count=(long)bounds.width()*bounds.depth();
+        if(maximumColumns<1||count>maximumColumns||count>StaticBasinSolver.MAX_NATIVE_CELLS
+                ||maximumBasins<1||input.isEmpty()||input.size()>maximumBasins||maximumBasins>64
+                ||maximumCellVisits<1||count>maximumCellVisits/input.size())
+            throw fail(Failure.SEARCH_EXHAUSTED_UNKNOWN,"Complete final-bed basin solve exceeds fixed metre/component budget");
+        if(bounds.width()<3||bounds.depth()<3)throw fail(Failure.INVALID_PARENT,"Complete basin support needs an interior and boundary");
+        double[] bed=new double[(int)count];
+        for(int z=0;z<bounds.depth();z++)for(int x=0;x<bounds.width();x++){
+            int ax=bounds.minX()+x,az=bounds.minZ()+z;
+            bed[z*bounds.width()+x]=materials==null?dry.stagedHeight(ax,az):materials.finalSurfaceY(dry,ax,az);
+            if(dry.lineage().isPresent())dry.lineage().orElseThrow().environment().requireNatural(bed[z*bounds.width()+x]);
         }
-        var solved = StaticBasinSolver.solve(grid, seed, approved, parent.budget);
-        if (solved.state() == StaticBasinSolver.State.UNRESOLVED_BOUNDARY)
-            throw fail(Failure.UNRESOLVED_BOUNDARY, "Missing lowest escape or flooded support edge; no lake may be approved");
-        var blocks = StaticBasinSolver.realizeBlocks(grid, solved);
-        if(dry.lineage().isPresent()&&blocks.waterBlocks()>0)
-            dry.lineage().orElseThrow().environment().requireNatural(blocks.firstAirY()-1);
-        String fingerprint = fingerprint(parent);
-        var witness = new Witness(fingerprint, parent.dryFingerprint, parent.id, solved.state(), grid.size(),
-                solved.volume(), parent.budget.netRecharge(), solved.surfaceOutflow(), solved.groundwaterOutflow(),
-                blocks.waterBlocks(), "final_dry_one_metre_basin_not_world_blocks_or_fluid_ticks");
-        return new StagedMetreHydrology(dry, parent, solved, blocks, witness);
+        var grid=new StaticBasinSolver.Grid(bounds.width(),bounds.depth(),bounds.minX(),bounds.minZ(),1,bed,Math.min(maximumColumns,StaticBasinSolver.MAX_NATIVE_CELLS));
+        var ids=new HashSet<String>();var seeds=new HashSet<Integer>();var wet=new BitSet((int)count);
+        var components=new java.util.ArrayList<Component>();int[] firstAir=new int[(int)count];java.util.Arrays.fill(firstAir,Integer.MIN_VALUE);
+        double volume=0,recharge=0,surface=0,groundwater=0;long blocks=0;
+        for(var p:input.stream().sorted(Comparator.comparing(Parent::id)).toList()){
+            if(!p.dryFingerprint().equals(dry.witness().patchFingerprint()))throw fail(Failure.SUBSTRATE_MISMATCH,"Dry geometry changed; re-plan water");
+            if(dry.lineage().isPresent()&&!p.conditionsFingerprint().equals(dry.lineage().orElseThrow().environment().fingerprint()))
+                throw fail(Failure.INVALID_PARENT,"Water budget belongs to another shared environment");
+            int seed=index(bounds,p.seedX(),p.seedZ());
+            if(!ids.add(p.id())||!seeds.add(seed)||grid.boundary(seed))throw fail(Failure.INVALID_PARENT,"Duplicate basin or non-interior seed");
+            var approved=new BitSet((int)count);
+            for(var outlet:p.outlets()){
+                int i=index(bounds,outlet.x(),outlet.z());
+                if(!grid.boundary(i))throw fail(Failure.INVALID_PARENT,"Outlet is not an actual boundary cell");
+                if(Double.compare(grid.bed(i),outlet.bedY())!=0)throw fail(Failure.SUBSTRATE_MISMATCH,"Outlet differs from final deposited bed");
+                approved.set(i);
+            }
+            var solved=StaticBasinSolver.solve(grid,seed,approved,p.budget());
+            if(solved.state()==StaticBasinSolver.State.UNRESOLVED_BOUNDARY)throw fail(Failure.UNRESOLVED_BOUNDARY,"Lowest escape missing or standing water reaches unsampled support");
+            if(wet.intersects(solved.waterCells()))throw fail(Failure.INVALID_PARENT,"Connected lake supplied twice; use one head and one independently accounted budget");
+            wet.or(solved.waterCells());var quantized=StaticBasinSolver.realizeBlocks(grid,solved);
+            if(dry.lineage().isPresent()&&quantized.hasWater())dry.lineage().orElseThrow().environment().requireNatural(quantized.firstAirY()-1);
+            var occupied=quantized.columns();for(int i=occupied.nextSetBit(0);i>=0;i=occupied.nextSetBit(i+1))firstAir[i]=quantized.firstAirY();
+            components.add(new Component(p,solved,quantized));volume+=solved.volume();recharge+=p.budget().netRecharge();
+            surface+=solved.surfaceOutflow();groundwater+=solved.groundwaterOutflow();blocks=Math.addExact(blocks,quantized.waterBlocks());
+        }
+        if(!Double.isFinite(volume+recharge+surface+groundwater))throw fail(Failure.INVALID_PARENT,"Aggregate water budget overflow");
+        String identity=components.size()==1?fingerprint(components.get(0).parent()):MetreGenerationEvents.digest("native-multiple-basins-v1",components.stream().map(c->fingerprint(c.parent())).toList().toString());
+        if(materials!=null)identity=MetreGenerationEvents.digest(identity,materials.fingerprint());
+        var state=components.size()==1?components.get(0).solution().state():StaticBasinSolver.State.COMPOSITE;
+        var witness=new Witness(identity,dry.witness().patchFingerprint(),components.stream().map(c->c.parent().id()).collect(java.util.stream.Collectors.joining("+")),state,(int)count,volume,recharge,surface,groundwater,blocks,
+                "final_bed_one_metre_basin_not_world_blocks_or_fluid_ticks;materials="+(materials==null?"bare":materials.fingerprint())+";components="+components.stream().map(c->c.solution().state()).toList());
+        return new StagedMetreHydrology(dry,components,materials,firstAir,witness);
     }
-
+    public void requireMaterials(SpatialMetreMaterialLedger ledger) {
+        if(ledger!=null&&!ledger.binds(dry)||materials!=null&&(ledger==null||!materials.fingerprint().equals(ledger.fingerprint()))
+                ||materials==null&&ledger!=null&&!ledger.deposits().isEmpty())
+            throw new IllegalArgumentException("SUBSTRATE_MISMATCH: Water must be recomputed on this exact final material bed");
+    }
+    public java.util.Optional<SpatialMetreMaterialLedger> finalBedMaterials(){return java.util.Optional.ofNullable(materials);}
+    /** Retain executed sediment/source dependencies in the final water DAG. */
+    public StagedMetreHydrology withMaterialTrace(MetreGenerationEvents.Lineage trace) {
+        var p=dry.lineage().orElseThrow();
+        if(materials==null||trace==null||trace.current().stage()!=MetreGenerationEvents.Stage.MATERIAL_SETTLEMENT
+                ||!trace.current().artifactFingerprint().equals(materials.fingerprint())
+                ||!trace.environment().fingerprint().equals(p.environment().fingerprint())
+                ||trace.nodes().stream().noneMatch(n->n.id().equals(p.focus())))
+            throw new IllegalArgumentException("Water material trace must describe this final dry bed and ledger");
+        return new StagedMetreHydrology(dry,components,materials,waterFirstAir,witness,trace);
+    }
     public java.util.Optional<MetreGenerationEvents.Lineage> lineage() {
-        return dry.lineage().map(p->MetreGenerationEvents.append(p,MetreGenerationEvents.Stage.WATER,witness.fingerprint()));
+        return dry.lineage().map(p->materials==null?MetreGenerationEvents.append(p,MetreGenerationEvents.Stage.WATER,witness.fingerprint())
+                :MetreGenerationEvents.append(p,MetreGenerationEvents.Stage.WATER,witness.fingerprint(),materialTrace==null?MetreGenerationEvents.append(p,MetreGenerationEvents.Stage.MATERIAL_SETTLEMENT,materials.fingerprint()):materialTrace));
     }
-    public StagedMetrePatch dry() { return dry; }
-    public Parent parent() { return parent; }
-    public Witness witness() { return witness; }
-    public StaticBasinSolver.Result solution() { return solution; }
-    public String geometryRelation() { return "geolab:staged-metre-hydrology/" + witness.fingerprint; }
-
-    /** Planning read only. A lake is either quantized here or absent, never shifted per column. */
-    public Column stagedColumn(int x, int z) {
-        int i = index(dry.bounds(), x, z);
-        int solidTop = Math.toIntExact((long) Math.floor(dry.stagedHeight(x, z)));
-        return new Column(solidTop, blockWater.wet(i) ? OptionalInt.of(blockWater.firstAirY()) : OptionalInt.empty());
+    public StagedMetrePatch dry(){return dry;}
+    public Parent parent(){if(components.size()!=1)throw new IllegalStateException("Use parents() for multi-basin hydrology");return parent;}
+    public List<Parent> parents(){return components.stream().map(Component::parent).toList();}
+    public Witness witness(){return witness;}
+    public StaticBasinSolver.Result solution(){if(components.size()!=1)throw new IllegalStateException("Use solutions() for multi-basin hydrology");return solution;}
+    public List<StaticBasinSolver.Result> solutions(){return components.stream().map(Component::solution).toList();}
+    public String geometryRelation(){return "geolab:staged-metre-hydrology/"+witness.fingerprint();}
+    /** Geometry is always relative to the final solid bed; deposited solids are retained separately. */
+    public Column stagedColumn(int x,int z) {
+        int i=index(dry.bounds(),x,z);double surface=materials==null?dry.stagedHeight(x,z):materials.finalSurfaceY(dry,x,z);
+        return new Column(Math.toIntExact((long)Math.floor(surface)),waterFirstAir[i]==Integer.MIN_VALUE?OptionalInt.empty():OptionalInt.of(waterFirstAir[i]));
     }
 
     /** Both dry and water fingerprints AND the combined witness must be approved. */

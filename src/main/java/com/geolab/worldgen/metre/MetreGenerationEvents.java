@@ -18,7 +18,7 @@ public final class MetreGenerationEvents {
     public enum Stage {
         DATUM(0,Type.CONTEXT), STRUCTURE(1,Type.CONTEXT), MATERIAL_FIELD(1,Type.CONTEXT), ANCIENT_ICE(1,Type.CONTEXT), CURRENT_CLIMATE(1,Type.CONTEXT),
         HOST(2,Type.DRY), REGIONAL_ORGANISATION(2,Type.CONTEXT), REGIONAL_DRAINAGE(3,Type.CONTEXT), CATCHMENT(3,Type.CONTEXT), VALLEY(4,Type.DRY), CIRQUES(5,Type.DRY), CROWN(6,Type.DRY), RIDGE(7,Type.DRY), FINAL_DRY(8,Type.DRY),
-        GEOMORPHIC_DRY(9,Type.DRY), DETACHMENT(9,Type.DRY), TRANSPORT(10,Type.CONTEXT), MATERIAL_SETTLEMENT(11,Type.MATERIAL), WATER(12,Type.WATER), OBSERVATION(13,Type.OBSERVATION),
+        GEOMORPHIC_DRY(9,Type.DRY), BASIN_DRY(9,Type.DRY), BASIN_WATER_DIAGNOSTIC(9,Type.CONTEXT), DETACHMENT(9,Type.DRY), TRANSPORT(10,Type.CONTEXT), BASIN_SEDIMENT_TRANSPORT(10,Type.CONTEXT), MATERIAL_SETTLEMENT(11,Type.MATERIAL), WATER(12,Type.WATER), OBSERVATION(13,Type.OBSERVATION), LAKE_HISTORY(13,Type.OBSERVATION),
         CANDIDATE(14,Type.CANDIDATE), SELECTION(15,Type.APPROVAL), PUBLICATION(16,Type.APPROVAL);
         final int phase;final Type type;Stage(int phase,Type type){this.phase=phase;this.type=type;}
         public int phase(){return phase;}public Type type(){return type;}
@@ -65,7 +65,7 @@ public final class MetreGenerationEvents {
         boolean dry=inputs.stream().anyMatch(id->nodes.get(id).stage().type()==Type.DRY);
         switch(stage){
             case CATCHMENT -> {if(!parent.contains(Stage.HOST))throw new IllegalArgumentException("Catchment needs the shared host");}
-            case VALLEY,CIRQUES,CROWN,RIDGE,FINAL_DRY,GEOMORPHIC_DRY,DETACHMENT,WATER -> {if(!dry)throw new IllegalArgumentException("Native process needs actual prior dry geometry");}
+            case VALLEY,CIRQUES,CROWN,RIDGE,FINAL_DRY,GEOMORPHIC_DRY,BASIN_DRY,DETACHMENT,WATER -> {if(!dry)throw new IllegalArgumentException("Native process needs actual prior dry geometry");}
             case TRANSPORT -> {if(parent.current().stage()!=Stage.DETACHMENT)throw new IllegalArgumentException("Transport needs measured detachment");}
             case MATERIAL_SETTLEMENT -> {if(!dry&&parent.current().stage()!=Stage.TRANSPORT)throw new IllegalArgumentException("Material settlement needs geometry or transport");}
             case CANDIDATE -> {if(inputs.stream().noneMatch(id->nodes.get(id).stage().type()==Type.MATERIAL))throw new IllegalArgumentException("Candidate needs final material evidence");}
@@ -113,6 +113,7 @@ public final class MetreGenerationEvents {
         if(m.current().stage()!=Stage.MATERIAL_SETTLEMENT||!m.current().artifactFingerprint().equals(materials.fingerprint())||!m.nodes.containsKey(p.focus()))
             throw new IllegalArgumentException("Material event does not describe this exact final dry geometry and ledger");
         if(water==null)return append(p,Stage.CANDIDATE,digest(id,dry.witness().patchFingerprint(),materials.fingerprint()),m);
+        water.requireMaterials(materials);
         var w=water.lineage().orElseThrow(()->new IllegalArgumentException("Tracked candidate has untracked water"));
         if(!water.witness().dryFingerprint().equals(dry.witness().patchFingerprint()))throw new IllegalArgumentException("Tracked candidate has stale water");
         for(int z=0;z<b.depth();z++)for(int x=0;x<b.width();x++){var y=water.stagedColumn(b.minX()+x,b.minZ()+z).waterFirstAirY();if(y.isPresent())p.environment().requireNatural(y.getAsInt()-1);}

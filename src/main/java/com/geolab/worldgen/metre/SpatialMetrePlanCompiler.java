@@ -188,6 +188,7 @@ public final class SpatialMetrePlanCompiler {
                 if (g.water() != null && (!g.water().dry().bounds().equals(s.support())
                         || !g.water().witness().dryFingerprint().equals(g.dry().witness().patchFingerprint())))
                     throw new IllegalArgumentException("Water does not bind the exact selected dry support");
+                if(g.water()!=null)g.water().requireMaterials(g.materials());
                 for (int dz = 0; dz < s.support().depth(); dz++) for (int dx = 0; dx < s.support().width(); dx++) {
                     int x = s.support().minX() + dx, z = s.support().minZ() + dz;
                     double h = g.materials().finalSurfaceY(g.dry(), x, z);
@@ -195,8 +196,6 @@ public final class SpatialMetrePlanCompiler {
                         throw new IllegalArgumentException("Candidate surface outside metre envelope");
                     min = Math.min(min, h); max = Math.max(max, h);
                     if (g.water() != null && g.water().stagedColumn(x, z).waterFirstAirY().isPresent()) {
-                        if (!g.materials().layersAt(x, z).isEmpty())
-                            throw new IllegalArgumentException("Measured deposit intersects approved standing water; recompile candidate hydrology");
                         int air = g.water().stagedColumn(x, z).waterFirstAirY().orElseThrow();
                         if (air > world.selectionRecipe().maxYExclusive()) throw new IllegalArgumentException("Water exceeds envelope");
                         wet++;

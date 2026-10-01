@@ -24,9 +24,12 @@ import java.util.PriorityQueue;
  */
 public final class StaticBasinSolver {
     public static final int MAX_CELLS = 65_536;
+    public static final int MAX_NATIVE_CELLS = 1_048_576;
 
     public enum State {
-        OPEN_DRAINAGE, DRY_BASIN, LEAKING_LAKE, OVERFLOW_LAKE, UNRESOLVED_BOUNDARY
+        OPEN_DRAINAGE, DRY_BASIN, LEAKING_LAKE, OVERFLOW_LAKE, UNRESOLVED_BOUNDARY,
+        /** Native multi-basin aggregate only; solve() itself never returns this state. */
+        COMPOSITE
     }
 
     public record Cell(int x, int z) {}
@@ -55,7 +58,12 @@ public final class StaticBasinSolver {
         private final double[] bed;
 
         public Grid(int width, int height, int originX, int originZ, int step, double[] bed) {
-            if (width < 3 || height < 3 || (long) width * height > MAX_CELLS
+            this(width,height,originX,originZ,step,bed,MAX_CELLS);
+        }
+        /** Explicit larger native budget; legacy callers retain MAX_CELLS. */
+        public Grid(int width, int height, int originX, int originZ, int step, double[] bed,int maximumCells) {
+            if (maximumCells < 1 || maximumCells > MAX_NATIVE_CELLS
+                    || width < 3 || height < 3 || (long) width * height > maximumCells
                     || step < 1 || step > 16 || bed.length != (long) width * height)
                 throw new IllegalArgumentException("Invalid basin grid dimensions");
             long maxX = (long) originX + (long) (width - 1) * step;
@@ -276,7 +284,7 @@ public final class StaticBasinSolver {
                 }
             }
         }
-        if (outlet < 0 || work > MAX_CELLS) throw new IllegalStateException("Basin search failed");
+        if (outlet < 0 || work > grid.size()) throw new IllegalStateException("Basin search failed");
         return new Escape(cost[outlet], cost, parent, outlet, work);
     }
 

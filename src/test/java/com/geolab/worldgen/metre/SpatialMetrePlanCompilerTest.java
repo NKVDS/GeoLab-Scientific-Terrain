@@ -1,5 +1,6 @@
 package com.geolab.worldgen.metre;
 
+import com.geolab.worldgen.exhibit.ExhibitSelection;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -170,10 +171,10 @@ public final class SpatialMetrePlanCompilerTest {
                         && frozenMaterials.layersAt(1, 0).get(0).maxY() == 2203
                         && frozenMaterials.demand().get(source.resource()) == 4,
                 "sampled per-column tops, materials and debit stay frozen after sampler mutation");
-        verifyDepositWaterCollision();
+        verifyPostDepositWaterRecompute();
     }
 
-    private static void verifyDepositWaterCollision() {
+    private static void verifyPostDepositWaterRecompute() {
         var slots = new ArrayList<SpatialMetrePlanCompiler.Slot>();
         for (int i = 0; i < 5; i++) slots.add(new SpatialMetrePlanCompiler.Slot("wet-slot-" + i,
                 new StagedMetrePatch.Bounds(i * 9, 0, 9, 9)));
@@ -199,10 +200,22 @@ public final class SpatialMetrePlanCompilerTest {
                 "substrate", "measured-columns", 81, 81)), List.of(body));
         try {
             frozen.compile(List.of(new SpatialMetrePlanCompiler.Geometry(slots.get(0).id(), "colliding", dry, water, materials)));
-            throw new AssertionError("deposit overlapping settled water must fail in planning");
+            throw new AssertionError("bare-bed water must fail after sediment changes the bed");
         } catch (IllegalArgumentException expected) {
-            check(expected.getMessage().contains("intersects approved standing water"), "collision fails before approval, not by changing water head");
+            check(expected.getMessage().contains("recomputed"), "old bare-bed water fails before approval");
         }
+        var recomputed=StagedMetreHydrology.compile(dry,materials,water.parent(),81);
+        check(recomputed.stagedColumn(4,4).solidTopY()==(int)Math.floor(materials.finalSurfaceY(dry,4,4))
+                &&recomputed.stagedColumn(4,4).waterFirstAirY().isPresent(),"new water sits above funded sediment on the actual final bed");
+        var complete=new ArrayList<SpatialMetrePlanCompiler.Geometry>();complete.add(new SpatialMetrePlanCompiler.Geometry(slots.get(0).id(),"recomputed",dry,recomputed,materials));
+        for(int i=1;i<5;i++){
+            final int index=i;var support=slots.get(i).support();var background=StagedMetrePatch.sampleFinalDry((x,z)->{
+                double y=index==4?3012-1.5*(x-support.minX()):3012;return new StagedMetrePatch.DryColumn(y,y);
+            },"wet-final-bed-background/"+i,support,81);
+            complete.add(new SpatialMetrePlanCompiler.Geometry(slots.get(i).id(),"background",background,null,SpatialMetreMaterialLedger.forPatch(background,List.of(new SpatialMetreMaterialLedger.Entry("minecraft:stone","background/"+i,81,81)))));
+        }
+        var accepted=frozen.compile(complete);
+        check(accepted.result().status()==ExhibitSelection.Status.FEASIBLE_FOR_POOL,"valid wet deposit and complete 3:2 domain can be approved after bed recomputation");
     }
 
     private static ArrayList<SpatialMetrePlanCompiler.Geometry> resourceCandidates(List<SpatialMetrePlanCompiler.Slot> spatial,

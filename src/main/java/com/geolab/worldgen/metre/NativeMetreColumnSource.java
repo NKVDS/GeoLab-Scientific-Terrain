@@ -30,6 +30,7 @@ public final class NativeMetreColumnSource {
                 throw new IllegalArgumentException("Hydrology must match the exact dry support and fingerprint");
             if (materials != null && !materials.binds(dry))
                 throw new IllegalArgumentException("Material layers must match the exact dry support and fingerprint");
+            if(hydrology!=null)hydrology.requireMaterials(materials);
             erosionSources = List.copyOf(erosionSources);
         }
         public Binding(String planId, StagedMetrePatch dry, StagedMetreHydrology hydrology) {
@@ -58,7 +59,7 @@ public final class NativeMetreColumnSource {
                     throw new IllegalArgumentException("Deposited intervals must join the frozen substrate without gaps or overlaps");
                 priorTop = deposit.maxY();
             }
-            if (priorTop != solidTopY || (!deposits.isEmpty() && waterFirstAirY.isPresent()))
+            if (priorTop != solidTopY)
                 throw new IllegalArgumentException("Final material top differs or intersects approved standing water");
         }
         public Column(double surfaceY, int solidTopY, OptionalInt waterFirstAirY, String planId, String approvalFingerprint) {
@@ -136,14 +137,8 @@ public final class NativeMetreColumnSource {
                         if (!outcome.relations().contains(origin.geometryRelation()))
                             throw new IllegalArgumentException("Measured erosion source geometry is absent from approval");
                     }
-                    if (binding.hydrology() != null) {
-                        var b = binding.dry().bounds();
-                        for (int dz = 0; dz < b.depth(); dz++) for (int dx = 0; dx < b.width(); dx++) {
-                            int x = b.minX() + dx, z = b.minZ() + dz;
-                            if (!material.layersAt(x, z).isEmpty() && binding.hydrology().stagedColumn(x, z).waterFirstAirY().isPresent())
-                                throw new IllegalArgumentException("Deposit intersects approved standing water");
-                        }
-                    }
+                    if(binding.hydrology()!=null)binding.hydrology().requireMaterials(material);
+
                 }
                 // Combined water approval intentionally has a combined witness,
                 // not StagedMetrePatch.Reader's dry-only witness summary.
@@ -182,7 +177,7 @@ public final class NativeMetreColumnSource {
                 var deposits = material == null ? List.<SpatialMetreMaterialLedger.DepositLayer>of() : material.layersAt(x, z);
                 double finalSurface = material == null ? surface : material.finalSurfaceY(bound.binding().dry(), x, z);
                 return new Column(finalSurface, (int) Math.floor(finalSurface), water, bound.binding().planId(),
-                        approvalFingerprint, top, deposits);
+                        approvalFingerprint, (int)Math.floor(bound.binding().dry().stagedHeight(x,z)), deposits);
             }
             throw new IllegalArgumentException("Outside selected actual support; no legacy fallback");
         }
