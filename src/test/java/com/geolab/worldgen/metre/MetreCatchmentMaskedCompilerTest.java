@@ -39,6 +39,26 @@ public final class MetreCatchmentMaskedCompilerTest {
         check(shaped.network().contributingAreas().equals(compiled.network().contributingAreas())
                 && conditionReads.get() == dry.cells().size(), "profile adapter does not reread conditions or invent catchment area");
         check(!shaped.evidence().authorizesWaterBudget(), "native grade cannot promote a dry mask to water authority");
+        var nativeSection = new MetreValleySection("mask-section-fixture", compiled.evidence().drainage().fingerprint(),
+                java.util.List.of(MetreValleySection.Station.neutral(0),
+                    new MetreValleySection.Station(.5,1.5,.6,1.4,
+                        new MetreValleySection.Shoulder(1,2,.2),MetreValleySection.Shoulder.none()),
+                    MetreValleySection.Station.neutral(1)));
+        var crossShaped = shaped.withSections(java.util.Map.of(reachId,nativeSection));
+        check(crossShaped.outletConnection().equals(compiled.outletConnection())
+                && crossShaped.boundary().equals(compiled.boundary())
+                && crossShaped.network().contributingAreas().equals(compiled.network().contributingAreas()),
+                "cross-sections retain actual mask, frozen halo, area and external port");
+        check(crossShaped.network().grades().equals(shaped.network().grades())
+                && conditionReads.get()==dry.cells().size() && !crossShaped.evidence().authorizesWaterBudget(),
+                "cross-sections retain long profiles without rereading or inventing water");
+        rejectsAny(() -> crossShaped.column(6,6));
+        rejectsAny(() -> compiled.withSections(java.util.Map.of(reachId,
+                new MetreValleySection("wrong-parent","unrelated",nativeSection.stations()))));
+        var nativePatch = crossShaped.stage(new StagedMetrePatch.Bounds(-1,-1,3,3),9);
+        var batch = MetreMountainDryCompiler.compile(compiled,new MetreMountainDryCompiler.Request(nativePatch.bounds(),
+                java.util.Map.of(reachId,nativeGrade),java.util.Map.of(reachId,nativeSection),java.util.List.of(),9,1,0));
+        check(batch.dry().witness().equals(nativePatch.witness()), "batch also consumes the exact masked compiler, with no rectangular fallback");
         rejectsAny(() -> shaped.column(6,6));
         rejectsAny(() -> shaped.hostHeight(.5,0));
         check(compiled.network().contributingAreas().get("real-port") == dry.cells().size(),

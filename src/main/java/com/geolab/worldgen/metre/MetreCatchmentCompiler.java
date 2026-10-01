@@ -110,6 +110,14 @@ public final class MetreCatchmentCompiler {
             requireGradeParent(profiles, evidence.fingerprint());
             return new Compiled(parent, host, network.withGrades(profiles), evidence);
         }
+        public Compiled withSections(Map<String, MetreValleySection> profiles) {
+            requireSectionParent(profiles, evidence.fingerprint());
+            return new Compiled(parent, host, network.withSections(profiles), evidence);
+        }
+        public Compiled withMorphology(Map<String, MetreValleyGrade> grades, Map<String, MetreValleySection> sections) {
+            requireGradeParent(grades, evidence.fingerprint()); requireSectionParent(sections, evidence.fingerprint());
+            return new Compiled(parent, host, network.withMorphology(grades, sections), evidence);
+        }
         public double hostHeight(double x, double z) {
             Grid g = parent.grid;
             double u = (x - g.minX) / g.stepMetres, v = (z - g.minZ) / g.stepMetres;
@@ -177,6 +185,15 @@ public final class MetreCatchmentCompiler {
         public MaskedCompiled withGrades(Map<String, MetreValleyGrade> profiles) {
             requireGradeParent(profiles, evidence.drainage().fingerprint());
             return new MaskedCompiled(parent, host, network.withGrades(profiles), boundary, evidence);
+        }
+        public MaskedCompiled withSections(Map<String, MetreValleySection> profiles) {
+            requireSectionParent(profiles, evidence.drainage().fingerprint());
+            return new MaskedCompiled(parent, host, network.withSections(profiles), boundary, evidence);
+        }
+        public MaskedCompiled withMorphology(Map<String, MetreValleyGrade> grades, Map<String, MetreValleySection> sections) {
+            String fingerprint = evidence.drainage().fingerprint();
+            requireGradeParent(grades, fingerprint); requireSectionParent(sections, fingerprint);
+            return new MaskedCompiled(parent, host, network.withMorphology(grades, sections), boundary, evidence);
         }
         public List<FrozenBoundary> boundary() { return boundary; }
         public OutletConnection outletConnection() { return evidence.outletConnection; }
@@ -420,6 +437,10 @@ public final class MetreCatchmentCompiler {
     }
     private static double distance(MetreCatchmentDiscovery.Point a, MetreCatchmentDiscovery.Point b) {
         return Math.hypot((double)a.x()-b.x(),(double)a.z()-b.z());
+    }
+    private static void requireSectionParent(Map<String, MetreValleySection> profiles, String fingerprint) {
+        if (profiles == null || profiles.values().stream().anyMatch(p -> !p.parentEvidence().equals(fingerprint)))
+            throw new IllegalArgumentException("Native sections must reference the same frozen catchment evidence");
     }
     private static void requireGradeParent(Map<String, MetreValleyGrade> profiles, String fingerprint) {
         if (profiles == null || profiles.values().stream().anyMatch(g -> g == null || !fingerprint.equals(g.parentEvidence())))
