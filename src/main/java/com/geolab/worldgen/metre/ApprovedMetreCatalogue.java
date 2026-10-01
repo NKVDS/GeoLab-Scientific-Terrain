@@ -50,6 +50,7 @@ public final class ApprovedMetreCatalogue {
     private final List<StagedMetrePatch.Bounds> supports;
     private final List<StagedMetrePatch.Bounds> peakRidgeSupports;
     private final List<Observation> observations;
+    private MetreGenerationEvents.Lineage events;
     private final Map<NearestLandformSearch.Cell, List<NearestLandformSearch.Target>> index;
 
     private ApprovedMetreCatalogue(WorldRecipe world, ExhibitSelection.Contract contract,
@@ -148,6 +149,17 @@ public final class ApprovedMetreCatalogue {
         Map<NearestLandformSearch.Cell, List<NearestLandformSearch.Target>> index = new HashMap<>();
         mutable.forEach((cell, targets) -> index.put(cell, List.copyOf(targets)));
         var catalogue = new ApprovedMetreCatalogue(world, contract, provider, approval, settings, supports, observations, index, peakRidgeSupports);
+        var tracked=bindings.stream().filter(b->b.dry().lineage().isPresent()).toList();
+        if(!tracked.isEmpty()) {
+            if(tracked.size()!=bindings.size())throw new IllegalArgumentException("Directory mixes tracked V4 and isolated prototype geometry");
+            // Observations depend on final geometry/material/water, not on later candidate/selection phases.
+            var dryTrees=tracked.stream().map(b->b.dry().lineage().orElseThrow()).toList();
+            var parents=new ArrayList<MetreGenerationEvents.Lineage>();parents.addAll(dryTrees);
+            for(var b:tracked){parents.add(MetreGenerationEvents.append(b.dry().lineage().orElseThrow(),MetreGenerationEvents.Stage.MATERIAL_SETTLEMENT,b.materials().fingerprint()));
+                if(b.hydrology()!=null)b.hydrology().lineage().ifPresent(parents::add);}
+            catalogue.events=MetreGenerationEvents.append(parents.get(0),MetreGenerationEvents.Stage.OBSERVATION,
+                    digest(approval,settings.toString(),observations.stream().map(o->o.target().id()+"/"+new java.util.TreeSet<>(o.target().labels())+"/"+o.finalGeometryFingerprint()+"/"+o.extent()).sorted().toList().toString()),parents.subList(1,parents.size()).toArray(MetreGenerationEvents.Lineage[]::new));
+        }
         catalogue.requireLive();
         return catalogue;
     }
@@ -174,6 +186,7 @@ public final class ApprovedMetreCatalogue {
     }
 
     public List<Observation> observations() { requireLive(); return observations; }
+    public java.util.Optional<MetreGenerationEvents.Lineage> eventTree(){requireLive();return java.util.Optional.ofNullable(events);}
     public String approvalFingerprint() { return approval; }
     /** Validate live provenance without starting a scan or inventing uncovered targets. */
     public void requireApproval(String expected) {

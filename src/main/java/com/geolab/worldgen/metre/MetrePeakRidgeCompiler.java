@@ -37,6 +37,10 @@ public final class MetrePeakRidgeCompiler {
         public MetrePeakCrown.Result crowns(){return crowns;}
         public MetreResidualRidgeNetwork.Result ridges(){return ridges;}
         public MetrePeakRidgeObservation.Evidence observations(){return observations;}
+        public java.util.Optional<MetreGenerationEvents.Lineage> eventTree(){
+            return dry.lineage().map(p->MetreGenerationEvents.append(p,MetreGenerationEvents.Stage.OBSERVATION,
+                    MetreGenerationEvents.digest("native-peak-ridge-observation-v1",observations.finalSurfaceFingerprint(),settings.toString())));
+        }
         /** Exactly one measured final source, not independent overlapping credits per cut. */
         public MetreErosionInventory.Source erosionSource(String id){return new MetreErosionInventory.Source(id,dry);}
         public SpatialMetrePlanCompiler.Geometry candidate(String slot,String alternative,SpatialMetreMaterialLedger materials,StagedMetreHydrology water){
@@ -84,6 +88,7 @@ public final class MetrePeakRidgeCompiler {
         var finalDry=StagedMetrePatch.sampleFinalDry((x,z)->new StagedMetrePatch.DryColumn(ridges.dry().stagedHostHeight(x,z),ridges.dry().stagedHeight(x,z)),
                 "native-peak-ridge-batch-v1/"+ridges.dry().witness().patchFingerprint()+"/"+request.cirqueHistoryEvidence()+"/"+cirques+"/"+request.observation(),
                 ridges.dry().bounds(),request.maximumColumns());
+        finalDry=MetreGenerationEvents.derive(ridges.dry(),finalDry,MetreGenerationEvents.Stage.FINAL_DRY,finalDry.witness().patchFingerprint());
         return new Result(base,finalDry,crowns,ridges,cirques,request.observation());
     }
 }

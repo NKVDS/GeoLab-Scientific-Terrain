@@ -32,6 +32,7 @@ public final class ScientificPublicationBootstrap {
             ApprovedMetreCatalogue.Settings observationSettings, List<MetrePeakRidgeCompiler.Result> peakRidges) {
         if (level == null || planningAccess == null || identity == null || frozen == null || staged == null)
             throw new IllegalStateException("Native publication requires the actual world, planning access and spatial geometry");
+        frozen.commonEnvironment().orElseThrow(() -> new IllegalStateException("V4 world publication requires its shared regional datum and event graph"));
         Object actualData = level.getLevel().getLevelData();
         if (actualData != planningAccess || !(actualData instanceof TallWorldIdentityAccess identityAccess)
                 || !identity.equals(identityAccess.geolab$tallIdentity().orElse(null)))
@@ -70,6 +71,7 @@ public final class ScientificPublicationBootstrap {
                 peakRidges.stream().filter(context -> compilation.bindings().stream().anyMatch(b ->
                         b.dry().bounds().equals(context.dry().bounds()) && b.dry().witness().patchFingerprint()
                                 .equals(context.dry().witness().patchFingerprint()))).toList());
+        compilation.eventTree().ifPresent(bridge::bindEvents);
         if (!lifecycle.equals(planningAccess.geolab$scientificPlanningLifecycle().orElse(null)))
             throw new IllegalStateException("Saved planning changed during native preparation");
         if (fresh) planningAccess.geolab$approveScientificPlanning(world.fingerprint(), approval);

@@ -12,6 +12,7 @@ import com.geolab.worldgen.metre.NativeMetreColumnSource;
 import com.geolab.worldgen.metre.ScientificMetrePublication;
 import com.geolab.worldgen.metre.ApprovedMetreCatalogue;
 import com.geolab.worldgen.metre.MetrePeakRidgeCompiler;
+import com.geolab.worldgen.metre.MetreGenerationEvents;
 import com.geolab.worldgen.v3.NearestLandformSearch;
 import java.util.function.BooleanSupplier;
 import java.util.List;
@@ -32,6 +33,18 @@ public final class ScientificGenerationBridge {
     private final String approval;
     private final ScientificMetrePublication publication;
     private final ApprovedMetreCatalogue catalogue;
+    private MetreGenerationEvents.Lineage events;
+
+    /** Package-local preparation, before this bridge is exposed to world consumers. */
+    void bindEvents(MetreGenerationEvents.Lineage selected) {
+        if(events!=null)throw new IllegalStateException("Native publication events already bound");
+        events=MetreGenerationEvents.publication(selected,catalogue==null?null:catalogue.eventTree().orElseThrow(),approval);
+    }
+    public java.util.Optional<MetreGenerationEvents.Lineage> eventTree() {
+        publication.requireApproval(approval);
+        if(catalogue!=null)catalogue.requireApproval(approval);
+        return java.util.Optional.ofNullable(events);
+    }
 
     private ScientificGenerationBridge(TallWorldWorldMetadata identity,
             ScientificPlanningLifecycle lifecycle, WorldRecipe world,
@@ -60,6 +73,15 @@ public final class ScientificGenerationBridge {
             ExhibitSelection.Contract contract, ApprovedPlanProvider provider,
             List<NativeMetreColumnSource.Binding> bindings, ApprovedMetreCatalogue.Settings observationSettings,
             List<MetrePeakRidgeCompiler.Result> peakRidges) {
+        String environment = null;
+        for (var binding : bindings) {
+            var common = binding.dry().lineage().orElseThrow(() ->
+                    new IllegalArgumentException("World V4 bindings require the shared regional datum"));
+            if (common.environment().seed() != world.selectionRecipe().seed()
+                    || (environment != null && !environment.equals(common.environment().fingerprint())))
+                throw new IllegalArgumentException("World V4 bindings mix regional identities or seeds");
+            environment = common.environment().fingerprint();
+        }
         ScientificMetrePublication publication = ScientificMetrePublication.bind(
                 identity, lifecycle, world, contract, provider, bindings);
         if (observationSettings == null && !peakRidges.isEmpty())

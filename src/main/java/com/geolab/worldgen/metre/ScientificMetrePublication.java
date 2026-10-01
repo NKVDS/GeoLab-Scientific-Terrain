@@ -47,6 +47,14 @@ public final class ScientificMetrePublication {
         return new ScientificMetrePublication(source, world, contract, provider, bindings);
     }
 
+    /** Validate event metadata against the same live approval as the column readers. */
+    public void requireApproval(String expected) {
+        var read = provider.consume(world, contract);
+        if (read.status() != ApprovedPlanProvider.ReadStatus.APPROVED
+                || !read.plan().orElseThrow().approvalFingerprint().equals(expected))
+            throw new IllegalStateException("Native publication event approval is unavailable or changed");
+    }
+
     public NativeMetreColumnSource.Column column(int x, int z) {
         return source.column(x, z);
     }

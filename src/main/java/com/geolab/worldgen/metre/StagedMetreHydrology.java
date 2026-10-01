@@ -116,6 +116,8 @@ public final class StagedMetreHydrology {
         if (solved.state() == StaticBasinSolver.State.UNRESOLVED_BOUNDARY)
             throw fail(Failure.UNRESOLVED_BOUNDARY, "Missing lowest escape or flooded support edge; no lake may be approved");
         var blocks = StaticBasinSolver.realizeBlocks(grid, solved);
+        if(dry.lineage().isPresent()&&blocks.waterBlocks()>0)
+            dry.lineage().orElseThrow().environment().requireNatural(blocks.firstAirY()-1);
         String fingerprint = fingerprint(parent);
         var witness = new Witness(fingerprint, parent.dryFingerprint, parent.id, solved.state(), grid.size(),
                 solved.volume(), parent.budget.netRecharge(), solved.surfaceOutflow(), solved.groundwaterOutflow(),
@@ -123,6 +125,9 @@ public final class StagedMetreHydrology {
         return new StagedMetreHydrology(dry, parent, solved, blocks, witness);
     }
 
+    public java.util.Optional<MetreGenerationEvents.Lineage> lineage() {
+        return dry.lineage().map(p->MetreGenerationEvents.append(p,MetreGenerationEvents.Stage.WATER,witness.fingerprint()));
+    }
     public StagedMetrePatch dry() { return dry; }
     public Parent parent() { return parent; }
     public Witness witness() { return witness; }

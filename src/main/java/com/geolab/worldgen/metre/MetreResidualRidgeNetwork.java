@@ -177,6 +177,7 @@ public final class MetreResidualRidgeNetwork {
             }
             return new StagedMetrePatch.DryColumn(base.stagedHostHeight(x,z),before-removal);
         },identity,base.bounds(),request.maximumColumns());
+        dry=MetreGenerationEvents.derive(base,dry,MetreGenerationEvents.Stage.RIDGE,dry.witness().patchFingerprint());
         // A shallow notch can leave a different high rock route. Re-search the
         // final surface before calling it interrupted; do not carry stale arms.
         List<Crest> finalCrests=new ArrayList<>();

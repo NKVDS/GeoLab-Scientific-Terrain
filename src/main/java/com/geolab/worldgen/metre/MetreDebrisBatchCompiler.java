@@ -85,6 +85,10 @@ public final class MetreDebrisBatchCompiler {
                          List<Settlement> settlements,List<Export> exports,Map<String,Balance> balances,String transportFingerprint) {
         public Result { settlements=List.copyOf(settlements);exports=List.copyOf(exports);balances=Map.copyOf(balances); }
         public StagedMetrePatch dry(){return detachment.dry();}
+        public java.util.Optional<MetreGenerationEvents.Lineage> eventTree(){
+            return dry().lineage().map(p->MetreGenerationEvents.append(MetreGenerationEvents.append(p,
+                    MetreGenerationEvents.Stage.TRANSPORT,transportFingerprint),MetreGenerationEvents.Stage.MATERIAL_SETTLEMENT,materials.fingerprint()));
+        }
         public SpatialMetrePlanCompiler.Geometry candidate(String slotId,String alternativeId,StagedMetreHydrology water) {
             if(balances.values().stream().anyMatch(b->b.unplacedSolid()!=0))throw new IllegalStateException("Unplaced measured stock requires a witnessed transport/export decision before approval");
             if(water!=null) {
@@ -95,7 +99,8 @@ public final class MetreDebrisBatchCompiler {
                             &&water.stagedColumn(b.minX()+x,b.minZ()+z).waterFirstAirY().isPresent())
                         throw new IllegalArgumentException("Deposit/water intersection needs a new coupled candidate");
             }
-            return new SpatialMetrePlanCompiler.Geometry(slotId,alternativeId,dry(),water,materials);
+            return new SpatialMetrePlanCompiler.Geometry(slotId,alternativeId,dry(),water,materials,
+                    MetreGenerationEvents.candidate(dry(),materials,water,slotId+"/"+alternativeId,eventTree().orElse(null)));
         }
     }
 

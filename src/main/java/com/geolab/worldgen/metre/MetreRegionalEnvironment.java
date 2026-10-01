@@ -1,0 +1,140 @@
+package com.geolab.worldgen.metre;
+
+import com.geolab.worldgen.height.TallWorldSpec;
+import java.util.List;
+
+/** Common native-metre datum and continuous, explicitly supplied regional
+ * fields. A control grid samples fields, not landform occupancy or quotas.
+ * Bilinear relief/material/climate interpolation is a declared static proxy;
+ * no tectonic evolution, automatic water supply or global province discovery. */
+public final class MetreRegionalEnvironment {
+    public record Band(double minimumAltitude,double maximumAltitude) {
+        public Band {finite(minimumAltitude,maximumAltitude);if(minimumAltitude>maximumAltitude)throw new IllegalArgumentException("Reversed elevation search band");}
+        public boolean contains(double altitude){return altitude>=minimumAltitude&&altitude<=maximumAltitude;}
+    }
+    public record Reference(TallWorldSpec world,double seaLevelY,double metresPerBlock,
+                            Band valleySearch,Band ridgeSearch,Band focalPeakSearch) {
+        public Reference {
+            java.util.Objects.requireNonNull(world);java.util.Objects.requireNonNull(valleySearch);
+            java.util.Objects.requireNonNull(ridgeSearch);java.util.Objects.requireNonNull(focalPeakSearch);
+            finite(seaLevelY,metresPerBlock);
+            if(seaLevelY!=0||metresPerBlock!=1)throw new IllegalArgumentException("Native V4 common datum requires sea Y=0 and one model metre per block");
+            if(!world.equals(TallWorldSpec.scientificBareRock()))throw new IllegalArgumentException("Common V4 environment requires the canonical 8192 scientific recipe");
+        }
+        public static Reference scientific(){return new Reference(TallWorldSpec.scientificBareRock(),0,1,new Band(600,1500),new Band(1800,3000),new Band(3000,3600));}
+        public double altitude(double y){return (y-seaLevelY)*metresPerBlock;}
+        public double worldY(double altitude){finite(altitude);return seaLevelY+altitude/metresPerBlock;}
+    }
+    public record Grid(int minX,int minZ,int width,int depth,int stepMetres) {
+        public Grid {
+            if(width<2||depth<2||stepMetres<1||(long)width*depth>65536
+                    ||(long)minX+(width-1L)*stepMetres>=Integer.MAX_VALUE
+                    ||(long)minZ+(depth-1L)*stepMetres>=Integer.MAX_VALUE)
+                throw new IllegalArgumentException("Invalid bounded common-field control grid");
+        }
+        public int maxX(){return Math.toIntExact(minX+(width-1L)*stepMetres);}
+        public int maxZ(){return Math.toIntExact(minZ+(depth-1L)*stepMetres);}
+    }
+    /** Ground altitude is already a regional host, before local erosion.
+     * Ancient ice is independent of current temperature and snow supply.
+     * Precipitation is a climate parameter, not credited catchment discharge. */
+    public record Control(double groundAltitudeMetres,double rockResistance,double jointDensity,double jointStrike,
+                          double permeability,double lateralContrast,double ancientIce,
+                          double temperatureAtSeaLevelC,double lapseCPerMetre,double precipitationMetresPerSecond,
+                          double snowSupply,double windAxis) {
+        public Control {
+            finite(groundAltitudeMetres,rockResistance,jointDensity,jointStrike,permeability,lateralContrast,ancientIce,
+                    temperatureAtSeaLevelC,lapseCPerMetre,precipitationMetresPerSecond,snowSupply,windAxis);
+            for(double v:new double[]{rockResistance,jointDensity,permeability,ancientIce,snowSupply})if(v<0||v>1)throw new IllegalArgumentException("Common field ratio outside [0,1]");
+            if(Math.abs(lateralContrast)>.4||lapseCPerMetre<0||precipitationMetresPerSecond<0)throw new IllegalArgumentException("Invalid common material/climate proxy");
+        }
+    }
+    public record Sample(double groundY,double rockResistance,double jointDensity,double jointStrike,double permeability,
+                         double lateralContrast,double ancientIce,double temperatureC,double precipitationMetresPerSecond,
+                         double snowSupply,double windAxis) {}
+    private final long seed;
+    private final String id,fingerprint;
+    private final Reference reference;
+    private final Grid grid;
+    private final List<Control> controls;
+    private final int maximumEvents;
+    private final MetreGenerationEvents.Lineage root;
+    private MetreRegionalEnvironment(long seed,String id,Reference reference,Grid grid,List<Control> controls,int maximumEvents){
+        MetreGenerationEvents.text(id);java.util.Objects.requireNonNull(reference);java.util.Objects.requireNonNull(grid);
+        if(controls.size()!=(long)grid.width()*grid.depth()||maximumEvents<8||maximumEvents>4096)throw new IllegalArgumentException("Incomplete common-field controls or event budget");
+        this.seed=seed;this.id=id;this.reference=reference;this.grid=grid;this.controls=List.copyOf(controls);this.maximumEvents=maximumEvents;
+        for(var c:controls)requireNatural(reference.worldY(c.groundAltitudeMetres()));
+        fingerprint=MetreGenerationEvents.digest("native-regional-environment-v1",Long.toString(seed),id,reference.toString(),grid.toString(),this.controls.toString(),Integer.toString(maximumEvents));
+        root=MetreGenerationEvents.root(this);
+    }
+    public static MetreRegionalEnvironment freeze(long seed,String id,Reference reference,Grid grid,List<Control> controls,int maximumEvents){return new MetreRegionalEnvironment(seed,id,reference,grid,controls,maximumEvents);}
+    public long seed(){return seed;}public String id(){return id;}public String fingerprint(){return fingerprint;}
+    public Reference reference(){return reference;}public Grid grid(){return grid;}public int maximumEvents(){return maximumEvents;}
+    public MetreGenerationEvents.Lineage lineage(){return root;}
+    public record ElevationSummary(double minimumHostY,double maximumHostY,double seaLevelY) {}
+    public ElevationSummary elevations(){return new ElevationSummary(controls.stream().mapToDouble(c->reference.worldY(c.groundAltitudeMetres())).min().orElseThrow(),
+            controls.stream().mapToDouble(c->reference.worldY(c.groundAltitudeMetres())).max().orElseThrow(),reference.seaLevelY());}
+    public String ancientIceEvidence(){return root.nodes().stream().filter(n->n.stage()==MetreGenerationEvents.Stage.ANCIENT_ICE).findFirst().orElseThrow().id();}
+    /** Envelope limits differ from search bands; lowland valleys remain legal. */
+    public MetreValleyNetwork.Settings valleySettings(){return new MetreValleyNetwork.Settings(reference.world().naturalMinY(),reference.world().naturalMaxY(),.10,100,512,500000);}
+    public Sample sample(double x,double z){
+        finite(x,z);if(x<grid.minX()||x>grid.maxX()||z<grid.minZ()||z>grid.maxZ())throw new IllegalArgumentException("Outside complete common regional support; no extrapolation");
+        double u=(x-grid.minX())/grid.stepMetres(),v=(z-grid.minZ())/grid.stepMetres();
+        int ix=Math.min((int)Math.floor(u),grid.width()-2),iz=Math.min((int)Math.floor(v),grid.depth()-2);double tx=u-ix,tz=v-iz;
+        Control[] c={controls.get(iz*grid.width()+ix),controls.get(iz*grid.width()+ix+1),controls.get((iz+1)*grid.width()+ix),controls.get((iz+1)*grid.width()+ix+1)};
+        double[] w={(1-tx)*(1-tz),tx*(1-tz),(1-tx)*tz,tx*tz};
+        double altitude=sum(c,w,Control::groundAltitudeMetres),temperature=sum(c,w,Control::temperatureAtSeaLevelC)-sum(c,w,Control::lapseCPerMetre)*altitude;
+        return new Sample(reference.worldY(altitude),sum(c,w,Control::rockResistance),sum(c,w,Control::jointDensity),angle(c,w,Control::jointStrike),
+                sum(c,w,Control::permeability),sum(c,w,Control::lateralContrast),sum(c,w,Control::ancientIce),temperature,
+                sum(c,w,Control::precipitationMetresPerSecond),sum(c,w,Control::snowSupply),angle(c,w,Control::windAxis));
+    }
+    public double height(double x,double z){return sample(x,z).groundY();}
+    public MetreCatchmentCompiler.Conditions conditions(double x,double z){var s=sample(x,z);return new MetreCatchmentCompiler.Conditions(s.rockResistance(),s.ancientIce(),s.lateralContrast());}
+    public MetreCatchmentDiscovery.Host topographicHost(){return (x,z)->MetreCatchmentDiscovery.Sample.dry(height(x,z),0);}
+    public record ElevationPoint(int x,int z,double groundY) {}
+    public record SearchSurvey(List<ElevationPoint> eligible,long surveyedColumns,double minimumY,double maximumY,String environmentFingerprint){
+        public SearchSurvey {eligible=List.copyOf(eligible);}
+    }
+    /** Survey actual host columns in a search band. Eligibility alone is not
+     * a peak, valley, ice, water, quota or placement decision. */
+    public SearchSurvey survey(Band band,StagedMetrePatch.Bounds bounds,int maximumColumns){
+        java.util.Objects.requireNonNull(band);requireSupport(bounds);long n=(long)bounds.width()*bounds.depth();
+        if(n>maximumColumns||maximumColumns<1)throw new IllegalStateException("SEARCH_EXHAUSTED_UNKNOWN: complete regional elevation survey");
+        var eligible=new java.util.ArrayList<ElevationPoint>();double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY;
+        for(int z=0;z<bounds.depth();z++)for(int x=0;x<bounds.width();x++){int ax=bounds.minX()+x,az=bounds.minZ()+z;double y=height(ax,az);min=Math.min(min,y);max=Math.max(max,y);if(band.contains(reference.altitude(y)))eligible.add(new ElevationPoint(ax,az,y));}
+        return new SearchSurvey(eligible,n,min,max,fingerprint);
+    }
+    public void requireSupport(StagedMetrePatch.Bounds b){if(b.minX()<grid.minX()||b.minZ()<grid.minZ()||(long)b.minX()+b.width()-1>grid.maxX()||(long)b.minZ()+b.depth()-1>grid.maxZ())throw new IllegalArgumentException("Incomplete common environment support");}
+    public void requireNatural(double y){finite(y);if(y<reference.world().naturalMinY()||y>reference.world().naturalMaxY())throw new IllegalArgumentException("Regional natural envelope exceeded; reject rather than clip: "+y);}
+    /** One actual frozen host; all future operators can start from this witness. */
+    public StagedMetrePatch hostPatch(StagedMetrePatch.Bounds bounds,int maximumColumns){
+        requireSupport(bounds);var patch=StagedMetrePatch.sampleFinalDry((x,z)->{double y=height(x,z);return new StagedMetrePatch.DryColumn(y,y);},fingerprint,bounds,maximumColumns);
+        return adopt(patch,lineage(),MetreGenerationEvents.Stage.HOST,patch.witness().patchFingerprint(),true);
+    }
+    StagedMetrePatch adopt(StagedMetrePatch patch,MetreGenerationEvents.Lineage parents,MetreGenerationEvents.Stage stage,String evidence,boolean checkHost){
+        requireSupport(patch.bounds());if(!fingerprint.equals(parents.environment().fingerprint()))throw new IllegalArgumentException("Foreign common environment");
+        requireNatural(patch.witness().minSurface());requireNatural(patch.witness().maxSurface());
+        if(checkHost){var b=patch.bounds();for(int z=0;z<b.depth();z++)for(int x=0;x<b.width();x++)if(Double.compare(patch.stagedHostHeight(b.minX()+x,b.minZ()+z),height(b.minX()+x,b.minZ()+z))!=0)throw new IllegalArgumentException("Frozen host is unrelated to common regional field");}
+        return patch.withLineage(MetreGenerationEvents.append(parents,stage,evidence));
+    }
+    /** Exact one-metre samples along an explicitly adjacent region edge; no
+     * assertion of drainage closure or permission to fill terrain at a seam. */
+    public void requireSharedEdge(MetreRegionalEnvironment other,int maximumSamples){
+        if(!reference.equals(other.reference)||seed!=other.seed)throw new IllegalArgumentException("Shared regions disagree on datum/seed");
+        boolean vertical=grid.maxX()==other.grid.minX()||other.grid.maxX()==grid.minX();
+        boolean horizontal=grid.maxZ()==other.grid.minZ()||other.grid.maxZ()==grid.minZ();
+        if(vertical==horizontal)throw new IllegalArgumentException("Require one shared region edge");
+        int lo=vertical?Math.max(grid.minZ(),other.grid.minZ()):Math.max(grid.minX(),other.grid.minX());
+        int hi=vertical?Math.min(grid.maxZ(),other.grid.maxZ()):Math.min(grid.maxX(),other.grid.maxX());
+        if(hi<=lo)throw new IllegalArgumentException("Regions do not share an edge span");
+        if((long)hi-lo+1>maximumSamples)throw new IllegalStateException("SEARCH_EXHAUSTED_UNKNOWN: complete common seam survey");
+        int edge=vertical?Math.min(grid.maxX(),other.grid.maxX()):Math.min(grid.maxZ(),other.grid.maxZ());
+        for(long p=lo;p<=hi;p++){double x=vertical?edge:p,z=vertical?p:edge;if(!sample(x,z).equals(other.sample(x,z)))throw new IllegalArgumentException("Regional height/material/history/climate seam mismatch");}
+    }
+    private static double sum(Control[] c,double[] w,java.util.function.ToDoubleFunction<Control> field){
+        double tx=w[1]+w[3],tz=w[2]+w[3];double a=field.applyAsDouble(c[0]),b=field.applyAsDouble(c[2]);
+        a+=(field.applyAsDouble(c[1])-a)*tx;b+=(field.applyAsDouble(c[3])-b)*tx;return a+(b-a)*tz;
+    }
+    private static double angle(Control[] c,double[] w,java.util.function.ToDoubleFunction<Control> field){double x=0,z=0;for(int i=0;i<4;i++){x+=w[i]*Math.cos(field.applyAsDouble(c[i]));z+=w[i]*Math.sin(field.applyAsDouble(c[i]));}if(Math.hypot(x,z)<1e-10)throw new IllegalArgumentException("Ambiguous opposed regional direction controls");return Math.atan2(z,x);}
+    private static void finite(double... v){for(double n:v)if(!Double.isFinite(n))throw new IllegalArgumentException("Nonfinite regional field");}
+}

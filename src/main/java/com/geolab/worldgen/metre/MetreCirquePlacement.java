@@ -84,6 +84,8 @@ public final class MetreCirquePlacement {
         List<Placed> placements = new ArrayList<>();
         HashSet<String> ids = new HashSet<>();
         for (Proposal p : input.stream().sorted(Comparator.comparing(Proposal::id)).toList()) {
+            if(valley.lineage().isPresent()&&!p.iceHistoryEvidence().equals(valley.lineage().orElseThrow().environment().ancientIceEvidence()))
+                throw new IllegalArgumentException("Cirque proposal must consume the shared ancient-ice event");
             if (!ids.add(p.id()) || !p.parentEvidence().equals(parentEvidence))
                 throw new IllegalArgumentException("Duplicate cirque identity or unrelated frozen parent");
             var reach = network.reaches().get(p.receivingReach());

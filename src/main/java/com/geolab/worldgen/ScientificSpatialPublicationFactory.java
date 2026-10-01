@@ -26,10 +26,14 @@ public final class ScientificSpatialPublicationFactory implements ScientificChun
         }
         public Prepared {
             Objects.requireNonNull(frozen, "native spatial parents");
+            frozen.commonEnvironment().orElseThrow(() -> new IllegalArgumentException("Production V4 preparation requires the shared regional datum and event context"));
             Objects.requireNonNull(observations, "bounded final observations");
             candidates = List.copyOf(candidates);
             peakRidges = List.copyOf(peakRidges);
             if (candidates.isEmpty()) throw new IllegalArgumentException("Missing native candidate geometries");
+            for(var candidate:candidates)if(candidate.lineage()==null||!candidate.lineage().environment().fingerprint()
+                    .equals(frozen.commonEnvironment().orElseThrow().fingerprint()))
+                throw new IllegalArgumentException("Prepared V4 candidate lacks the frozen common environment");
             for (var context : peakRidges) if (candidates.stream().noneMatch(c -> c.dry().bounds().equals(context.dry().bounds())
                     && c.dry().witness().patchFingerprint().equals(context.dry().witness().patchFingerprint())))
                 throw new IllegalArgumentException("Peak/ridge process context is absent from the prepared candidate pool");

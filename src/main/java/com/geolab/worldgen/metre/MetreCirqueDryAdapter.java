@@ -46,6 +46,7 @@ public final class MetreCirqueDryAdapter implements StagedMetrePatch.FinalDrySou
     private final StagedMetrePatch.Bounds support;
     private final List<Cut> cuts;
     private final String fingerprint;
+    private final StagedMetrePatch trackedParent;
 
     public MetreCirqueDryAdapter(MetreValleyNetwork.Host host, String hostIdentity,
             String nativeParentEvidence, StagedMetrePatch.Bounds support, List<Cut> cuts) {
@@ -58,7 +59,7 @@ public final class MetreCirqueDryAdapter implements StagedMetrePatch.FinalDrySou
         Objects.requireNonNull(substrate, "frozen native substrate");
         return new MetreCirqueDryAdapter((StagedMetrePatch.FinalDrySource) (x, z) ->
                 new StagedMetrePatch.DryColumn(substrate.stagedHostHeight(x, z), substrate.stagedHeight(x, z)),
-                substrate.witness().patchFingerprint(), nativeParentEvidence, substrate.bounds(), cuts);
+                substrate.witness().patchFingerprint(), nativeParentEvidence, substrate.bounds(), cuts, substrate);
     }
 
     private static StagedMetrePatch.FinalDrySource asDrySource(MetreValleyNetwork.Host host) {
@@ -68,6 +69,11 @@ public final class MetreCirqueDryAdapter implements StagedMetrePatch.FinalDrySou
 
     private MetreCirqueDryAdapter(StagedMetrePatch.FinalDrySource host, String hostIdentity,
             String nativeParentEvidence, StagedMetrePatch.Bounds support, List<Cut> cuts) {
+        this(host,hostIdentity,nativeParentEvidence,support,cuts,null);
+    }
+    private MetreCirqueDryAdapter(StagedMetrePatch.FinalDrySource host,String hostIdentity,String nativeParentEvidence,
+            StagedMetrePatch.Bounds support,List<Cut> cuts,StagedMetrePatch trackedParent) {
+        this.trackedParent=trackedParent;
         this.host = Objects.requireNonNull(host, "native dry host");
         text(hostIdentity); text(nativeParentEvidence);
         this.support = Objects.requireNonNull(support, "native support");
@@ -97,7 +103,11 @@ public final class MetreCirqueDryAdapter implements StagedMetrePatch.FinalDrySou
     }
 
     public StagedMetrePatch stage(int maximumColumns) {
-        return StagedMetrePatch.sampleFinalDry(this, fingerprint, support, maximumColumns);
+        if(trackedParent!=null&&trackedParent.lineage().isPresent())for(var cut:cuts)
+            if(trackedParent.lineage().orElseThrow().environment().sample(cut.xMetres(),cut.zMetres()).ancientIce()<=0)
+                throw new IllegalArgumentException("Shared regional parent has no ancient ice at the cirque");
+        var dry=StagedMetrePatch.sampleFinalDry(this, fingerprint, support, maximumColumns);
+        return trackedParent==null?dry:MetreGenerationEvents.derive(trackedParent,dry,MetreGenerationEvents.Stage.CIRQUES,dry.witness().patchFingerprint());
     }
 
     private static void text(String value) {

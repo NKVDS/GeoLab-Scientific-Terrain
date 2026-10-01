@@ -91,6 +91,7 @@ public final class MetrePeakCrown {
         }
         List<Removal> removals=new ArrayList<>();
         for(int i=0;i<proposals.size();i++)removals.add(new Removal(proposals.get(i).id(),changed[i],volumes[i]));
+        dry=MetreGenerationEvents.derive(base,dry,MetreGenerationEvents.Stage.CROWN,dry.witness().patchFingerprint());
         return new Result(dry,proposals,removals);
     }
     private static double cutSurface(Proposal p,int x,int z,double before){

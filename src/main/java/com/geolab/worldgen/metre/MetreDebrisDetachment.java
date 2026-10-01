@@ -52,11 +52,12 @@ public final class MetreDebrisDetachment {
                     throw new IllegalArgumentException("Another detachment would remove the shared shoulder summit");
             }
         }
-        var dry=StagedMetrePatch.sampleFinalDry((x,z)->{
+        var rawDry=StagedMetrePatch.sampleFinalDry((x,z)->{
             double surface=base.stagedHeight(x,z);
             for(var p:sorted)if(contains(p.scar().bounds(),new Point(x,z)))surface-=p.maximumCutMetres()*p.scar().weight(x,z);
             return new StagedMetrePatch.DryColumn(base.stagedHostHeight(x,z),surface);
         },"native-debris-detachment-v1/"+base.witness().patchFingerprint()+"/"+sorted,base.bounds(),maximumColumns);
+        var dry=MetreGenerationEvents.derive(base,rawDry,MetreGenerationEvents.Stage.DETACHMENT,rawDry.witness().patchFingerprint());
         List<Source> sources=new ArrayList<>();
         for(var p:sorted) {
             var b=p.scar().bounds();
@@ -64,6 +65,7 @@ public final class MetreDebrisDetachment {
             // pre-valley host. Prior valley/cirque erosion is never recredited.
             var incremental=StagedMetrePatch.sampleFinalDry((x,z)->new StagedMetrePatch.DryColumn(base.stagedHeight(x,z),dry.stagedHeight(x,z)),
                     "native-incremental-source/"+p, b, maximumColumns);
+            incremental=MetreGenerationEvents.incrementalSource(base,incremental);
             long changed=0;Point exit=null;double lowest=Double.POSITIVE_INFINITY,minReleased=Double.POSITIVE_INFINITY;
             for(int z=0;z<b.depth();z++)for(int x=0;x<b.width();x++) {
                 Point point=new Point(b.minX()+x,b.minZ()+z);

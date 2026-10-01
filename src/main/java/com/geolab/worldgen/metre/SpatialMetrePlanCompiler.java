@@ -56,7 +56,10 @@ public final class SpatialMetrePlanCompiler {
     }
     /** Exactly one alternative's final geometry for a named slot; no caller ordinary/special boolean. */
     public record Geometry(String slotId, String alternativeId, StagedMetrePatch dry, StagedMetreHydrology water,
-                           SpatialMetreMaterialLedger materials) {
+                           SpatialMetreMaterialLedger materials, MetreGenerationEvents.Lineage lineage) {
+        public Geometry(String slotId,String alternativeId,StagedMetrePatch dry,StagedMetreHydrology water,SpatialMetreMaterialLedger materials) {
+            this(slotId,alternativeId,dry,water,materials,MetreGenerationEvents.candidate(dry,materials,water,slotId+"/"+alternativeId,null));
+        }
         /** Legacy four-argument construction remains representable, but compile rejects it
          * until an explicit bounded material witness is attached. */
         public Geometry(String slotId, String alternativeId, StagedMetrePatch dry, StagedMetreHydrology water) {
@@ -64,6 +67,10 @@ public final class SpatialMetrePlanCompiler {
         }
         public Geometry {
             text(slotId); text(alternativeId); Objects.requireNonNull(dry);
+            if(dry.lineage().isPresent()&&(lineage==null||lineage.current().stage()!=MetreGenerationEvents.Stage.CANDIDATE
+                    ||!dry.lineage().orElseThrow().environment().fingerprint().equals(lineage.environment().fingerprint())))
+                throw new IllegalArgumentException("Candidate lost or mixed its shared V4 event context");
+            if(dry.lineage().isEmpty()&&lineage!=null)throw new IllegalArgumentException("Untracked geometry cannot acquire an unrelated event tree");
         }
     }
 
@@ -81,7 +88,20 @@ public final class SpatialMetrePlanCompiler {
                 Objects.requireNonNull(erosion, "measured erosion inventory").sources());
     }
 
+    /** Canonical shared-datum V4 freeze, before demand or role selection. */
+    public static Frozen freeze(MetreRegionalEnvironment common,int workLimit,String dependencies,Criteria criteria,List<Parent> parents,MetreErosionInventory erosion) {
+        Objects.requireNonNull(common);var spec=common.reference().world();
+        for(var p:parents)common.requireSupport(p.support());
+        var frozen=freeze(common.seed(),spec.minY(),spec.maxYExclusive(),workLimit,
+                digest(dependencies,common.fingerprint()),criteria,parents,erosion);
+        for(var source:erosion.sources())if(source.patch().lineage().isEmpty()
+                ||!common.fingerprint().equals(source.patch().lineage().orElseThrow().environment().fingerprint()))
+            throw new IllegalArgumentException("Measured source belongs to another common environment");
+        frozen.common=common;return frozen;
+    }
+
     public static final class Frozen {
+        private MetreRegionalEnvironment common;
         private final List<Parent> parents;
         private final Map<String, Slot> slots;
         private final Map<String, String> planIds;
@@ -133,12 +153,16 @@ public final class SpatialMetrePlanCompiler {
         public List<Parent> parents() { return parents; }
         public Map<String, String> planIds() { return planIds; }
         public Map<ExhibitSelection.Resource, Long> supplies() { return supplies; }
+        public java.util.Optional<MetreRegionalEnvironment> commonEnvironment(){return java.util.Optional.ofNullable(common);}
 
         public Compilation compile(List<Geometry> staged) {
             Map<String, List<ExhibitSelection.Candidate>> pools = new HashMap<>();
             Map<String, Geometry> geometryByCandidate = new HashMap<>();
             Map<String, String> summaries = new HashMap<>();
             for (Geometry g : List.copyOf(staged)) {
+                if(common==null&&g.lineage()!=null)throw new IllegalArgumentException("Tracked V4 content requires a common-environment spatial freeze");
+                if(common!=null&&(g.lineage()==null||!common.fingerprint().equals(g.lineage().environment().fingerprint())))
+                    throw new IllegalArgumentException("Spatial V4 candidate belongs to another common environment");
                 Slot s = slots.get(g.slotId());
                 if (s == null || !s.support().equals(g.dry().bounds()))
                     throw new IllegalArgumentException("Unknown identity or incomplete candidate support: " + g.slotId());
@@ -182,10 +206,9 @@ public final class SpatialMetrePlanCompiler {
                 boolean special = relief || standing;
                 String plan = planIds.get(s.id());
                 // Seed affects only the surrounding recipe/tie order, never candidate geometry, support, or role.
-                String candidateId = "candidate/" + digest(s.id(), g.alternativeId(),
-                         g.dry().witness().patchFingerprint(),
-                         g.materials().fingerprint(),
-                         g.water() == null ? "" : g.water().witness().fingerprint());
+                String geometryId = digest(s.id(), g.alternativeId(), g.dry().witness().patchFingerprint(),
+                        g.materials().fingerprint(), g.water() == null ? "" : g.water().witness().fingerprint());
+                String candidateId = "candidate/" + (g.lineage()==null?geometryId:digest(geometryId,g.lineage().fingerprint()));
                 if (geometryByCandidate.put(candidateId, g) != null) throw new IllegalArgumentException("Duplicate candidate identity");
                 Set<String> relations = new HashSet<>(Set.of(g.dry().geometryRelation(), "spatial-support/" + digest(s.id(), s.support().toString())));
                 if (g.water() != null) relations.add(g.water().geometryRelation());
@@ -228,6 +251,15 @@ public final class SpatialMetrePlanCompiler {
         private final Map<String, Geometry> geometries;
         private Compilation(Frozen f, ExhibitSelection.Contract c, ExhibitSelection.Result r, ApprovedPlanProvider p, Map<String, Geometry> g) {
             frozen = f; contract = c; result = r; provider = p; geometries = g;
+        }
+        /** Executed selected candidates only; failed approval creates no selection node. */
+        public java.util.Optional<MetreGenerationEvents.Lineage> eventTree() {
+            if(frozen.common==null||result.status()!=ExhibitSelection.Status.FEASIBLE_FOR_POOL)return java.util.Optional.empty();
+            var selected=result.selected().values().stream().map(c->geometries.get(c.id()).lineage()).toList();
+            var read=provider.consume(frozen.world,contract);
+            if(read.status()!=ApprovedPlanProvider.ReadStatus.APPROVED)throw new IllegalStateException("Selected event tree approval revoked");
+            return java.util.Optional.of(MetreGenerationEvents.append(selected.get(0),MetreGenerationEvents.Stage.SELECTION,
+                    read.plan().orElseThrow().approvalFingerprint(),selected.subList(1,selected.size()).toArray(MetreGenerationEvents.Lineage[]::new)));
         }
         public ExhibitSelection.Contract contract() { return contract; }
         public ExhibitSelection.Result result() { return result; }

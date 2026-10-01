@@ -40,9 +40,22 @@ public final class StagedMetrePatch {
     private final double[] heights;
     private final double[] hostHeights;
     private final Witness witness;
+    private final MetreGenerationEvents.Lineage lineage;
 
     private StagedMetrePatch(Bounds bounds, double[] heights, double[] hostHeights, Witness witness) {
+        this(bounds, heights, hostHeights, witness, null);
+    }
+    private StagedMetrePatch(Bounds bounds, double[] heights, double[] hostHeights, Witness witness, MetreGenerationEvents.Lineage lineage) {
         this.bounds = bounds; this.heights = heights; this.hostHeights = hostHeights; this.witness = witness;
+        this.lineage = lineage;
+    }
+    public java.util.Optional<MetreGenerationEvents.Lineage> lineage() { return java.util.Optional.ofNullable(lineage); }
+    /** Rebind immutable arrays without resampling or changing physical heights. */
+    StagedMetrePatch withLineage(MetreGenerationEvents.Lineage lineage) {
+        if(this.lineage!=null)throw new IllegalArgumentException("Cannot relabel an already tracked dry witness");
+        String identity=MetreGenerationEvents.digest("common-native-dry-v1",witness.patchFingerprint(),lineage.fingerprint());
+        var bound=new Witness(identity,witness.columns(),witness.removedCubicMetres(),witness.minSurface(),witness.maxSurface(),witness.scope()+";common-environment="+lineage.environment().fingerprint());
+        return new StagedMetrePatch(bounds,heights,hostHeights,bound,lineage);
     }
 
     public static StagedMetrePatch sample(MetreValleyNetwork network, MetreValleyNetwork.Host host,

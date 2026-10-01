@@ -99,6 +99,7 @@ public final class MetreCatchmentCompiler {
         private final double[] host;
         private final MetreValleyNetwork network;
         private final Evidence evidence;
+        private MetreRegionalEnvironment common;
         private Compiled(Parent parent, double[] host, MetreValleyNetwork network, Evidence evidence) {
             this.parent = parent; this.host = host; this.network = network; this.evidence = evidence;
         }
@@ -108,16 +109,18 @@ public final class MetreCatchmentCompiler {
         /** Reuse frozen discovery/host; final staging fingerprint includes the new profiles. */
         public Compiled withGrades(Map<String, MetreValleyGrade> profiles) {
             requireGradeParent(profiles, evidence.fingerprint());
-            return new Compiled(parent, host, network.withGrades(profiles), evidence);
+            return inherit(new Compiled(parent, host, network.withGrades(profiles), evidence));
         }
         public Compiled withSections(Map<String, MetreValleySection> profiles) {
             requireSectionParent(profiles, evidence.fingerprint());
-            return new Compiled(parent, host, network.withSections(profiles), evidence);
+            return inherit(new Compiled(parent, host, network.withSections(profiles), evidence));
         }
         public Compiled withMorphology(Map<String, MetreValleyGrade> grades, Map<String, MetreValleySection> sections) {
             requireGradeParent(grades, evidence.fingerprint()); requireSectionParent(sections, evidence.fingerprint());
-            return new Compiled(parent, host, network.withMorphology(grades, sections), evidence);
+            return inherit(new Compiled(parent, host, network.withMorphology(grades, sections), evidence));
         }
+        private Compiled inherit(Compiled next) { next.common=common; return next; }
+        public java.util.Optional<MetreRegionalEnvironment> commonEnvironment() { return java.util.Optional.ofNullable(common); }
         public double hostHeight(double x, double z) {
             Grid g = parent.grid;
             double u = (x - g.minX) / g.stepMetres, v = (z - g.minZ) / g.stepMetres;
@@ -133,7 +136,8 @@ public final class MetreCatchmentCompiler {
             return network.column(x, z, this::hostHeight, evidence.fingerprint);
         }
         public StagedMetrePatch stage(StagedMetrePatch.Bounds bounds, int maximumColumns) {
-            return StagedMetrePatch.sample(network, this::hostHeight, evidence.fingerprint, bounds, maximumColumns);
+            var dry=StagedMetrePatch.sample(network, this::hostHeight, evidence.fingerprint, bounds, maximumColumns);
+            return common==null?dry:common.adopt(dry,MetreGenerationEvents.append(common.lineage(),MetreGenerationEvents.Stage.CATCHMENT,evidence.fingerprint()),MetreGenerationEvents.Stage.VALLEY,dry.witness().patchFingerprint(),true);
         }
     }
     private record Pending(int index, double potential) {}
@@ -173,6 +177,7 @@ public final class MetreCatchmentCompiler {
         private final MetreValleyNetwork network;
         private final List<FrozenBoundary> boundary;
         private final MaskedEvidence evidence;
+        private MetreRegionalEnvironment common;
         private MaskedCompiled(MaskedParent parent, Map<MetreCatchmentDiscovery.Point, Double> host,
                                MetreValleyNetwork network, List<FrozenBoundary> boundary, MaskedEvidence evidence) {
             this.parent = parent; this.host = Map.copyOf(host); this.network = network;
@@ -184,17 +189,19 @@ public final class MetreCatchmentCompiler {
         /** No new rectangle, local-area credit or invented recharge when adding a native grade. */
         public MaskedCompiled withGrades(Map<String, MetreValleyGrade> profiles) {
             requireGradeParent(profiles, evidence.drainage().fingerprint());
-            return new MaskedCompiled(parent, host, network.withGrades(profiles), boundary, evidence);
+            return inherit(new MaskedCompiled(parent, host, network.withGrades(profiles), boundary, evidence));
         }
         public MaskedCompiled withSections(Map<String, MetreValleySection> profiles) {
             requireSectionParent(profiles, evidence.drainage().fingerprint());
-            return new MaskedCompiled(parent, host, network.withSections(profiles), boundary, evidence);
+            return inherit(new MaskedCompiled(parent, host, network.withSections(profiles), boundary, evidence));
         }
         public MaskedCompiled withMorphology(Map<String, MetreValleyGrade> grades, Map<String, MetreValleySection> sections) {
             String fingerprint = evidence.drainage().fingerprint();
             requireGradeParent(grades, fingerprint); requireSectionParent(sections, fingerprint);
-            return new MaskedCompiled(parent, host, network.withMorphology(grades, sections), boundary, evidence);
+            return inherit(new MaskedCompiled(parent, host, network.withMorphology(grades, sections), boundary, evidence));
         }
+        private MaskedCompiled inherit(MaskedCompiled next) { next.common=common; return next; }
+        public java.util.Optional<MetreRegionalEnvironment> commonEnvironment() { return java.util.Optional.ofNullable(common); }
         public List<FrozenBoundary> boundary() { return boundary; }
         public OutletConnection outletConnection() { return evidence.outletConnection; }
         public double hostHeight(double x, double z) {
@@ -214,7 +221,8 @@ public final class MetreCatchmentCompiler {
                 throw fail(Failure.SEARCH_EXHAUSTED_UNKNOWN,"exact mask staging budget exhausted");
             for (int z = 0; z < bounds.depth(); z++) for (int x = 0; x < bounds.width(); x++)
                 hostHeight(bounds.minX()+x,bounds.minZ()+z);
-            return StagedMetrePatch.sample(network,this::hostHeight,evidence.drainage.fingerprint,bounds,maximumColumns);
+            var dry=StagedMetrePatch.sample(network,this::hostHeight,evidence.drainage.fingerprint,bounds,maximumColumns);
+            return common==null?dry:common.adopt(dry,MetreGenerationEvents.append(common.lineage(),MetreGenerationEvents.Stage.CATCHMENT,evidence.toString()),MetreGenerationEvents.Stage.VALLEY,dry.witness().patchFingerprint(),true);
         }
     }
 
@@ -226,6 +234,26 @@ public final class MetreCatchmentCompiler {
      * neighbours may follow many different paths; only this mask's real outlet
      * is credited to its one drainage terminal. Dry topographic input is valid.
      */
+    /** Common V4 entry; old callback overloads remain explicit isolated prototypes. */
+    public static Compiled compile(Parent parent,MetreRegionalEnvironment common,Settings settings) {
+        java.util.Objects.requireNonNull(common);
+        if(!parent.conditionsFingerprint().equals(common.fingerprint())||parent.grid().stepMetres()!=1)
+            throw new IllegalArgumentException("Common catchment needs its exact environment identity and one-metre grid");
+        var g=parent.grid();common.requireSupport(new StagedMetrePatch.Bounds(g.minX(),g.minZ(),g.width(),g.depth()));
+        var result=compile(parent,common::height,common::conditions,settings);result.common=common;return result;
+    }
+    public static MaskedCompiled compile(MaskedParent parent,MetreRegionalEnvironment common,Settings settings) {
+        java.util.Objects.requireNonNull(common);
+        if(!parent.conditionsFingerprint().equals(common.fingerprint()))throw new IllegalArgumentException("Foreign masked environment identity");
+        for(var p:parent.catchment().cells())if(Double.compare(parent.catchment().sample(p.x(),p.z()).hostY(),common.height(p.x(),p.z()))!=0)
+            throw new IllegalArgumentException("Mask discovered on another regional host");
+        var result=compile(parent,common::conditions,settings);
+        for(var boundary:result.boundary())for(var observation:List.of(boundary.inside(),boundary.outside()))
+            if(Double.compare(observation.sample().hostY(),common.height(observation.cell().x(),observation.cell().z()))!=0)
+                throw new IllegalArgumentException("External mask port differs from common regional host");
+        result.common=common;return result;
+    }
+
     public static MaskedCompiled compile(MaskedParent parent, Environment environment, Settings settings) {
         java.util.Objects.requireNonNull(parent); java.util.Objects.requireNonNull(environment);
         java.util.Objects.requireNonNull(settings);
