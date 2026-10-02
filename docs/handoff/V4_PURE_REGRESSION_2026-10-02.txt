@@ -1,0 +1,82 @@
+Java17 pure-source compatibility-copy validation only; Java25/NeoForge build NOT run.
+84 pure Java inputs; temporary equivalent substitutions only for existing Java21+ collection APIs.
+
+NativeMetreAncientIceBatchTest exit=0 elapsed=3.50s
+NATIVE_METRE_ANCIENT_ICE_BATCH_OK assertions=6525 scope=S30,S31,S32,F10,F11,F36 synthetic=true actual_chunks=false
+
+NativeMetreFluvialBatchTest exit=0 elapsed=3.10s
+NATIVE_METRE_FLUVIAL_BATCH_OK assertions=5674 synthetic=true actual_chunks=false
+
+NativeMetreLakeBatchTest exit=0 elapsed=3.09s
+NATIVE_METRE_LAKE_BATCH_OK assertions=418 synthetic_native_geometry=true actual_chunks=false
+
+NativeMetreRegionalOrganisationTest exit=0 elapsed=1.65s
+REGIONAL_ONE_METRE_SCAN samples=1006009 selectedMaskCells=363618 outlet=Point[x=0, z=-304] waterAuthority=false
+NATIVE_METRE_REGIONAL_ORGANISATION_OK assertions=89440 synthetic_region=true actual_chunks=false
+
+NativeMetreRegionalEnvironmentTest exit=0 elapsed=6.55s
+NATIVE_METRE_REGIONAL_ENVIRONMENT_OK assertions=16899 nodes=31 synthetic_region=true actual_chunks=false
+
+NativeMetrePeakRidgeBatchTest exit=0 elapsed=31.65s
+NATIVE_METRE_PEAK_RIDGE_BATCH_OK assertions=74568 scope=S01,S02,S04,S05,S06,S07,S08,F06 synthetic_parents=true actual_chunks=false
+
+NativeMetreDebrisBatchTest exit=0 elapsed=1.37s
+NATIVE_METRE_DEBRIS_BATCH_OK assertions=5237 scope=S03,S17,S27,S28,S29,F07,F08,F09,F37 synthetic_parents=true actual_chunks=false
+
+NativeMetreMountainBatchTest exit=0 elapsed=3.88s
+NATIVE_METRE_MOUNTAIN_BATCH_OK assertions=2292 scope=S09,S10,S11,S13,S14,S15,S16 synthetic_parents=true actual_chunks=false
+
+MetreCatchmentMaskedCompilerTest exit=0 elapsed=0.75s
+MetreCatchmentMaskedCompilerTest PASS assertions=263 evidence=MaskedEvidence[drainage=Evidence[fingerprint=319650521da727961f19fed4851fea7dbff1f31f3ae3187157f8c80461f2edbc, sampledCells=81, channelCells=39, headwaters=14, junctions=7, reaches=38, contributingAreaSquareMetres=81.0, routingStepMetres=1, scope=exact_sampled_one_metre_irregular_D8_mask_not_rectangle_not_world_blocks], discoveryFingerprint=c7b515afd24dc01a53ce4e5253f5f5a4376e98203dba7dcc12cb8abc6080dc65, frozenBoundaryCrossings=104, outletConnection=OutletConnection[outlet=Point[x=0, z=-4], downstream=Point[x=0, z=-5], outletHostY=95.0, downstreamHostY=90.0, outletBedY=93.8, unchangedDownstreamBedY=90.0, lengthMetres=1.0, discoveryKind=TOPOGRAPHIC_ONLY], authority=GEOMETRY_ONLY_NO_RECHARGE_OR_LAKE_APPROVAL_EXTERNAL_HOST_UNCHANGED]
+
+NativeMetreTerrainIntegrationTest exit=0 elapsed=2.27s
+NATIVE_METRE_TERRAIN_INTEGRATION_OK assertions=34 synthetic_parents=true actual_chunks=false
+
+MetreValleyPrototypeTest exit=0 elapsed=1.88s
+METRE_VALLEY_PROTOTYPE_OK
+status=staging_geometry_only
+network_fingerprint=020485bc657e0bc7a83fe72c6b61fa42df01cedb36cef60da27afe3290b6be2b
+height_min=650.0
+height_max=2678.7398297558107
+route=RouteWitness[horizontalMetres=8656.525748535787, descentMetres=800.0, ascentMetres=0.0, maximumSampledGradient=0.5257146771443404, upwardBlockJumps=0]
+erosion=ErosionWitness[sampledColumns=256, removedBlockEquivalent=362334, stepMetres=1, exactColumnCount=true]
+assertions=2883
+not_proven=approved_plan,3:2,actual_blocks,player_walk,visibility,cirques,materials,snow,release
+
+
+MetreCatchmentCompilerTest exit=0 elapsed=0.58s
+METRE_CATCHMENT_COMPILER_OK
+status=staged_native_parent_and_measured_inventory
+Evidence[fingerprint=ab2068ef5d21fe18e1311ef3ceba1abd815d53a0cb31ff7ccf18c7d101ceabbb, sampledCells=425, channelCells=205, headwaters=55, junctions=53, reaches=107, contributingAreaSquareMetres=6963200.0, routingStepMetres=128, scope=native_metre_frozen_parent_not_world_blocks]
+eroded_solid_cubic_metres=89996
+assertions=123
+not_proven=complete_boundaries,final_hydrology,3:2_realized,actual_blocks,player_walk,release
+
+
+MetreCatchmentDiscoveryTest exit=0 elapsed=0.24s
+MetreCatchmentDiscoveryTest PASS assertions=1725 evidence=Evidence[fingerprint=00f6818288d1f05e03475508b7c70f209eb2666bae4d74ef459484e56c7229aa, sampledCells=289, workUnits=10495, contributingCells=81, areaSquareMetres=81.0, integratedRechargeCubicMetresPerSecond=0.0081, boundaryCrossings=104, resolvedFlatCells=0, closureModel=closed_sampled_D8_mask_with_one_observed_downhill_water_outlet_not_rectangle, kind=OBSERVED_WATER, rechargeProvenance=UNVERIFIED_CALLER_NUMERIC_SUPPLY_NOT_A_WATER_APPROVAL]
+
+SpatialMetrePlanCompilerTest exit=0 elapsed=0.61s
+SPATIAL_METRE_PLAN_COMPILER_TEST_OK
+
+NativeMetreColumnSourceTest exit=0 elapsed=0.28s
+NATIVE_METRE_COLUMN_SOURCE_OK assertions=33 stage_only=true
+
+ApprovedMetreCatalogueTest exit=0 elapsed=0.59s
+APPROVED_METRE_CATALOGUE_OK assertions=11 synthetic_approval=true block_writes=false
+
+MetreSummitTopologyTest exit=0 elapsed=0.19s
+METRE_SUMMIT_TOPOLOGY_OK assertions=12 block_writes=false
+
+StagedMetrePatchTest exit=0 elapsed=0.43s
+STAGED_METRE_PATCH_TEST_OK assertions=26
+
+StagedMetreHydrologyTest exit=0 elapsed=0.40s
+METRE_HYDROLOGY_OK assertions=32 staged_water_blocks=175 callback_columns=81 fingerprint=2648c9dfcc420e8649905bcf7f3ad1665aae7a8083c065f9576af55fc2373ab7
+
+StaticBasinSolverTest exit=0
+STATIC_BASIN_TEST_OK assertions=3517
+
+BlockWaterRealizationTest exit=0
+BLOCK_WATER_REALIZATION_TEST_OK assertions=104
+
