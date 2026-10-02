@@ -84,6 +84,7 @@ public final class StagedMetreHydrology {
     private final int[] waterFirstAir;
     private final Witness witness;
     private final MetreGenerationEvents.Lineage materialTrace;
+    private final MetreSurfaceFlowCompiler.Result surfaceFlow;
 
     private StagedMetreHydrology(StagedMetrePatch dry,List<Component> components,SpatialMetreMaterialLedger materials,
                                  int[] waterFirstAir,Witness witness) {
@@ -91,6 +92,11 @@ public final class StagedMetreHydrology {
     }
     private StagedMetreHydrology(StagedMetrePatch dry,List<Component> components,SpatialMetreMaterialLedger materials,
                                  int[] waterFirstAir,Witness witness,MetreGenerationEvents.Lineage materialTrace) {
+        this(dry,components,materials,waterFirstAir,witness,materialTrace,null);
+    }
+    private StagedMetreHydrology(StagedMetrePatch dry,List<Component> components,SpatialMetreMaterialLedger materials,
+            int[] waterFirstAir,Witness witness,MetreGenerationEvents.Lineage materialTrace,MetreSurfaceFlowCompiler.Result surfaceFlow) {
+        this.surfaceFlow=surfaceFlow;
         this.dry=dry;this.components=List.copyOf(components);this.materials=materials;
         this.parent=components.get(0).parent();this.solution=components.get(0).solution();
         this.waterFirstAir=waterFirstAir.clone();this.witness=witness;
@@ -165,6 +171,7 @@ public final class StagedMetreHydrology {
     public java.util.Optional<SpatialMetreMaterialLedger> finalBedMaterials(){return java.util.Optional.ofNullable(materials);}
     /** Retain executed sediment/source dependencies in the final water DAG. */
     public StagedMetreHydrology withMaterialTrace(MetreGenerationEvents.Lineage trace) {
+        if(surfaceFlow!=null)throw new IllegalArgumentException("Materials must be frozen before surface flow");
         var p=dry.lineage().orElseThrow();
         if(materials==null||trace==null||trace.current().stage()!=MetreGenerationEvents.Stage.MATERIAL_SETTLEMENT
                 ||!trace.current().artifactFingerprint().equals(materials.fingerprint())
@@ -173,9 +180,25 @@ public final class StagedMetreHydrology {
             throw new IllegalArgumentException("Water material trace must describe this final dry bed and ledger");
         return new StagedMetreHydrology(dry,components,materials,waterFirstAir,witness,trace);
     }
+    /** Adds stream occupancy without crediting the lake discharge a second time. */
+    public StagedMetreHydrology withSurfaceFlow(MetreSurfaceFlowCompiler.Result flow) {
+        if(surfaceFlow!=null||!flow.dry().witness().patchFingerprint().equals(dry.witness().patchFingerprint())
+                ||flow.standing().isEmpty()||!flow.standing().orElseThrow().witness().fingerprint().equals(witness.fingerprint()))
+            throw new IllegalArgumentException("Stale or repeated surface flow");
+        requireMaterials(flow.materials());var b=dry.bounds();int[] tops=waterFirstAir.clone();long blocks=0;
+        for(int z=b.minZ();z<b.minZ()+b.depth();z++)for(int x=b.minX();x<b.minX()+b.width();x++){
+            int i=index(b,x,z);tops[i]=Math.max(tops[i],flow.firstAir(x,z));
+            double bed=materials==null?dry.stagedHeight(x,z):materials.finalSurfaceY(dry,x,z);
+            if(tops[i]!=Integer.MIN_VALUE)blocks+=(long)tops[i]-(long)Math.floor(bed)-1;
+        }
+        var w=new Witness(MetreGenerationEvents.digest(witness.fingerprint(),flow.fingerprint()),witness.dryFingerprint(),witness.parentId(),witness.state(),witness.columns(),witness.continuousWaterVolume(),witness.netRecharge(),witness.surfaceOutflow(),witness.groundwaterOutflow(),blocks,witness.scope()+";surface_flow_voxels_not_lake_storage_or_fluid_ticks");
+        return new StagedMetreHydrology(dry,components,materials,tops,w,materialTrace,flow);
+    }
+    public java.util.Optional<MetreSurfaceFlowCompiler.Result> surfaceFlow(){return java.util.Optional.ofNullable(surfaceFlow);}
     public java.util.Optional<MetreGenerationEvents.Lineage> lineage() {
-        return dry.lineage().map(p->materials==null?MetreGenerationEvents.append(p,MetreGenerationEvents.Stage.WATER,witness.fingerprint())
-                :MetreGenerationEvents.append(p,MetreGenerationEvents.Stage.WATER,witness.fingerprint(),materialTrace==null?MetreGenerationEvents.append(p,MetreGenerationEvents.Stage.MATERIAL_SETTLEMENT,materials.fingerprint()):materialTrace));
+        return dry.lineage().map(p->{var base=materials==null?MetreGenerationEvents.append(p,MetreGenerationEvents.Stage.WATER,witness.fingerprint())
+                :MetreGenerationEvents.append(p,MetreGenerationEvents.Stage.WATER,witness.fingerprint(),materialTrace==null?MetreGenerationEvents.append(p,MetreGenerationEvents.Stage.MATERIAL_SETTLEMENT,materials.fingerprint()):materialTrace);
+            return surfaceFlow==null?base:MetreGenerationEvents.append(base,MetreGenerationEvents.Stage.WATER,witness.fingerprint(),surfaceFlow.lineage());});
     }
     public StagedMetrePatch dry(){return dry;}
     public Parent parent(){if(components.size()!=1)throw new IllegalStateException("Use parents() for multi-basin hydrology");return parent;}

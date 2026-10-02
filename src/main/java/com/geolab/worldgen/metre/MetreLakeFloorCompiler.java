@@ -44,8 +44,9 @@ public final class MetreLakeFloorCompiler {
     }
     public record Settlement(String id,Kind proposedKind,String sourceId,long bulkBlocks,long solidDebit,
                              MetreDebrisRouting.Result route,String historyEvidence) {}
-    public record ExportIntent(String sourceId,Point sourceStart,Point boundary,Point receiver,double receiverBedY,String conditionsFingerprint) {
-        public ExportIntent {MetreGenerationEvents.text(sourceId);MetreGenerationEvents.text(conditionsFingerprint);java.util.Objects.requireNonNull(sourceStart);java.util.Objects.requireNonNull(boundary);java.util.Objects.requireNonNull(receiver);if(!Double.isFinite(receiverBedY))throw new IllegalArgumentException("Invalid external receiving bed");}
+    public record ExportIntent(String sourceId,Point sourceStart,Point boundary,Point receiver,double receiverBedY,String conditionsFingerprint,Optional<MetreFluvialSedimentRouting.HydraulicExport> hydraulic) {
+        public ExportIntent(String sourceId,Point sourceStart,Point boundary,Point receiver,double receiverBedY,String conditionsFingerprint){this(sourceId,sourceStart,boundary,receiver,receiverBedY,conditionsFingerprint,Optional.empty());}
+        public ExportIntent {hydraulic=java.util.Objects.requireNonNull(hydraulic);MetreGenerationEvents.text(sourceId);MetreGenerationEvents.text(conditionsFingerprint);java.util.Objects.requireNonNull(sourceStart);java.util.Objects.requireNonNull(boundary);java.util.Objects.requireNonNull(receiver);if(!Double.isFinite(receiverBedY))throw new IllegalArgumentException("Invalid external receiving bed");}
     }
     public record ExportReceipt(String sourceId,long solidCubicMetres,ExportIntent port,MetreDebrisRouting.Result route) {}
     public record Balance(long measuredSolid,long depositedSolid,long exportedSolid) {}
@@ -143,6 +144,7 @@ public final class MetreLakeFloorCompiler {
         for(var demand:ledger.demand().entrySet())if(demand.getValue()>inventory.supplies().getOrDefault(demand.getKey(),0L))throw new IllegalArgumentException("Floor deposits exceed independently measured solid stock");
         var ports=new java.util.HashMap<String,ExportIntent>();for(var port:exportIntents)if(!sources.containsKey(port.sourceId())||ports.putIfAbsent(port.sourceId(),port)!=null)throw new IllegalArgumentException("Unknown or duplicate floor export source");
         var exports=new ArrayList<ExportReceipt>();var balances=new java.util.TreeMap<String,Balance>();
+        var receiverUsed=new java.util.HashMap<Point,Long>();var receiverModels=new java.util.HashMap<Point,String>();
         for(var source:inventory.sources()){
             long used=ledger.demand().getOrDefault(source.resource(),0L),remainder=source.solidCubicMetres()-used;
             if(remainder>0){
@@ -154,7 +156,14 @@ public final class MetreLakeFloorCompiler {
                         ||Double.compare(common.height(port.receiver().x(),port.receiver().z()),port.receiverBedY())!=0
                         ||port.receiverBedY()>dry.stagedHeight(port.boundary().x(),port.boundary().z()))throw new IllegalArgumentException("Invalid observed floor export port");
                 if(remainingEdges<1)throw new IllegalStateException("SEARCH_EXHAUSTED_UNKNOWN: floor export edges");
-                var route=MetreDebrisRouting.route(dry,port.sourceStart(),port.boundary(),maximumRouteSteps,remainingEdges);remainingEdges-=route.examinedEdges();
+                if(port.hydraulic().isPresent()){
+                    var model=port.hydraulic().orElseThrow();String old=receiverModels.putIfAbsent(port.boundary(),model.fingerprint());
+                    if(old!=null&&!old.equals(model.fingerprint()))throw new IllegalArgumentException("One receiver cannot have conflicting residual capacities");
+                    long total=receiverUsed.merge(port.boundary(),remainder,Math::addExact);
+                    if(total>model.residualSolidCapacity()*model.durationSeconds())throw new IllegalArgumentException("Hydraulic export exceeds shared residual capacity");
+                    trace=MetreGenerationEvents.append(trace,Stage.BASIN_WATER_DIAGNOSTIC,model.fingerprint());
+                }
+                var route=port.hydraulic().isPresent()?MetreFluvialSedimentRouting.route(dry,source,port,maximumRouteSteps,remainingEdges):MetreDebrisRouting.route(dry,port.sourceStart(),port.boundary(),maximumRouteSteps,remainingEdges);remainingEdges-=route.examinedEdges();
                 if(route.status()!=MetreDebrisRouting.Status.FOUND)throw new IllegalStateException("Floor export route incomplete: "+route.status());
                 exports.add(new ExportReceipt(source.id(),remainder,port,route));
             }

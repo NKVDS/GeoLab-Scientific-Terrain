@@ -1252,3 +1252,10 @@ tasks.register('verifyAlpineExhibitCandidateFactory', JavaExec) {
 }
 tasks.named('check') { dependsOn tasks.named('verifyAlpineExhibitCandidateFactory') }
 tasks.named('test') { dependsOn tasks.named('verifyAlpineExhibitCandidateFactory') }
+
+// Native V4 fluvial process contracts; synthetic pure-source tests, not game acceptance.
+tasks.register('verifyNativeMetreFluvialBatch', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.NativeMetreFluvialBatchTest'
+}

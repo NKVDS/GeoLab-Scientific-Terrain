@@ -175,7 +175,10 @@ public final class SpatialMetrePlanCompiler {
                 // Frozen source removals may not be silently replaced by a candidate's different substrate.
                 for (var source : erosionSources) if (overlaps(source.patch().bounds(), s.support())) {
                     var b = source.patch().bounds();
-                    if (b.equals(s.support()) && !source.patch().witness().patchFingerprint().equals(g.dry().witness().patchFingerprint()))
+                    boolean executedIncrement=source.patch().lineage().isPresent()&&g.lineage()!=null
+                            &&source.patch().lineage().orElseThrow().current().stage()==MetreGenerationEvents.Stage.DETACHMENT
+                            &&g.lineage().nodes().stream().anyMatch(node->node.id().equals(source.patch().lineage().orElseThrow().focus()));
+                    if (b.equals(s.support()) && !source.patch().witness().patchFingerprint().equals(g.dry().witness().patchFingerprint())&&!executedIncrement)
                         throw new IllegalArgumentException("Candidate replaced the frozen erosion source witness");
                     int minX = Math.max(b.minX(), s.support().minX()), minZ = Math.max(b.minZ(), s.support().minZ());
                     long endX = Math.min((long) b.minX() + b.width(), (long) s.support().minX() + s.support().width());
