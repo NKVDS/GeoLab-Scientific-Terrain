@@ -7,6 +7,7 @@ import com.geolab.worldgen.height.ScientificPlanningLifecycle;
 import com.geolab.worldgen.height.TallWorldSpec;
 import com.geolab.worldgen.height.TallWorldWorldMetadata;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Finite native-metre read gate. A saved marker cannot authorize generation by
@@ -49,15 +50,31 @@ public final class ScientificMetrePublication {
 
     /** Validate event metadata against the same live approval as the column readers. */
     public void requireApproval(String expected) {
-        var read = provider.consume(world, contract);
-        if (read.status() != ApprovedPlanProvider.ReadStatus.APPROVED
-                || !read.plan().orElseThrow().approvalFingerprint().equals(expected))
-            throw new IllegalStateException("Native publication event approval is unavailable or changed");
+        source.requireApproval(expected);
     }
+    public long approvalEpoch() { return source.approvalEpoch(); }
+    /** Explicit cascade hook; never plans or waits under approval authority locks. */
+    public void invalidateDerivedCaches() { source.invalidateDerivedCaches(); }
 
     public NativeMetreColumnSource.Column column(int x, int z) {
         return source.column(x, z);
     }
+
+    public ChunkColumnSnapshot chunkSnapshot(int chunkX, int chunkZ) { return source.chunkSnapshot(chunkX, chunkZ); }
+    /** Bridge admission tags the snapshot with its root-world identity, without copying geometry. */
+    public ChunkColumnSnapshot chunkSnapshotForWorld(int chunkX, int chunkZ, Object worldOwner) {
+        return source.chunkSnapshot(chunkX, chunkZ).forWorld(worldOwner);
+    }
+    public ChunkColumnSnapshot chunkSnapshotForWorld(int chunkX, int chunkZ, Object worldOwner,
+            Runnable parentApprovalCheck, Consumer<Runnable> parentWriteLease) {
+        return source.chunkSnapshot(chunkX, chunkZ).forWorld(worldOwner, parentApprovalCheck, parentWriteLease);
+    }
+    public void withWriteLease(Runnable writes) { source.withWriteLease(writes); }
+    public void withChunkWriteLease(ChunkColumnSnapshot snapshot, Runnable writes) {
+        source.requireOwnSnapshot(snapshot);
+        snapshot.withWriteLease(writes);
+    }
+    public long retainedBytesEstimate() { return source.retainedBytesEstimate(); }
 
     /** Survey the exact live column publication, including final deposited tops. */
     public ApprovedMetreCatalogue observe(ApprovedMetreCatalogue.Settings settings) {

@@ -4,6 +4,7 @@ import com.geolab.worldgen.exhibit.ApprovedPlan;
 import com.geolab.worldgen.exhibit.ApprovedPlanProvider;
 import com.geolab.worldgen.exhibit.ExhibitSelection;
 import com.geolab.worldgen.exhibit.WorldRecipe;
+import com.geolab.worldgen.natural.NaturalLandformWitness;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -23,14 +24,21 @@ public final class SpatialMetrePlanCompiler {
      * These are evidence identities, not water quantities or automatic scientific certification.
      */
     public record Parent(String id, StagedMetrePatch.Bounds support,
-                         String completeCatchmentEvidence, String rechargeEvidence, List<Slot> slots) {
+                         String completeCatchmentEvidence, String rechargeEvidence, List<Slot> slots,
+                         ExhibitSelection.Mode mode) {
+        public Parent(String id, StagedMetrePatch.Bounds support, String completeCatchmentEvidence,
+                      String rechargeEvidence, List<Slot> slots) {
+            this(id, support, completeCatchmentEvidence, rechargeEvidence, slots,
+                    ExhibitSelection.Mode.EXHIBIT_40_PERCENT);
+        }
         public Parent {
             text(id); Objects.requireNonNull(support); text(completeCatchmentEvidence); text(rechargeEvidence);
+            Objects.requireNonNull(mode);
             slots = List.copyOf(slots);
             // N = 5 * k, k positive; "5k" is not the number five thousand.
             // A release recipe may impose a larger declared minimum independently.
-            if (slots.isEmpty() || slots.size() % 5 != 0)
-                throw new IllegalArgumentException("Closed domain needs a positive multiple of five distinct spatial slots");
+            if (slots.isEmpty() || (mode == ExhibitSelection.Mode.EXHIBIT_40_PERCENT && slots.size() % 5 != 0))
+                throw new IllegalArgumentException("Domain needs distinct spatial slots; strict exhibits require a positive multiple of five");
             Set<String> ids = new HashSet<>(); long area = 0;
             List<Slot> byX = new ArrayList<>(slots);
             byX.sort(Comparator.comparingInt((Slot s) -> s.support().minX()).thenComparing(Slot::id));
@@ -54,11 +62,32 @@ public final class SpatialMetrePlanCompiler {
                 throw new IllegalArgumentException("Invalid fixed prototype criteria");
         }
     }
+    public enum FinalRole { ORDINARY, SPECIAL, UNKNOWN }
+    /** For SPECIAL, evidence names the canonical physical focus: all windows
+     * observing that same focus must return the same identity. The slot or a
+     * generation intention cannot mint a second special history. */
+    public record FinalClassification(FinalRole role,String family,String evidence,String scope) {
+        public FinalClassification {Objects.requireNonNull(role);text(family);text(evidence);text(scope);}
+    }
+    /** Versioned independent final-column classification; never a caller role
+     * boolean, host relief threshold, strip assignment, or quota-shaped tag. */
+    public interface FinalGeometryClassifier {
+        String version();
+        FinalClassification observe(Geometry geometry,int maximumColumns);
+    }
+    public static final class NaturalValidationFailure extends IllegalStateException {
+        public NaturalValidationFailure(String detail){super("SEARCH_EXHAUSTED_UNKNOWN: "+detail);}
+    }
     /** Exactly one alternative's final geometry for a named slot; no caller ordinary/special boolean. */
     public record Geometry(String slotId, String alternativeId, StagedMetrePatch dry, StagedMetreHydrology water,
-                           SpatialMetreMaterialLedger materials, MetreGenerationEvents.Lineage lineage) {
+                           SpatialMetreMaterialLedger materials, MetreGenerationEvents.Lineage lineage,
+                           NaturalLandformWitness witness) {
         public Geometry(String slotId,String alternativeId,StagedMetrePatch dry,StagedMetreHydrology water,SpatialMetreMaterialLedger materials) {
-            this(slotId,alternativeId,dry,water,materials,MetreGenerationEvents.candidate(dry,materials,water,slotId+"/"+alternativeId,null));
+            this(slotId,alternativeId,dry,water,materials,MetreGenerationEvents.candidate(dry,materials,water,slotId+"/"+alternativeId,null),null);
+        }
+        public Geometry(String slotId,String alternativeId,StagedMetrePatch dry,StagedMetreHydrology water,
+                        SpatialMetreMaterialLedger materials,MetreGenerationEvents.Lineage lineage) {
+            this(slotId,alternativeId,dry,water,materials,lineage,null);
         }
         /** Legacy four-argument construction remains representable, but compile rejects it
          * until an explicit bounded material witness is attached. */
@@ -71,13 +100,26 @@ public final class SpatialMetrePlanCompiler {
                     ||!dry.lineage().orElseThrow().environment().fingerprint().equals(lineage.environment().fingerprint())))
                 throw new IllegalArgumentException("Candidate lost or mixed its shared V4 event context");
             if(dry.lineage().isEmpty()&&lineage!=null)throw new IllegalArgumentException("Untracked geometry cannot acquire an unrelated event tree");
+            if(witness!=null){
+                if(lineage==null||!lineage.fingerprint().equals(witness.lineage().fingerprint()))
+                    throw new IllegalArgumentException("Landform witness does not bind the candidate lineage");
+                if(materials==null||!witness.geometryFingerprint().equals(NaturalLandformWitness.geometryFingerprint(dry,water,materials)))
+                    throw new IllegalArgumentException("Landform witness does not bind final geometry");
+            }
+        }
+        /** Attach a measured witness from this exact candidate; producer is provenance only. */
+        public Geometry withLandformWitness(String producerId) {
+            if(materials==null||lineage==null)throw new IllegalStateException("A witnessed candidate needs final materials and lineage");
+            return new Geometry(slotId,alternativeId,dry,water,materials,lineage,
+                    NaturalLandformWitness.capture(producerId,dry,water,materials,lineage));
         }
     }
 
     /** Freeze identities/supports before passing any candidate geometries. Seed never creates geometry or roles. */
     public static Frozen freeze(long seed, int minY, int maxYExclusive, int workLimit,
                                 String dependencyDigest, Criteria criteria, List<Parent> parents) {
-        return new Frozen(seed, minY, maxYExclusive, workLimit, dependencyDigest, criteria, parents, List.of());
+        return new Frozen(seed, minY, maxYExclusive, workLimit, dependencyDigest, criteria, parents, List.of(),
+                ExhibitSelection.Mode.EXHIBIT_40_PERCENT);
     }
 
     /** Transport supply is frozen independently, before any candidate's deposit demand is seen. */
@@ -85,15 +127,76 @@ public final class SpatialMetrePlanCompiler {
                                 String dependencyDigest, Criteria criteria, List<Parent> parents,
                                 MetreErosionInventory erosion) {
         return new Frozen(seed, minY, maxYExclusive, workLimit, dependencyDigest, criteria, parents,
-                Objects.requireNonNull(erosion, "measured erosion inventory").sources());
+                Objects.requireNonNull(erosion, "measured erosion inventory").sources(),
+                ExhibitSelection.Mode.EXHIBIT_40_PERCENT);
     }
 
     /** Canonical shared-datum V4 freeze, before demand or role selection. */
     public static Frozen freeze(MetreRegionalEnvironment common,int workLimit,String dependencies,Criteria criteria,List<Parent> parents,MetreErosionInventory erosion) {
+        return freeze(common, workLimit, dependencies, criteria, parents, erosion, ExhibitSelection.Mode.EXHIBIT_40_PERCENT);
+    }
+
+    /** Production entry point: ordinary/special roles follow candidate validity, not an exhibit quota. */
+    public static Frozen freezeProductionNatural(MetreRegionalEnvironment common,int workLimit,String dependencies,
+            Criteria criteria,List<Parent> parents,MetreErosionInventory erosion) {
+        return freeze(common, workLimit, dependencies, criteria, parents, erosion, ExhibitSelection.Mode.PRODUCTION_NATURAL);
+    }
+    /** A region with no accepted erosion has exactly zero available transport stock. */
+    public static Frozen freezeProductionNatural(MetreRegionalEnvironment common,int workLimit,String dependencies,
+            Criteria criteria,List<Parent> parents) {
+        Objects.requireNonNull(common);
+        for (var parent : parents) common.requireSupport(parent.support());
+        var spec = common.reference().world();
+        var frozen = new Frozen(common.seed(), spec.minY(), spec.maxYExclusive(), workLimit,
+                digest(dependencies, common.fingerprint()), criteria, parents, List.of(),
+                ExhibitSelection.Mode.PRODUCTION_NATURAL);
+        frozen.common = common;
+        return frozen;
+    }
+
+    /** New-model strict path. Exactly 3:2 remains a solver obligation after
+     * independently observing the selected final material/water/native geometry.
+     * Old prototype freezes and their recipe bytes are unchanged. */
+    public static Frozen freezeNaturalValidated(MetreRegionalEnvironment common,int workLimit,String dependencies,
+            Criteria criteria,List<Parent> parents,List<MetreErosionInventory.Source> sources,FinalGeometryClassifier classifier){
+        return freezeNaturalValidated(common,workLimit,dependencies,criteria,parents,sources,classifier,VERSION);
+    }
+    public static Frozen freezeNaturalValidated(MetreRegionalEnvironment common,int workLimit,String dependencies,
+            Criteria criteria,List<Parent> parents,List<MetreErosionInventory.Source> sources,FinalGeometryClassifier classifier,String modelId){
+        return freezeNaturalValidated(common, workLimit, dependencies, criteria, parents, sources, classifier,
+                modelId, ExhibitSelection.Mode.EXHIBIT_40_PERCENT);
+    }
+
+    /** Natural coverage is optimized only among completely observed, funded candidates. */
+    public static Frozen freezeNaturalSoftTarget(MetreRegionalEnvironment common,int workLimit,String dependencies,
+            Criteria criteria,List<Parent> parents,List<MetreErosionInventory.Source> sources,
+            FinalGeometryClassifier classifier,String modelId) {
+        return freezeNaturalValidated(common, workLimit, dependencies, criteria, parents, sources, classifier,
+                modelId, ExhibitSelection.Mode.PRODUCTION_NATURAL);
+    }
+
+    private static Frozen freezeNaturalValidated(MetreRegionalEnvironment common,int workLimit,String dependencies,
+            Criteria criteria,List<Parent> parents,List<MetreErosionInventory.Source> sources,
+            FinalGeometryClassifier classifier,String modelId,ExhibitSelection.Mode mode) {
+        Objects.requireNonNull(common);Objects.requireNonNull(classifier);text(classifier.version());
+        text(modelId);
+        for(var parent:parents)common.requireSupport(parent.support());
+        var spec=common.reference().world();
+        var frozen=new Frozen(common.seed(),spec.minY(),spec.maxYExclusive(),workLimit,
+                digest(dependencies,common.fingerprint(),classifier.version()),criteria,parents,List.copyOf(sources),
+                mode,modelId);
+        for(var source:sources)if(source.patch().lineage().isEmpty()
+                ||!common.fingerprint().equals(source.patch().lineage().orElseThrow().environment().fingerprint()))
+            throw new IllegalArgumentException("Measured source belongs to another common environment");
+        frozen.common=common;frozen.finalClassifier=classifier;return frozen;
+    }
+
+    private static Frozen freeze(MetreRegionalEnvironment common,int workLimit,String dependencies,Criteria criteria,
+            List<Parent> parents,MetreErosionInventory erosion, ExhibitSelection.Mode mode) {
         Objects.requireNonNull(common);var spec=common.reference().world();
         for(var p:parents)common.requireSupport(p.support());
-        var frozen=freeze(common.seed(),spec.minY(),spec.maxYExclusive(),workLimit,
-                digest(dependencies,common.fingerprint()),criteria,parents,erosion);
+        var frozen=new Frozen(common.seed(),spec.minY(),spec.maxYExclusive(),workLimit,
+                digest(dependencies,common.fingerprint()),criteria,parents,erosion.sources(),mode);
         for(var source:erosion.sources())if(source.patch().lineage().isEmpty()
                 ||!common.fingerprint().equals(source.patch().lineage().orElseThrow().environment().fingerprint()))
             throw new IllegalArgumentException("Measured source belongs to another common environment");
@@ -110,9 +213,15 @@ public final class SpatialMetrePlanCompiler {
         private final String dependencyDigest;
         private final List<MetreErosionInventory.Source> erosionSources;
         private final Map<ExhibitSelection.Resource, Long> supplies;
+        private FinalGeometryClassifier finalClassifier;
 
         private Frozen(long seed, int minY, int maxY, int workLimit, String deps, Criteria criteria, List<Parent> input,
-                       List<MetreErosionInventory.Source> erosionSources) {
+                       List<MetreErosionInventory.Source> erosionSources, ExhibitSelection.Mode selectionMode) {
+            this(seed,minY,maxY,workLimit,deps,criteria,input,erosionSources,selectionMode,VERSION);
+        }
+        private Frozen(long seed, int minY, int maxY, int workLimit, String deps, Criteria criteria, List<Parent> input,
+                       List<MetreErosionInventory.Source> erosionSources, ExhibitSelection.Mode selectionMode,String algorithmVersion) {
+            Objects.requireNonNull(selectionMode);
             text(deps); this.dependencyDigest = deps; this.criteria = Objects.requireNonNull(criteria);
             parents = List.copyOf(input).stream().sorted(Comparator.comparing(Parent::id)).toList();
             if (parents.isEmpty()) throw new IllegalArgumentException("Missing parents");
@@ -120,6 +229,8 @@ public final class SpatialMetrePlanCompiler {
             List<String> fingerprint = new ArrayList<>(List.of(VERSION));
             for (int i = 0; i < parents.size(); i++) {
                 Parent p = parents.get(i);
+                if (selectionMode == ExhibitSelection.Mode.EXHIBIT_40_PERCENT && p.slots().size() % 5 != 0)
+                    throw new IllegalArgumentException("Strict exhibit freeze requires complete 5k accounting domains");
                 if (!ids.add(p.id())) throw new IllegalArgumentException("Duplicate parent identity");
                 for (int j = 0; j < i; j++) if (overlaps(p.support(), parents.get(j).support()))
                     throw new IllegalArgumentException("Overlapping parent domains");
@@ -139,9 +250,10 @@ public final class SpatialMetrePlanCompiler {
                 fingerprint.add(source.resource().sourceId()); fingerprint.add(source.geometryRelation());
                 fingerprint.add(Long.toString(source.solidCubicMetres()));
             }
-            world = new WorldRecipe(1, seed, VERSION, deps, digest(criteria.toString()), VERSION,
+            world = new WorldRecipe(1, seed, algorithmVersion, deps, digest(criteria.toString()), VERSION,
                     digest(fingerprint.toArray(String[]::new)), minY, maxY, 1, 1_000_000, workLimit,
-                    parents.stream().map(p -> new WorldRecipe.DomainSpec(p.id(), p.slots().size())).toList());
+                    parents.stream().map(p -> new WorldRecipe.DomainSpec(p.id(), p.slots().size(), selectionMode)).toList(),
+                    selectionMode);
             Map<String, String> bound = new TreeMap<>();
             for (ExhibitSelection.Domain d : world.accountingDomains()) {
                 Parent p = parents.stream().filter(v -> v.id().equals(d.id())).findFirst().orElseThrow();
@@ -154,6 +266,7 @@ public final class SpatialMetrePlanCompiler {
         public Map<String, String> planIds() { return planIds; }
         public Map<ExhibitSelection.Resource, Long> supplies() { return supplies; }
         public java.util.Optional<MetreRegionalEnvironment> commonEnvironment(){return java.util.Optional.ofNullable(common);}
+        public java.util.Optional<String> finalClassifierVersion(){return java.util.Optional.ofNullable(finalClassifier).map(FinalGeometryClassifier::version);}
 
         public Compilation compile(List<Geometry> staged) {
             Map<String, List<ExhibitSelection.Candidate>> pools = new HashMap<>();
@@ -206,6 +319,11 @@ public final class SpatialMetrePlanCompiler {
                 }
                 boolean relief = max - min >= criteria.reliefMetres(), standing = wet >= criteria.standingWaterColumns();
                 boolean special = relief || standing;
+                FinalClassification classification=finalClassifier==null?null:finalClassifier.observe(g,Math.toIntExact(area(s.support())));
+                if(classification!=null){
+                    if(classification.role()==FinalRole.UNKNOWN)throw new NaturalValidationFailure(classification.family()+": "+classification.scope());
+                    special=classification.role()==FinalRole.SPECIAL;
+                }
                 String plan = planIds.get(s.id());
                 // Seed affects only the surrounding recipe/tie order, never candidate geometry, support, or role.
                 String geometryId = digest(s.id(), g.alternativeId(), g.dry().witness().patchFingerprint(),
@@ -217,6 +335,7 @@ public final class SpatialMetrePlanCompiler {
                 relations.add(g.materials().geometryRelation());
                 g.materials().deposits().forEach(deposit -> relations.add(deposit.geometryRelation()));
                 erosionSources.forEach(source -> relations.add(source.geometryRelation()));
+                if(classification!=null)relations.add("final-classification/"+digest(finalClassifier.version(),classification.toString(),geometryId));
                 // The existing metre readers intentionally require their own
                 // exact witness summary.  Material evidence is bound through
                 // the candidate identity and relation above, rather than
@@ -224,8 +343,12 @@ public final class SpatialMetrePlanCompiler {
                 String summary = g.water() == null ? g.dry().witness().toString() : g.water().witness().toString();
                 summaries.put(candidateId, summary);
                 String family = standing ? "prototype:standing-water" : relief ? "prototype:relief" : "prototype:ordinary";
+                if(classification!=null)family=classification.family();
+                String focusWitness = !special ? null : classification == null
+                        ? "witness/" + digest(plan, summary, g.materials().fingerprint())
+                        : "witness/" + digest(finalClassifier.version(), classification.evidence());
                 var outcome = new ExhibitSelection.Outcome(world.selectionRecipe().fingerprint(), special, family,
-                        special ? "witness/" + digest(plan, summary, g.materials().fingerprint()) : null, g.materials().demand(), relations);
+                        focusWitness, g.materials().demand(), relations);
                 pools.computeIfAbsent(plan, ignored -> new ArrayList<>()).add(new ExhibitSelection.Candidate(candidateId, plan, outcome, Set.of()));
             }
             if (!pools.keySet().equals(new HashSet<>(planIds.values()))) throw new IllegalArgumentException("Missing spatial plan identities; denominator cannot shrink");
@@ -275,7 +398,7 @@ public final class SpatialMetrePlanCompiler {
          * callers cannot manufacture a support from a plan id alone.
          */
         public List<NativeMetreColumnSource.Binding> bindings() {
-            synchronized (provider) {
+            return provider.withApprovalRead(() -> {
                 var read = provider.consume(frozen.world, contract);
                 if (read.status() != ApprovedPlanProvider.ReadStatus.APPROVED)
                     throw new IllegalStateException("Spatial planning blocked: " + read.status() + " " + read.detail());
@@ -287,11 +410,11 @@ public final class SpatialMetrePlanCompiler {
                     result.add(new NativeMetreColumnSource.Binding(entry.getKey(), geometry.dry(), geometry.water(), geometry.materials(), frozen.erosionSources));
                 }
                 return List.copyOf(result);
-            }
+            });
         }
         /** Exact support lookup; no coordinate hashing, extrapolation, or V3 fallback. */
         public StagedMetreHydrology.Column column(int x, int z) {
-            synchronized (provider) {
+            return provider.withApprovalRead(() -> {
                 var read = provider.consume(frozen.world, contract);
                 if (read.status() != ApprovedPlanProvider.ReadStatus.APPROVED) throw new IllegalStateException("Spatial planning blocked: " + read.status());
                 Slot slot = frozen.slots.values().stream().filter(s -> inside(s.support(), x, z)).findFirst()
@@ -307,7 +430,7 @@ public final class SpatialMetrePlanCompiler {
                 else g.dry().approvedReader(frozen.world, contract, provider, planId).height(x, z);
                 double h = g.materials().finalSurfaceY(g.dry(), x, z);
                 return new StagedMetreHydrology.Column(Math.toIntExact((long) Math.floor(h)), water);
-            }
+            });
         }
     }
     private static long area(StagedMetrePatch.Bounds b) { return (long) b.width() * b.depth(); }

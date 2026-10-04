@@ -13,10 +13,14 @@ import java.util.Set;
 
 /** Frozen P0a planning identity: neither an approved plan nor generated blocks. */
 public final class WorldRecipe {
-    public record DomainSpec(String parentDomainId, int planCount) {
+    public record DomainSpec(String parentDomainId, int planCount, ExhibitSelection.Mode mode) {
+        public DomainSpec(String parentDomainId, int planCount) {
+            this(parentDomainId, planCount, ExhibitSelection.Mode.EXHIBIT_40_PERCENT);
+        }
         public DomainSpec {
-            if (blank(parentDomainId) || planCount <= 0 || planCount % 5 != 0)
-                throw new IllegalArgumentException("A domain requires a parent ID and 5k plan slots");
+            if (blank(parentDomainId) || planCount <= 0 || mode == null
+                    || (mode == ExhibitSelection.Mode.EXHIBIT_40_PERCENT && planCount % 5 != 0))
+                throw new IllegalArgumentException("A domain requires a parent ID and positive slots; exhibits require 5k");
         }
     }
 
@@ -25,6 +29,7 @@ public final class WorldRecipe {
     private final String algorithmVersion, moduleDependencyDigest, criteriaVersion;
     private final String candidatePartitionVersion, parentContractDigest;
     private final int minY, maxYExclusive, modelMetresPerBlock, workLimit;
+    private final ExhibitSelection.Mode selectionMode;
     private final long quantizationMicrometres;
     private final List<DomainSpec> domains;
     private final String fingerprint;
@@ -33,11 +38,21 @@ public final class WorldRecipe {
                        String criteriaVersion, String candidatePartitionVersion, String parentContractDigest,
                        int minY, int maxYExclusive, int modelMetresPerBlock,
                        long quantizationMicrometres, int workLimit, List<DomainSpec> domains) {
+        this(version, seed, algorithmVersion, moduleDependencyDigest, criteriaVersion, candidatePartitionVersion,
+                parentContractDigest, minY, maxYExclusive, modelMetresPerBlock, quantizationMicrometres,
+                workLimit, domains, ExhibitSelection.Mode.EXHIBIT_40_PERCENT);
+    }
+
+    public WorldRecipe(int version, long seed, String algorithmVersion, String moduleDependencyDigest,
+                       String criteriaVersion, String candidatePartitionVersion, String parentContractDigest,
+                       int minY, int maxYExclusive, int modelMetresPerBlock,
+                       long quantizationMicrometres, int workLimit, List<DomainSpec> domains,
+                       ExhibitSelection.Mode selectionMode) {
         if (version <= 0 || blank(algorithmVersion) || blank(moduleDependencyDigest)
                 || blank(criteriaVersion) || blank(candidatePartitionVersion) || blank(parentContractDigest)
                 || minY % 16 != 0 || maxYExclusive % 16 != 0 || maxYExclusive <= minY
                 || modelMetresPerBlock <= 0 || quantizationMicrometres <= 0 || workLimit <= 0
-                || domains == null || domains.isEmpty())
+                || domains == null || domains.isEmpty() || selectionMode == null)
             throw new IllegalArgumentException("Invalid world planning recipe");
         this.version = version;
         this.seed = seed;
@@ -51,24 +66,31 @@ public final class WorldRecipe {
         this.modelMetresPerBlock = modelMetresPerBlock;
         this.quantizationMicrometres = quantizationMicrometres;
         this.workLimit = workLimit;
+        this.selectionMode = selectionMode;
         List<DomainSpec> ordered = new ArrayList<>(domains);
         if (ordered.contains(null)) throw new IllegalArgumentException("Null accounting domain");
+        if (selectionMode == ExhibitSelection.Mode.EXHIBIT_40_PERCENT
+                && ordered.stream().anyMatch(d -> d.planCount() % 5 != 0))
+            throw new IllegalArgumentException("Exhibit accounting domains require 5k slots");
         ordered.sort(Comparator.comparing(DomainSpec::parentDomainId));
         Set<String> ids = new HashSet<>();
         for (DomainSpec domain : ordered)
             if (!ids.add(domain.parentDomainId())) throw new IllegalArgumentException("Duplicate accounting domain");
         this.domains = List.copyOf(ordered);
 
-        Digest digest = new Digest().add("geolab/world-recipe/v1").add(version).add(seed)
+        Digest digest = new Digest().add("geolab/world-recipe/v2").add(version).add(seed)
                 .add(algorithmVersion).add(moduleDependencyDigest).add(criteriaVersion)
                 .add(candidatePartitionVersion).add(parentContractDigest).add(minY)
-                .add(maxYExclusive).add(modelMetresPerBlock).add(quantizationMicrometres)
+                .add(maxYExclusive).add(modelMetresPerBlock).add(quantizationMicrometres).add(selectionMode.name())
                 .add(workLimit).add(ordered.size());
         for (DomainSpec domain : ordered) digest.add(domain.parentDomainId()).add(domain.planCount());
+        if (selectionMode == ExhibitSelection.Mode.PRODUCTION_NATURAL)
+            digest.add(ExhibitSelection.NATURAL_SELECTION_VERSION);
         this.fingerprint = digest.finish();
     }
 
     public String fingerprint() { return fingerprint; }
+    public ExhibitSelection.Mode selectionMode() { return selectionMode; }
     /** Stable algorithm identity used to reject legacy V3 consumers at production seams. */
     public String algorithmVersion() { return algorithmVersion; }
     public List<DomainSpec> domains() { return domains; }
@@ -84,7 +106,7 @@ public final class WorldRecipe {
             Map<String, List<ExhibitSelection.Candidate>> candidates,
             Map<ExhibitSelection.Resource, Long> supplies, int minSpecialFamilies) {
         return new ExhibitSelection.Contract(selectionRecipe(), accountingDomains(),
-                candidates, supplies, minSpecialFamilies);
+                candidates, supplies, minSpecialFamilies, selectionMode);
     }
 
     /** Stable IDs have no preassigned role, random draw, or fixed shape template. */
@@ -97,7 +119,7 @@ public final class WorldRecipe {
                         .add(domain.parentDomainId()).add(slot).finish();
                 planIds.add("plan/" + id);
             }
-            result.add(new ExhibitSelection.Domain(domain.parentDomainId(), planIds));
+            result.add(new ExhibitSelection.Domain(domain.parentDomainId(), planIds, selectionMode));
         }
         return List.copyOf(result);
     }

@@ -1,3 +1,28 @@
+## 2026-10-03 配置后登录断开修复（已验证并部署）
+
+- 用户实例的原始日志确认：`0.3.7-playtest.1` 在种子 `-7503193115910953007` 下完成区域生成后，由配置监听器主动断开，原因与截图一致：`Scientific world identity does not match effective dimensions`。原始日志副本在 `build/v4-fixes/build/login-disconnect-evidence-20261003/`，未改动用户存档。
+- 根因一：配置页产生合法的 direct noise settings holder，启动门已允许，但登录门仅允许固定注册键。登录门现复用启动门的配置准入，仍验证维度键、高度、逻辑高度、额外高维度和原版 aquifer 禁用条件。
+- 根因二：首次创建的集成服世界身份已由新建流程生成，却尚未从磁盘重读；客户端误要求 `readFromSave=true`。现接受当前本地服务器持有的 canonical fresh/loaded 身份，继续验证连接配对、身份存在和精确配方匹配，不给旧普通存档补身份。
+- 修复版升为 `0.3.8-playtest.1`。编译、打包和四组定向回归通过：本地 claim 33、保存连接合同 11、普通世界隔离 42、高世界准入 40 项断言。Luna 独立只读审核无明确回归发现。本批未重跑此前44分钟的全量 check/build。
+- 同一种子 `-7503193115910953007` 的普通产品 JAR 已完成 inline 配置新建、实际区块/湖水/沉积抽样与保存重开；fresh/reopen 均正常退出，登录探针分别通过 22 项断言（fresh `identity_loaded=false`、reopen `identity_loaded=true`）。验证日志在 `build/seeded-v4-runtime/seeded-v4-20261003-login-f/verified-fresh.log` 和 `verified-reopen.log`。
+- 已部署到 `C:/Users/aaabb/Desktop/.minecraft/versions/26.2-NeoForge_26.2.0.76/mods/geolab-0.3.8-playtest.1.jar`。安装后 SHA-256 为 `c13fee309a0d087a08913e268a5a387ee2122422ed13d843b1fd9918b0a961ec`，目标仅有一个可加载 GeoLab；Sodium/Iris 哈希保持不变。旧 `geolab-0.3.7-playtest.1.jar` 已备份至 `playtest-backups/deploy-20261003-181705/original-geolab-jars/`。图形客户端实际玩家登录仍未由本轮自动化取证，需用户完全重启游戏后现场确认。
+
+## 2026-10-03 V4包升版与实例部署（0.3.7历史记录）
+
+- 用户要求：若尚未放入游戏实例，将版本加0.0.1后部署。只读核查实例仍加载9月30日的旧 `geolab-0.3.6-playtest.1.jar`，本次种子生成包尚未部署。
+- 版本升为 `0.3.7-playtest.1`，保留测试后缀；生成算法和世界配方不变。新包构建与元数据核对、新建/保存/重开均通过；JAR SHA-256为 `5e839cea00f5f015bfb1e8c1199d12275924ef47bb73a524cdd1906c935cd749`，ZIP为 `build/playable/GeoLab-V4-Seeded-0.3.7-playtest.1.zip`。运行证据在 `build/seeded-v4-runtime/seeded-v4-20261003-install-b/verified-fresh.log` 及 `verified-reopen.log`。
+- 实例部署与独立回读已通过；目标为 `C:/Users/aaabb/Desktop/.minecraft/versions/26.2-NeoForge_26.2.0.76/mods/geolab-0.3.7-playtest.1.jar`，安装后SHA-256与上述产品JAR一致，仅一个可加载GeoLab。旧包已备份至实例下 `playtest-backups/deploy-20261003-162558/original-geolab-jars/geolab-0.3.6-playtest.1.jar`，独立回读SHA-256为 `e06c2889e41ebe82080f2c6e1e5fd7a1bf2e0d76d9473b3f5146ce9c08868d3a`。部署脚本核对Sodium、Iris哈希未变，未触碰用户存档；尚未启动客户端验证。
+- 下方0.3.6的构建/运行哈希属于前一验证包，保留为历史证据，不作为0.3.7最终JAR的哈希证明。
+
+## 2026-10-03 V4种子生成接入与本地包验证
+
+- 本地独立工作区 `build/v4-fixes`、分支 `codex/fix-v4-hydraulics`，基线 `fcd6d82`；未提交、推送或合并。修复湿断面分段求根和共同环境共享边界比较两项实际缺陷。
+- 安装 `SeededV4PlanSource`，默认 V4、八个现有模块全选，游戏内原配置入口允许切换 V3。按实际世界种子和全局坐标现场准备区域，候选经现有几何、材料、水量及审批约束后进入原生方块生成；没有固定预览地图或预生成存档要求。
+- 已测种子场获得山地、峰脊、碎屑、古冰沉积及量化湖水成功候选；实际运行种子2609258192的区域(1,0)另获得遗迹舌体最终候选，但未专门抽样其方块。河流当前依赖合格湖泊溢流，关闭湖泊后没有独立入流来源，仍无已验证的生产种子场成功产物。编译器接线不代表全部变体或79组游戏验收完成。
+- 完整 `check/build`（116任务）已通过；最后列读取修订另经14组定向回归和重编。最终普通JAR的新建、保存、重开已通过，实际三个区域、两列湖水及一列沉积抽样一致，存档配方/审批和JAR哈希保持。环境固定为 MC26.2 / NeoForge26.2.0.76 / Java25 / 6GB堆内存，版本 `0.3.6-playtest.1`。客户端界面、玩家连接及长期流体状态未验收。
+- 本地包：`build/playable/GeoLab-V4-Seeded-0.3.6-playtest.1.zip`；产品JAR SHA-256：`994ed0da90f5deb4c7009722f726e5f2af702a90f0761dbeb704a8b66c96c524`。真实运行记录、抽样范围与日志入口见下方修复记录。
+- 新增V4编译器须与种子提案、配置开关、最终几何/材料/水/事件及实际候选验证一起交付；未完成79组不是交付现有部分内容的前置条件。说明见 [V4种子生成包](V4_PLAYABLE_README.md) 和 [修复与接入记录](V4_BUG_FIXES_AND_PARTIAL_PLAYTEST_2026-10-03.md)。下方状态为历史记录。
+
 ## 2026-10-02 阶段暂停与本地大量测试交接
 
 - 用户批准推送古冰沉积与残舌后暂停新增开发。六项代码已推送 `151f7e348c26592c4ef655cb375ff7d0e7821521`，父提交 `aa803aa892a02109b07987f3a83afa8cab233b89`；11路径远端blob SHA核对一致，无强推、版本更新或新JAR。
@@ -1239,7 +1264,3 @@ Gradle的18个任务不是18个独立测试套件。必须按实际verify入口�
 - 本轮实际验证：`compileJava compileTestJava verifyScientificPlanningLifecycleNbt` 成功；NBT回执为 `SCIENTIFIC_PLANNING_LIFECYCLE_NBT_OK assertions=5`。`verifyScientificPlanningBootstrap` 成功，回执 `SCIENTIFIC_PLANNING_BOOTSTRAP_OK assertions=9 state=PLANNING approval=false`。`ScientificPlanningLifecycleTest` 为11项断言；`SpatialMetrePlanCompilerTest` 返回 `SPATIAL_METRE_PLAN_COMPILER_TEST_OK`；`NativeMetreColumnSourceTest` 返回 `NATIVE_METRE_COLUMN_SOURCE_OK assertions=21 stage_only=true`。`git diff --check` 无错误。
 - 当前阻断仍未改变：米级暂存源尚未接入真实 `ChunkAccess`/区块状态和实体方块写入；`HornPeakDensityFunction` 仍可走旧V3/分析噪声路径；79组实体内容、封闭域3:2最终结算、风雪、路线、G01–G06和同哈希最终JAR均未完成。没有因本轮增量构建或部署发布包。
 - 构建中曾出现问题报告文件冲突，但随后使用项目缓存、禁用问题报告的定向命令已成功完成编译与NBT测试；该冲突不是Java源码编译错误，仍不作为完整发布验证。
-
-
-
-

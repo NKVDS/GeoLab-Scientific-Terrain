@@ -22,7 +22,7 @@ public final class MetrePeakRidgeCompiler {
         }
     }
     public static final class Result {
-        private final StagedMetrePatch original,dry;
+        private final StagedMetrePatch original,dry,observationDry;
         private final MetrePeakCrown.Result crowns;
         private final MetreResidualRidgeNetwork.Result ridges;
         private final List<MetreCirqueDryAdapter.Cut> cirques;
@@ -30,8 +30,14 @@ public final class MetrePeakRidgeCompiler {
         private final MetrePeakRidgeObservation.Evidence observations;
         private Result(StagedMetrePatch original,StagedMetrePatch dry,MetrePeakCrown.Result crowns,MetreResidualRidgeNetwork.Result ridges,
                        List<MetreCirqueDryAdapter.Cut> cirques,MetrePeakRidgeObservation.Settings settings){
-            this.original=original;this.dry=dry;this.crowns=crowns;this.ridges=ridges;this.cirques=List.copyOf(cirques);this.settings=settings;
-            observations=MetrePeakRidgeObservation.observe(original,dry,crowns.proposals(),cirques,ridges,settings);
+            this(original,dry,dry,crowns,ridges,cirques,settings);
+        }
+        private Result(StagedMetrePatch original,StagedMetrePatch dry,StagedMetrePatch observationDry,
+                       MetrePeakCrown.Result crowns,MetreResidualRidgeNetwork.Result ridges,
+                       List<MetreCirqueDryAdapter.Cut> cirques,MetrePeakRidgeObservation.Settings settings){
+            this.original=original;this.dry=dry;this.observationDry=observationDry;this.crowns=crowns;this.ridges=ridges;
+            this.cirques=List.copyOf(cirques);this.settings=settings;
+            observations=MetrePeakRidgeObservation.observe(original,observationDry,crowns.proposals(),cirques,ridges,settings);
         }
         public StagedMetrePatch dry(){return dry;}
         public MetrePeakCrown.Result crowns(){return crowns;}
@@ -56,7 +62,41 @@ public final class MetrePeakRidgeCompiler {
         }
         /** Used only after the caller verifies the selected native approval and exact dry binding. */
         MetrePeakRidgeObservation.Evidence observeFinal(String fingerprint,IntBinaryOperator solidTop){
-            return MetrePeakRidgeObservation.observeFinalSurface(original,dry.bounds(),fingerprint,solidTop,crowns.proposals(),cirques,ridges,settings);
+            return MetrePeakRidgeObservation.observeFinalSurface(original,observationDry.bounds(),fingerprint,solidTop,crowns.proposals(),cirques,ridges,settings);
+        }
+        /** Binds a locally compiled/observed basin back into its full slot for Prepared. */
+        Result withCompleteSlot(StagedMetrePatch completeDry){
+            java.util.Objects.requireNonNull(completeDry);
+            if(!MetrePeakCrown.contains(completeDry.bounds(),dry.bounds()))
+                throw new IllegalArgumentException("Complete peak/ridge slot does not contain its compiled support");
+            var b=dry.bounds();
+            for(int z=0;z<b.depth();z++)for(int x=0;x<b.width();x++){
+                int ax=b.minX()+x,az=b.minZ()+z;
+                if(Double.compare(dry.stagedHeight(ax,az),completeDry.stagedHeight(ax,az))!=0
+                        ||Double.compare(dry.stagedHostHeight(ax,az),completeDry.stagedHostHeight(ax,az))!=0)
+                    throw new IllegalArgumentException("Complete slot does not preserve the executed local peak/ridge result");
+            }
+            return new Result(original,completeDry,dry,crowns,ridges,cirques,settings);
+        }
+        public StagedMetrePatch observationSupport(){return observationDry;}
+        /** Retain process context while labels are re-observed on the executed final surface. */
+        public Result withFinalDry(StagedMetrePatch finalDry){
+            java.util.Objects.requireNonNull(finalDry);
+            if(!dry.bounds().equals(finalDry.bounds())
+                    ||dry.lineage().isEmpty()||finalDry.lineage().isEmpty()
+                    ||!dry.lineage().orElseThrow().environment().fingerprint().equals(finalDry.lineage().orElseThrow().environment().fingerprint())
+                    ||finalDry.lineage().orElseThrow().nodes().stream().noneMatch(n->n.id().equals(dry.lineage().orElseThrow().focus())))
+                throw new IllegalArgumentException("Final peak/ridge context requires descendant geometry on the same support");
+            var b=dry.bounds();
+            for(int z=b.minZ();z<b.minZ()+b.depth();z++)for(int x=b.minX();x<b.minX()+b.width();x++)
+                if(Double.compare(dry.stagedHostHeight(x,z),finalDry.stagedHostHeight(x,z))!=0
+                        ||finalDry.stagedHeight(x,z)>dry.stagedHeight(x,z))
+                    throw new IllegalArgumentException("Final peak/ridge geometry changed the frozen host or invented rock");
+            var observedFinal=StagedMetrePatch.sampleFinalDry((x,z)->new StagedMetrePatch.DryColumn(
+                    finalDry.stagedHostHeight(x,z),finalDry.stagedHeight(x,z)),
+                    finalDry.witness().patchFingerprint()+"/peak-observation-support",observationDry.bounds(),
+                    Math.toIntExact(observationDry.witness().columns()));
+            return new Result(original,finalDry,observedFinal,crowns,ridges,cirques,settings);
         }
     }
     public static Result compile(MetreMountainDryCompiler.Result mountain,Request request){

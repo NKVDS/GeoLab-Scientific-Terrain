@@ -94,10 +94,33 @@ public final class MetreSurfaceFlowCompiler {
     private static Section solve(StagedMetrePatch dry,SpatialMetreMaterialLedger materials,Point centre,Point direction,double q,double slope,Regime regime,Parameters p,Work work){
         Point left=new Point(centre.x()-direction.z()*p.maximumHalfWidth(),centre.z()+direction.x()*p.maximumHalfWidth());Point right=new Point(centre.x()+direction.z()*p.maximumHalfWidth(),centre.z()-direction.x()*p.maximumHalfWidth());
         index(dry.bounds(),left);index(dry.bounds(),right);double base=bed(dry,materials,centre);
-        double cap=Math.min(p.maximumDepth(),Math.min(bed(dry,materials,left),bed(dry,materials,right))-base);
-        if(cap<=0)throw new IllegalStateException("UNCONFINED_SECTION");double lo=base,hi=base+cap;
-        if(capacity(section(dry,materials,centre,direction,hi,p,work),slope,regime,p)<q)throw new IllegalStateException("SEARCH_EXHAUSTED_UNKNOWN: confined section capacity");
-        for(int k=0;k<56;k++){double h=(lo+hi)/2;var sec=section(dry,materials,centre,direction,h,p,work);if(capacity(sec,slope,regime,p)<q)lo=h;else hi=h;}return section(dry,materials,centre,direction,hi,p,work);
+        double ceiling=Math.min(base+p.maximumDepth(),Math.min(bed(dry,materials,left),bed(dry,materials,right)));
+        if(ceiling<=base)throw new IllegalStateException("UNCONFINED_SECTION");
+        var breaks=new TreeSet<Double>();breaks.add(ceiling);
+        for(int sign:new int[]{-1,1})for(int k=1;k<=p.maximumHalfWidth();k++){
+            work.tick();double h=bed(dry,materials,new Point(centre.x()+sign*k*direction.z(),centre.z()-sign*k*direction.x()));
+            if(h>base&&h<ceiling)breaks.add(h);
+        }
+        var floor=section(dry,materials,centre,direction,base,p,work);
+        if(capacity(floor,slope,regime,p)>=q)return floor;
+        // Stair treads cause downward capacity jumps. Within a fixed wet set,
+        // capacity increases: search each open-left/closed-right interval in
+        // height order, preserving the pre-jump endpoint and the lowest root.
+        double lower=Math.nextUp(base);
+        for(double upper:breaks){
+            if(lower<=upper){
+                var top=section(dry,materials,centre,direction,upper,p,work);
+                if(capacity(top,slope,regime,p)>=q){
+                    var bottom=section(dry,materials,centre,direction,lower,p,work);
+                    if(capacity(bottom,slope,regime,p)>=q)return bottom;
+                    double lo=lower,hi=upper;
+                    for(int k=0;k<56;k++){double h=lo+(hi-lo)/2;if(h==lo||h==hi)break;var sec=section(dry,materials,centre,direction,h,p,work);if(capacity(sec,slope,regime,p)<q)lo=h;else hi=h;}
+                    return section(dry,materials,centre,direction,hi,p,work);
+                }
+            }
+            lower=Math.nextUp(upper);
+        }
+        throw new IllegalStateException("SEARCH_EXHAUSTED_UNKNOWN: confined section capacity");
     }
     private static Section section(StagedMetrePatch dry,SpatialMetreMaterialLedger materials,Point c,Point d,double head,Parameters p,Work work){
         var wet=new ArrayList<Point>();wet.add(c);double area=Math.max(0,head-bed(dry,materials,c)),perimeter=1;double ends=0;

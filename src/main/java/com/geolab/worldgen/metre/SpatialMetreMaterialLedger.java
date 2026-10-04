@@ -66,6 +66,7 @@ public final class SpatialMetreMaterialLedger {
     public static final class DepositDebit {
         private final String id, dryFingerprint, geometryRelation;
         private final StagedMetrePatch.Bounds support;
+        private final StagedMetrePatch substrate;
         private final ExhibitSelection.Resource source;
         private final long bulkCubicMetres, solidCubicMetres;
         private final double voidFraction, maxSurfaceY;
@@ -78,12 +79,22 @@ public final class SpatialMetreMaterialLedger {
                              long bulk, double porosity, double maxSurfaceY, DepositMaterial material,
                              double[] surfaces, int[] baseTops, BitSet occupied, String geometryFingerprint) {
             this.id = id; this.support = dry.bounds(); this.dryFingerprint = dry.witness().patchFingerprint();
+            this.substrate = dry;
             this.source = source; this.bulkCubicMetres = bulk; this.voidFraction = porosity;
             this.solidCubicMetres = MetreErosionInventory.solidDebit(bulk, porosity);
             this.maxSurfaceY = maxSurfaceY; this.material = material;
             this.surfaces = surfaces.clone(); this.baseTops = baseTops.clone();
             this.occupied = (BitSet) occupied.clone();
             this.geometryRelation = "geolab:staged-metre-deposit/" + geometryFingerprint;
+        }
+        private DepositDebit(DepositDebit original, StagedMetrePatch dry) {
+            this.id = original.id; this.support = dry.bounds(); this.substrate = dry;
+            this.dryFingerprint = dry.witness().patchFingerprint();
+            this.source = original.source; this.bulkCubicMetres = original.bulkCubicMetres;
+            this.solidCubicMetres = original.solidCubicMetres; this.voidFraction = original.voidFraction;
+            this.maxSurfaceY = original.maxSurfaceY; this.material = original.material;
+            this.surfaces = original.surfaces; this.baseTops = original.baseTops;
+            this.occupied = original.occupied; this.geometryRelation = original.geometryRelation;
         }
         public String id() { return id; }
         public ExhibitSelection.Resource source() { return source; }
@@ -111,6 +122,23 @@ public final class SpatialMetreMaterialLedger {
      */
     public static DepositDebit sampleDeposit(StagedMetrePatch dry, String id, ExhibitSelection.Resource source,
                                             DepositMaterial material, double voidFraction, DepositTop top, int maximumColumns) {
+        return sampleDeposit(dry, null, id, source, material, voidFraction, top, maximumColumns);
+    }
+
+    /** Freeze only new blocks above the exact existing final surface, retaining the original dry binding. */
+    public static DepositDebit sampleDepositOnCurrent(StagedMetrePatch dry, SpatialMetreMaterialLedger current,
+            String id, ExhibitSelection.Resource source, DepositMaterial material, double voidFraction,
+            DepositTop top, int maximumColumns) {
+        Objects.requireNonNull(current, "current material witness");
+        if (!current.binds(dry))
+            throw new IllegalArgumentException("Incremental deposit needs the exact current dry witness");
+        return sampleDeposit(dry, current.deposits.isEmpty() ? null : current,
+                id, source, material, voidFraction, top, maximumColumns);
+    }
+
+    private static DepositDebit sampleDeposit(StagedMetrePatch dry, SpatialMetreMaterialLedger current,
+            String id, ExhibitSelection.Resource source, DepositMaterial material, double voidFraction,
+            DepositTop top, int maximumColumns) {
         Objects.requireNonNull(dry, "dry"); text(id, "deposit identity"); Objects.requireNonNull(top, "deposit geometry");
         Objects.requireNonNull(material, "explicit deposit block material");
         if (source == null || source.unit() != ExhibitSelection.Unit.SOLID_ROCK_VOLUME)
@@ -122,11 +150,15 @@ public final class SpatialMetreMaterialLedger {
             throw new IllegalArgumentException("Deposit measurement budget exhausted");
         List<String> identity = new ArrayList<>(List.of(VERSION, id, dry.witness().patchFingerprint(),
                 bounds.toString(), source.sourceId(), source.unit().toString(), material.blockId(), Double.toString(voidFraction)));
+        if (current != null) {
+            identity.add("incremental-current-surface-v1"); identity.add(current.fingerprint());
+        }
         long bulk = 0; double maxSurfaceY = Double.NEGATIVE_INFINITY; BitSet occupied = new BitSet((int) columns);
         double[] surfaces = new double[(int) columns]; int[] baseTops = new int[(int) columns];
         for (int dz = 0; dz < bounds.depth(); dz++) for (int dx = 0; dx < bounds.width(); dx++) {
             int x = bounds.minX() + dx, z = bounds.minZ() + dz;
-            double base = dry.stagedHeight(x, z), surface = top.surfaceY(x, z);
+            double base = current == null ? dry.stagedHeight(x, z) : current.finalSurfaceY(dry, x, z);
+            double surface = top.surfaceY(x, z);
             if (!Double.isFinite(surface) || surface < base
                     || surface < Integer.MIN_VALUE || surface > Integer.MAX_VALUE)
                 throw new IllegalArgumentException("Invalid final metre deposit top");
@@ -136,6 +168,7 @@ public final class SpatialMetreMaterialLedger {
             int index = dz * bounds.width() + dx;
             surfaces[index] = surface; baseTops[index] = (int) Math.floor(base);
             if (thickness > 0) occupied.set(index);
+            if (current != null) identity.add(Double.toString(base));
             identity.add(Double.toString(surface));
         }
         if (bulk < 1) throw new IllegalArgumentException("Empty measured deposit; use no debit instead");
@@ -149,6 +182,8 @@ public final class SpatialMetreMaterialLedger {
     private final List<DepositDebit> deposits;
     private final Map<ExhibitSelection.Resource, Long> demand;
     private final String fingerprint;
+    private record ColumnDeposit(List<DepositLayer> layers, double surfaceY) {}
+    private final Map<Integer, ColumnDeposit> columns;
 
     /**
      * Creates a complete material witness for {@code support}.  Entries are
@@ -162,6 +197,11 @@ public final class SpatialMetreMaterialLedger {
 
     public SpatialMetreMaterialLedger(StagedMetrePatch.Bounds support, String dryFingerprint,
                                       List<Entry> entries, List<DepositDebit> deposits) {
+        this(support, dryFingerprint, entries, deposits, null);
+    }
+
+    private SpatialMetreMaterialLedger(StagedMetrePatch.Bounds support, String dryFingerprint,
+                                      List<Entry> entries, List<DepositDebit> deposits, StagedMetrePatch dry) {
         this.support = Objects.requireNonNull(support, "support");
         text(dryFingerprint, "dry geometry fingerprint");
         if (entries == null || entries.isEmpty())
@@ -182,16 +222,43 @@ public final class SpatialMetreMaterialLedger {
         this.entries = List.copyOf(sorted);
         List<DepositDebit> sortedDeposits = new ArrayList<>(List.copyOf(deposits));
         sortedDeposits.sort(Comparator.comparing(DepositDebit::id));
-        Set<String> depositIds = new HashSet<>(); BitSet occupied = new BitSet();
+        Set<String> depositIds = new HashSet<>();
+        Map<Integer, List<DepositDebit>> byColumn = new TreeMap<>();
         Map<ExhibitSelection.Resource, Long> debits = new TreeMap<>(Comparator.comparing(ExhibitSelection.Resource::sourceId)
                 .thenComparing(r -> r.unit().toString()));
         for (DepositDebit deposit : sortedDeposits) {
             if (!depositIds.add(deposit.id) || !support.equals(deposit.support)
-                    || !dryFingerprint.equals(deposit.dryFingerprint) || occupied.intersects(deposit.occupied))
-                throw new IllegalArgumentException("Duplicate, overlapping or unbound deposit geometry");
-            occupied.or(deposit.occupied);
+                    || !dryFingerprint.equals(deposit.dryFingerprint))
+                throw new IllegalArgumentException("Duplicate or unbound deposit geometry");
+            for (int index = deposit.occupied.nextSetBit(0); index >= 0;
+                    index = deposit.occupied.nextSetBit(index + 1))
+                byColumn.computeIfAbsent(index, ignored -> new ArrayList<>()).add(deposit);
             debits.merge(deposit.source, deposit.solidCubicMetres, Math::addExact);
         }
+        // The measured substrate, not the lowest submitted deposit, fixes each stack's bottom.
+        StagedMetrePatch substrate = dry != null ? dry : sortedDeposits.isEmpty() ? null : sortedDeposits.get(0).substrate;
+        if (substrate != null && (!support.equals(substrate.bounds())
+                || !dryFingerprint.equals(substrate.witness().patchFingerprint())))
+            throw new IllegalArgumentException("Deposit stack needs the exact sampled substrate");
+        Map<Integer, ColumnDeposit> frozenColumns = new TreeMap<>();
+        for (var column : byColumn.entrySet()) {
+            int index = column.getKey();
+            var stack = column.getValue();
+            stack.sort(Comparator.<DepositDebit>comparingInt(d -> d.baseTops[index]).thenComparing(DepositDebit::id));
+            int x = support.minX() + index % support.width(), z = support.minZ() + index / support.width();
+            int previousTop = (int) Math.floor(substrate.stagedHeight(x, z));
+            var layers = new ArrayList<DepositLayer>();
+            double surfaceY = substrate.stagedHeight(x, z);
+            for (DepositDebit deposit : stack) {
+                if (deposit.baseTops[index] != previousTop)
+                    throw new IllegalArgumentException(deposit.baseTops[index] < previousTop
+                            ? "Overlapping three-dimensional deposit intervals" : "Gap below measured deposit interval");
+                DepositLayer layer = deposit.layer(index);
+                layers.add(layer); previousTop = layer.maxY(); surfaceY = deposit.surfaces[index];
+            }
+            frozenColumns.put(index, new ColumnDeposit(List.copyOf(layers), surfaceY));
+        }
+        this.columns = Map.copyOf(frozenColumns);
         this.deposits = List.copyOf(sortedDeposits); this.demand = Map.copyOf(debits);
         List<String> identity = new ArrayList<>();
         identity.add(VERSION);
@@ -223,7 +290,7 @@ public final class SpatialMetreMaterialLedger {
     public StagedMetrePatch.Bounds support() { return support; }
     public static SpatialMetreMaterialLedger forPatch(StagedMetrePatch dry, List<Entry> entries, List<DepositDebit> deposits) {
         Objects.requireNonNull(dry, "dry");
-        return new SpatialMetreMaterialLedger(dry.bounds(), dry.witness().patchFingerprint(), entries, deposits);
+        return new SpatialMetreMaterialLedger(dry.bounds(), dry.witness().patchFingerprint(), entries, deposits, dry);
     }
 
     public String dryFingerprint() { return dryFingerprint; }
@@ -231,19 +298,13 @@ public final class SpatialMetreMaterialLedger {
     public List<DepositDebit> deposits() { return deposits; }
     public Map<ExhibitSelection.Resource, Long> demand() { return demand; }
     public List<DepositLayer> layersAt(int x, int z) {
-        for (DepositDebit deposit : deposits) {
-            int index = deposit.index(x, z);
-            if (deposit.occupied.get(index)) return List.of(deposit.layer(index));
-        }
-        return List.of();
+        ColumnDeposit column = columns.get(index(x, z));
+        return column == null ? List.of() : column.layers();
     }
     public double finalSurfaceY(StagedMetrePatch dry, int x, int z) {
         if (!binds(dry)) throw new IllegalArgumentException("Final deposit surface needs the exact dry witness");
-        for (DepositDebit deposit : deposits) {
-            int index = deposit.index(x, z);
-            if (deposit.occupied.get(index)) return deposit.surfaces[index];
-        }
-        return dry.stagedHeight(x, z);
+        ColumnDeposit column = columns.get(index(x, z));
+        return column == null ? dry.stagedHeight(x, z) : column.surfaceY();
     }
     public String fingerprint() { return fingerprint; }
     public String geometryRelation() { return "geolab:staged-metre-material/" + fingerprint; }
@@ -252,6 +313,39 @@ public final class SpatialMetreMaterialLedger {
     public boolean binds(StagedMetrePatch dry) {
         return dry != null && support.equals(dry.bounds())
                 && dryFingerprint.equals(dry.witness().patchFingerprint());
+    }
+
+    /**
+     * Rebind measured material to a further substrate cut, without moving any deposited block or source debit.
+     * A cut beneath occupied material needs explicit material surgery and cannot use this operation.
+     */
+    public SpatialMetreMaterialLedger rebindDry(StagedMetrePatch before, StagedMetrePatch after, int maximumColumns) {
+        if (!binds(before)) throw new IllegalArgumentException("Material rebind needs the exact prior dry witness");
+        if (after == null || !support.equals(after.bounds()))
+            throw new IllegalArgumentException("Material rebind cannot change substrate support");
+        long count = Math.multiplyExact((long) support.width(), support.depth());
+        if (maximumColumns < 1 || count > maximumColumns || count > Integer.MAX_VALUE)
+            throw new IllegalArgumentException("Material rebind measurement budget exhausted");
+        for (int dz = 0; dz < support.depth(); dz++) for (int dx = 0; dx < support.width(); dx++) {
+            int x = support.minX() + dx, z = support.minZ() + dz;
+            if (Double.compare(before.stagedHostHeight(x, z), after.stagedHostHeight(x, z)) != 0)
+                throw new IllegalArgumentException("Material rebind cannot change original substrate hosts");
+            double oldSurface = before.stagedHeight(x, z), newSurface = after.stagedHeight(x, z);
+            if (newSurface > oldSurface)
+                throw new IllegalArgumentException("Material rebind cannot uplift the dry substrate");
+            if (columns.containsKey(dz * support.width() + dx) && Double.compare(oldSurface, newSurface) != 0)
+                throw new IllegalArgumentException("Substrate change beneath occupied deposits needs material surgery");
+        }
+        if (binds(after)) return this;
+        List<DepositDebit> rebound = deposits.stream().map(deposit -> new DepositDebit(deposit, after)).toList();
+        return forPatch(after, entries, rebound);
+    }
+
+    private int index(int x, int z) {
+        long dx = (long) x - support.minX(), dz = (long) z - support.minZ();
+        if (dx < 0 || dz < 0 || dx >= support.width() || dz >= support.depth())
+            throw new IllegalArgumentException("Outside bounded material support");
+        return Math.toIntExact(dz * support.width() + dx);
     }
 
     /** Stable summary carried into the approval witness record. */

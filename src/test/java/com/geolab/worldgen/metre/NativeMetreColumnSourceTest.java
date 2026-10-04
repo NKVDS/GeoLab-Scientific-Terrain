@@ -34,6 +34,8 @@ public final class NativeMetreColumnSourceTest {
         var identity = TallWorldWorldMetadata.from(TallWorldSpec.scientificBareRock());
         var lifecycle = ScientificPlanningLifecycle.approved(world.fingerprint(), approval);
         var publication = ScientificMetrePublication.bind(identity, lifecycle, world, contract, provider, bindings);
+        publication.requireApproval(approval);
+        blocked("another approval", () -> publication.requireApproval("wrong-approval"));
         check(publication.column(4, 4).equals(source.column(4, 4)),
                 "saved identity and live approval expose exactly the selected column");
         blocked("saved identity", () -> ScientificMetrePublication.bind(null, lifecycle, world, contract, provider, bindings));
@@ -99,11 +101,12 @@ public final class NativeMetreColumnSourceTest {
         blocked("FAILED", () -> source.column(4, 4));
         blocked("FAILED", () -> source.column(36, 4));
         blocked("FAILED", () -> publication.column(4, 4));
+        blocked("FAILED", () -> publication.requireApproval(approval));
         System.out.println("NATIVE_METRE_COLUMN_SOURCE_OK assertions=" + assertions + " stage_only=true");
     }
 
     /** Artificial bed, outside-network valley and explicit recharge are test inputs only. */
-    private static StagedMetrePatch patch(int minX) {
+    static StagedMetrePatch patch(int minX) {
         String hostId = "native-column-fixture/" + minX;
         var a = new MetreValleyNetwork.Node("head", new MetreValleyNetwork.Point(-50000, 0), 1500, 1_000_000, .6, .7, 0);
         var b = new MetreValleyNetwork.Node("out", new MetreValleyNetwork.Point(-49000, 0), 1100, 1_000_000, .6, .7, 0);
@@ -127,7 +130,7 @@ public final class NativeMetreColumnSourceTest {
     }
 
     /** Existing finite solver requires a quota. These supplied labels ONLY bootstrap the reader fixture. */
-    private static ExhibitSelection.Contract contract(WorldRecipe world, List<NativeMetreColumnSource.Binding> bindings) {
+    static ExhibitSelection.Contract contract(WorldRecipe world, List<NativeMetreColumnSource.Binding> bindings) {
         Map<String, List<ExhibitSelection.Candidate>> pools = new HashMap<>();
         for (int i = 0; i < bindings.size(); i++) {
             var binding = bindings.get(i);
@@ -140,7 +143,7 @@ public final class NativeMetreColumnSourceTest {
         }
         return world.selectionContract(pools, Map.of(), 1);
     }
-    private static Map<String, String> witnesses(List<NativeMetreColumnSource.Binding> bindings) {
+    static Map<String, String> witnesses(List<NativeMetreColumnSource.Binding> bindings) {
         Map<String, String> result = new HashMap<>();
         for (var binding : bindings) result.put(binding.planId(), binding.hydrology() == null
                 ? binding.dry().witness().toString() : binding.hydrology().witness().toString());

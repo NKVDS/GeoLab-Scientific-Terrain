@@ -1,5 +1,8 @@
 package com.geolab.worldgen.height;
 
+import com.geolab.worldgen.HornPeakDensityFunction;
+import com.geolab.worldgen.ScientificGenerationOptions;
+import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -8,6 +11,7 @@ import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseSettings;
+import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.storage.WorldData;
 
 import java.util.Map;
@@ -43,8 +47,7 @@ public final class TallWorldRuntimeGate {
                 || !ScientificTallCodecBounds.tallTuple(overworld.type().value().minY(), overworld.type().value().height())
                 || overworld.type().value().logicalHeight() != TallWorldSpec.HEIGHT
                 || !(overworld.generator() instanceof NoiseBasedChunkGenerator noise)
-                || !noise.generatorSettings().is(ResourceKey.create(Registries.NOISE_SETTINGS,
-                    Identifier.parse("geolab:scientific_tall_bare_rock")))
+                || !isAdmittedNoiseSettings(noise.generatorSettings())
                 || !ScientificTallCodecBounds.tallTuple(noise.generatorSettings().value().noiseSettings().minY(),
                     noise.generatorSettings().value().noiseSettings().height()))
             throw new IllegalStateException("Saved scientific recipe differs from effective overworld dimensions");
@@ -68,6 +71,39 @@ public final class TallWorldRuntimeGate {
         }
     }
 
+    static boolean isAdmittedNoiseSettings(Holder<NoiseGeneratorSettings> holder) {
+        ResourceKey<NoiseGeneratorSettings> canonical = ResourceKey.create(Registries.NOISE_SETTINGS,
+                Identifier.parse("geolab:scientific_tall_bare_rock"));
+        if (holder.is(canonical)) return true;
+        return holder.unwrapKey().isEmpty() && hasConsistentSeededHornProfile(holder.value());
+    }
+
+    private static boolean hasConsistentSeededHornProfile(NoiseGeneratorSettings settings) {
+        java.util.List<HornPeakDensityFunction> horns = new java.util.ArrayList<>();
+        DensityFunction.Visitor visitor = new DensityFunction.Visitor() {
+            @Override public DensityFunction apply(DensityFunction function) {
+                if (function instanceof HornPeakDensityFunction horn && !horns.contains(horn)) horns.add(horn);
+                return function;
+            }
+        };
+        settings.noiseRouter().finalDensity().mapAll(visitor);
+        settings.noiseRouter().preliminarySurfaceLevel().mapAll(visitor);
+        if (horns.isEmpty()) return false;
+        String profile = horns.getFirst().profile();
+        int revision = horns.getFirst().generationRevision();
+        if (!profile.startsWith(ScientificGenerationOptions.PROFILE_PREFIX)) return false;
+        try {
+            ScientificGenerationOptions options = ScientificGenerationOptions.fromProfile(profile);
+            if (options.revision() != revision || !options.profile().equals(profile)) return false;
+        } catch (IllegalArgumentException malformed) {
+            return false;
+        }
+        for (HornPeakDensityFunction horn : horns) {
+            if (!profile.equals(horn.profile()) || revision != horn.generationRevision()) return false;
+        }
+        return true;
+    }
+
     /** Also exposed for QA using real decoded LevelStem values. */
     public static boolean hasUnadmittedTallTuple(LevelStem stem) {
         var dimension = stem.type().value();
@@ -86,14 +122,12 @@ public final class TallWorldRuntimeGate {
                 LevelStem stem = entry.getValue();
                 ResourceKey<net.minecraft.world.level.dimension.DimensionType> dimensionKey = ResourceKey.create(
                         Registries.DIMENSION_TYPE, Identifier.parse("geolab:scientific_tall_overworld"));
-                ResourceKey<NoiseGeneratorSettings> noiseKey = ResourceKey.create(
-                        Registries.NOISE_SETTINGS, Identifier.parse("geolab:scientific_tall_bare_rock"));
                 if (!entry.getKey().equals(LevelStem.OVERWORLD)
                         || !stem.type().is(dimensionKey)
                         || !ScientificTallCodecBounds.tallTuple(stem.type().value().minY(), stem.type().value().height())
                         || stem.type().value().logicalHeight() != TallWorldSpec.HEIGHT
                         || !(stem.generator() instanceof NoiseBasedChunkGenerator generator)
-                        || !generator.generatorSettings().is(noiseKey)
+                        || !isAdmittedNoiseSettings(generator.generatorSettings())
                         || !ScientificTallCodecBounds.tallTuple(generator.generatorSettings().value().noiseSettings().minY(),
                                 generator.generatorSettings().value().noiseSettings().height())
                         || !TallWorldProductionAdmission.capabilities().h1bReady()) {

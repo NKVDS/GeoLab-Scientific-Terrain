@@ -1,6 +1,7 @@
 package com.geolab.worldgen.height;
 
 import net.minecraft.network.Connection;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -91,11 +92,14 @@ public final class TallTransportNetworkRegistration {
                 || overworld.dimensionType().height() != TallWorldSpec.HEIGHT
                 || overworld.dimensionType().logicalHeight() != TallWorldSpec.HEIGHT) return false;
         if (!(overworld.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator generator)) return false;
-        ResourceKey<NoiseGeneratorSettings> noiseKey = ResourceKey.create(Registries.NOISE_SETTINGS,
-                Identifier.parse("geolab:scientific_tall_bare_rock"));
-        return generator.generatorSettings().is(noiseKey)
-                && generator.generatorSettings().value().noiseSettings().minY() == TallWorldSpec.MIN_Y
-                && generator.generatorSettings().value().noiseSettings().height() == TallWorldSpec.HEIGHT;
+        return hasSupportedScientificNoise(generator.generatorSettings());
+    }
+
+    static boolean hasSupportedScientificNoise(Holder<NoiseGeneratorSettings> settings) {
+        return TallWorldRuntimeGate.isAdmittedNoiseSettings(settings)
+                && !settings.value().aquifersEnabled()
+                && settings.value().noiseSettings().minY() == TallWorldSpec.MIN_Y
+                && settings.value().noiseSettings().height() == TallWorldSpec.HEIGHT;
     }
 
     private static boolean hasScientificIdentity(MinecraftServer server) {

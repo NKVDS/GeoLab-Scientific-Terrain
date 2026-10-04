@@ -117,38 +117,41 @@ public final class AlpineSurfaceFeature extends Feature<NoneFeatureConfiguration
                                                     ScientificGenerationBridge bridge) {
         int minX = Math.floorDiv(origin.getX(), 16) * 16;
         int minZ = Math.floorDiv(origin.getZ(), 16) * 16;
-        var columns = new com.geolab.worldgen.metre.NativeMetreColumnSource.Column[256];
+        var snapshot = bridge.chunkSnapshot(Math.floorDiv(minX, 16), Math.floorDiv(minZ, 16));
+        snapshot.requireHeightfield();
         // Validate complete chunk support before making any material writes.
         for (int dz = 0; dz < 16; dz++) for (int dx = 0; dx < 16; dx++) {
-            var column = bridge.column(minX + dx, minZ + dz);
+            if (snapshot.isVoid(dx, dz)) continue;
+            var column = snapshot.column(dx, dz);
             if (column.solidTopY() < level.getMinY() || column.solidTopY() > level.getMaxY()
                     || (column.waterFirstAirY().isPresent()
                         && (long) column.waterFirstAirY().getAsInt() > (long) level.getMaxY() + 1))
                 throw new IllegalStateException("Approved native column exceeds the generation envelope");
-            columns[dz * 16 + dx] = column;
             validateNativeDeposits(level, minX + dx, minZ + dz, column);
         }
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int dz = 0; dz < 16; dz++) for (int dx = 0; dx < 16; dx++) {
-            int x = minX + dx, z = minZ + dz;
+        int highest = Math.min(level.getMaxY(), snapshot.highestOccupiedY());
+        for (int sectionMin = level.getMinY(); sectionMin <= highest; sectionMin += 16) {
+            final int low = sectionMin, high = Math.min(sectionMin + 15, level.getMaxY());
             bridge.requireWorld(level);
-            // Cached snapshots are not permission: recheck live approval before writes.
-            var column = bridge.column(x, z);
-            if (!column.equals(columns[dz * 16 + dx]))
-                throw new IllegalStateException("Native column changed during realization");
-            Runnable authorization = () -> {
-                bridge.requireWorld(level);
-                if (!column.equals(bridge.column(x, z)))
-                    throw new IllegalStateException("Native column changed before a material write");
-            };
-            for (int y = level.getMinY(); y <= Math.min(column.substrateTopY(), level.getMinY() + 2); y++) {
-                pos.set(x, y, z);
-                authorization.run();
-                level.setBlock(pos, Blocks.BEDROCK.defaultBlockState(), 2);
-            }
-            realizeNativeDeposits(level, x, z, column, authorization);
-            realizeNativeStandingWater(level, x, z, column, authorization);
+            // The callback, including each actual setBlock, is bounded by one section.
+            bridge.withChunkWriteLease(snapshot, () -> {
+                BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+                for (int dz = 0; dz < 16; dz++) for (int dx = 0; dx < 16; dx++) {
+                    if (snapshot.isVoid(dx, dz)) continue;
+                    int x = minX + dx, z = minZ + dz;
+                    var column = snapshot.column(dx, dz);
+                    for (int y = Math.max(low, level.getMinY());
+                            y <= Math.min(high, Math.min(column.substrateTopY(), level.getMinY() + 2)); y++) {
+                        pos.set(x, y, z);
+                        level.setBlock(pos, Blocks.BEDROCK.defaultBlockState(), 2);
+                    }
+                    realizeNativeDeposits(level, x, z, column, low, high, () -> {});
+                    realizeNativeStandingWater(level, x, z, column, low, high, () -> {});
+                }
+            });
         }
+        bridge.requireWorld(level);
+        snapshot.requireLive();
         return true;
     }
 
@@ -178,11 +181,16 @@ public final class AlpineSurfaceFeature extends Feature<NoneFeatureConfiguration
 
     private static void realizeNativeDeposits(WorldGenLevel level, int x, int z,
             com.geolab.worldgen.metre.NativeMetreColumnSource.Column column, Runnable authorization) {
-        validateNativeDeposits(level, x, z, column);
+        realizeNativeDeposits(level, x, z, column, level.getMinY(), level.getMaxY(), authorization);
+    }
+
+    private static void realizeNativeDeposits(WorldGenLevel level, int x, int z,
+            com.geolab.worldgen.metre.NativeMetreColumnSource.Column column, int minY, int maxY,
+            Runnable authorization) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (var layer : column.deposits()) {
             BlockState expected = nativeDepositState(layer.material());
-            for (int y = layer.minY(); y <= layer.maxY(); y++) {
+            for (int y = Math.max(minY, layer.minY()); y <= Math.min(maxY, layer.maxY()); y++) {
                 pos.set(x, y, z);
                 BlockState actual = level.getBlockState(pos);
                 if (actual.equals(expected)) continue;
@@ -214,24 +222,36 @@ public final class AlpineSurfaceFeature extends Feature<NoneFeatureConfiguration
 
     private static void realizeNativeStandingWater(WorldGenLevel level, int x, int z,
             com.geolab.worldgen.metre.NativeMetreColumnSource.Column column, Runnable authorization) {
+        realizeNativeStandingWater(level, x, z, column, level.getMinY(), level.getMaxY(), authorization);
+    }
+
+    private static void realizeNativeStandingWater(WorldGenLevel level, int x, int z,
+            com.geolab.worldgen.metre.NativeMetreColumnSource.Column column, int minY, int maxY,
+            Runnable authorization) {
         if (column.waterFirstAirY().isEmpty()) return;
+        int first = Math.max(minY, column.solidTopY() + 1);
+        int last = Math.min(maxY, column.waterFirstAirY().getAsInt() - 1);
+        if (first > last) return;
         if (column.solidTopY() < level.getMinY()
                 || (long) column.waterFirstAirY().getAsInt() > (long) level.getMaxY() + 1)
             throw new IllegalStateException("Approved standing water exceeds the generation envelope");
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         pos.set(x, column.solidTopY(), z);
         BlockState substrate = level.getBlockState(pos);
-        if (!substrate.is(Blocks.STONE) && !substrate.is(Blocks.BEDROCK))
+        BlockState depositedBed = column.deposits().isEmpty() ? null
+                : nativeDepositState(column.deposits().getLast().material());
+        if (!substrate.is(Blocks.STONE) && !substrate.is(Blocks.BEDROCK)
+                && (depositedBed == null || !substrate.equals(depositedBed)))
             throw new IllegalStateException("Approved standing water has no realized native substrate at " + pos);
         // Reject conflicting terrain rather than lowering the head, replacing
         // solid rock, or silently emitting an incomplete approved basin.
-        for (int y = column.solidTopY() + 1; y < column.waterFirstAirY().getAsInt(); y++) {
+        for (int y = first; y <= last; y++) {
             pos.set(x, y, z);
             BlockState actual = level.getBlockState(pos);
             if (!actual.isAir() && !actual.is(Blocks.WATER))
                 throw new IllegalStateException("Approved standing water conflicts with realized substrate at " + pos);
         }
-        for (int y = column.solidTopY() + 1; y < column.waterFirstAirY().getAsInt(); y++) {
+        for (int y = first; y <= last; y++) {
             pos.set(x, y, z);
             if (level.getBlockState(pos).isAir()) {
                 authorization.run();

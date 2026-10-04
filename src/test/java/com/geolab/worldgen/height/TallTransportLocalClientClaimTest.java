@@ -34,29 +34,26 @@ public final class TallTransportLocalClientClaimTest {
         TallWorldHandshake claim = TallWorldHandshake.forSpec(spec);
         TallTransportCapabilityPayload offer = new TallTransportCapabilityPayload(claim, false);
         try (LocalConnections channels = new LocalConnections()) {
-            Connection scientific = channels.connect();
-            Response accepted = new Response();
-            TallTransportClientNetworkRegistration.handleClientOffer(offer, context(scientific, accepted),
-                    () -> source(channels, saved(Optional.of(TallWorldWorldMetadata.from(spec)), true)));
-            check(accepted.disconnected.get() == null && accepted.reply.get() instanceof TallTransportCapabilityPayload ack
-                            && ack.acknowledgement() && claim.accepts(ack.handshake()),
+            Connection loadedScientific = channels.connect();
+            acknowledgeLocalClaim(channels, loadedScientific, spec, offer, claim, true,
                     "saved scientific local world was not acknowledged");
-            check(TallWorldTransportConnectionState.isNegotiated(scientific), "local connection was not negotiated");
-            check(TallTransportConfigurationTask.taskFor(scientific) != null, "saved local claim was not registered");
+
+            Connection freshScientific = channels.connect();
+            acknowledgeLocalClaim(channels, freshScientific, spec, offer, claim, false,
+                    "fresh scientific local world was not acknowledged");
 
             Connection ordinary = channels.connect();
             reject(ordinary, offer, source(channels, saved(Optional.empty(), true)),
                     "ordinary local world accepted scientific offer");
-            reject(channels.connect(), offer, source(channels,
-                    saved(Optional.of(TallWorldWorldMetadata.from(spec)), false)),
-                    "new unsaved scientific identity was accepted");
+            reject(channels.connect(), offer, source(channels, saved(Optional.empty(), false)),
+                    "fresh local world without identity was accepted");
             reject(channels.connect(), offer, source(channels, saved(Optional.of(
                     new TallWorldWorldMetadata(TallWorldWorldMetadata.FORMAT_VERSION, "wrong-preset",
                             spec.fingerprint(), spec.minY(), spec.height())), true)),
                     "mismatched saved recipe was accepted");
 
             Connection wrongPeer = channels.connect();
-            Connection scientificPeer = channels.peerOf(scientific);
+            Connection scientificPeer = channels.peerOf(loadedScientific);
             reject(wrongPeer, offer, new TallTransportClientNetworkRegistration.LocalServerIdentity(
                     Collections.synchronizedList(new ArrayList<>(List.of(scientificPeer))),
                     saved(Optional.of(TallWorldWorldMetadata.from(spec)), true)),
@@ -71,6 +68,11 @@ public final class TallTransportLocalClientClaimTest {
                     () -> source(channels, saved(Optional.of(TallWorldWorldMetadata.from(spec)), true)));
             check(mismatch.disconnected.get() != null && mismatch.reply.get() == null,
                     "incompatible peer offer was acknowledged");
+
+            reject(channels.connect(), offer, null, ConnectionProtocol.PLAY, PacketFlow.CLIENTBOUND,
+                    "malformed protocol context was accepted");
+            reject(channels.connect(), offer, null, ConnectionProtocol.CONFIGURATION, PacketFlow.SERVERBOUND,
+                    "malformed flow context was accepted");
         }
 
         Connection remote = new Connection(PacketFlow.CLIENTBOUND);
@@ -92,8 +94,15 @@ public final class TallTransportLocalClientClaimTest {
 
     private static void reject(Connection client, TallTransportCapabilityPayload offer,
                                TallTransportClientNetworkRegistration.LocalServerIdentity source, String message) {
+        reject(client, offer, source, ConnectionProtocol.CONFIGURATION, PacketFlow.CLIENTBOUND, message);
+    }
+
+    private static void reject(Connection client, TallTransportCapabilityPayload offer,
+                               TallTransportClientNetworkRegistration.LocalServerIdentity source,
+                               ConnectionProtocol protocol, PacketFlow flow, String message) {
         Response response = new Response();
-        TallTransportClientNetworkRegistration.handleClientOffer(offer, context(client, response), () -> source);
+        TallTransportClientNetworkRegistration.handleClientOffer(offer, context(client, response, protocol, flow),
+                () -> source);
         check(response.disconnected.get() != null && response.reply.get() == null
                         && TallWorldTransportConnectionState.phase(client) == null, message);
         try {
@@ -102,6 +111,18 @@ public final class TallTransportLocalClientClaimTest {
         } catch (IllegalStateException expected) {
             assertions++;
         }
+    }
+
+    private static void acknowledgeLocalClaim(LocalConnections channels, Connection client, TallWorldSpec spec,
+                                              TallTransportCapabilityPayload offer, TallWorldHandshake claim,
+                                              boolean readFromSave, String message) {
+        Response response = new Response();
+        TallTransportClientNetworkRegistration.handleClientOffer(offer, context(client, response),
+                () -> source(channels, saved(Optional.of(TallWorldWorldMetadata.from(spec)), readFromSave)));
+        check(response.disconnected.get() == null && response.reply.get() instanceof TallTransportCapabilityPayload ack
+                        && ack.acknowledgement() && claim.accepts(ack.handshake()), message);
+        check(TallWorldTransportConnectionState.isNegotiated(client), "local connection was not negotiated");
+        check(TallTransportConfigurationTask.taskFor(client) != null, "local claim was not registered");
     }
 
     private static TallTransportClientNetworkRegistration.LocalServerIdentity source(
@@ -121,12 +142,17 @@ public final class TallTransportLocalClientClaimTest {
     }
 
     private static IPayloadContext context(Connection connection, Response response) {
+        return context(connection, response, ConnectionProtocol.CONFIGURATION, PacketFlow.CLIENTBOUND);
+    }
+
+    private static IPayloadContext context(Connection connection, Response response,
+                                           ConnectionProtocol protocol, PacketFlow flow) {
         return (IPayloadContext) Proxy.newProxyInstance(IPayloadContext.class.getClassLoader(),
                 new Class<?>[] {IPayloadContext.class}, (proxy, method, args) -> {
                     return switch (method.getName()) {
                         case "connection" -> connection;
-                        case "protocol" -> ConnectionProtocol.CONFIGURATION;
-                        case "flow" -> PacketFlow.CLIENTBOUND;
+                        case "protocol" -> protocol;
+                        case "flow" -> flow;
                         case "reply" -> { response.reply.set(args[0]); yield null; }
                         case "disconnect" -> { response.disconnected.set((Component) args[0]); yield null; }
                         default -> throw new AssertionError("Unexpected payload context call: " + method.getName());

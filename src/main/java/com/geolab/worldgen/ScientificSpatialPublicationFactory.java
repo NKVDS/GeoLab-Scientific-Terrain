@@ -6,6 +6,8 @@ import com.geolab.worldgen.height.TallWorldIdentityAccess;
 import com.geolab.worldgen.metre.ApprovedMetreCatalogue;
 import com.geolab.worldgen.metre.SpatialMetrePlanCompiler;
 import com.geolab.worldgen.metre.MetrePeakRidgeCompiler;
+import com.geolab.worldgen.natural.NaturalExtensionRegistry;
+import com.geolab.worldgen.natural.NaturalMetrePlanSource;
 import java.util.List;
 import java.util.Objects;
 import net.minecraft.server.level.ServerLevel;
@@ -44,23 +46,92 @@ public final class ScientificSpatialPublicationFactory implements ScientificChun
         Prepared prepare(long seed);
     }
     private final PlanSource source;
+    private final java.util.Map<String, PlanSource> selectedProfiles = new java.util.LinkedHashMap<>(4, .75f, true);
     public ScientificSpatialPublicationFactory(PlanSource source) { this.source = Objects.requireNonNull(source); }
 
-    private Prepared prepare(long seed) {
-        Prepared plan = Objects.requireNonNull(source.prepare(seed), "native spatial preparation");
+    @Override public void requireDensityProfile(String profile) {
+        ScientificGenerationOptions options = decodeProfile(profile);
+        if (options.revision() != 4)
+            throw new IllegalStateException("Seeded V4 publication requires a V4 generation profile");
+        if (options.isNatural()) NaturalExtensionRegistry.requireDefinitions(options, NaturalExtensionRegistry.registry());
+    }
+
+    private synchronized PlanSource resolve(String profile) {
+        ScientificGenerationOptions options = decodeProfile(profile);
+        requireDensityProfile(profile);
+        if (!(source instanceof SeededV4PlanSource) && !(source instanceof NaturalMetrePlanSource)) {
+            if (options.isNatural()) throw new IllegalStateException("This publication source cannot execute the natural model");
+            return source;
+        }
+        var selected = selectedProfiles.computeIfAbsent(profile, ignored -> options.isNatural()
+                ? new NaturalMetrePlanSource(options) : new SeededV4PlanSource(options));
+        if (selectedProfiles.size() > 4) selectedProfiles.remove(selectedProfiles.keySet().iterator().next());
+        return selected;
+    }
+
+    private static void bindRegions(ScientificGenerationBridge bridge, PlanSource selected) {
+        if (selected instanceof SeededV4PlanSource seeded) bridge.bindSeededRegions(seeded);
+        else if (selected instanceof NaturalMetrePlanSource natural) bridge.bindRegions((seed, region) ->
+                natural.prepare(seed, new NaturalMetrePlanSource.RegionKey(region.x(), region.z())));
+    }
+
+    private static ScientificGenerationOptions decodeProfile(String profile) {
+        ScientificGenerationOptions options = ScientificGenerationOptions.fromProfile(profile);
+        if (!options.profile().equals(profile))
+            throw new IllegalArgumentException("Generation profile is not canonically encoded");
+        return options;
+    }
+
+    private Prepared prepare(long seed, String profile) {
+        Prepared plan = Objects.requireNonNull(resolve(profile).prepare(seed), "native spatial preparation");
         if (plan.frozen().world().selectionRecipe().seed() != seed)
             throw new IllegalStateException("Prepared native recipe belongs to another seed");
         return plan;
     }
-    @Override public WorldRecipe recipeForFreshWorld(long seed) { return prepare(seed).frozen().world(); }
+    @Override public WorldRecipe recipeForFreshWorld(long seed) {
+        return recipeForFreshWorld(seed, ScientificGenerationOptions.defaultOptions().profile());
+    }
+    @Override public WorldRecipe recipeForFreshWorld(long seed, String profile) {
+        return prepare(seed, profile).frozen().world();
+    }
+
+    @Override public void approveFreshPlanning(ScientificPlanningAccess access, long seed) {
+        approveFreshPlanning(access, seed, ScientificGenerationOptions.defaultOptions().profile());
+    }
+
+    @Override public void approveFreshPlanning(ScientificPlanningAccess access, long seed, String profile) {
+        if (!(access instanceof TallWorldIdentityAccess identity))
+            throw new IllegalStateException("Fresh native approval requires actual tall-world identity");
+        var before = access.geolab$scientificPlanningLifecycle().orElseThrow();
+        PlanSource selectedSource = resolve(profile);
+        Prepared plan = Objects.requireNonNull(selectedSource.prepare(seed), "native spatial preparation");
+        if (plan.frozen().world().selectionRecipe().seed() != seed)
+            throw new IllegalStateException("Prepared native recipe belongs to another seed");
+        var bridge = ScientificPublicationBootstrap.preparePublication(seed,
+                identity.geolab$tallIdentity().orElseThrow(), before, plan.frozen(), plan.candidates(),
+                plan.observations(), plan.peakRidges());
+        bindRegions(bridge, selectedSource);
+        if (!before.equals(access.geolab$scientificPlanningLifecycle().orElse(null)))
+            throw new IllegalStateException("Planning changed during fresh native compilation");
+        access.geolab$approveScientificPlanning(plan.frozen().world().fingerprint(), bridge.approvalFingerprint());
+    }
 
     @Override public ScientificGenerationBridge create(ServerLevel level) {
+        return create(level, ScientificGenerationOptions.defaultOptions().profile());
+    }
+
+    @Override public ScientificGenerationBridge create(ServerLevel level, String profile) {
         if (level == null) throw new IllegalArgumentException("Missing native server level");
         Object data = level.getLevelData();
         if (!(data instanceof TallWorldIdentityAccess identity) || !(data instanceof ScientificPlanningAccess planning))
             throw new IllegalStateException("Native publication requires the actual level-data contracts");
-        Prepared plan = prepare(level.getSeed());
-        return ScientificPublicationBootstrap.compilePublication(level, planning,
+        PlanSource selectedSource = resolve(profile);
+        Prepared plan = Objects.requireNonNull(selectedSource.prepare(level.getSeed()), "native spatial preparation");
+        if (plan.frozen().world().selectionRecipe().seed() != level.getSeed())
+            throw new IllegalStateException("Prepared native recipe belongs to another seed");
+        var bridge = ScientificPublicationBootstrap.compilePublication(level, planning,
                 identity.geolab$tallIdentity().orElseThrow(), plan.frozen(), plan.candidates(), plan.observations(), plan.peakRidges());
+        bindRegions(bridge, selectedSource);
+        return bridge;
     }
 }

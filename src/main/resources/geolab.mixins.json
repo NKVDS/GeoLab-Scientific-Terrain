@@ -9,6 +9,7 @@
     "SnowStaticClimateMixin",
     "RandomStateSeedMixin",
     "ScientificChunkMapRuntimeMixin",
+    "ScientificNativeChunkFillMixin",
     "SerializableChunkDataTallSectionMixin",
     "ScientificDimensionBoundsMixin",
     "ScientificNoiseBoundsMixin",

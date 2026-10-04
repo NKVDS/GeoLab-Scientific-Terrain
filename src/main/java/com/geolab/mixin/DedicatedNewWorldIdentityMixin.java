@@ -4,14 +4,17 @@ import com.geolab.worldgen.height.DedicatedWorldSelection;
 import com.geolab.worldgen.height.ScientificPlanningAccess;
 import com.geolab.worldgen.height.ScientificPlanningBootstrap;
 import com.geolab.worldgen.ScientificChunkMapRuntimeBinder;
+import com.geolab.worldgen.ScientificGenerationOptions;
 import com.geolab.worldgen.height.TallWorldProductionAdmission;
 import com.geolab.worldgen.height.TallWorldIdentityAccess;
 import com.geolab.worldgen.height.TallWorldSpec;
 import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.Main;
 import net.minecraft.server.WorldLoader;
 import net.minecraft.server.dedicated.DedicatedServerSettings;
 import net.minecraft.world.level.dimension.LevelStem;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.storage.LevelDataAndDimensions;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -28,10 +31,19 @@ abstract class DedicatedNewWorldIdentityMixin {
         if (demo) return;
         String selected = ((DedicatedWorldSelection) settings.getProperties()).geolab$selectedPreset();
         if (!TallWorldSpec.SCIENTIFIC_REGION_PRESET.equals(selected)) return;
-        var data = callback.getReturnValue().cookie().data();
+        var output = callback.getReturnValue();
+        // The argument is only the datapack base; bake can override the selected dimensions.
+        var overworld = output.finalDimensions().lookupOrThrow(Registries.LEVEL_STEM).getValue(LevelStem.OVERWORLD);
+        if (overworld == null || !(overworld.generator() instanceof NoiseBasedChunkGenerator generator))
+            throw new IllegalStateException("Scientific preset requires its final baked overworld noise generator");
+        String profile = ScientificChunkMapRuntimeBinder.profileFor(generator);
+        if (ScientificGenerationOptions.fromProfile(profile).isNatural())
+            throw new IllegalStateException("Natural metre terrain is diagnostics-only; new-world creation is not certified");
+        var data = output.cookie().data();
         ((TallWorldIdentityAccess) data)
                 .geolab$identifyNewScientificWorld(selected, TallWorldProductionAdmission.capabilities());
         ScientificChunkMapRuntimeBinder.attachFreshPlanning((ScientificPlanningAccess) data,
-                ScientificPlanningBootstrap.requireSeed(callback.getReturnValue().cookie().genSettings()));
+                ScientificPlanningBootstrap.requireSeed(output.cookie().genSettings()),
+                profile);
     }
 }

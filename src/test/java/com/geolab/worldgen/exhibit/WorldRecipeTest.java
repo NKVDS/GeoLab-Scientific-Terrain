@@ -20,6 +20,8 @@ public final class WorldRecipeTest {
     public static void main(String[] args) {
         frozenIdentityAndDenominator();
         versioningInvalidatesOldContext();
+        selectionModeIsRecipeIdentity();
+        naturalNonFiveAccounting();
         exactAccountingThroughFiniteSolver();
         invalidInputs();
         System.out.println("WorldRecipeTest assertions=" + assertions);
@@ -101,6 +103,28 @@ public final class WorldRecipeTest {
                 "missing planned site cannot silently leave the denominator");
     }
 
+    private static void selectionModeIsRecipeIdentity() {
+        WorldRecipe exhibit = recipe(List.of(new WorldRecipe.DomainSpec("A", 5)));
+        WorldRecipe natural = new WorldRecipe(1, 9812345L, "p0a/1", "modules-sha256", "criteria/1",
+                "partition-and-order/1", "parent-sha256", -2048, 6144, 1, 125000, 10000,
+                exhibit.domains(), ExhibitSelection.Mode.PRODUCTION_NATURAL);
+        check(exhibit.selectionMode() == ExhibitSelection.Mode.EXHIBIT_40_PERCENT,
+                "legacy recipe constructor retains exhibit mode");
+        check(!exhibit.fingerprint().equals(natural.fingerprint())
+                        && !exhibit.selectionRecipe().fingerprint().equals(natural.selectionRecipe().fingerprint()),
+                "selection mode is bound to world and candidate context fingerprints");
+        ExhibitSelection.Contract exhibitContract = exhibit.selectionContract(Map.of(), Map.of(), 0);
+        ExhibitSelection.Contract naturalContract = natural.selectionContract(Map.of(), Map.of(), 0);
+        check(exhibitContract.mode() == ExhibitSelection.Mode.EXHIBIT_40_PERCENT
+                        && naturalContract.mode() == ExhibitSelection.Mode.PRODUCTION_NATURAL,
+                "recipe mode is carried into the selection contract");
+        check(!ApprovedPlanProvider.matchesWorld(exhibit, naturalContract),
+                "a contract cannot substitute selection mode after recipe freeze");
+        check(!ApprovedPlanProvider.contractFingerprint(exhibitContract)
+                        .equals(ApprovedPlanProvider.contractFingerprint(naturalContract)),
+                "contract fingerprint independently binds selection mode");
+    }
+
     private static void invalidInputs() {
         rejects(() -> new WorldRecipe.DomainSpec("", 5));
         rejects(() -> new WorldRecipe.DomainSpec("A", 6));
@@ -108,6 +132,18 @@ public final class WorldRecipeTest {
         rejects(() -> recipe(List.of()));
         rejects(() -> new WorldRecipe(1, 0, "a", "m", "c", "p", "parent", -2048, 6144, 1, 0, 10,
                 List.of(new WorldRecipe.DomainSpec("A", 5))));
+    }
+
+    private static void naturalNonFiveAccounting() {
+        var odd = new WorldRecipe.DomainSpec("A", 7, ExhibitSelection.Mode.PRODUCTION_NATURAL);
+        WorldRecipe natural = new WorldRecipe(1, 9812345L, "p0a/1", "modules-sha256", "criteria/1",
+                "partition-and-order/1", "parent-sha256", -2048, 6144, 1, 125000, 10000,
+                List.of(odd), ExhibitSelection.Mode.PRODUCTION_NATURAL);
+        check(natural.accountingDomains().get(0).planIds().size() == 7,
+                "natural accounting retains its actual non-5 denominator");
+        check(natural.accountingDomains().get(0).mode() == ExhibitSelection.Mode.PRODUCTION_NATURAL,
+                "domain conversion retains natural mode");
+        rejects(() -> recipe(List.of(odd)));
     }
 
     private static void rejects(Runnable action) {

@@ -17,6 +17,124 @@ tasks.named('wrapper', Wrapper).configure {
 version = mod_version
 group = mod_group_id
 
+
+tasks.register('verifySeededV4', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.SeededV4PlanSourceTest'
+    maxHeapSize = '4G'
+}
+tasks.register('verifyScientificGenerationOptions', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.ScientificGenerationOptionsTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifySeededV4'), tasks.named('verifyScientificGenerationOptions') }
+
+// Contract gates are separate from measured performance and real-client acceptance.
+def naturalContractTests = [
+    verifyNaturalExtensionContract: 'com.geolab.worldgen.extension.NaturalExtensionContractTest',
+    verifyNaturalTerrainModel: 'com.geolab.worldgen.natural.NaturalTerrainModelTest',
+    verifyNaturalTerrainFieldEquivalence: 'com.geolab.worldgen.natural.NaturalTerrainFieldEquivalenceTest',
+    verifyNaturalInitialEnvironment: 'com.geolab.worldgen.natural.NaturalInitialEnvironmentTest',
+    verifyInitialDrainageGraph: 'com.geolab.worldgen.natural.InitialDrainageGraphTest',
+    verifyGlobalNaturalHistoryFixtures: 'com.geolab.worldgen.natural.GlobalNaturalHistoryTest',
+    verifyGlobalRoutedFluvialHistory: 'com.geolab.worldgen.natural.GlobalRoutedFluvialHistoryTest',
+    verifyGlobalHistoryObservation: 'com.geolab.worldgen.natural.GlobalHistoryObservationTest',
+    verifyNaturalEventClosure: 'com.geolab.worldgen.natural.NaturalEventClosureTest',
+    verifyNaturalSoftTargetSelection: 'com.geolab.worldgen.exhibit.NaturalSoftTargetSelectionTest',
+    verifySpatialNaturalSoftTarget: 'com.geolab.worldgen.metre.SpatialNaturalSoftTargetTest',
+    verifyNativeEffectCompiler: 'com.geolab.worldgen.natural.NativeEffectCompilerTest',
+    verifySparseLandscapeEvolution: 'com.geolab.worldgen.natural.SparseLandscapeEvolutionTest',
+    verifySparseProcessChronology: 'com.geolab.worldgen.natural.SparseProcessChronologyTest',
+    verifySparseHistoryReconstruction: 'com.geolab.worldgen.natural.SparseHistoryReconstructionTest',
+    verifySparseHistorySpatialIndex: 'com.geolab.worldgen.natural.SparseHistorySpatialIndexTest',
+    verifyNaturalSparseParentPlan: 'com.geolab.worldgen.natural.NaturalSparseParentPlanTest',
+    verifySharedNaturalRegionCompiler: 'com.geolab.worldgen.natural.SharedNaturalRegionCompilerTest',
+    verifySparseGlacialHistory: 'com.geolab.worldgen.natural.SparseGlacialHistoryTest',
+    verifySparseFinalHydrology: 'com.geolab.worldgen.natural.SparseFinalHydrologyTest',
+    verifySparseNativeRealization: 'com.geolab.worldgen.natural.SparseNativeRealizationTest',
+    verifyNaturalNativeIntegration: 'com.geolab.worldgen.natural.NaturalNativeIntegrationTest',
+    verifyJointPhysicalState: 'com.geolab.worldgen.extension.JointPhysicalStateTest',
+    verifySpatialMetreStrata: 'com.geolab.worldgen.metre.SpatialMetreStrataTest',
+    verifyMetreHistoricalEpoch: 'com.geolab.worldgen.metre.MetreHistoricalEpochTest',
+    verifyMetreIncrementalInventory: 'com.geolab.worldgen.metre.MetreIncrementalInventoryTest',
+    verifyProcessSupport: 'com.geolab.worldgen.natural.ProcessSupportTest',
+    verifyNaturalSelectionModel: 'com.geolab.client.model.ScientificTerrainSelectionModelTest',
+    verifyNaturalCommandCatalog: 'com.geolab.worldgen.catalog.NaturalCommandCatalogTest',
+    verifyByteBudgetSingleFlightCache: 'com.geolab.worldgen.performance.ByteBudgetSingleFlightCacheTest',
+    verifyChunkColumnSnapshot: 'com.geolab.worldgen.metre.ChunkColumnSnapshotTest',
+    verifyPublicationCacheEpoch: 'com.geolab.worldgen.metre.ScientificMetrePublicationCacheEpochTest',
+    verifyGenerationBridgeCacheEpoch: 'com.geolab.worldgen.ScientificGenerationBridgeCacheEpochTest',
+    verifyScientificNativeChunkFill: 'com.geolab.worldgen.ScientificNativeChunkFillTest'
+]
+naturalContractTests.each { taskName, entryPoint ->
+    tasks.register(taskName, JavaExec) {
+        dependsOn tasks.named('testClasses')
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = entryPoint
+        maxHeapSize = '4G'
+    }
+}
+tasks.named('verifyGlobalNaturalHistoryFixtures', JavaExec) { args 'fixtures' }
+
+// This real-source gate must pass before natural-world delivery; fixture success
+// and the broad contract checks do not establish full production closure.
+tasks.register('verifyGlobalNaturalHistoryProduction', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.natural.GlobalNaturalHistoryTest'
+    args 'production'
+    maxHeapSize = '4G'
+}
+tasks.register('verifyNaturalFoundation') {
+    dependsOn naturalContractTests.keySet()
+    dependsOn tasks.named('verifyScientificGenerationOptions')
+}
+tasks.named('check') { dependsOn tasks.named('verifyNaturalFoundation') }
+tasks.named('test') { dependsOn tasks.named('verifyNaturalFoundation') }
+
+// Synthetic read-path evidence only; intentionally outside check/test acceptance.
+tasks.register('benchmarkChunkSnapshotSynthetic', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.performance.ChunkSnapshotMicrobenchmark'
+    maxHeapSize = '2G'
+}
+
+tasks.register('verifyTallTransportLocalClientClaim', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.TallTransportLocalClientClaimTest'
+}
+tasks.named('check') {
+    dependsOn tasks.named('verifyTallTransportLocalClientClaim')
+}
+
+def seededProductFile = tasks.named('jar', Jar).flatMap { it.archiveFile }
+def seededChecksumFile = layout.buildDirectory.file('playable/SHA256SUMS.txt')
+tasks.register('seededV4Checksum') {
+    dependsOn tasks.named('jar')
+    inputs.file(seededProductFile)
+    outputs.file(seededChecksumFile)
+    doLast {
+        def product = seededProductFile.get().asFile
+        def checksum = seededChecksumFile.get().asFile
+        checksum.parentFile.mkdirs()
+        def hash = java.security.MessageDigest.getInstance('SHA-256').digest(product.bytes).encodeHex().toString()
+        checksum.setText(hash + '  ' + product.name + '\n', 'UTF-8')
+    }
+}
+tasks.register('seededV4Package', Zip) {
+    dependsOn tasks.named('seededV4Checksum')
+    archiveBaseName = 'GeoLab-V4-Seeded'
+    archiveVersion = project.version
+    destinationDirectory = layout.buildDirectory.dir('playable')
+    from(tasks.named('jar'))
+    from(seededChecksumFile)
+    from('docs/implementation/V4_PLAYABLE_README.md') { rename { 'README.md' } }
+}
+
 sourceSets.main.resources {
     // Include resources generated by data generators.
     srcDir('src/generated/resources')
@@ -1265,4 +1383,11 @@ tasks.register('verifyNativeMetreAncientIceBatch', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.metre.NativeMetreAncientIceBatchTest'
+}
+
+// Exact support-index lookup regression for the native metre hot path.
+tasks.register('verifyMetreSupportIndex', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.performance.MetreSupportIndexTest'
 }

@@ -19,13 +19,36 @@ public final class NativeMetrePeakRidgeBatchTest {
     private static final StagedMetrePatch.Bounds CROWN=new StagedMetrePatch.Bounds(-40,-40,81,81);
     @FunctionalInterface private interface Heights {double at(int x,int z);}
     public static void main(String[] args){
-        peakVariants();ridgeVariants();branchingAndCurve();approvalAndFinalMaterials();rejections();
+        peakVariants();ridgeVariants();branchingAndCurve();approvalAndFinalMaterials();finalDryContext();rejections();
         System.out.println("NATIVE_METRE_PEAK_RIDGE_BATCH_OK assertions="+assertions
                 +" scope=S01,S02,S04,S05,S06,S07,S08,F06 synthetic_parents=true actual_chunks=false");
     }
     private static StagedMetrePatch base(String id,Heights heights){return StagedMetrePatch.sampleFinalDry((x,z)->{
         double h=heights.at(x,z);return new StagedMetrePatch.DryColumn(h+10,h);
     },id,SUPPORT,COLUMNS);}
+    private static void finalDryContext(){
+        var reference=MetreRegionalEnvironment.Reference.scientific();
+        var grid=new MetreRegionalEnvironment.Grid(-96,-96,5,5,48);
+        var controls=new ArrayList<MetreRegionalEnvironment.Control>();
+        for(int z=-96;z<=96;z+=48)for(int x=-96;x<=96;x+=48)
+            controls.add(new MetreRegionalEnvironment.Control(reference.altitude(3200-2*Math.hypot(x,z)),
+                    .7,.4,.2,.3,0,.8,18,.0065,1e-7,.2,0));
+        var common=MetreRegionalEnvironment.freeze(41,"final-peak-test",reference,grid,controls,4096);
+        var host=common.hostPatch(SUPPORT,COLUMNS);
+        var result=peak(host,faces(host,4),List.of(cut("tracked-rounding",Kind.ROUNDING,0,0,8,8,1)));
+        var dry=result.dry();
+        var raw=StagedMetrePatch.sampleFinalDry((x,z)->new StagedMetrePatch.DryColumn(dry.stagedHostHeight(x,z),
+                dry.stagedHeight(x,z)-(Math.abs(x)<=2&&Math.abs(z)<=2?12:0)),"later-cut",SUPPORT,COLUMNS);
+        var descendant=MetreGenerationEvents.derive(dry,raw,MetreGenerationEvents.Stage.GEOMORPHIC_DRY,"later-cut");
+        var rebound=result.withFinalDry(descendant);
+        check(rebound.observationSupport().bounds().equals(result.observationSupport().bounds()),"final cut retains observation support");
+        check(rebound.observationSupport().stagedHeight(0,0)==descendant.stagedHeight(0,0),"observations reread final cut");
+        check(rebound.dry().lineage().orElseThrow().contains(MetreGenerationEvents.Stage.CROWN),"final context preserves crown ancestry");
+        rejects(()->result.withFinalDry(host),"unrelated host is not a peak descendant");
+        var wrong=StagedMetrePatch.sampleFinalDry((x,z)->new StagedMetrePatch.DryColumn(dry.stagedHostHeight(x,z)+1,
+                dry.stagedHeight(x,z)),"wrong-host",SUPPORT,COLUMNS).withLineage(descendant.lineage().orElseThrow());
+        rejects(()->result.withFinalDry(wrong),"same lineage cannot replace frozen host");
+    }
     private static List<MetreCirqueDryAdapter.Cut> faces(StagedMetrePatch base,int count){
         List<MetreCirqueDryAdapter.Cut> cuts=new ArrayList<>();
         for(int i=0;i<count;i++){double a=i*2*Math.PI/count;int x=(int)Math.round(64*Math.cos(a)),z=(int)Math.round(64*Math.sin(a));

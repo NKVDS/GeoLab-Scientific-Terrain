@@ -1,4 +1,5 @@
 gradle.projectsEvaluated {
+    if (rootProject.tasks.findByName('verifyTallTransportLocalClientClaim') != null) return
     rootProject.tasks.register('verifyTallTransportLocalClientClaim', JavaExec) {
         dependsOn rootProject.tasks.named('testClasses')
         classpath = rootProject.sourceSets.test.runtimeClasspath

@@ -13,9 +13,13 @@ import com.geolab.worldgen.metre.ScientificMetrePublication;
 import com.geolab.worldgen.metre.ApprovedMetreCatalogue;
 import com.geolab.worldgen.metre.MetrePeakRidgeCompiler;
 import com.geolab.worldgen.metre.MetreGenerationEvents;
+import com.geolab.worldgen.metre.ChunkColumnSnapshot;
+import com.geolab.worldgen.metre.ObservationIndex;
+import com.geolab.worldgen.performance.ByteBudgetSingleFlightCache;
 import com.geolab.worldgen.v3.NearestLandformSearch;
 import java.util.function.BooleanSupplier;
 import java.util.List;
+import com.geolab.worldgen.height.ScientificPlanningBootstrap;
 import net.minecraft.world.level.WorldGenLevel;
 
 /**
@@ -31,27 +35,64 @@ public final class ScientificGenerationBridge {
     private final ScientificPlanningLifecycle lifecycle;
     private final WorldRecipe world;
     private final String approval;
+
+    public String approvalFingerprint() {
+        requireCurrentApproval();
+        return approval;
+    }
     private final ScientificMetrePublication publication;
-    private final ApprovedMetreCatalogue catalogue;
+    private final ObservationIndex observationIndex;
     private MetreGenerationEvents.Lineage events;
+    private volatile MetreGenerationEvents.Lineage publicationEvents;
+    @FunctionalInterface
+    public interface RegionalPlanSource {
+        ScientificSpatialPublicationFactory.Prepared prepare(long seed, SeededV4PlanSource.RegionKey region);
+    }
+    private volatile RegionalPlanSource seededSource;
+    private record RegionCacheKey(ScientificGenerationBridge owner, String recipe, String approval,
+                                 SeededV4PlanSource.RegionKey region) {}
+    public static final long REGION_CACHE_BYTES = 768L * 1024 * 1024;
+    private final ByteBudgetSingleFlightCache<RegionCacheKey, ScientificGenerationBridge> regions =
+            new ByteBudgetSingleFlightCache<>(REGION_CACHE_BYTES, 16, true, ScientificGenerationBridge::retainedBytesEstimate);
+
+    void bindSeededRegions(SeededV4PlanSource source) {
+        bindRegions(java.util.Objects.requireNonNull(source)::prepare);
+    }
+    void bindRegions(RegionalPlanSource source) {
+        if (seededSource != null) throw new IllegalStateException("Native regional source already bound");
+        seededSource = java.util.Objects.requireNonNull(source);
+    }
+
+    /** Seeded generation has no finite preview boundary. */
+    public boolean isVoid(int x, int z) {
+        requireCurrentApproval();
+        return false;
+    }
 
     /** Package-local preparation, before this bridge is exposed to world consumers. */
     void bindEvents(MetreGenerationEvents.Lineage selected) {
         if(events!=null)throw new IllegalStateException("Native publication events already bound");
-        events=MetreGenerationEvents.publication(selected,catalogue==null?null:catalogue.eventTree().orElseThrow(),approval);
+        events=java.util.Objects.requireNonNull(selected);
     }
     public java.util.Optional<MetreGenerationEvents.Lineage> eventTree() {
-        publication.requireApproval(approval);
-        if(catalogue!=null)catalogue.requireApproval(approval);
-        return java.util.Optional.ofNullable(events);
+        requireCurrentApproval();
+        if (events == null) return java.util.Optional.empty();
+        var ready = publicationEvents;
+        if (ready == null) {
+            var observed = observationIndex == null ? null : catalogue().eventTree().orElseThrow();
+            ready = MetreGenerationEvents.publication(events, observed, approval);
+            publicationEvents = ready;
+        }
+        requireCurrentApproval();
+        return java.util.Optional.of(ready);
     }
 
     private ScientificGenerationBridge(TallWorldWorldMetadata identity,
             ScientificPlanningLifecycle lifecycle, WorldRecipe world,
-            String approval, ScientificMetrePublication publication, ApprovedMetreCatalogue catalogue) {
+            String approval, ScientificMetrePublication publication, ObservationIndex observationIndex) {
         this.identity = identity; this.lifecycle = lifecycle; this.world = world;
         this.approval = approval; this.publication = publication;
-        this.catalogue = catalogue;
+        this.observationIndex = observationIndex;
     }
 
     public static ScientificGenerationBridge bind(TallWorldWorldMetadata identity,
@@ -61,7 +102,7 @@ public final class ScientificGenerationBridge {
         return bind(identity, lifecycle, world, contract, provider, bindings, null);
     }
 
-    /** Prepare both generation and a bounded final-surface directory before publishing either. */
+    /** Validate final source/provenance now; survey its exact final surface on first directory use. */
     public static ScientificGenerationBridge bind(TallWorldWorldMetadata identity,
             ScientificPlanningLifecycle lifecycle, WorldRecipe world,
             ExhibitSelection.Contract contract, ApprovedPlanProvider provider,
@@ -86,9 +127,10 @@ public final class ScientificGenerationBridge {
                 identity, lifecycle, world, contract, provider, bindings);
         if (observationSettings == null && !peakRidges.isEmpty())
             throw new IllegalArgumentException("Native peak/ridge contexts need a bounded observation directory");
-        ApprovedMetreCatalogue catalogue = observationSettings == null ? null : publication.observe(observationSettings, peakRidges);
+        ObservationIndex observationIndex = observationSettings == null ? null : new ObservationIndex(publication,
+                lifecycle.approvalFingerprint(), observationSettings, peakRidges, bindings);
         return new ScientificGenerationBridge(identity, lifecycle, world,
-                lifecycle.approvalFingerprint(), publication, catalogue);
+                lifecycle.approvalFingerprint(), publication, observationIndex);
     }
 
     /** Bind from the actual server world and its saved provenance markers. */
@@ -133,43 +175,149 @@ public final class ScientificGenerationBridge {
         requireSeed(level.getSeed());
     }
 
-    /** No cache here: publication readers recheck provider revocation on every read. */
+    /** Bound chunk snapshots retain exact geometry; every read still checks the live epoch. */
     public NativeMetreColumnSource.Column column(int x, int z) {
-        NativeMetreColumnSource.Column column = publication.column(x, z);
-        if (!approval.equals(column.approvalFingerprint()))
-            throw new IllegalStateException("Scientific generation approval changed");
-        if (column.waterFirstAirY().isPresent()
-                && column.waterFirstAirY().getAsInt() > world.selectionRecipe().maxYExclusive())
-            throw new IllegalStateException("Approved standing water exceeds the scientific recipe envelope");
-        return column;
+        return chunkSnapshot(Math.floorDiv(x, 16), Math.floorDiv(z, 16)).columnAt(x, z);
+    }
+
+    public ChunkColumnSnapshot chunkSnapshot(int chunkX, int chunkZ) {
+        requireCurrentApproval();
+        int x = Math.toIntExact((long) chunkX * 16), z = Math.toIntExact((long) chunkZ * 16);
+        ScientificGenerationBridge owner = seededSource != null && !SeededV4PlanSource.contains(x, z)
+                ? region(SeededV4PlanSource.regionAt(x, z)) : this;
+        var snapshot = owner.publication.chunkSnapshotForWorld(chunkX, chunkZ, this,
+                this::requireCurrentApproval, publication::withWriteLease);
+        requireCurrentApproval();
+        return snapshot;
+    }
+
+    /** Wrap the actual writes, normally one section; never use this as a pre-write check. */
+    public void withChunkWriteLease(ChunkColumnSnapshot snapshot, Runnable writes) {
+        if (snapshot == null || writes == null) throw new IllegalArgumentException("Missing chunk writes/snapshot");
+        snapshot.requireWorldOwner(this);
+        // The snapshot retains its exact source epoch, even after LRU eviction.
+        // Acquire anchor authority before child authority; neither protects a shared section palette.
+        // Do not reprepare a region or await another future while holding a lease.
+        try { publication.withWriteLease(() -> snapshot.withWriteLease(writes)); }
+        catch (IllegalStateException failure) {
+            // A callback failure is not proof of revoked authority.
+            requireCurrentApproval();
+            throw failure;
+        }
+    }
+
+    /** Each cache entry owns its finite approval; the saved anchor never authorizes its columns. */
+    private ScientificGenerationBridge region(SeededV4PlanSource.RegionKey key) {
+        long generation = regions.generation();
+        requireCurrentApproval();
+        if (key.equals(new SeededV4PlanSource.RegionKey(0, 0))) return this;
+        var cacheKey = new RegionCacheKey(this, world.fingerprint(), approval, key);
+        ScientificGenerationBridge ready = regions.get(cacheKey, generation, () -> {
+          try {
+            long seed = world.selectionRecipe().seed();
+            var plan = seededSource.prepare(seed, key);
+            var local = ScientificPlanningLifecycle.planning(plan.frozen().world().fingerprint(),
+                    ScientificPlanningBootstrap.pendingApproval(plan.frozen().world()));
+            var child = ScientificPublicationBootstrap.preparePublication(seed, identity, local,
+                    plan.frozen(), plan.candidates(), plan.observations(), plan.peakRidges());
+            requireCurrentApproval();
+            return child;
+        } catch (RuntimeException rejected) {
+            throw new IllegalStateException("Seeded V4 region blocked at " + key, rejected);
+          }
+        });
+        requireCurrentApproval();
+        try { ready.requireCurrentApproval(); }
+        catch (IllegalStateException revokedChild) {
+            regions.invalidate(cacheKey);
+            throw revokedChild;
+        }
+        return ready;
     }
 
     public NearestLandformSearch.Result search(NearestLandformSearch.Query query, BooleanSupplier cancelled) {
-        if (catalogue == null)
+        if (observationIndex == null)
             throw new IllegalStateException("Native publication has no bounded observation directory; no legacy search fallback");
-        catalogue.requireApproval(approval);
-        return catalogue.search(query, cancelled);
+        requireCurrentApproval();
+        observationIndex.requireSearchLabel(query.label());
+        if (seededSource != null) {
+            var first = SeededV4PlanSource.regionAt((int)Math.floor(query.x() - query.radius()), (int)Math.floor(query.z() - query.radius()));
+            var last = SeededV4PlanSource.regionAt((int)Math.floor(query.x() + query.radius()), (int)Math.floor(query.z() + query.radius()));
+            long count = (long)(last.x() - first.x() + 1) * (last.z() - first.z() + 1);
+            if (count > 6 || count > query.cellBudget())
+                return new NearestLandformSearch.Result(NearestLandformSearch.Status.BUDGET_EXHAUSTED,
+                        java.util.Optional.empty(), Double.NaN, 0);
+            var directories = new java.util.ArrayList<ApprovedMetreCatalogue>();
+            for (int rz = first.z(); rz <= last.z(); rz++) for (int rx = first.x(); rx <= last.x(); rx++) {
+                if (cancelled.getAsBoolean())
+                    return new NearestLandformSearch.Result(NearestLandformSearch.Status.CANCELLED,
+                            java.util.Optional.empty(), Double.NaN, directories.size());
+                var child = region(new SeededV4PlanSource.RegionKey(rx, rz));
+                var directory = child.catalogue();
+                directory.requireApproval(child.approval);
+                directory.requireSearchLabel(query.label());
+                directories.add(directory);
+            }
+            return new NearestLandformSearch(64).search(query, cell -> {
+                var targets = new java.util.ArrayList<NearestLandformSearch.Target>();
+                for (var directory : directories) targets.addAll(directory.targets(cell));
+                return targets;
+            }, cancelled);
+        }
+        return catalogue().search(query, cancelled);
     }
 
     public int defaultSearchRadius(double x, double z, int maximumRadius) {
         return defaultSearchRadius(x,z,maximumRadius,"geolab:summit");
     }
     public int defaultSearchRadius(double x, double z, int maximumRadius, String label) {
-        if (catalogue == null) throw new IllegalStateException("Native publication has no observation directory");
-        catalogue.requireApproval(approval);
-        return catalogue.defaultRadius(x, z, maximumRadius, label);
+        if (observationIndex == null) throw new IllegalStateException("Native publication has no observation directory");
+        requireCurrentApproval();
+        if (seededSource != null) {
+            requireSearchLabel(label);
+            return Math.min(maximumRadius, 512);
+        }
+        return catalogue().defaultRadius(x, z, maximumRadius, label);
     }
 
     public void requireSearchLabel(String label) {
-        if (catalogue == null) throw new IllegalStateException("Native publication has no observation directory");
-        catalogue.requireApproval(approval);
-        catalogue.requireSearchLabel(label);
+        if (observationIndex == null) throw new IllegalStateException("Native publication has no observation directory");
+        observationIndex.requireSearchLabel(label);
     }
 
     public List<ApprovedMetreCatalogue.Observation> observations() {
-        if (catalogue == null) throw new IllegalStateException("Native publication has no observation directory");
-        catalogue.requireApproval(approval);
-        return catalogue.observations();
+        return catalogue().observations();
+    }
+
+    private ApprovedMetreCatalogue catalogue() {
+        if (observationIndex == null) throw new IllegalStateException("Native publication has no observation directory");
+        requireCurrentApproval();
+        var ready = observationIndex.catalogue();
+        requireCurrentApproval();
+        return ready;
+    }
+    private void requireCurrentApproval() {
+        try { publication.requireApproval(approval); }
+        catch (IllegalStateException revoked) {
+            invalidateDerivedCaches();
+            throw revoked;
+        }
+    }
+    /** Called outside approval write-lock callbacks. A captured old regional
+     * flight cannot commit after this cascade; running work keeps its slot. */
+    public void invalidateDerivedCaches() {
+        regions.invalidateAll();
+        publication.invalidateDerivedCaches();
+        if (observationIndex != null) observationIndex.invalidateDerivedCaches();
+        publicationEvents = null;
+    }
+    public boolean observationIndexPrepared() { return observationIndex != null && observationIndex.isPrepared(); }
+    public long cachedRegionBytes() { return regions.retainedBytes(); }
+    private long retainedBytesEstimate() {
+        // Reserve bounded observation capacity before the directory is built, so
+        // its later materialization cannot silently exceed the region cache weight.
+        long directoryReserve = observationIndex == null ? 0 : ObservationIndex.DIRECTORY_CACHE_BYTES;
+        return Math.addExact(publication.retainedBytesEstimate(), directoryReserve);
     }
 
     private static WorldContext worldContext(WorldGenLevel level) {

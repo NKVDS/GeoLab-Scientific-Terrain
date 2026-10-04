@@ -10,6 +10,7 @@ import com.geolab.worldgen.v3.GenerationSeedScope;
 import com.geolab.worldgen.v3.ScientificTerrainV3;
 import com.geolab.worldgen.exhibit.ScientificBareRockPlan;
 import com.geolab.worldgen.metre.MetreValleyNetwork;
+import com.geolab.worldgen.metre.ChunkColumnSnapshot;
 import java.util.List;
 
 /**
@@ -60,6 +61,7 @@ public final class HornPeakDensityFunction implements DensityFunction.SimpleFunc
         int chunkX = Integer.MIN_VALUE, chunkZ = Integer.MIN_VALUE;
         final AlpineTerrain.Column[] values = new AlpineTerrain.Column[256];
         final ScientificTerrainV3.Sample[] samples = new ScientificTerrainV3.Sample[256];
+        ChunkColumnSnapshot nativeSnapshot;
     }
 
     public HornPeakDensityFunction(String profile, int cellSize, int baseHeight, int peakHeight,
@@ -87,15 +89,17 @@ public final class HornPeakDensityFunction implements DensityFunction.SimpleFunc
         this.scientificSeed = this.scientificBound || (generationRevision == 4
                 && regionalSeed.isPresent() && regionalSeed.get().noise() != null)
                 ? GenerationSeedScope.require() : 0L;
+        String legacyProfile = generationRevision == 3 && profile.startsWith(ScientificGenerationOptions.PROFILE_PREFIX)
+                ? "typical_landscape" : profile;
         this.scientific=this.scientificBound
-                ?new ScientificTerrainV3(this.scientificSeed,profile):null;
+                ?new ScientificTerrainV3(this.scientificSeed,legacyProfile):null;
         this.metreHostFingerprint = this.scientific != null && isTallScientific()
                 ? nativeHostFingerprint(this.scientificSeed, profile) : "";
         this.metreValley = this.scientific != null && isTallScientific()
                 ? createMetreValley(this.scientificSeed, this.metreHostFingerprint) : null;
         this.bareRockPermit = this.scientific == null ? null
-                : ScientificBareRockPlan.approve(this.scientificSeed, profile,
-                ScientificBareRockPlan.geometryFingerprint(this.scientificSeed, profile));
+                : ScientificBareRockPlan.approve(this.scientificSeed, legacyProfile,
+                ScientificBareRockPlan.geometryFingerprint(this.scientificSeed, legacyProfile));
     }
 
     public String profile() { return profile; }
@@ -151,7 +155,7 @@ public final class HornPeakDensityFunction implements DensityFunction.SimpleFunc
 
     public AlpineTerrain.Column column(int x, int z) {
         if (generationRevision == ScientificGenerationBridge.GENERATION_REVISION) {
-            var nativeColumn = requireScientificPublication().column(x, z);
+            var nativeColumn = nativeSnapshot(x, z).columnAt(x, z);
             return new AlpineTerrain.Column(nativeColumn.surfaceY(),
                     nativeColumn.waterFirstAirY().isPresent() ? nativeColumn.waterFirstAirY().getAsInt() : Double.NaN,
                     nativeColumn.waterFirstAirY().isPresent() ? nativeColumn.solidTopY() : Double.NaN,
@@ -284,7 +288,7 @@ public final class HornPeakDensityFunction implements DensityFunction.SimpleFunc
 
     public java.util.List<ScientificTerrainV3.MaterialLayer> materials(int x,int z){
         if (generationRevision == ScientificGenerationBridge.GENERATION_REVISION) {
-            requireScientificPublication().column(x, z);
+            nativeSnapshot(x, z).columnAt(x, z);
             return List.of(); // substrate/bare rock only; no legacy deposits or snow
         }
         if(scientific==null)return java.util.List.of();
@@ -294,15 +298,29 @@ public final class HornPeakDensityFunction implements DensityFunction.SimpleFunc
 
     @Override
     public double compute(FunctionContext context) {
-        if (generationRevision == ScientificGenerationBridge.GENERATION_REVISION)
+        if (generationRevision == ScientificGenerationBridge.GENERATION_REVISION) {
             // Native solidTopY is exact; do not inherit the legacy floor at Y=-60
             // or the zero density at an integral substrate surface.
-            return requireScientificPublication().column(context.blockX(), context.blockZ()).density(context.blockY());
+            return nativeSnapshot(context.blockX(), context.blockZ())
+                    .density(context.blockX(), context.blockY(), context.blockZ());
+        }
         if (terrain != null||scientific!=null) return column(context.blockX(), context.blockZ()).density(context.blockY());
         if(generationRevision==3)throw new IllegalStateException("Scientific density sampled before world-seed binding");
         double x = context.blockX();
         double z = context.blockZ();
         return continuousAlpineHeight(x, z) - context.blockY();
+    }
+
+    private ChunkColumnSnapshot nativeSnapshot(int x, int z) {
+        var bridge = requireScientificPublication();
+        bridge.approvalFingerprint();
+        var cache = columns.get();
+        var snapshot = cache.nativeSnapshot;
+        if (snapshot == null || !snapshot.contains(x, z)) {
+            snapshot = bridge.chunkSnapshot(Math.floorDiv(x, 16), Math.floorDiv(z, 16));
+            cache.nativeSnapshot = snapshot;
+        }
+        return snapshot;
     }
 
     /**

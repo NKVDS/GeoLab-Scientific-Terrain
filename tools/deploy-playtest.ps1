@@ -10,7 +10,7 @@ param(
 
     [Parameter()]
     [ValidatePattern('^\S+$')]
-    [string]$ExpectedMetadataVersion = '0.3.6-playtest.1',
+    [string]$ExpectedMetadataVersion = '0.3.8-playtest.1',
 
     # Deliberately opt-in: without this switch the script is read-only preflight.
     [switch]$Execute
