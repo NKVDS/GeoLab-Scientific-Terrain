@@ -46,22 +46,22 @@ public final class ApprovedPlanConsumptionGate {
             return new Result(Status.BLOCKED_INVALID_INPUT,
                     "World recipe, selection contract, provider, and commit seam are required");
 
-        // Failure publication uses this same monitor, so it cannot revoke the
+        // Failure publication uses the exclusive side, so it cannot revoke the
         // approval between validation and entry into the bounded commit seam.
-        synchronized (provider) {
-        ApprovedPlanProvider.Read read = provider.consume(worldRecipe, contract);
-        return switch (read.status()) {
-            case APPROVED -> {
-                ApprovedPlan plan = read.plan().orElseThrow(() ->
-                        new IllegalStateException("Approved provider response omitted its plan"));
-                committer.commit(plan);
-                yield new Result(Status.COMMITTED, "Approved plan reached the scientific commit seam");
-            }
-            case NOT_READY -> new Result(Status.BLOCKED_NOT_READY, read.detail());
-            case FAILED -> new Result(Status.BLOCKED_FAILED, read.detail());
-            case FINGERPRINT_MISMATCH -> new Result(Status.BLOCKED_FINGERPRINT_MISMATCH, read.detail());
-            case INVALID_INPUT -> new Result(Status.BLOCKED_INVALID_INPUT, read.detail());
-        };
-        }
+        return provider.withApprovalRead(() -> {
+            ApprovedPlanProvider.Read read = provider.consume(worldRecipe, contract);
+            return switch (read.status()) {
+                case APPROVED -> {
+                    ApprovedPlan plan = read.plan().orElseThrow(() ->
+                            new IllegalStateException("Approved provider response omitted its plan"));
+                    committer.commit(plan);
+                    yield new Result(Status.COMMITTED, "Approved plan reached the scientific commit seam");
+                }
+                case NOT_READY -> new Result(Status.BLOCKED_NOT_READY, read.detail());
+                case FAILED -> new Result(Status.BLOCKED_FAILED, read.detail());
+                case FINGERPRINT_MISMATCH -> new Result(Status.BLOCKED_FINGERPRINT_MISMATCH, read.detail());
+                case INVALID_INPUT -> new Result(Status.BLOCKED_INVALID_INPUT, read.detail());
+            };
+        });
     }
 }

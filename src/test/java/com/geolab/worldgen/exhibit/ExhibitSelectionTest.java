@@ -28,6 +28,7 @@ public final class ExhibitSelectionTest {
         exactPerDomainAndOrdering();
         rejectsIncompleteAndAliasedAccounting();
         rejectsDoubleSpendAndWitnessReuse();
+        productionNaturalKeepsValidityConstraints();
         contextAndBudgetAreBinding();
         vanillaHighYAliasIsAPlatformBlocker();
         System.out.println("EXHIBIT_SELECTION_TEST_OK assertions=" + assertions);
@@ -104,6 +105,35 @@ public final class ExhibitSelectionTest {
                 "same physical special focus cannot count four times");
         Resource bulk = new Resource("source/ridge", Unit.BULK_DEPOSIT_VOLUME);
         check(!bulk.equals(ROCK), "solid rock and bulk deposit are distinct accounts");
+    }
+    private static void productionNaturalKeepsValidityConstraints() {
+        Recipe recipe = recipe(10000);
+        Contract legacy = contract(recipe, domains(), pools(recipe), 10, 0);
+        check(legacy.mode() == ExhibitSelection.Mode.EXHIBIT_40_PERCENT,
+                "legacy contract constructor keeps exhibit mode");
+
+        Map<String, List<Candidate>> allSpecial = new HashMap<>();
+        for (Domain domain : domains()) for (String plan : domain.planIds())
+            allSpecial.put(plan, List.of(choice(recipe, plan, "special", true,
+                    "ridge", "focus/" + plan, 1)));
+        Contract natural = new Contract(recipe, domains(), allSpecial, Map.of(ROCK, 10L), 1,
+                ExhibitSelection.Mode.PRODUCTION_NATURAL);
+        Result accepted = ExhibitSelection.solve(natural);
+        check(accepted.status() == Status.FEASIBLE_FOR_POOL && accepted.selected().size() == 10,
+                "natural production has no exhibit quota");
+
+        Contract underfunded = new Contract(recipe, domains(), allSpecial, Map.of(ROCK, 9L), 1,
+                ExhibitSelection.Mode.PRODUCTION_NATURAL);
+        check(ExhibitSelection.solve(underfunded).status() == Status.INFEASIBLE_FOR_POOL,
+                "natural production retains the shared material resource ledger");
+
+        String first = domains().get(0).planIds().get(0), second = domains().get(0).planIds().get(1);
+        Map<String, List<Candidate>> conflicting = new HashMap<>(allSpecial);
+        Candidate a = allSpecial.get(first).get(0), b = allSpecial.get(second).get(0);
+        conflicting.put(first, List.of(new Candidate(a.id(), first, a.outcome(), Set.of(b.id()))));
+        check(ExhibitSelection.solve(new Contract(recipe, domains(), conflicting, Map.of(ROCK, 10L), 1,
+                        ExhibitSelection.Mode.PRODUCTION_NATURAL)).status() == Status.INFEASIBLE_FOR_POOL,
+                "natural production retains physical incompatibility checks");
     }
     private static void contextAndBudgetAreBinding() {
         Recipe recipe = recipe(10000);

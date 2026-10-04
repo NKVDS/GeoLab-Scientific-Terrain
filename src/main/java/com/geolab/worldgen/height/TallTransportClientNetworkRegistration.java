@@ -56,7 +56,7 @@ public final class TallTransportClientNetworkRegistration {
 
     record LocalServerIdentity(List<Connection> connections, WorldData worldData) {}
 
-    /** A memory connection must belong to this server and its identity must come from the save. */
+    /** The active server owns the identity, whether freshly created or reloaded from disk. */
     static void registerSavedLocalClaim(Connection client, List<Connection> serverConnections, WorldData worldData) {
         if (!client.isMemoryConnection())
             throw new IllegalStateException("Scientific local client is not an in-memory connection");
@@ -65,10 +65,10 @@ public final class TallTransportClientNetworkRegistration {
             paired = serverConnections.stream().anyMatch(server -> isMatchingLocalPeer(client, server));
         }
         if (!paired) throw new IllegalStateException("Scientific local connection does not belong to the active server");
-        if (!(worldData instanceof TallWorldIdentityAccess identity) || !identity.geolab$readFromSave())
-            throw new IllegalStateException("Scientific local world has no saved identity");
+        if (!(worldData instanceof TallWorldIdentityAccess identity))
+            throw new IllegalStateException("Scientific local world has no creation identity");
         TallWorldWorldMetadata metadata = identity.geolab$tallIdentity()
-                .orElseThrow(() -> new IllegalStateException("Scientific local world has no saved identity"));
+                .orElseThrow(() -> new IllegalStateException("Scientific local world has no creation identity"));
         metadata.requireMatches(TallWorldSpec.scientificBareRock());
         registerScientificClaim(client, new TallWorldHandshake(TallWorldPositionCodec.VERSION, metadata.recipeFingerprint()));
     }

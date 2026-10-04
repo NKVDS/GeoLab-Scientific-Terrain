@@ -23,7 +23,31 @@ public final class NativeMetreFluvialBatchTest {
     private static MetreErosionInventory grains(StagedMetrePatch dry){var e=dry.lineage().orElseThrow().environment();var bounds=new StagedMetrePatch.Bounds(300,8,10,5);var host=e.hostPatch(bounds,50);var raw=StagedMetrePatch.sampleFinalDry((x,z)->new StagedMetrePatch.DryColumn(host.stagedHeight(x,z),host.stagedHeight(x,z)-20),"independent-tools",bounds,50);return new MetreErosionInventory(List.of(new MetreErosionInventory.Source("grains",MetreGenerationEvents.incrementalSource(host,raw))));}
     private static MetreFluvialErosion.Abrasion driver(double qs,double capacity,double time,double channel){return new MetreFluvialErosion.Abrasion("stream","grains",qs,capacity,time,100000,channel,0,8);}
     private static MetreFluvialErosion.Plunge plunge(int index,double radius){return new MetreFluvialErosion.Plunge("stream",index,2650,.05,.12,.1,radius,8,32);}
-    public static void main(String[] args){normalAndDry();bendsAndLimits();stepsAndAbrasion();outlets();wetPoolAndExport();deposition();System.out.println("NATIVE_METRE_FLUVIAL_BATCH_OK assertions="+assertions+" synthetic=true actual_chunks=false");}
+    public static void main(String[] args){steppedSectionRoots();normalAndDry();bendsAndLimits();stepsAndAbrasion();outlets();wetPoolAndExport();deposition();System.out.println("NATIVE_METRE_FLUVIAL_BATCH_OK assertions="+assertions+" synthetic=true actual_chunks=false");}
+    private static void steppedSectionRoots(){
+        var dry=environment("stepped-roots",(x,z)->100-.08*x+4*Math.abs(z)).hostPatch(B,N);
+        double reference=Double.NaN;
+        for(double maximumDepth:new double[]{8,8.000002,4.000001}){
+            var result=compile(dry,bare(dry),null,List.of(boundary(dry,15)),new Parameters(.04,0,maximumDepth,.2,1,6),L);
+            double depth=result.reaches().get(0).samples().get(0).depth();
+            check(depth<4,"lowest root below the first bank step");
+            check(Math.abs(depth-3.666924980478)<1e-9,"independent narrow-section solution");
+            if(Double.isFinite(reference))check(Math.abs(depth-reference)<1e-9,"nonbinding depth ceiling cannot choose another root");
+            reference=depth;
+        }
+        double slope=dry.stagedHeight(0,0)-dry.stagedHeight(1,0);
+        double atStep=4/.04*Math.pow(4.0/9,2.0/3)*Math.sqrt(slope);
+        var exact=compile(dry,bare(dry),null,List.of(boundary(dry,atStep)),new Parameters(.04,0,4,.2,1,6),L);
+        check(Math.abs(exact.reaches().get(0).samples().get(0).depth()-4)<1e-9,"step endpoint remains an admissible root");
+        for(double maximumDepth:new double[]{8,8.000002}){
+            var critical=compile(dry,bare(dry),null,List.of(boundary(dry,15)),new Parameters(.04,0,maximumDepth,.01,1,6),L);
+            check(Math.abs(critical.reaches().get(0).samples().get(0).depth()-Math.cbrt(225/G))<1e-9,"lowest critical root ignores later width jumps");
+            var expanded=compile(dry,bare(dry),null,List.of(boundary(dry,35)),new Parameters(.04,0,maximumDepth,.01,1,6),L);
+            check(Math.abs(expanded.reaches().get(0).samples().get(0).depth()-(8+Math.cbrt(1225*3/G))/3)<1e-9,"critical root after a width jump uses the expanded section");
+        }
+        reject(()->compile(dry,bare(dry),null,List.of(boundary(dry,15)),new Parameters(.04,0,3.5,.2,1,6),L),"genuinely insufficient depth still rejects");
+        reject(()->compile(dry,bare(dry),null,List.of(boundary(dry,15)),P,new Limits(N,16,1000,10)),"segmented search retains the work budget");
+    }
     private static void normalAndDry(){var dry=environment("normal",(x,z)->100-.08*x+4*Math.abs(z)).hostPatch(B,N);var f=flow(dry,5);var r=f.reaches().get(0);check(r.end()==End.BOUNDARY_EXPORT,"actual export");check(r.samples().size()==81,"terminal boundary included");for(var s:r.samples()){check(s.regime()==Regime.NORMAL,"normal only gentle");check(s.depth()>0&&s.width()==1,"actual narrow section");check(Math.abs(s.inflow()-s.outflow()-s.loss())<1e-10,"local water conservation");}check(f.firstAir(1,0)>Math.floor(dry.stagedHeight(1,0))+1,"quantized water");check(flow(dry,.001).firstAir(1,0)==Integer.MIN_VALUE,"no forced subvoxel block");check(flow(dry,0).reaches().get(0).samples().stream().allMatch(s->s.regime()==Regime.DRY),"dry counterexample");var infiltrating=compile(dry,bare(dry),standing(dry,2,0,0),List.of(boundary(dry,.02)),new Parameters(.04,.01,8,.2,1,6),L);check(infiltrating.reaches().get(0).delivered()==0,"infiltrated reaches dry");check(Math.abs(infiltrating.reaches().get(0).lost()-.02)<1e-9,"all loss accounted");var merged=standing(dry,2,0,0).withSurfaceFlow(f);check(merged.stagedColumn(1,0).waterFirstAirY().isPresent(),"native water merge");check(merged.witness().netRecharge()==0,"stream not counted as lake recharge");reject(()->merged.withSurfaceFlow(f),"double merge");reject(()->compile(dry,bare(dry),null,List.of(new Supply("fake",Origin.BOUNDARY_INFLOW,new Point(3,0),null,1,"x",dry.lineage().orElseThrow().environment().fingerprint())),P,L),"interior source");var broad=environment("broad",(x,z)->100-.08*x+.4*Math.abs(z)).hostPatch(B,N);check(flow(broad,5).reaches().get(0).samples().get(0).width()>1,"broad shallow section");var negative=environment("negative",(x,z)->-1100-.08*x+4*Math.abs(z)).hostPatch(B,N);check(flow(negative,5).firstAir(1,0)<0,"negative raw Y supported");check(f.fingerprint().equals(flow(dry,5).fingerprint()),"stable flow fingerprint");reject(()->compile(dry,bare(dry),null,List.of(boundary(dry,100000)),P,L),"no unconfined forced flow");}
     private static void bendsAndLimits(){
         var path=new ArrayList<Point>();for(int x=0;x<=10;x++)path.add(new Point(x,0));for(int z=1;z<=3;z++)path.add(new Point(10,z));for(int x=11;x<=30;x++)path.add(new Point(x,3));for(int z=2;z>=-2;z--)path.add(new Point(30,z));for(int x=31;x<=80;x++)path.add(new Point(x,-2));

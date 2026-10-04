@@ -222,7 +222,7 @@ public final class StagedMetreHydrology {
         if (recipe.modelMetresPerBlock() != 1 || dry.witness().minSurface() < recipe.minY()
                 || dry.witness().maxSurface() >= recipe.maxYExclusive())
             throw new IllegalArgumentException("Final dry/water support does not fit the metre recipe envelope");
-        synchronized (provider) {
+        return provider.withApprovalRead(() -> {
             ApprovedPlan plan = approved(world, contract, provider);
             var candidate = plan.candidateFor(planId);
             if (!candidate.outcome().relations().contains(dry.geometryRelation())
@@ -232,7 +232,7 @@ public final class StagedMetreHydrology {
             if (record == null || !record.summary().equals(witness.toString()))
                 throw new IllegalStateException("Approved witness does not describe this final dry/water pair");
             return new Reader(world, contract, provider, planId, plan.approvalFingerprint());
-        }
+        });
     }
 
     public final class Reader {
@@ -248,12 +248,12 @@ public final class StagedMetreHydrology {
         public String planId() { return planId; }
         public String approvalFingerprint() { return approvalFingerprint; }
         public Column column(int x, int z) {
-            synchronized (provider) {
+            return provider.withApprovalRead(() -> {
                 var plan = approved(world, contract, provider);
                 if (!approvalFingerprint.equals(plan.approvalFingerprint()))
                     throw new IllegalStateException("Approval changed after final dry/water binding");
                 return stagedColumn(x, z);
-            }
+            });
         }
     }
 

@@ -34,7 +34,7 @@
       "peak_height": 3600,
       "variation": 0.85,
       "type": "geolab:horn_peak_height",
-      "profile": "typical_landscape",
+      "profile": "seeded-world/v4:ANCIENT_ICE,DEBRIS,FLUVIAL,LAKES,MOUNTAIN,PEAK_RIDGE,REGIONAL,RELICT_TONGUE",
       "regional_seed": "geolab:regional_seed",
       "generation_revision": 4
     },
@@ -66,7 +66,7 @@
         "peak_height": 3600,
         "variation": 0.85,
         "type": "geolab:horn_peak_height",
-        "profile": "typical_landscape",
+        "profile": "seeded-world/v4:ANCIENT_ICE,DEBRIS,FLUVIAL,LAKES,MOUNTAIN,PEAK_RIDGE,REGIONAL,RELICT_TONGUE",
         "regional_seed": "geolab:regional_seed",
         "generation_revision": 4
       },
@@ -224,4 +224,3 @@
     ]
   }
 }
-

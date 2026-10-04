@@ -8,22 +8,30 @@ import com.geolab.worldgen.exhibit.ExhibitSelection.Resource;
 import com.geolab.worldgen.exhibit.ExhibitSelection.Result;
 import com.geolab.worldgen.exhibit.ExhibitSelection.Status;
 import com.geolab.worldgen.exhibit.ExhibitSelection.Unit;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.LockSupport;
 
 /** Focused P0b contract test; it does not write terrain or exercise generators. */
 public final class ApprovedPlanProviderTest {
     private static int assertions;
     private static final Resource ROCK = new Resource("source/ridge", Unit.SOLID_ROCK_VOLUME);
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         immutableApprovalAndExactConsumption();
         missingAndChangedContextsFailClosed();
         explicitFailuresNeverBecomeApprovals();
         canonicalOrderAndUnselectedInputsAreBound();
         invalidInputsCannotInventWitnessesOrReplaceContext();
+        concurrentLeasesAndQueuedRevocation();
+        callbackUpgradesAndExceptionsReleaseAuthority();
         System.out.println("APPROVED_PLAN_PROVIDER_TEST_OK assertions=" + assertions);
     }
 
@@ -193,6 +201,189 @@ public final class ApprovedPlanProviderTest {
                 contract.candidates(), Map.of(ROCK, 3L), contract.minSpecialFamilies());
         check(provider.consume(world, changedSupplies).status() == ApprovedPlanProvider.ReadStatus.FINGERPRINT_MISMATCH,
                 "failure state does not bleed into a changed contract");
+    }
+
+    private record LeaseFixture(WorldRecipe world, Contract contract, ApprovedPlanProvider provider,
+                                ApprovedPlan plan, ApprovedPlanProvider.ApprovalHandle handle) {}
+
+    private static LeaseFixture leaseFixture(long seed) {
+        WorldRecipe world = world(seed);
+        Contract contract = contract(world);
+        Result result = ExhibitSelection.solve(contract);
+        ApprovedPlan plan = ApprovedPlan.approve(world, contract, result, "lease-deps", witnesses(result));
+        var provider = new ApprovedPlanProvider(plan);
+        return new LeaseFixture(world, contract, provider, plan, provider.bindApproval(plan));
+    }
+
+    private static void concurrentLeasesAndQueuedRevocation() throws Exception {
+        var fixture = leaseFixture(42L);
+        var secondHandle = fixture.provider().bindApproval(fixture.plan());
+        var sameWorldProvider = new ApprovedPlanProvider(fixture.plan());
+        var sameWorldHandle = sameWorldProvider.bindApproval(fixture.plan());
+        var otherWorld = leaseFixture(43L);
+        var entered = new CountDownLatch(2);
+        var nestedRead = new CountDownLatch(1);
+        var nestedCompleted = new CountDownLatch(1);
+        var releaseFirst = new CountDownLatch(1);
+        var releaseSecond = new CountDownLatch(1);
+        var acceptedWrites = new AtomicInteger();
+        var freshWrites = new AtomicInteger();
+        var isolatedWrites = new AtomicInteger();
+        var failure = new AtomicReference<Throwable>();
+        var workers = new ArrayList<Thread>();
+        var first = worker("approval-first-callback", failure, () -> fixture.handle().withWriteLease(() -> {
+            entered.countDown();
+            await(nestedRead);
+            fixture.provider().withApprovalRead(() -> {
+                fixture.provider().bindApproval(fixture.plan()).withWriteLease(() -> {
+                    fixture.handle().requireCurrent(); nestedCompleted.countDown();
+                });
+                return null;
+            });
+            await(releaseFirst); acceptedWrites.incrementAndGet();
+        }));
+        var second = worker("approval-second-callback", failure, () -> secondHandle.withWriteLease(() -> {
+            entered.countDown(); await(releaseSecond); acceptedWrites.incrementAndGet();
+        }));
+        var revoker = worker("approval-queued-revoker", failure, () -> revoke(fixture));
+        var fresh = worker("approval-fresh-callback", failure, () -> expectIllegalState("FAILED",
+                () -> fixture.handle().withWriteLease(freshWrites::incrementAndGet)));
+        var isolated = worker("approval-isolated-worlds", failure, () -> {
+            sameWorldHandle.withWriteLease(isolatedWrites::incrementAndGet);
+            sameWorldProvider.publishFailure(fixture.world(), fixture.contract(), failureResult(), "same-world provider revoked");
+            expectIllegalState("FAILED", sameWorldHandle::requireCurrent);
+            otherWorld.handle().withWriteLease(isolatedWrites::incrementAndGet);
+            revoke(otherWorld);
+            expectIllegalState("FAILED", otherWorld.handle()::requireCurrent);
+            fixture.handle().requireCurrent();
+        });
+        workers.addAll(List.of(first, second, revoker, fresh, isolated));
+        try {
+            first.start(); second.start();
+            await(entered);
+            check(acceptedWrites.get() == 0, "two independent callbacks enter before either releases authority");
+            revoker.start(); awaitQueued(fixture.provider(), revoker);
+            fresh.start(); awaitQueued(fixture.provider(), fresh);
+            check(freshWrites.get() == 0, "fresh callback queues behind a demonstrably waiting revoker");
+            isolated.start(); join(isolated);
+            requireNoWorkerFailure(failure);
+            check(isolatedWrites.get() == 2, "same-identity and different-world providers have independent authority");
+            nestedRead.countDown(); await(nestedCompleted);
+            check(nestedCompleted.getCount() == 0,
+                    "existing callback can reenter validation, bind, and write lease with a revoker queued");
+            releaseFirst.countDown(); join(first);
+            awaitQueued(fixture.provider(), revoker);
+            check(acceptedWrites.get() == 1 && freshWrites.get() == 0,
+                    "revocation and fresh callback still wait for the remaining active callback");
+            releaseSecond.countDown();
+            join(second); join(revoker); join(fresh);
+            requireNoWorkerFailure(failure);
+            check(acceptedWrites.get() == 2 && freshWrites.get() == 0,
+                    "accepted callbacks finish before revoke and no later callback barges");
+            check(fixture.handle().epoch() == 1 && fixture.provider().consume(fixture.world(), fixture.contract()).status()
+                            == ApprovedPlanProvider.ReadStatus.FAILED,
+                    "retained handle keeps its old epoch while publication fails closed");
+            expectIllegalState("FAILED", () -> fixture.handle().withWriteLease(freshWrites::incrementAndGet));
+            expectIllegalState("FAILED", () -> fixture.provider().bindApproval(fixture.plan()));
+            check(freshWrites.get() == 0, "old-epoch lease and old-plan binding reject after revocation");
+        } finally {
+            nestedRead.countDown(); releaseFirst.countDown(); releaseSecond.countDown();
+            for (var thread : workers) if (thread.getState() != Thread.State.NEW) join(thread);
+        }
+    }
+
+    private static void callbackUpgradesAndExceptionsReleaseAuthority() throws Exception {
+        var fixture = leaseFixture(44L);
+        var rejectedUpgrades = new AtomicInteger();
+        var gateCommitted = new AtomicReference<Boolean>();
+        var failure = new AtomicReference<Throwable>();
+        var callback = worker("approval-upgrade-rejection", failure, () -> {
+            fixture.handle().withWriteLease(() -> {
+                expectIllegalState("active write lease", () -> revoke(fixture));
+                fixture.handle().requireCurrent(); rejectedUpgrades.incrementAndGet();
+            });
+            fixture.provider().withApprovalRead(() -> {
+                expectIllegalState("approval read scope", () -> revoke(fixture));
+                rejectedUpgrades.incrementAndGet(); return null;
+            });
+            gateCommitted.set(ApprovedPlanConsumptionGate.consume(fixture.world(), fixture.contract(), fixture.provider(), plan -> {
+                expectIllegalState("active write lease", () -> revoke(fixture));
+                rejectedUpgrades.incrementAndGet();
+            }).committed());
+            expectIllegalState("callback failure", () -> fixture.handle().withWriteLease(() -> {
+                throw new IllegalStateException("callback failure");
+            }));
+            expectIllegalState("read failure", () -> fixture.provider().withApprovalRead(() -> {
+                throw new IllegalStateException("read failure");
+            }));
+            var injected = new AssertionError("callback error");
+            try {
+                fixture.handle().withWriteLease(() -> { throw injected; });
+                throw new AssertionError("Expected injected callback error");
+            } catch (AssertionError expected) {
+                if (expected != injected) throw expected;
+            }
+        });
+        callback.start(); join(callback); requireNoWorkerFailure(failure);
+        check(rejectedUpgrades.get() == 3 && Boolean.TRUE.equals(gateCommitted.get()),
+                "write, validation, and commit callbacks reject upgrades without deadlock");
+        check(fixture.provider().consume(fixture.world(), fixture.contract()).status() == ApprovedPlanProvider.ReadStatus.APPROVED,
+                "rejected upgrades and callback exceptions preserve the live publication");
+        var revoker = worker("approval-after-exceptions", failure, () -> revoke(fixture));
+        revoker.start(); join(revoker); requireNoWorkerFailure(failure);
+        expectIllegalState("FAILED", fixture.handle()::requireCurrent);
+        check(fixture.provider().consume(fixture.world(), fixture.contract()).status() == ApprovedPlanProvider.ReadStatus.FAILED,
+                "RuntimeException and Error release read authority for a different-thread revoker");
+    }
+
+    private static Result failureResult() {
+        return new Result(Status.MODEL_INVALID, Map.of(), null, 0, "lease fixture revoked");
+    }
+
+    private static void revoke(LeaseFixture fixture) {
+        fixture.provider().publishFailure(fixture.world(), fixture.contract(), failureResult(), "lease fixture revoked");
+    }
+
+    private static Thread worker(String name, AtomicReference<Throwable> failure, Runnable action) {
+        var thread = new Thread(() -> {
+            try { action.run(); }
+            catch (Throwable thrown) { failure.compareAndSet(null, thrown); }
+        }, name);
+        thread.setDaemon(true);
+        return thread;
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            if (!latch.await(5, TimeUnit.SECONDS)) throw new AssertionError("Timed out waiting for approval rendezvous");
+        } catch (InterruptedException failure) {
+            Thread.currentThread().interrupt(); throw new AssertionError(failure);
+        }
+    }
+
+    private static void awaitQueued(ApprovedPlanProvider provider, Thread thread) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (!provider.hasQueuedApprovalThread(thread)) {
+            if (!thread.isAlive() || System.nanoTime() >= deadline)
+                throw new AssertionError("Thread did not queue for approval authority: " + thread.getName());
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(1));
+        }
+    }
+
+    private static void join(Thread thread) throws InterruptedException {
+        thread.join(TimeUnit.SECONDS.toMillis(5));
+        if (thread.isAlive()) throw new AssertionError("Approval worker did not finish: " + thread.getName());
+    }
+
+    private static void requireNoWorkerFailure(AtomicReference<Throwable> failure) {
+        if (failure.get() != null) throw new AssertionError("Approval worker failed", failure.get());
+    }
+
+    private static void expectIllegalState(String detail, Runnable action) {
+        try { action.run(); throw new AssertionError("Expected rejection: " + detail); }
+        catch (IllegalStateException expected) {
+            if (expected.getMessage() == null || !expected.getMessage().contains(detail)) throw new AssertionError(expected);
+        }
     }
 
     private static WorldRecipe world(long seed) {

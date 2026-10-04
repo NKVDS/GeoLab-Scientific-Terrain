@@ -24,6 +24,10 @@ public class GeoLab {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public GeoLab(IEventBus modEventBus, ModContainer modContainer) {
+        com.geolab.worldgen.ScientificChunkMapRuntimeBinder.install(
+                new com.geolab.worldgen.ScientificSpatialPublicationFactory(
+                        new com.geolab.worldgen.SeededV4PlanSource()));
+        LOGGER.info("GeoLab seeded V4 generation enabled; all declared V4 modules are active by default");
         modEventBus.addListener(GeoLab::registerDensityFunctions);
         modEventBus.addListener(com.geolab.worldgen.height.TallTransportNetworkRegistration::registerPayloads);
         modEventBus.addListener(com.geolab.worldgen.height.TallTransportNetworkRegistration::registerConfigurationTask);
@@ -47,6 +51,10 @@ public class GeoLab {
         }
         if (Boolean.getBoolean("geolab.tallRegistryProbe")) {
             NeoForge.EVENT_BUS.addListener(TallRegistryRuntimeProbe::onStarted);
+        }
+        if (Boolean.getBoolean("geolab.seededV4Probe")) {
+            NeoForge.EVENT_BUS.addListener(com.geolab.worldgen.SeededV4RuntimeProbe::onStarted);
+            NeoForge.EVENT_BUS.addListener(com.geolab.worldgen.SeededV4RuntimeProbe::onTick);
         }
         if (Boolean.getBoolean("geolab.tallProductionProbe")) {
             TallProductionRuntimeProbe.initialize();

@@ -3,6 +3,9 @@ package com.geolab;
 import com.geolab.worldgen.AlpineRegionPlanner;
 import com.geolab.worldgen.HornPeakDensityFunction;
 import com.geolab.worldgen.ScientificGenerationBridge;
+import com.geolab.worldgen.ScientificGenerationOptions;
+import com.geolab.worldgen.catalog.NaturalCommandCatalog;
+import com.geolab.worldgen.natural.NaturalExtensionRegistry;
 import com.geolab.worldgen.v3.NearestLandformSearch;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -21,6 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -41,6 +45,9 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 /** Bounded read-only plan search off the server thread; only final validation/TP touches chunks. */
 public final class GeoLabCommands {
     private static final Map<String, String> TARGETS = targetLabels();
+    private static volatile Function<ScientificGenerationBridge, NaturalCommandCatalog.Directory> naturalDirectory = bridge -> {
+        throw new IllegalStateException("No independently observed natural detector directory is bound");
+    };
     private static final ExecutorService SEARCH = Executors.newFixedThreadPool(2, task -> {
         Thread t = new Thread(task, "GeoLab-landform-search"); t.setDaemon(true); return t;
     });
@@ -50,13 +57,27 @@ public final class GeoLabCommands {
     public record TeleportResult(boolean moved,String message,double x,double y,double z){}
     private GeoLabCommands() {}
 
+    /** Bind only a world/profile-specific observation directory; registration is not morphology evidence. */
+    public static void bindNaturalDirectory(Function<ScientificGenerationBridge, NaturalCommandCatalog.Directory> provider) {
+        naturalDirectory = java.util.Objects.requireNonNull(provider);
+    }
+
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("geolab")
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("list").executes(c -> {
-                    c.getSource().sendSuccess(() -> Component.literal("GeoLab地貌：\n" + TARGETS.entrySet().stream()
-                            .map(e -> e.getKey()+" — "+e.getValue()).reduce((a,b)->a+"\n"+b).orElse("")), false);
-                    return TARGETS.size();
+                    try {
+                        HornPeakDensityFunction density = density(c.getSource().getLevel());
+                        Map<String, String> labels = targetLabels(c.getSource(), density);
+                        String heading = isNatural(density)
+                                ? Component.translatable("geolab.command.natural_directory").getString() : "GeoLab地貌：";
+                        c.getSource().sendSuccess(() -> Component.literal(heading + "\n" + labels.entrySet().stream()
+                                .map(e -> e.getKey()+" — "+e.getValue()).reduce((a,b)->a+"\n"+b).orElse("")), false);
+                        return labels.size();
+                    } catch (IllegalArgumentException | IllegalStateException unavailable) {
+                        c.getSource().sendFailure(Component.translatable("geolab.command.natural_unavailable"));
+                        return 0;
+                    }
                 }))
                 .then(Commands.literal("cancel").executes(c -> {
                     Pending p=PENDING.get(c.getSource().getPlayerOrException().getUUID());
@@ -70,7 +91,13 @@ public final class GeoLabCommands {
         // Brigadier builders are mutable: never reuse the same argument builder
         // between locate and tp, or their execution callbacks overwrite each other.
         return Commands.literal(name).then(Commands.argument("target", StringArgumentType.word())
-                .suggests((c,b)->SharedSuggestionProvider.suggest(TARGETS.keySet(),b))
+                .suggests((c,b)-> {
+                    try {
+                        return SharedSuggestionProvider.suggest(targetLabels(c.getSource(), density(c.getSource().getLevel())).keySet(), b);
+                    } catch (IllegalArgumentException | IllegalStateException unavailable) {
+                        return SharedSuggestionProvider.suggest(List.<String>of(), b);
+                    }
+                })
                 .executes(c->begin(c,0,teleport))
                 .then(Commands.argument("radius",IntegerArgumentType.integer(1,32768))
                         .executes(c->begin(c,IntegerArgumentType.getInteger(c,"radius"),teleport))));
@@ -80,10 +107,18 @@ public final class GeoLabCommands {
         CommandSourceStack source=context.getSource();
         ServerPlayer player=source.getPlayerOrException();
         String text=StringArgumentType.getString(context,"target").toLowerCase(Locale.ROOT);
-        String target=text.startsWith("geolab:")?text.substring(7):text;
-        if(!TARGETS.containsKey(target)) { source.sendFailure(Component.literal("未知地貌，请用 /geolab list 或Tab补全。")); return 0; }
         ServerLevel level=source.getLevel();
         HornPeakDensityFunction density=density(level);
+        final String target;
+        final Map<String, String> labels;
+        try {
+            target=isNatural(density)?canonicalLabel(text):text.startsWith("geolab:")?text.substring(7):text;
+            labels = targetLabels(source, density);
+        } catch (IllegalArgumentException | IllegalStateException unavailable) {
+            source.sendFailure(Component.translatable("geolab.command.natural_unavailable"));
+            return 0;
+        }
+        if(!labels.containsKey(target)) { source.sendFailure(Component.literal("未知地貌，请用 /geolab list 或Tab补全。")); return 0; }
         if(density==null || (density.terrain()==null&&density.scientific()==null
                 && density.generationRevision()!=ScientificGenerationBridge.GENERATION_REVISION)) {
             source.sendFailure(Component.literal("当前维度没有GeoLab地形生成器。")); return 0;
@@ -91,7 +126,7 @@ public final class GeoLabCommands {
         if(density.generationRevision()==ScientificGenerationBridge.GENERATION_REVISION) {
             try {
                 density.requireScientificPublication().requireWorld(level);
-                density.requireScientificPublication().requireSearchLabel("geolab:"+target);
+                density.requireScientificPublication().requireSearchLabel(canonicalLabel(target));
             }
             catch(IllegalArgumentException | IllegalStateException blocked) {
                 source.sendFailure(Component.literal("原生地形目录尚不可用："+blocked.getMessage())); return 0;
@@ -101,7 +136,7 @@ public final class GeoLabCommands {
         final int searchRadius;
         try {
             searchRadius = radius != 0 ? radius : density.generationRevision()==ScientificGenerationBridge.GENERATION_REVISION
-                    ? density.requireScientificPublication().defaultSearchRadius(x,z,8192,"geolab:"+target) : 8192;
+                    ? density.requireScientificPublication().defaultSearchRadius(x,z,8192,canonicalLabel(target)) : 8192;
         } catch(IllegalArgumentException | IllegalStateException blocked) {
             source.sendFailure(Component.literal("原生地形目录尚不可用："+blocked.getMessage())); return 0;
         }
@@ -111,7 +146,7 @@ public final class GeoLabCommands {
         if(PENDING.size()>=8 || PENDING.putIfAbsent(player.getUUID(),pending)!=null) {
             source.sendFailure(Component.literal("已有搜索尚未结束，或服务器搜索队列已满。可用 /geolab cancel。")); return 0;
         }
-        source.sendSuccess(()->Component.literal("正在查找最近的 "+TARGETS.get(target)+"（半径"+searchRadius+"格，不生成沿途区块）……"),false);
+        source.sendSuccess(()->Component.literal("正在查找最近的 "+labels.get(target)+"（半径"+searchRadius+"格，不生成沿途区块）……"),false);
         SEARCH.execute(()->{
             try {
                 NearestLandformSearch.Result result=find(density,x,z,target,searchRadius,pending.cancelled);
@@ -122,6 +157,8 @@ public final class GeoLabCommands {
                             // An async search result is not authorization after revocation.
                             var bridge=density.requireScientificPublication();
                             bridge.requireWorld(level); bridge.observations();
+                            if (isNatural(density) && !targetLabels(source, density).containsKey(target))
+                                throw new IllegalStateException("Natural detector criterion was revoked");
                         }
                         finish(source,player,level,result,teleport,searchRadius,
                                 density.generationRevision()==ScientificGenerationBridge.GENERATION_REVISION);
@@ -156,9 +193,9 @@ public final class GeoLabCommands {
     public static NearestLandformSearch.Result find(HornPeakDensityFunction density,double x,double z,String target,int radius,AtomicBoolean cancel) {
         if(density.generationRevision()==ScientificGenerationBridge.GENERATION_REVISION)
             return density.requireScientificPublication().search(
-                    new NearestLandformSearch.Query(x,z,radius,"geolab:"+target,4096),cancel::get);
+                    new NearestLandformSearch.Query(x,z,radius,canonicalLabel(target),4096),cancel::get);
         NearestLandformSearch search=new NearestLandformSearch(AlpineRegionPlanner.REGION_SIZE);
-        String label="geolab:"+target;
+        String label=canonicalLabel(target);
         return search.search(new NearestLandformSearch.Query(x,z,radius,label,4096),cell->{
             if(density.scientific()!=null){
                 List<NearestLandformSearch.Target> found=new ArrayList<>();
@@ -241,6 +278,21 @@ public final class GeoLabCommands {
         if(floor.is(Blocks.MAGMA_BLOCK)||floor.is(Blocks.CAMPFIRE)||floor.is(Blocks.SOUL_CAMPFIRE)||floor.is(Blocks.CACTUS)||floor.is(Blocks.POWDER_SNOW))return false;
         return floor.isFaceSturdy(level,below,Direction.UP)&&level.getBlockState(feet).isAir()&&level.getBlockState(feet.above()).isAir()
                 &&level.noCollision(player,player.getBoundingBox().move(x-player.getX(),y-player.getY(),z-player.getZ()));
+    }
+
+    private static String canonicalLabel(String target) {
+        return target.contains(":") ? target : "geolab:" + target;
+    }
+    private static boolean isNatural(HornPeakDensityFunction density) {
+        return density != null && density.profile().startsWith(ScientificGenerationOptions.PROFILE_PREFIX)
+                && ScientificGenerationOptions.fromProfile(density.profile()).isNatural();
+    }
+    private static Map<String, String> targetLabels(CommandSourceStack source, HornPeakDensityFunction density) {
+        if (!isNatural(density)) return TARGETS;
+        var bridge = density.requireScientificPublication();
+        bridge.requireWorld(source.getLevel());
+        return NaturalCommandCatalog.labels(ScientificGenerationOptions.fromProfile(density.profile()),
+                NaturalExtensionRegistry.registry(), naturalDirectory.apply(bridge));
     }
 
     private static Map<String,String> targetLabels(){

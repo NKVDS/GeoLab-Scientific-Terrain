@@ -37,15 +37,30 @@ public final class ScientificPublicationBootstrap {
         if (actualData != planningAccess || !(actualData instanceof TallWorldIdentityAccess identityAccess)
                 || !identity.equals(identityAccess.geolab$tallIdentity().orElse(null)))
             throw new IllegalStateException("Publication provenance must come from the actual level data");
+        var lifecycle = planningAccess.geolab$scientificPlanningLifecycle().orElseThrow(
+                () -> new IllegalStateException("Missing saved native planning provenance"));
+        var bridge = preparePublication(level.getSeed(), identity, lifecycle, frozen, staged, observationSettings, peakRidges);
+        if (!lifecycle.equals(planningAccess.geolab$scientificPlanningLifecycle().orElse(null)))
+            throw new IllegalStateException("Saved planning changed during native preparation");
+        if (lifecycle.state() == ScientificPlanningLifecycle.State.PLANNING)
+            planningAccess.geolab$approveScientificPlanning(frozen.world().fingerprint(), bridge.approvalFingerprint());
+        bridge.requireWorld(level);
+        return bridge;
+    }
+
+    /** All exact geometry/directory checks, also usable before the first metadata save. */
+    public static ScientificGenerationBridge preparePublication(long seed, TallWorldWorldMetadata identity,
+            ScientificPlanningLifecycle lifecycle, SpatialMetrePlanCompiler.Frozen frozen,
+            List<SpatialMetrePlanCompiler.Geometry> staged, ApprovedMetreCatalogue.Settings observationSettings,
+            List<MetrePeakRidgeCompiler.Result> peakRidges) {
+        frozen.commonEnvironment().orElseThrow(() -> new IllegalStateException("V4 publication requires shared regional evidence"));
         identity.requireMatches(TallWorldSpec.scientificBareRock());
         WorldRecipe world = frozen.world();
-        if (level.getSeed() != world.selectionRecipe().seed()
+        if (seed != world.selectionRecipe().seed()
                 || world.selectionRecipe().minY() != identity.minY()
                 || world.selectionRecipe().maxYExclusive() != identity.minY() + identity.height())
             throw new IllegalStateException("Native recipe differs from the actual world seed or envelope");
         rejectLegacyRecipe(world);
-        var lifecycle = planningAccess.geolab$scientificPlanningLifecycle().orElseThrow(
-                () -> new IllegalStateException("Missing saved native planning provenance"));
         if (!lifecycle.matchesRecipe(world.fingerprint()) || lifecycle.state() == ScientificPlanningLifecycle.State.REVOKED)
             throw new IllegalStateException("Saved planning does not identify this live native recipe");
         boolean fresh = lifecycle.state() == ScientificPlanningLifecycle.State.PLANNING;
@@ -72,10 +87,6 @@ public final class ScientificPublicationBootstrap {
                         b.dry().bounds().equals(context.dry().bounds()) && b.dry().witness().patchFingerprint()
                                 .equals(context.dry().witness().patchFingerprint()))).toList());
         compilation.eventTree().ifPresent(bridge::bindEvents);
-        if (!lifecycle.equals(planningAccess.geolab$scientificPlanningLifecycle().orElse(null)))
-            throw new IllegalStateException("Saved planning changed during native preparation");
-        if (fresh) planningAccess.geolab$approveScientificPlanning(world.fingerprint(), approval);
-        bridge.requireWorld(level);
         return bridge;
     }
 

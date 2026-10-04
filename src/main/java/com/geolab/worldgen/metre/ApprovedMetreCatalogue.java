@@ -254,12 +254,13 @@ public final class ApprovedMetreCatalogue {
         return java.math.BigDecimal.valueOf(end).subtract(java.math.BigDecimal.valueOf(start));
     }
     private void requireLive() {
-        synchronized (provider) {
+        provider.withApprovalRead(() -> {
             var read = provider.consume(world, contract);
             if (read.status() != ApprovedPlanProvider.ReadStatus.APPROVED
                     || !approval.equals(read.plan().orElseThrow().approvalFingerprint()))
                 throw new IllegalStateException("Native observation catalogue requires the same live approval");
-        }
+            return null;
+        });
     }
     private static String digest(String... values) {
         try {

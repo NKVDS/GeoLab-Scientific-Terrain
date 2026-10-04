@@ -122,8 +122,15 @@ public final class StagedMetreHydrologyTest {
                                     "test invalidation during callback"), "approval revoked during callback");
                 });
         check(revokedDuringWrite.status() == ApprovedMetreColumnGenerator.Status.FAILED
-                        && revokedDuringWrite.columns() == 2 && beforeRevocation[0] == 2,
-                "callback revocation stops before another column is handed off");
+                        && revokedDuringWrite.columns() == 1 && beforeRevocation[0] == 2
+                        && revokedDuringWrite.detail().contains("active write lease"),
+                "callback revocation is rejected before the second callback completes");
+        check(revocable.consume(world, contract).status() == ApprovedPlanProvider.ReadStatus.APPROVED,
+                "rejected callback revocation leaves the original approval live");
+        revocable.publishFailure(world, contract, new ExhibitSelection.Result(ExhibitSelection.Status.MODEL_INVALID,
+                Map.of(), null, 0, "outside callback invalidation"), "outside callback invalidation");
+        check(revocable.consume(world, contract).status() == ApprovedPlanProvider.ReadStatus.FAILED,
+                "revocation succeeds after the failed callback releases authority");
 
         // Bounds are half-open and reserve Integer.MAX_VALUE as the exclusive endpoint;
         // the highest admitted coordinate is therefore Integer.MAX_VALUE - 1.

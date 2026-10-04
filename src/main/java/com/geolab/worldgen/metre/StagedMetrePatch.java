@@ -142,7 +142,7 @@ public final class StagedMetrePatch {
                                   ApprovedPlanProvider provider, String planId) {
         if (world == null || contract == null || provider == null || planId == null)
             throw new IllegalArgumentException("Missing planning context");
-        synchronized (provider) {
+        return provider.withApprovalRead(() -> {
             ApprovedPlan plan = approved(world, contract, provider);
             var decision = plan.candidateFor(planId);
             if (!decision.outcome().relations().contains(geometryRelation()))
@@ -151,7 +151,7 @@ public final class StagedMetrePatch {
             if (record == null || !record.summary().equals(witness.toString()))
                 throw new IllegalStateException("Approved witness does not describe the sampled columns");
             return new Reader(world, contract, provider, planId, plan.approvalFingerprint());
-        }
+        });
     }
 
     public final class Reader {
@@ -167,12 +167,12 @@ public final class StagedMetrePatch {
         public String approvalFingerprint() { return approvalFingerprint; }
         public String planId() { return planId; }
         public double height(int x, int z) {
-            synchronized (provider) {
+            return provider.withApprovalRead(() -> {
                 ApprovedPlan current = approved(world, contract, provider);
                 if (!approvalFingerprint.equals(current.approvalFingerprint()))
                     throw new IllegalStateException("Approval changed after geometry binding");
                 return stagedHeight(x, z);
-            }
+            });
         }
     }
     private static ApprovedPlan approved(WorldRecipe world, ExhibitSelection.Contract contract, ApprovedPlanProvider provider) {

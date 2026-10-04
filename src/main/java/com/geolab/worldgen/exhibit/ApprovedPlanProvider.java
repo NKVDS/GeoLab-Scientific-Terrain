@@ -7,6 +7,8 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.Supplier;
 
 /** Only P0b hand-off to consumers; deliberately has no fallback path. */
 public final class ApprovedPlanProvider {
@@ -21,13 +23,39 @@ public final class ApprovedPlanProvider {
         }
     }
     private record Publication(ApprovedPlan plan, String world, String selection, String contract,
-                               BlockCode failure, String detail) {}
+                               BlockCode failure, String detail, long epoch) {}
+
+    /** Bound once after full-contract validation; reads allocate nothing and never hash inputs. */
+    public static final class ApprovalHandle {
+        private final ApprovedPlanProvider owner;
+        private final Publication expected;
+        private ApprovalHandle(ApprovedPlanProvider owner, Publication expected) {
+            this.owner = owner; this.expected = expected;
+        }
+        public long epoch() { return expected.epoch(); }
+        public String worldFingerprint() { return expected.world(); }
+        public String selectionFingerprint() { return expected.selection(); }
+        public String contractFingerprint() { return expected.contract(); }
+        public void requireCurrent() {
+            if (owner.publication != expected) owner.requireExpected(expected);
+        }
+        /** Independent writes share approval authority; revocation waits for their bounded callbacks. */
+        public void withWriteLease(Runnable writes) {
+            if (writes == null) throw new IllegalArgumentException("Missing approved writes");
+            owner.approvalLock.readLock().lock();
+            try {
+                requireCurrent();
+                writes.run();
+            } finally { owner.approvalLock.readLock().unlock(); }
+        }
+    }
     public static final class PlanningBlockedException extends IllegalStateException {
         private final BlockCode code;
         PlanningBlockedException(BlockCode code, String message) { super(message); this.code = code; }
         public BlockCode code() { return code; }
     }
     private volatile Publication publication;
+    private final ReentrantReadWriteLock approvalLock = new ReentrantReadWriteLock(true);
 
     public ApprovedPlanProvider() {}
 
@@ -35,7 +63,7 @@ public final class ApprovedPlanProvider {
         if (plan == null || plan.state() != ApprovedPlan.State.APPROVED)
             throw new PlanningBlockedException(BlockCode.PLAN_NOT_APPROVED, "No approved plan");
         publication = new Publication(plan, plan.worldRecipeFingerprint(), plan.selectionFingerprint(),
-                plan.contractFingerprint(), null, "Approved immutable planning contract; realization not certified");
+                plan.contractFingerprint(), null, "Approved immutable planning contract; realization not certified", 1);
     }
     public static ApprovedPlanProvider approve(WorldRecipe world, ExhibitSelection.Contract contract,
                                                String dependencyDigest, Map<String, String> witnesses) {
@@ -47,19 +75,55 @@ public final class ApprovedPlanProvider {
     }
 
     /** A failure invalidates this provider atomically; no stale approved result is returned afterwards. */
-    public synchronized void publishFailure(WorldRecipe world, ExhibitSelection.Contract contract,
+    public void publishFailure(WorldRecipe world, ExhibitSelection.Contract contract,
                                              ExhibitSelection.Result result, String detail) {
-        if (!matchesWorld(world, contract) || result == null || result.status() == null
-                || result.status() == ExhibitSelection.Status.FEASIBLE_FOR_POOL
-                || !result.selected().isEmpty() || result.selectionDigest() != null
-                || detail == null || detail.isBlank())
-            throw new IllegalArgumentException("Expected a context-bound non-approved failure");
-        String fingerprint = contractFingerprint(contract);
-        Publication prior = publication;
-        if (prior != null && (!prior.world().equals(world.fingerprint()) || !prior.contract().equals(fingerprint)))
-            throw new IllegalArgumentException("Cannot replace another planning context");
-        publication = new Publication(null, world.fingerprint(), contract.recipe().fingerprint(),
-                fingerprint, blocked(result).code(), detail);
+        // A read-to-write upgrade cannot succeed; reject before attempting acquisition.
+        if (approvalLock.getReadHoldCount() != 0)
+            throw new IllegalStateException("Cannot revoke approval from inside an active write lease or approval read scope");
+        approvalLock.writeLock().lock();
+        try {
+            if (!matchesWorld(world, contract) || result == null || result.status() == null
+                    || result.status() == ExhibitSelection.Status.FEASIBLE_FOR_POOL
+                    || !result.selected().isEmpty() || result.selectionDigest() != null
+                    || detail == null || detail.isBlank())
+                throw new IllegalArgumentException("Expected a context-bound non-approved failure");
+            String fingerprint = contractFingerprint(contract);
+            Publication prior = publication;
+            if (prior != null && (!prior.world().equals(world.fingerprint()) || !prior.contract().equals(fingerprint)))
+                throw new IllegalArgumentException("Cannot replace another planning context");
+            publication = new Publication(null, world.fingerprint(), contract.recipe().fingerprint(),
+                    fingerprint, blocked(result).code(), detail, prior == null ? 1 : Math.addExact(prior.epoch(), 1));
+        } finally { approvalLock.writeLock().unlock(); }
+    }
+
+    /** Atomic validation/read scope only; do not plan, wait for futures, or revoke inside it. */
+    public <T> T withApprovalRead(Supplier<T> operation) {
+        if (operation == null) throw new IllegalArgumentException("Missing approval read operation");
+        approvalLock.readLock().lock();
+        try { return operation.get(); }
+        finally { approvalLock.readLock().unlock(); }
+    }
+
+    public ApprovalHandle bindApproval(ApprovedPlan expected) {
+        return withApprovalRead(() -> {
+            Publication current = publication;
+            if (expected == null || current == null || current.plan() != expected) {
+                var read = checkCurrentApproval(expected);
+                throw new IllegalStateException("Native metre source blocked: " + read.status() + " " + read.detail());
+            }
+            return new ApprovalHandle(this, current);
+        });
+    }
+
+    /** Package-local observation for deterministic queue tests, never an admission check. */
+    boolean hasQueuedApprovalThread(Thread thread) { return approvalLock.hasQueuedThread(thread); }
+
+    private void requireExpected(Publication expected) {
+        Publication current = publication;
+        String detail = current == null ? "NOT_READY No approved plan; no legacy fallback"
+                : current.plan() == null ? "FAILED " + current.failure() + ": " + current.detail()
+                : "FINGERPRINT_MISMATCH Approval changed after binding";
+        throw new IllegalStateException("Native metre source blocked: " + detail);
     }
 
     public Read consume(WorldRecipe world, ExhibitSelection.Contract contract) {
@@ -75,6 +139,17 @@ public final class ApprovedPlanProvider {
     public Read consume(ExhibitSelection.Contract contract) {
         if (contract == null) return read(ReadStatus.INVALID_INPUT, "Missing contract");
         return consume(publication, null, contract);
+    }
+    /** Fast identity check for readers that validated the full contract when they were bound. */
+    public Read checkCurrentApproval(ApprovedPlan expected) {
+        Publication current = publication;
+        if (expected == null || current == null)
+            return read(ReadStatus.NOT_READY, "No approved plan; no legacy fallback");
+        if (current.plan() == expected)
+            return new Read(ReadStatus.APPROVED, Optional.of(expected), current.detail());
+        if (current.plan() == null)
+            return read(ReadStatus.FAILED, current.failure() + ": " + current.detail());
+        return read(ReadStatus.FINGERPRINT_MISMATCH, "Approval changed after binding");
     }
     private static Read consume(Publication current, String world, ExhibitSelection.Contract contract) {
         if (current == null) return read(ReadStatus.NOT_READY, "No approved plan; no legacy fallback");
@@ -119,12 +194,13 @@ public final class ApprovedPlanProvider {
     }
 
     static boolean matchesWorld(WorldRecipe world, ExhibitSelection.Contract contract) {
-        if (world == null || contract == null || !world.selectionRecipe().equals(contract.recipe())) return false;
+        if (world == null || contract == null || world.selectionMode() != contract.mode()
+                || !world.selectionRecipe().equals(contract.recipe())) return false;
         Comparator<ExhibitSelection.Domain> order = Comparator.comparing(ExhibitSelection.Domain::id);
         var actual = contract.domains().stream().map(d -> new ExhibitSelection.Domain(d.id(),
-                d.planIds().stream().sorted().toList())).sorted(order).toList();
+                d.planIds().stream().sorted().toList(), contract.mode())).sorted(order).toList();
         var expected = world.accountingDomains().stream().map(d -> new ExhibitSelection.Domain(d.id(),
-                d.planIds().stream().sorted().toList())).sorted(order).toList();
+                d.planIds().stream().sorted().toList(), world.selectionMode())).sorted(order).toList();
         return actual.equals(expected);
     }
 
@@ -132,7 +208,7 @@ public final class ApprovedPlanProvider {
     static String contractFingerprint(ExhibitSelection.Contract contract) {
         if (contract == null) throw new IllegalArgumentException("Missing contract");
         Digest digest = new Digest().add("geolab/exhibit-contract/v1").add(contract.recipe().fingerprint())
-                .add(contract.minSpecialFamilies()).add(contract.domains().size());
+                .add(contract.mode().name()).add(contract.minSpecialFamilies()).add(contract.domains().size());
         contract.domains().stream().sorted(Comparator.comparing(ExhibitSelection.Domain::id)).forEach(domain -> {
             digest.add(domain.id()).add(domain.planIds().size());
             domain.planIds().stream().sorted().forEach(digest::add);

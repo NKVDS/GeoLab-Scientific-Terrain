@@ -26,7 +26,7 @@ public final class NativeMetreRegionalEnvironmentTest {
         return MetreRegionalEnvironment.freeze(87,id,MetreRegionalEnvironment.Reference.scientific(),grid,c,events);
     }
     public static void main(String[] args)throws Exception {
-        referenceAndSeams();catchmentsAndMountain();waterAndRejections();
+        roundedAndAngularSeams();referenceAndSeams();catchmentsAndMountain();waterAndRejections();
         var common=environment("coherent-regional-fields",new MetreRegionalEnvironment.Grid(-96,-96,25,7,32),(x,z)->
                 x<=128?3200-Math.abs(x)/10-2*Math.abs(z):2000,512);
         var peaks=peakRidgeChain(common);var debris=debris(common,peaks.dry());
@@ -36,6 +36,31 @@ public final class NativeMetreRegionalEnvironmentTest {
         for(var n:tree.nodes())lines.add(n.stage()+" "+n.id()+" parents="+n.parents()+" artifact="+n.artifactFingerprint());
         Files.write(Path.of("build/metre-environment/event-tree.txt"),lines);
         System.out.println("NATIVE_METRE_REGIONAL_ENVIRONMENT_OK assertions="+assertions+" nodes="+tree.nodes().size()+" synthetic_region=true actual_chunks=false");
+    }
+    private static MetreRegionalEnvironment.Control seamControl(double resistance,double direction){
+        return new MetreRegionalEnvironment.Control(1000,resistance,.4,direction,.2,.1,.8,20,.0065,1e-7,.3,direction);
+    }
+    private static void roundedAndAngularSeams(){
+        var ref=MetreRegionalEnvironment.Reference.scientific();
+        var left=MetreRegionalEnvironment.freeze(87,"rounded-left",ref,new MetreRegionalEnvironment.Grid(0,0,2,2,32),
+                List.of(seamControl(.9,.3),seamControl(.1,.3),seamControl(.9,.3),seamControl(.1,.3)),128);
+        var right=MetreRegionalEnvironment.freeze(87,"rounded-right",ref,new MetreRegionalEnvironment.Grid(32,0,2,2,32),
+                List.of(seamControl(.1,.3),seamControl(.2,.3),seamControl(.1,.3),seamControl(.2,.3)),128);
+        check(left.sample(32,0).rockResistance()!=right.sample(32,0).rockResistance(),"fixture reproduces interpolation roundoff");
+        left.requireSharedEdge(right,33);check(true,"matching supplied controls tolerate roundoff");
+        var mismatch=MetreRegionalEnvironment.freeze(87,"bad-resistance",ref,right.grid(),java.util.Collections.nCopies(4,seamControl(.101,.3)),128);
+        rejects(()->left.requireSharedEdge(mismatch,33),"true scalar seam mismatch still rejects");
+        var west=MetreRegionalEnvironment.freeze(87,"angle-left",ref,left.grid(),java.util.Collections.nCopies(4,seamControl(.1,Math.PI-1e-12)),128);
+        var east=MetreRegionalEnvironment.freeze(87,"angle-right",ref,right.grid(),java.util.Collections.nCopies(4,seamControl(.1,-Math.PI+1e-12)),128);
+        west.requireSharedEdge(east,33);check(true,"equivalent wrapped directions tolerate roundoff");
+        var wrongAngle=MetreRegionalEnvironment.freeze(87,"wrong-angle",ref,right.grid(),java.util.Collections.nCopies(4,seamControl(.1,Math.PI-.001)),128);
+        rejects(()->west.requireSharedEdge(wrongAngle,33),"real angular mismatch still rejects");
+        var wrongWind=new MetreRegionalEnvironment.Control(1000,.1,.4,.3,.2,.1,.8,20,.0065,1e-7,.3,.301);
+        var windy=MetreRegionalEnvironment.freeze(87,"wrong-wind-only",ref,right.grid(),java.util.Collections.nCopies(4,wrongWind),128);
+        rejects(()->left.requireSharedEdge(windy,33),"wind is compared independently of joint strike");
+        var wrongRain=new MetreRegionalEnvironment.Control(1000,.1,.4,.3,.2,.1,.8,20,.0065,1.001e-7,.3,.3);
+        var rainy=MetreRegionalEnvironment.freeze(87,"wrong-rain-only",ref,right.grid(),java.util.Collections.nCopies(4,wrongRain),128);
+        rejects(()->left.requireSharedEdge(rainy,33),"small precipitation magnitudes retain their own tolerance");
     }
     private static void referenceAndSeams(){
         var ref=MetreRegionalEnvironment.Reference.scientific();check(ref.world().minY()==-2048&&ref.world().maxYExclusive()==6144&&ref.seaLevelY()==-1024,"one common 8192 envelope and sea datum");

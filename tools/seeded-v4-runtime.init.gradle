@@ -1,0 +1,129 @@
+// Launch exactly the ordinary product JAR in an isolated fresh/reopen world.
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+allprojects { project ->
+    project.afterEvaluate {
+        def nativeFillOption = project.providers.gradleProperty('seededV4NativeFill').getOrElse('false')
+        if (!(nativeFillOption in ['true', 'false'])) throw new GradleException('Native fill must be exactly true/false')
+        // Configure the launch, never rewrite a player's save or its stored generation profile.
+        project.neoForge.runs.named('server') {
+            systemProperty 'geolab.experimentalNativeFill', nativeFillOption
+        }
+        def runId = project.providers.gradleProperty('seededV4RunId').getOrElse('')
+        def phase = project.providers.gradleProperty('seededV4Phase').getOrElse('fresh')
+        if (!(runId ==~ /[A-Za-z0-9_-]{8,64}/) || !(phase in ['fresh', 'reopen']))
+            throw new GradleException('Require a safe run ID and fresh/reopen phase')
+        def inlineOption = project.providers.gradleProperty('seededV4InlineSettings').getOrElse('false')
+        if (!(inlineOption in ['true', 'false'])) throw new GradleException('Inline settings must be true/false')
+        def inlineSettings = inlineOption == 'true'
+        def jfrOption = project.providers.gradleProperty('seededV4Jfr').getOrElse('false')
+        if (!(jfrOption in ['true', 'false'])) throw new GradleException('JFR capture must be exactly true/false')
+        def seed = Long.parseLong(project.providers.gradleProperty('seededV4Seed').getOrElse('2609258192'))
+        def trialOptions = [inlineSettings: inlineSettings, seed: seed.toString(), nativeFill: nativeFillOption, jfr: jfrOption]
+        def root = project.layout.buildDirectory.dir("seeded-v4-runtime/${runId}").get().asFile
+        def product = project.tasks.named('jar', Jar)
+        def digest = { File file -> java.security.MessageDigest.getInstance('SHA-256')
+                .digest(file.bytes).encodeHex().toString() }
+        def stage = project.tasks.register('stageSeededV4Runtime') {
+            dependsOn product
+            doLast {
+                if (phase == 'fresh') {
+                    if (root.exists()) throw new GradleException('Fresh run refuses existing trial')
+                    new File(root, 'mods').mkdirs()
+                    new File(root, 'server.properties').setText('''server-ip=127.0.0.1
+server-port=0
+online-mode=false
+enable-rcon=false
+enable-query=false
+management-server-enabled=false
+level-name=GeoLab-V4-Seeded-QA
+level-type=geolab:scientific_region_terrain
+level-seed=QA_SEED
+view-distance=2
+simulation-distance=2
+generate-structures=false
+gamemode=creative
+spawn-protection=0
+max-tick-time=180000
+pause-when-empty-seconds=0
+'''.replace('QA_SEED', seed.toString()), 'UTF-8')
+                    new File(root, 'trial-options.json').setText(JsonOutput.toJson(trialOptions), 'UTF-8')
+                    if (inlineSettings) {
+                        // Match the editor's Holder.direct settings through the ordinary data-pack codec.
+                        def pack = new File(root, 'GeoLab-V4-Seeded-QA/datapacks/geolab-login-qa')
+                        def presetFile = new File(pack, 'data/geolab/worldgen/world_preset/scientific_region_terrain.json')
+                        presetFile.parentFile.mkdirs()
+                        new File(pack, 'pack.mcmeta').setText(JsonOutput.toJson([pack: [
+                                description: 'GeoLab isolated inline login regression',
+                                min_format: [107, 1], max_format: [107, 1]]]), 'UTF-8')
+                        def parser = new JsonSlurper()
+                        def preset = parser.parse(project.file('src/main/resources/data/geolab/worldgen/world_preset/scientific_region_terrain.json'))
+                        preset.dimensions['minecraft:overworld'].generator.settings = parser.parse(
+                                project.file('src/main/resources/data/geolab/worldgen/noise_settings/scientific_tall_bare_rock.json'))
+                        presetFile.setText(JsonOutput.prettyPrint(JsonOutput.toJson(preset)), 'UTF-8')
+                    }
+                    java.nio.file.Files.copy(product.get().archiveFile.get().asFile.toPath(),
+                            new File(root, 'mods/' + product.get().archiveFileName.get()).toPath())
+                    new File(root, 'candidate-sha256.txt').setText(digest(product.get().archiveFile.get().asFile) + '\n', 'UTF-8')
+                } else if (!new File(root, 'GeoLab-V4-Seeded-QA/level.dat').isFile())
+                    throw new GradleException('Reopen requires a completed fresh save')
+                if (new JsonSlurper().parse(new File(root, 'trial-options.json')) != trialOptions)
+                    throw new GradleException('Seed, inline settings or native fill experiment changed between fresh and reopen')
+                def staged = new File(root, 'mods/' + product.get().archiveFileName.get())
+                def mods = new File(root, 'mods').listFiles().toList()
+                if (mods.size() != 1 || mods[0] != staged
+                        || new File(root, 'candidate-sha256.txt').text.trim() != digest(staged)
+                        || !java.util.Arrays.equals(staged.bytes, product.get().archiveFile.get().asFile.bytes))
+                    throw new GradleException('Candidate changed between staging and reopen')
+            }
+        }
+        project.neoForge.runs.create('seededV4Runtime') {
+            server()
+            loadedMods = []
+            gameDirectory = root
+            programArgument '--nogui'
+            systemProperty 'geolab.seededV4Probe', 'true'
+            systemProperty 'geolab.seededV4Phase', phase
+            systemProperty 'geolab.seededV4InlineSettings', inlineOption
+            systemProperty 'geolab.experimentalNativeFill', nativeFillOption
+            jvmArguments.add('-Xmx6G')
+            if (jfrOption == 'true') jvmArguments.add('-XX:StartFlightRecording=settings=profile,dumponexit=true,maxsize=256M,filename='
+                    + new File(root, phase + '.jfr').absolutePath)
+            taskBefore stage
+        }
+        project.tasks.named('prepareSeededV4RuntimeRun') { dependsOn stage }
+        project.tasks.named('runSeededV4Runtime') {
+            doFirst { ext.startedAt = System.currentTimeMillis() }
+            doLast {
+                def file = new File(root, 'logs/latest.log')
+                if (!file.isFile() || file.lastModified() < ext.startedAt
+                        || !new File(root, 'GeoLab-V4-Seeded-QA/level.dat').isFile()
+                        || !new File(root, 'seeded-v4-provenance.txt').isFile())
+                    throw new GradleException('Missing current runtime and save evidence')
+                def log = file.getText('UTF-8')
+                if (!log.contains('SEEDED_V4_RUNTIME_OK phase=' + phase)
+                        || !log.contains('SCIENTIFIC_LOGIN_RUNTIME_OK')
+                        || !log.contains('SEEDED_V4_RUNTIME_STOPPING') || log.contains('SEEDED_V4_RUNTIME_FAILED'))
+                    throw new GradleException('Missing seeded product runtime witness')
+                def nativeApplied = log.contains('SCIENTIFIC_NATIVE_FILL_APPLIED property=geolab.experimentalNativeFill value=true mode=experimental_native_heightfield')
+                def nativeDisabled = log.contains('SCIENTIFIC_NATIVE_FILL_DISABLED property=geolab.experimentalNativeFill value=false mode=vanilla_noise_scientific_bridge')
+                if ((nativeFillOption == 'true' && nativeDisabled) || (nativeFillOption == 'false' && nativeApplied))
+                    throw new GradleException('Observed NOISE fill mode differs from requested experiment')
+                if (phase == 'fresh' && !(nativeFillOption == 'true' ? nativeApplied : nativeDisabled))
+                    throw new GradleException('Fresh trial lacks an observed NOISE fill mode witness')
+                // Reopen may read only existing chunks: do not label requested native mode as applied.
+                def fillMode = nativeApplied ? 'experimental_native_heightfield' : nativeDisabled
+                        ? 'vanilla_noise_scientific_bridge' : 'existing_chunks_no_noise_fill_observed'
+                if (digest(product.get().archiveFile.get().asFile) != new File(root, 'candidate-sha256.txt').text.trim())
+                    throw new GradleException('Candidate changed during runtime')
+                if (jfrOption == 'true' && !new File(root, phase + '.jfr').isFile())
+                    throw new GradleException('Requested process-wide JFR evidence is missing')
+                java.nio.file.Files.copy(file.toPath(), new File(root, 'verified-' + phase + '.log').toPath())
+                logger.lifecycle('SEEDED_V4_PACKAGED_RUNTIME_VERIFIED phase=' + phase
+                        + ' native_fill_requested=' + nativeFillOption + ' fill_mode=' + fillMode
+                        + ' native_fill_applied=' + nativeApplied + ' sha256=' + digest(product.get().archiveFile.get().asFile))
+            }
+        }
+    }
+}
