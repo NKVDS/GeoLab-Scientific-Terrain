@@ -10,6 +10,7 @@
 4. [本次编译、回归和生产失败证据](implementation/NATURAL_SNAPSHOT_VERIFICATION_2026-10-05.md)
 5. [可执行扩展接口与示例](implementation/NATURAL_EXTENSION_API.md)
 6. [最新历史优化与仍未闭合的真实种子](implementation/GLOBAL_HISTORY_REVERSE_ROUTE_OPTIMIZATION_2026-10-05.md)
+7. [下一步多尺度可行性审计设计（尚未实现）](implementation/GLOBAL_HISTORY_MULTISCALE_SPIKE_DESIGN_2026-10-05.md)
 
 本分支固定 XYZ 为 1 格＝1 米、世界承载为 `Y=-2048..6143`、海平面为 `-1024`、自然包络为 `-1500..4000`。自然模型是 `v4-natural-1m-v1`，完整生产生成与实际游戏验收仍未完成。
 

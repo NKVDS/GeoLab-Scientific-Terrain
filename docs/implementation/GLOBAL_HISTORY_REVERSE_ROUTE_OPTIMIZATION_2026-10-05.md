@@ -119,3 +119,7 @@ explicit error criteria, fixed physical clock and conserved resources. Supplied
 reference ports validate an operator; they do not provide missing production
 boundary authority. Further cache/dead-branch changes alone are not the primary
 remedy, and production selection remains blocked.
+
+The next test-only task and its technical review gates are specified in
+[the multiscale spike design](GLOBAL_HISTORY_MULTISCALE_SPIKE_DESIGN_2026-10-05.md).
+That document records a proposal, not an implemented or validated executor.
