@@ -94,9 +94,9 @@ public final class NaturalEventClosureTest {
                 MetreGenerationEvents.Stage.REGIONAL_ORGANISATION,
                 MetreGenerationEvents.Stage.CATCHMENT,
                 MetreGenerationEvents.Stage.VALLEY,
-                MetreGenerationEvents.Stage.FINAL_DRY,
                 MetreGenerationEvents.Stage.CROWN,
                 MetreGenerationEvents.Stage.RIDGE,
+                MetreGenerationEvents.Stage.FINAL_DRY,
                 MetreGenerationEvents.Stage.ANCIENT_ICE_EXECUTION,
                 MetreGenerationEvents.Stage.GLACIAL_EROSION,
                 MetreGenerationEvents.Stage.FLUVIAL_DRIVER,
@@ -111,10 +111,15 @@ public final class NaturalEventClosureTest {
                 MetreGenerationEvents.Stage.WATER,
                 MetreGenerationEvents.Stage.SURFACE_FLOW,
                 MetreGenerationEvents.Stage.OBSERVATION,
-                MetreGenerationEvents.Stage.LAKE_HISTORY,
-                MetreGenerationEvents.Stage.CANDIDATE);
-        for (var stage : stages) lineage = MetreGenerationEvents.append(lineage, stage, "observed/" + stage.name());
-        return lineage;
+                MetreGenerationEvents.Stage.LAKE_HISTORY);
+        MetreGenerationEvents.Lineage materialEvidence = null;
+        for (var stage : stages) {
+            lineage = MetreGenerationEvents.append(lineage, stage, "observed/" + stage.name());
+            if (stage == MetreGenerationEvents.Stage.MATERIAL_SETTLEMENT) materialEvidence = lineage;
+        }
+        // Candidate construction joins the surveyed history with its settled-material input.
+        return MetreGenerationEvents.append(lineage, MetreGenerationEvents.Stage.CANDIDATE,
+                "observed/CANDIDATE", java.util.Objects.requireNonNull(materialEvidence));
     }
 
     private static MetreRegionalEnvironment environment() {

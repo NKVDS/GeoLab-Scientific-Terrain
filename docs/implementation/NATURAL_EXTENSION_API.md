@@ -3,6 +3,13 @@
 Status: executable pure-Java contract and fixtures. This is not Minecraft client,
 packaged-server, real DEM, or calibrated-process acceptance.
 
+The current `NaturalMetrePlanSource` production bridge rejects selected custom
+recipes and private parameters without a certified native geometry/material/
+history consumer. The extension demos therefore establish contract/fixture
+behavior, not an independently installable production landform. Current
+delivery limits are listed in
+[`OPEN_GATES_2026-10-05.md`](OPEN_GATES_2026-10-05.md).
+
 The source contract is `docs/design/05-EXTENSION-VARIANTS-AND-PARAMETERS.md`.
 Implementation is in `com.geolab.worldgen.extension`. It does not expand
 `ScientificGenerationOptions.Module` and does not change existing options.
@@ -192,6 +199,7 @@ java -cp build/extension-agent-classes `
 ```
 
 Observed output: `NaturalExtensionContractTest E01-E12 assertions=101`.
-The parent must wire this main into Gradle verification and verify the native
-production adapter, saved profile, final classifier, and Minecraft realization
-separately.
+This entry point is now wired as `verifyNaturalExtensionContract` in Gradle's
+foundation group. Its fixture assertions do not establish the native
+production adapter, saved profile, final classifier or Minecraft realization;
+those require separate production evidence.

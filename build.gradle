@@ -39,8 +39,9 @@ def naturalContractTests = [
     verifyNaturalInitialEnvironment: 'com.geolab.worldgen.natural.NaturalInitialEnvironmentTest',
     verifyInitialDrainageGraph: 'com.geolab.worldgen.natural.InitialDrainageGraphTest',
     verifyGlobalNaturalHistoryFixtures: 'com.geolab.worldgen.natural.GlobalNaturalHistoryTest',
-    verifyGlobalRoutedFluvialHistory: 'com.geolab.worldgen.natural.GlobalRoutedFluvialHistoryTest',
+    verifyGlobalRoutedFluvialHistoryFixtures: 'com.geolab.worldgen.natural.GlobalRoutedFluvialHistoryTest',
     verifyGlobalHistoryObservation: 'com.geolab.worldgen.natural.GlobalHistoryObservationTest',
+    verifyGlobalFinalHydrology: 'com.geolab.worldgen.natural.GlobalFinalHydrologyTest',
     verifyNaturalEventClosure: 'com.geolab.worldgen.natural.NaturalEventClosureTest',
     verifyNaturalSoftTargetSelection: 'com.geolab.worldgen.exhibit.NaturalSoftTargetSelectionTest',
     verifySpatialNaturalSoftTarget: 'com.geolab.worldgen.metre.SpatialNaturalSoftTargetTest',
@@ -77,6 +78,7 @@ naturalContractTests.each { taskName, entryPoint ->
     }
 }
 tasks.named('verifyGlobalNaturalHistoryFixtures', JavaExec) { args 'fixtures' }
+tasks.named('verifyGlobalRoutedFluvialHistoryFixtures', JavaExec) { args 'fixtures' }
 
 // This real-source gate must pass before natural-world delivery; fixture success
 // and the broad contract checks do not establish full production closure.
@@ -87,12 +89,35 @@ tasks.register('verifyGlobalNaturalHistoryProduction', JavaExec) {
     args 'production'
     maxHeapSize = '4G'
 }
+tasks.register('verifyGlobalRoutedFluvialHistoryProduction', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.natural.GlobalRoutedFluvialHistoryTest'
+    args 'production'
+    maxHeapSize = '4G'
+}
+
+// Preserve the old full routed-history entry point while making its two scopes explicit.
+tasks.register('verifyGlobalRoutedFluvialHistory') {
+    dependsOn tasks.named('verifyGlobalRoutedFluvialHistoryFixtures'),
+              tasks.named('verifyGlobalRoutedFluvialHistoryProduction')
+}
+
+// Mandatory real-source history gate; neither fixtures nor COMPLETE alone
+// establishes native realization, publication, scientific calibration or gameplay acceptance.
+tasks.register('verifyNaturalProductionHistory') {
+    group = 'verification'
+    description = 'Verify v1 and experimental routed-v2 histories on the fixed production seed.'
+    dependsOn tasks.named('verifyGlobalNaturalHistoryProduction'),
+              tasks.named('verifyGlobalRoutedFluvialHistoryProduction')
+}
+
 tasks.register('verifyNaturalFoundation') {
     dependsOn naturalContractTests.keySet()
     dependsOn tasks.named('verifyScientificGenerationOptions')
 }
-tasks.named('check') { dependsOn tasks.named('verifyNaturalFoundation') }
-tasks.named('test') { dependsOn tasks.named('verifyNaturalFoundation') }
+tasks.named('check') { dependsOn tasks.named('verifyNaturalFoundation'), tasks.named('verifyNaturalProductionHistory') }
+tasks.named('test') { dependsOn tasks.named('verifyNaturalFoundation'), tasks.named('verifyNaturalProductionHistory') }
 
 // Synthetic read-path evidence only; intentionally outside check/test acceptance.
 tasks.register('benchmarkChunkSnapshotSynthetic', JavaExec) {

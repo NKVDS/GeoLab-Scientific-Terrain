@@ -201,6 +201,10 @@ public final class GlobalRoutedFluvialHistoryTest {
         System.out.println("GLOBAL_ROUTED_V2_PRODUCTION status=" + value.status() + " reason=" + value.reason()
                 + " detail=" + value.detail() + " work=" + value.work());
         complete(value);
+        check(value.solidBalance().detachedBedrockCubicMetres() > 0,
+                "Real seed has no executed erosion");
+        check(value.transfers().stream().anyMatch(t -> t.kind() == GlobalRoutedFluvialHistory.TransferKind.STREAM_SOLID
+                && t.cubicMetres() > 0), "Real seed has no executed transport");
     }
     private static void complete(GlobalRoutedFluvialHistory.Result r) {
         check(r.status() == GlobalRoutedFluvialHistory.Status.COMPLETE, "incomplete: " + r.reason() + ": " + r.detail());

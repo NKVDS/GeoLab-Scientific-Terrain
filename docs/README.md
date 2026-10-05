@@ -1,14 +1,30 @@
 # 文档总入口
 
-**2026-09-25 最新可行性方向：** [米级地理与超高世界调查](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/11-METRE-SCALE-TALL-WORLD-FEASIBILITY.md)。用户质疑16米一格损失真实样貌，优先研究约一格一米与6144/8192格有限竖向承载候选；不是已批准参数或已实现能力。已读本地坐标/存档/网络/生成/渲染限制及外部作者来源，只完成静态调查和算术。设计10压缩方案与设计09具体高度默认暂停，79/9/3范围保留。
+## 当前自然米制重建（2026-10-05）
 
-**2026-09-25 后续尺度讨论：** [从大洋之渊到雪山之巅：地理尺度近似法](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/10-GEOGRAPHIC-SCALE-CONVENTION.md)。用户基本同意范围方向，但山体尺度待议；设计09第5节数值暂停，先讨论统一地理模型单位与海平面。当前改为研究约1模型米/格，并比较6144/8192格有限承载候选；均未冻结。细节损失、玩家可达性和示意边界已列明。没有修改生成参数或提前实施海洋/全域。
+本分支包含主要源码、资源、构建工具、测试及文档。当前状态请按以下顺序阅读：
 
-**2026-09-25 范围审核：** [裸岩第一部分：本期/候选/后续与高度建议](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/09-BARE-ROCK-SCOPE-AND-HEIGHT.md)。91组逐项建议79/9/3，面向完整可发布裸岩主题；旧2032顶界仅是当前未改引擎的常规事实，新的6144/8192有限平台候选尚未批准或实现。用户已确认留建造余地、不堆满；具体范围和山体数值待审核，未实施。计划和验证仍以唯一总账为准。
+1. [当前能做到和待做到的效果](implementation/CURRENT_STATUS_2026-10-05_ZH.md)
+2. [分支、模型身份和内容清单](implementation/V4_NATURAL_BRANCH_MANIFEST_2026-10-05.md)
+3. [当前生产缺口及验收门槛](implementation/OPEN_GATES_2026-10-05.md)
+4. [本次编译、回归和生产失败证据](implementation/NATURAL_SNAPSHOT_VERIFICATION_2026-10-05.md)
+5. [可执行扩展接口与示例](implementation/NATURAL_EXTENSION_API.md)
 
-**2026-09-24 新拟议方法：** [科学约束下的3:2展示编排与20项改造结合](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/08-CONSTRAINED-EXHIBIT-PLANNING.md)。讨论高层强化、局部自决、精确区域计划配额、有限跑图组合覆盖及反模板验收；不是已实现能力，进度与审查结果以唯一总账为准。
+本分支固定 XYZ 为 1 格＝1 米、世界承载为 `Y=-2048..6143`、海平面为 `-1024`、自然包络为 `-1500..4000`。自然模型是 `v4-natural-1m-v1`，完整生产生成与实际游戏验收仍未完成。
 
-**当前状态（2026-09-24）：七层架构和更新路线已确定；先完成高山高寒裸岩，再制作雪峰，发布“发布更新／山峰更新”，之后开始平原更新。全域科学世界入口长期暂不上线，当前仍按所选专题生成世界；本轮仅记录计划，未实施新架构或发布新包。唯一持续维护的计划、变更和验证总账是[实施状态与未完成项](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/implementation/STATUS_0.3.0.md)。本页以下按写作时点保留的候选包、优先级和实施叙述是历史资料，不得覆盖总账最新决定。**
+下方各日期记录，以及 `handoff/` 中按旧版本编写的手册，均按其写作时点保留。其“当前”“最新”、未批准尺度、旧包通过或旧暂停决定不能覆盖以上状态；旧 V4 包也不构成本自然模型的验收。
+
+## 历史索引（截至 2026-09-25）
+
+**2026-09-25 最新可行性方向：** [米级地理与超高世界调查](design/11-METRE-SCALE-TALL-WORLD-FEASIBILITY.md)。用户质疑16米一格损失真实样貌，优先研究约一格一米与6144/8192格有限竖向承载候选；不是已批准参数或已实现能力。已读本地坐标/存档/网络/生成/渲染限制及外部作者来源，只完成静态调查和算术。设计10压缩方案与设计09具体高度默认暂停，79/9/3范围保留。
+
+**2026-09-25 后续尺度讨论：** [从大洋之渊到雪山之巅：地理尺度近似法](design/10-GEOGRAPHIC-SCALE-CONVENTION.md)。用户基本同意范围方向，但山体尺度待议；设计09第5节数值暂停，先讨论统一地理模型单位与海平面。当前改为研究约1模型米/格，并比较6144/8192格有限承载候选；均未冻结。细节损失、玩家可达性和示意边界已列明。没有修改生成参数或提前实施海洋/全域。
+
+**2026-09-25 范围审核：** [裸岩第一部分：本期/候选/后续与高度建议](design/09-BARE-ROCK-SCOPE-AND-HEIGHT.md)。91组逐项建议79/9/3，面向完整可发布裸岩主题；旧2032顶界仅是当前未改引擎的常规事实，新的6144/8192有限平台候选尚未批准或实现。用户已确认留建造余地、不堆满；具体范围和山体数值待审核，未实施。计划和验证仍以唯一总账为准。
+
+**2026-09-24 新拟议方法：** [科学约束下的3:2展示编排与20项改造结合](design/08-CONSTRAINED-EXHIBIT-PLANNING.md)。讨论高层强化、局部自决、精确区域计划配额、有限跑图组合覆盖及反模板验收；不是已实现能力，进度与审查结果以唯一总账为准。
+
+**当前状态（2026-09-24）：七层架构和更新路线已确定；先完成高山高寒裸岩，再制作雪峰，发布“发布更新／山峰更新”，之后开始平原更新。全域科学世界入口长期暂不上线，当前仍按所选专题生成世界；本轮仅记录计划，未实施新架构或发布新包。唯一持续维护的计划、变更和验证总账是[实施状态与未完成项](implementation/STATUS_0.3.0.md)。本页以下按写作时点保留的候选包、优先级和实施叙述是历史资料，不得覆盖总账最新决定。**
 
 **2026-09-13最新试玩候选：0.3.3-playtest.1已生成并安装到指定测试实例，旧包已备份。** 先读`docs/PLAYTEST_0.3.3_ZH.md`和`docs/implementation/STATUS_0.3.0.md`顶部。冰碛、泉口/裂隙、指定湖冰有新实现，全文较早的“未部署/未实现”属于各自历史时点，不能覆盖本条；这也不表示完整目标或本候选客户端验收已完成。
 
@@ -18,7 +34,7 @@
 
 校订日期：**2026-09-11**。本套接手文档按当日工作区源码编写；发布验证日志产生于 **2026-09-06**。日期不同不表示今天重跑了游戏。
 
-> 同日后续已进入0.3.0实施，当前手册的0.2.0说明属于基线，不完整代表正在修改的工作区。新增静态冰雪修复已于2026-09-11运行隔离服务器专项验证；全目标仍未完成，详见[实施状态](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/implementation/STATUS_0.3.0.md)。
+> 同日后续已进入0.3.0实施，当前手册的0.2.0说明属于基线，不完整代表正在修改的工作区。新增静态冰雪修复已于2026-09-11运行隔离服务器专项验证；全目标仍未完成，详见[实施状态](implementation/STATUS_0.3.0.md)。
 
 新增实施记录：`docs/implementation/SHOULDER_COLLAPSE_0.3.0.md`说明峰肩崩解、静态路径、物料成对提交、非模板棱角块石散布与真实形态标签。该模块最新r2同包隔离审计已通过，不代表整项目完成或已发布；证据以STATUS和该模块日志记录为准。
 
@@ -51,12 +67,12 @@ F01截头山嘴原型、视觉拒绝与后续生产接线见`docs/implementation
 
 **实现事实和目标设计分开读。**上面的权威顺序用于判断0.2.0实际能力；下面的新方案用于后续设计，取代旧PLAN/区域V2作为本次五级地貌机制的目标依据，不能反过来宣称新机制已经实现。
 
-1. [五级总体架构与冰斗湖无造墙规则](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/01-FIVE-SCALE-EVENT-ARCHITECTURE.md)：世界—山系—山群—地貌组合—局部；因果DAG、共享拓扑、候选校验、科学与教学策略。
-2. [139个原子条目与地貌情况目录](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/02-EVENT-AND-LANDFORM-CATALOG.md)：包含事实/过程/结果/表现；逐项迁移现有二十Variant，另列合理变体、反例及未来环境包。
-3. [实施路线、存档兼容与验收](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/03-IMPLEMENTATION-AND-ACCEPTANCE.md)：拟议接口、分期门槛、硬不变量、无高坝测试、性能预算。
-4. [科学依据与本轮取证边界](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/04-SCIENCE-AND-EVIDENCE.md)：已读NPS原文、源码依据、未完成文献核验及文档检查。
-5. [以后如何新增地貌、变体与独有参数](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/05-EXTENSION-VARIANTS-AND-PARAMETERS.md)：以条件性的雪缘岩屑堤和冰碛堤为例，区分新事实/私有参数/物理输出，规定依赖、缺失处理与随机版本隔离。
-6. **[供审核：五级静态生成内容总表](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/06-FIVE-LAYER-STATIC-CONTENT-REVIEW.md)**：91个内容组；变体归属、区别、生成条件、核心/候选状态与密度/Feature路线。明确不开发游玩中的地貌演化，未来定位指令仅帮助寻找内容。
+1. [五级总体架构与冰斗湖无造墙规则](design/01-FIVE-SCALE-EVENT-ARCHITECTURE.md)：世界—山系—山群—地貌组合—局部；因果DAG、共享拓扑、候选校验、科学与教学策略。
+2. [139个原子条目与地貌情况目录](design/02-EVENT-AND-LANDFORM-CATALOG.md)：包含事实/过程/结果/表现；逐项迁移现有二十Variant，另列合理变体、反例及未来环境包。
+3. [实施路线、存档兼容与验收](design/03-IMPLEMENTATION-AND-ACCEPTANCE.md)：拟议接口、分期门槛、硬不变量、无高坝测试、性能预算。
+4. [科学依据与本轮取证边界](design/04-SCIENCE-AND-EVIDENCE.md)：已读NPS原文、源码依据、未完成文献核验及文档检查。
+5. [以后如何新增地貌、变体与独有参数](design/05-EXTENSION-VARIANTS-AND-PARAMETERS.md)：以条件性的雪缘岩屑堤和冰碛堤为例，区分新事实/私有参数/物理输出，规定依赖、缺失处理与随机版本隔离。
+6. **[供审核：五级静态生成内容总表](design/06-FIVE-LAYER-STATIC-CONTENT-REVIEW.md)**：91个内容组；变体归属、区别、生成条件、核心/候选状态与密度/Feature路线。明确不开发游玩中的地貌演化，未来定位指令仅帮助寻找内容。
 
 **状态（2026-09-12更新）：设计正在分项实施，完整目标未完成。**已有部分V3算法和隔离JAR运行证据，不能据此声称整套设计完成。当前事实以实施状态为准；历史PLAN仍保留，不直接覆写。
 
@@ -84,16 +100,16 @@ F01截头山嘴原型、视觉拒绝与后续生产接线见`docs/implementation
 | 排查“像墙/太平/像渠道” | 02 的连续性节 → 04 的参数节 → 05 的症状表 | 找到正确层次，不乱改全局参数 |
 | 审核真实性 | 02 的保障边界 → 03 的模拟边界 → 06 | 区分构造约束、启发式和未完成系统 |
 
-### 当前手册
+### 旧版本交接手册
 
-1. [入门与环境](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/handoff/01-START.md)
-2. [事件与连续性——核心阅读](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/handoff/02-EVENTS-AND-CONTINUITY.md)
-3. [地下、水文与方块](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/handoff/03-WATER-AND-BLOCKS.md)
-4. [源码与参数地图](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/handoff/04-CODE-AND-PARAMETERS.md)
-5. [测试、发布、排错](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/handoff/05-TEST-RELEASE-TROUBLESHOOT.md)
-6. [状态、限制与后续工作](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/handoff/06-STATUS-AND-LIMITS.md)
+1. [入门与环境](handoff/01-START.md)
+2. [事件与连续性——核心阅读](handoff/02-EVENTS-AND-CONTINUITY.md)
+3. [地下、水文与方块](handoff/03-WATER-AND-BLOCKS.md)
+4. [源码与参数地图](handoff/04-CODE-AND-PARAMETERS.md)
+5. [测试、发布、排错](handoff/05-TEST-RELEASE-TROUBLESHOOT.md)
+6. [状态、限制与后续工作](handoff/06-STATUS-AND-LIMITS.md)
 
-本轮回读、测试及不变哈希记录：[文档校订检查](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/handoff/DOCUMENTATION_CHECK_2026-09-11.md)。
+本轮回读、测试及不变哈希记录：[文档校订检查](handoff/DOCUMENTATION_CHECK_2026-09-11.md)。
 
 ## 历史文档索引
 

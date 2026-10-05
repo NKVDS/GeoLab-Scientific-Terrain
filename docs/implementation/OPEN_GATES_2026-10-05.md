@@ -31,8 +31,9 @@ Minecraft world acceptance result.
 
 ### 1. Global history closure
 
-The fixed seed has most recently returned `UNKNOWN / WORK_EXHAUSTED` under the
-approved limits. The production entry still must complete the global history
+Both v1 and experimental routed-v2 directly returned `UNKNOWN / WORK_EXHAUSTED`
+on the fixed seed in the 2026-10-05 checks, exhausting the stage-key allowance
+under the unchanged limits. The production entry still must complete the global history
 without resetting cumulative work or silently falling back to the legacy sparse
 compiler.
 
@@ -74,13 +75,22 @@ No stabilized candidate JAR has passed all gates or been installed as the
 natural final build. The old playtest JAR is a pre-stabilisation reference and
 must not be used as evidence for this branch.
 
-## Verification caveat
+## Current verification boundary
 
-The current handoff records successful isolated Java/fixture checks and
-`git diff --check`. The full Gradle rerun was not accepted as proof because the
-wrapper hit a shared `gradle-9.2.1-bin.zip.lck` and the fallback Gradle hit a
-`native-platform.dll` initialization failure. Re-run the commands in the branch
-manifest after the source freeze.
+The initial shared-cache wrapper run compiled the main/test sources and passed
+the old V4 regression. Its two failures were the event fixture and routed-v2
+production history. The event fixture is repaired; direct Java checks now pass
+it, the v1/v2 history fixtures and the existing final-hydrology fixture suite.
+Both direct production-history checks still fail with WORK_EXHAUSTED.
+
+The post-edit Gradle rerun was not started because automatic permission review
+timed out twice. Thus the updated full foundation/check task graph has not
+passed a Gradle rerun. The older ZIP-lock and native-DLL reports must not be
+used as the current status. Exact scopes and excerpts are recorded in
+[`NATURAL_SNAPSHOT_VERIFICATION_2026-10-05.md`](NATURAL_SNAPSHOT_VERIFICATION_2026-10-05.md).
+
+`verifyNaturalProductionHistory` requires both real-seed histories and remains
+mandatory for `check` and `test`; fixture-only success cannot bypass it.
 
 Completion requires every gate above to have direct production evidence; this
 file is a handoff, not a completion claim.

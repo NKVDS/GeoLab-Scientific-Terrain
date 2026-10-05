@@ -1,5 +1,11 @@
 # Natural Rebuild Evidence - 2026-10-04
 
+> This is the dated 2026-10-04 record. For the frozen 2026-10-05 source
+> snapshot, use [current status](CURRENT_STATUS_2026-10-05_ZH.md),
+> [open gates](OPEN_GATES_2026-10-05.md), and
+> [verification](NATURAL_SNAPSHOT_VERIFICATION_2026-10-05.md).
+> Earlier successful runs below do not certify the current source or JAR.
+
 ## Evidence status
 
 This report records the completed natural-foundation contract run and the

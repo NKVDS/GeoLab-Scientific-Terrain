@@ -1,10 +1,16 @@
-# 06 当前状态、证据边界与接手待办
+# 06 历史状态、证据边界与接手待办
+
+> 2026-10-05：本页主体是 0.2.0 的历史交接记录。本自然米制分支的现状见
+> [当前效果与缺口](../implementation/CURRENT_STATUS_2026-10-05_ZH.md)、
+> [生产未完成项](../implementation/OPEN_GATES_2026-10-05.md)和
+> [本次验证记录](../implementation/NATURAL_SNAPSHOT_VERIFICATION_2026-10-05.md)。
+> 下方旧包通过、旧未完成项及“本轮仅补文档”不能描述本分支的源码交付。
 
 日期：2026-09-11。今天核对源码、数据、文件和历史日志；以下游戏运行指标来自 2026-09-06，不表示今日重跑游戏。产品主版本 0.2.0，本轮仅补文档。
 
 > 2026-09-21界面更新：新源码只显示综合配置按钮，五个专向按钮已移除；六个底层profile及生成资源仍保留，不改变生成或自动迁移旧世界。以下0.2.0入口和验收记录是历史事实，不代表新源码已打包、部署或完成客户端验收。最新状态见`docs/implementation/STATUS_0.3.0.md`。
 
-> 此后同日按用户新需求补充了[五级事件系统v3设计](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/01-FIVE-SCALE-EVENT-ARCHITECTURE.md)及[分期验收路线](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/03-IMPLEMENTATION-AND-ACCEPTANCE.md)。下述“未实现”仍然成立；历史本轮范围不替代未来新需求，设计完成也不等于代码完成。
+> 此后同日按用户新需求补充了[五级事件系统v3设计](../design/01-FIVE-SCALE-EVENT-ARCHITECTURE.md)及[分期验收路线](../design/03-IMPLEMENTATION-AND-ACCEPTANCE.md)。下述“未实现”仍然成立；历史本轮范围不替代未来新需求，设计完成也不等于代码完成。
 
 ## 1. 交付物定位
 

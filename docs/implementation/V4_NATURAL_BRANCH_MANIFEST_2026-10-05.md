@@ -55,16 +55,27 @@ The authoritative checklist is
 [`OPEN_GATES_2026-10-05.md`](OPEN_GATES_2026-10-05.md). A test or fixture result
 is only cited for the scope it actually covers.
 
+For a concise account of what works and what is still missing, see
+[`CURRENT_STATUS_2026-10-05_ZH.md`](CURRENT_STATUS_2026-10-05_ZH.md).
+
 ## Reproduction entry point
 
 From this directory:
 
 ```text
 .\gradlew.bat --no-daemon compileJava compileTestJava verifyNaturalFoundation verifySeededV4
-.\gradlew.bat --no-daemon verifyGlobalNaturalHistoryFixtures verifyGlobalNaturalHistoryProduction
+.\gradlew.bat --no-daemon --continue verifyNaturalProductionHistory
 ```
 
-The handoff records that the first current verification attempt was blocked by
-the shared Gradle ZIP lock and the local fallback by `native-platform.dll`.
-Those commands must be rerun from a clean source freeze before any result is
-called a branch acceptance result.
+The initial wrapper run compiled the main and test sources and passed the old
+V4 regression, but failed the event fixture and routed-v2 production history.
+The event fixture has since been repaired and compiled/run directly with
+Java 25. The v1 and v2 production entry points both still return
+`UNKNOWN / WORK_EXHAUSTED` under the unchanged allowances.
+
+The post-edit Gradle rerun did not start because automatic permission review
+timed out, including its one retry. The updated full task graph still needs a
+Gradle rerun; direct Java fixture results are not a full-build pass. The dated
+[`verification record`](NATURAL_SNAPSHOT_VERIFICATION_2026-10-05.md) contains
+the actual results and reproduction commands. Earlier ZIP-lock/native-DLL
+failures are historical diagnostics, not the current source status.
