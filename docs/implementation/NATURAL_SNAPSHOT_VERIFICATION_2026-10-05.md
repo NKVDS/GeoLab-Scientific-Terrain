@@ -4,6 +4,12 @@ Scope: `codex/v4-natural-rebuild-20261005`, based on `fcd6d82`,
 model `v4-natural-1m-v1`. This is a source verification record, not a
 candidate-JAR, scientific-calibration or gameplay acceptance report.
 
+This record preserves the earlier `78751c7` snapshot checks. Main source has
+since changed in the narrow v1 upstream-pruning/surface-cache revision. Its
+fresh compilation, downstream checks and still-failed production gate are in
+[`GLOBAL_HISTORY_REVERSE_ROUTE_OPTIMIZATION_2026-10-05.md`](GLOBAL_HISTORY_REVERSE_ROUTE_OPTIMIZATION_2026-10-05.md).
+The historical results below are not substituted for the new revision's checks.
+
 ## Environment and initial reproduction
 
 The repository wrapper uses Gradle 9.2.1 with Java 25, Minecraft 26.2 and
@@ -90,7 +96,7 @@ experimental routed-v2 or alter generation output.
 
 | Check | Result | Scope |
 | --- | --- | --- |
-| Initial `compileJava` / `compileTestJava` | passed | Java/NeoForge compilation before the final test/gate edits; main sources have not changed since |
+| Initial `compileJava` / `compileTestJava` | passed | Java/NeoForge compilation before that snapshot's final test/gate edits; precedes the subsequent v1 revision linked above |
 | Initial `verifySeededV4` | `SEEDED_V4_PLAN_SOURCE_OK` | legacy V4 regression, not natural-world acceptance |
 | Final changed-test `javac` | exit 0 | both edited test sources compile against those main classes |
 | Final `NaturalEventClosureTest` | exit 0; `NATURAL_EVENT_CLOSURE_OK checks=22` | chronology, direct material dependency and event aggregation fixture |

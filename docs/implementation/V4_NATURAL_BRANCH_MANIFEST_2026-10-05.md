@@ -55,6 +55,12 @@ The authoritative checklist is
 [`OPEN_GATES_2026-10-05.md`](OPEN_GATES_2026-10-05.md). A test or fixture result
 is only cited for the scope it actually covers.
 
+The subsequent v1 upstream-pruning and immutable-surface revision is included
+as `global-natural-square-cv-fluvial-v1-demand-minimal-3`. The physical recipe
+and production limits are unchanged. Its [verification record](GLOBAL_HISTORY_REVERSE_ROUTE_OPTIMIZATION_2026-10-05.md)
+separates the complete finite-fixture work reduction from the still-failed real
+seed gate and the fresh downstream tests. It adds no installed natural JAR.
+
 For a concise account of what works and what is still missing, see
 [`CURRENT_STATUS_2026-10-05_ZH.md`](CURRENT_STATUS_2026-10-05_ZH.md).
 

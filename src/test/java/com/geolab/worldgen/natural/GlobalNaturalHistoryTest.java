@@ -2,6 +2,7 @@ package com.geolab.worldgen.natural;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -104,6 +105,9 @@ public final class GlobalNaturalHistoryTest {
         applicability(source);
         clockBounds();
         emptyStockOverflow();
+        reverseRouteDemand();
+        flatSinkAndTinyUpstream();
+        remoteMaterialSupply();
         changingReceiver();
         iterativeRiver();
         concurrentRequests(model, combined, reverse, c);
@@ -116,8 +120,14 @@ public final class GlobalNaturalHistoryTest {
     private static void reference(GlobalNaturalHistory.Source source, GlobalNaturalHistory.Recipe recipe, GlobalNaturalHistory.Result actual) {
         var nodes = box(-24, -24, 24, 24); var input = new TreeMap<GlobalNaturalHistory.NodeKey, NaturalSparseParentPlan.NodeData>();
         var rock = new TreeMap<GlobalNaturalHistory.NodeKey, Double>(); var sediment = new TreeMap<GlobalNaturalHistory.NodeKey, Double>();
+        var water = new TreeMap<GlobalNaturalHistory.NodeKey, Double>(); var expectedTransfers = new TreeMap<String, Double>();
+        var actualSteps = new TreeMap<String, GlobalNaturalHistory.NodeStep>();
+        for (var history : actual.history()) actualSteps.put(history.step().index() + "/" + history.key().id(), history);
         double area = 64;
-        for (var n : nodes) { var d = source.node(n); input.put(n, d); rock.put(n, d.bedrockYMetres()); sediment.put(n, d.sedimentBulkThicknessMetres() * area * (1 - d.porosity())); }
+        for (var n : nodes) {
+            var d = source.node(n); input.put(n, d); rock.put(n, d.bedrockYMetres());
+            sediment.put(n, d.sedimentBulkThicknessMetres() * area * (1 - d.porosity())); water.put(n, source.initialStoredWaterCubicMetres(n));
+        }
         for (var step : recipe.steps()) {
             var changes = new TreeMap<GlobalNaturalHistory.NodeKey, Double>(); var demands = new TreeMap<GlobalNaturalHistory.NodeKey, Double>();
             for (var n : nodes) { changes.put(n, 0.0); demands.put(n, 0.0); }
@@ -132,30 +142,86 @@ public final class GlobalNaturalHistoryTest {
                 var donor = f.getValue() >= 0 ? f.getKey().first() : f.getKey().second(); var receiver = f.getValue() >= 0 ? f.getKey().second() : f.getKey().first();
                 double volume = Math.abs(f.getValue()) * (demands.get(donor) > 0 ? Math.min(1, sediment.get(donor) / demands.get(donor)) : 1);
                 changes.put(donor, changes.get(donor) - volume); changes.put(receiver, changes.get(receiver) + volume);
+                expectedTransfer(expectedTransfers, actual, step, GlobalNaturalHistory.TransferKind.HILLSLOPE_SOLID,
+                        f.getKey(), Math.copySign(volume, f.getValue()));
             }
             for (var n : nodes) sediment.put(n, sediment.get(n) + changes.get(n));
             var r0 = routes(nodes, rock, sediment, input, area); var q0 = discharge(nodes, r0, rock, sediment, input, area);
             var preCutHeight = new TreeMap<GlobalNaturalHistory.NodeKey, Double>();
             for (var n : nodes) preCutHeight.put(n, height(n, rock, sediment, input, area));
             var mobile = new TreeMap<GlobalNaturalHistory.NodeKey, Double>();
+            var detached = new TreeMap<GlobalNaturalHistory.NodeKey, Double>(); var entrained = new TreeMap<GlobalNaturalHistory.NodeKey, Double>();
+            var deposited = new TreeMap<GlobalNaturalHistory.NodeKey, Double>();
             for (var n : nodes) {
                 double slope = r0.get(n) == null ? 0 : (preCutHeight.get(n) - preCutHeight.get(r0.get(n))) / 8;
                 double depth = .08 * Math.sqrt(q0.get(n)) * slope * step.durationYears(); double soilDepth = Math.min(depth, sediment.get(n) / (area * .8));
                 double soil = sediment.get(n) - Math.min(sediment.get(n), soilDepth * area * .8); double oldRock = rock.get(n), newRock = oldRock - (depth - soilDepth);
-                mobile.put(n, (oldRock - newRock) * area + sediment.get(n) - soil); sediment.put(n, soil); rock.put(n, newRock);
+                detached.put(n, (oldRock - newRock) * area); entrained.put(n, sediment.get(n) - soil);
+                mobile.put(n, detached.get(n) + entrained.get(n)); sediment.put(n, soil); rock.put(n, newRock);
             }
             var r1 = routes(nodes, rock, sediment, input, area); var q1 = discharge(nodes, r1, rock, sediment, input, area); var order = sorted(nodes, rock, sediment, input, area);
             for (var n : order) {
                 var next = r1.get(n); double slope = next == null ? 0 : (height(n, rock, sediment, input, area) - height(next, rock, sediment, input, area)) / 8;
                 double moved = Math.min(mobile.get(n), .003 * q1.get(n) * slope * step.durationYears() * SparseLandscapeEvolution.SECONDS_PER_YEAR);
                 if (next != null) mobile.put(next, mobile.get(next) + moved);
-                sediment.put(n, sediment.get(n) + mobile.get(n) - moved);
+                deposited.put(n, mobile.get(n) - moved); sediment.put(n, sediment.get(n) + deposited.get(n));
+                if (next != null) {
+                    var face = GlobalNaturalHistory.FaceKey.between(n, next);
+                    expectedTransfer(expectedTransfers, actual, step, GlobalNaturalHistory.TransferKind.STREAM_SOLID, face,
+                            n.equals(face.first()) ? moved : -moved);
+                }
+            }
+            var r2 = routes(nodes, rock, sediment, input, area); var q2 = discharge(nodes, r2, rock, sediment, input, area);
+            for (var n : nodes) {
+                if (r2.get(n) == null) water.put(n, water.get(n) + q2.get(n) * step.durationYears() * SparseLandscapeEvolution.SECONDS_PER_YEAR);
+                else {
+                    var face = GlobalNaturalHistory.FaceKey.between(n, r2.get(n));
+                    double volume = q2.get(n) * step.durationYears() * SparseLandscapeEvolution.SECONDS_PER_YEAR;
+                    expectedTransfer(expectedTransfers, actual, step, GlobalNaturalHistory.TransferKind.ROUTED_WATER, face,
+                            n.equals(face.first()) ? volume : -volume);
+                }
+                if (!actual.accountDomain().contains(n)) continue;
+                var history = actualSteps.get(step.index() + "/" + n.id());
+                equal(history.receiverBeforeCut(), r0.get(n), "Independent reference route before cut");
+                equal(history.receiverAfterCut(), r1.get(n), "Independent reference route after cut");
+                equal(history.receiverFinal(), r2.get(n), "Independent reference final route");
+                close(history.dischargeBeforeCut(), q0.get(n), 1e-18, "Independent reference Q0");
+                close(history.dischargeAfterCut(), q1.get(n), 1e-18, "Independent reference Q1");
+                close(history.dischargeFinal(), q2.get(n), 1e-18, "Independent reference Q2");
+                close(history.after().bedrockYMetres(), rock.get(n), 1e-10, "Independent reference step bedrock");
+                close(history.after().sedimentSolidCubicMetres(), sediment.get(n), 1e-8, "Independent reference step stock");
+                close(history.after().storedWaterCubicMetres(), water.get(n), 1e-8, "Independent reference step sink water");
+                for (var kind : GlobalNaturalHistory.LocalProcess.values()) {
+                    double rain = input.get(n).rainfallMetresPerYear() * step.rainfallMultiplier() * area * step.durationYears();
+                    double expected = switch (kind) {
+                        case BEDROCK_DETACHMENT -> detached.get(n);
+                        case SEDIMENT_ENTRAINMENT -> entrained.get(n);
+                        case SOLID_DEPOSITION -> deposited.get(n);
+                        case RAINFALL_INPUT -> rain;
+                        case NON_RUNOFF_LOSS -> rain * (1 - input.get(n).runoffFraction());
+                    };
+                    close(history.localStepReceipt(actual.parentFingerprint(), actual.recipeFingerprint(), kind).cubicMetres(), expected,
+                            1e-8, "Independent normalized local receipt " + kind);
+                }
             }
         }
         for (var entry : actual.finalNodes().entrySet()) {
             close(entry.getValue().bedrockYMetres(), rock.get(entry.getKey()), 1e-10, "Independent reference bedrock");
             close(entry.getValue().sedimentSolidCubicMetres(), sediment.get(entry.getKey()), 1e-8, "Independent reference stock");
         }
+        var normalized = new TreeMap<String, Double>();
+        for (var transfer : actual.transfers()) normalized.put(transferKey(transfer.step(), transfer.kind(), transfer.face()), transfer.signedCubicMetres());
+        equal(normalized.keySet(), expectedTransfers.keySet(), "Independent normalized face receipt identities");
+        for (var transfer : expectedTransfers.entrySet()) close(normalized.get(transfer.getKey()), transfer.getValue(), 1e-8,
+                "Independent normalized signed face receipt " + transfer.getKey());
+    }
+    private static String transferKey(int step, GlobalNaturalHistory.TransferKind kind, GlobalNaturalHistory.FaceKey face) {
+        return step + "/" + kind + "/" + face.id();
+    }
+    private static void expectedTransfer(Map<String, Double> target, GlobalNaturalHistory.Result actual, GlobalNaturalHistory.Step step,
+                                         GlobalNaturalHistory.TransferKind kind, GlobalNaturalHistory.FaceKey face, double signed) {
+        if (signed != 0 && (actual.accountDomain().contains(face.first()) || actual.accountDomain().contains(face.second())))
+            check(target.put(transferKey(step.index(), kind, face), signed) == null, "Independent reference duplicates a face receipt");
     }
     private static double height(GlobalNaturalHistory.NodeKey n, Map<GlobalNaturalHistory.NodeKey, Double> rock, Map<GlobalNaturalHistory.NodeKey, Double> sediment,
                                  Map<GlobalNaturalHistory.NodeKey, NaturalSparseParentPlan.NodeData> input, double area) {
@@ -228,6 +294,118 @@ public final class GlobalNaturalHistoryTest {
                 "Empty donor stock hid nonfinite raw diffusion");
         check(result.initialNodes().isEmpty() && result.finalNodes().isEmpty()
                 && result.history().isEmpty() && result.transfers().isEmpty(), "Overflow leaked partial physical output");
+    }
+
+    /** Isolate physical Q demand from the separately required account-face
+     * receipt routes. An eager lower-neighbour ROUTE would read distance two. */
+    private static void reverseRouteDemand() {
+        var demanded = new HashSet<GlobalNaturalHistory.NodeKey>();
+        var source = new GlobalNaturalHistory.Source() {
+            @Override public String fingerprint() { return "lower-route-stencil-must-not-be-demanded"; }
+            @Override public String hostFingerprint() { return "reverse-route-demand-host"; }
+            @Override public NaturalSparseParentPlan.NodeData node(GlobalNaturalHistory.NodeKey n) {
+                demanded.add(n);
+                if (Math.abs(n.x()) + Math.abs(n.z()) > 1) throw new AssertionError("Dead lower-neighbour route stencil demanded: " + n);
+                return new NaturalSparseParentPlan.NodeData(n.equals(key(0, 0)) ? 100 : 99, 0, 0, 1, .5,
+                        new SparseLandscapeEvolution.Parameters(0, 0, 0, 0));
+            }
+        };
+        var recipe = new GlobalNaturalHistory.Recipe("reverse-route-demand", 8,
+                List.of(new GlobalNaturalHistory.Epoch("route", 1, 1, false, false)), 1, 0, 0, 0, 0, 100, .2, 1e-9);
+        double q = (Double) evaluateStage(engine(source, recipe), "Q0", 0, key(0, 0));
+        close(q, 32 / SparseLandscapeEvolution.SECONDS_PER_YEAR, 0, "Lower neighbours falsely supply discharge");
+        var expected = new HashSet<>(GlobalNaturalHistory.neighbours(key(0, 0))); expected.add(key(0, 0));
+        equal(demanded, expected, "Initial reverse route demand is not the exact five-node geometry stencil");
+    }
+
+    private static Object evaluateStage(GlobalNaturalHistory model, String operation, int step, GlobalNaturalHistory.NodeKey node) {
+        try {
+            Class<?> opClass = Class.forName(GlobalNaturalHistory.class.getName() + "$Op");
+            var opField = opClass.getField(operation); opField.setAccessible(true); Object op = opField.get(null);
+            Class<?> keyClass = Class.forName(GlobalNaturalHistory.class.getName() + "$Key");
+            var keyConstructor = keyClass.getDeclaredConstructor(int.class, opClass, GlobalNaturalHistory.NodeKey.class);
+            keyConstructor.setAccessible(true); Object stage = keyConstructor.newInstance(step, op, node);
+            Class<?> evaluationClass = Class.forName(GlobalNaturalHistory.class.getName() + "$Evaluation");
+            var constructor = evaluationClass.getDeclaredConstructor(GlobalNaturalHistory.class, GlobalNaturalHistory.Limits.class);
+            constructor.setAccessible(true); Object evaluation = constructor.newInstance(model, ALLOWANCE);
+            var evaluate = evaluationClass.getDeclaredMethod("evaluate", keyClass); evaluate.setAccessible(true);
+            return evaluate.invoke(evaluation, stage);
+        } catch (java.lang.reflect.InvocationTargetException failed) {
+            if (failed.getCause() instanceof AssertionError assertion) throw assertion;
+            throw new AssertionError("Physical stage probe failed", failed.getCause());
+        } catch (ReflectiveOperationException failed) {
+            throw new AssertionError("Physical stage probe unavailable", failed);
+        }
+    }
+
+    private static void flatSinkAndTinyUpstream() {
+        var parameters = new SparseLandscapeEvolution.Parameters(0, 0, 0, 0);
+        var flat = new GlobalNaturalHistory.Source() {
+            @Override public String fingerprint() { return "flat-local-sink"; }
+            @Override public String hostFingerprint() { return "nonpositive-drop-host"; }
+            @Override public NaturalSparseParentPlan.NodeData node(GlobalNaturalHistory.NodeKey n) {
+                return new NaturalSparseParentPlan.NodeData(100, 0, 0, 1, .5, parameters);
+            }
+        };
+        var recipe = new GlobalNaturalHistory.Recipe("nonpositive-drop", 8,
+                List.of(new GlobalNaturalHistory.Epoch("route", 1, 1, false, false)), 1, 0, 0, 0, 0, 100, .2, 1e-9);
+        var sink = engine(flat, recipe).evaluate(List.of(key(0, 0)), ALLOWANCE); complete(sink);
+        close(sink.finalNodes().get(key(0, 0)).storedWaterCubicMetres(), 32 / SparseLandscapeEvolution.SECONDS_PER_YEAR
+                * SparseLandscapeEvolution.SECONDS_PER_YEAR, 0, "Equal-height exclusions lost local sink water");
+        check(sink.transfers().isEmpty(), "Flat neighbours created routed transfers");
+        double tinyRain = 1e-13;
+        var tiny = new GlobalNaturalHistory.Source() {
+            @Override public String fingerprint() { return "one-ulp-positive-upstream"; }
+            @Override public String hostFingerprint() { return flat.hostFingerprint(); }
+            @Override public NaturalSparseParentPlan.NodeData node(GlobalNaturalHistory.NodeKey n) {
+                double height = n.equals(key(0, 0)) || Math.abs(n.x()) + Math.abs(n.z()) == 1 ? 100 : 101;
+                if (n.equals(key(-1, 0))) height = 100 + Math.ulp(100.0);
+                return new NaturalSparseParentPlan.NodeData(height, 0, 0, n.equals(key(-1, 0)) ? tinyRain : 0, .5, parameters);
+            }
+        };
+        var value = engine(tiny, recipe).evaluate(List.of(key(0, 0)), ALLOWANCE); complete(value);
+        var history = value.history().get(0);
+        double expectedQ = tinyRain * 64 * .5 / SparseLandscapeEvolution.SECONDS_PER_YEAR;
+        check(history.dischargeBeforeCut() > 0 && history.dischargeAfterCut() > 0 && history.dischargeFinal() > 0,
+                "True positive upstream was epsilon-rounded to zero");
+        close(history.dischargeBeforeCut(), expectedQ, 0, "One-ulp positive upstream Q0 lost");
+        close(history.dischargeAfterCut(), expectedQ, 0, "One-ulp positive upstream Q1 lost");
+        close(history.dischargeFinal(), expectedQ, 0, "One-ulp positive upstream Q2 lost");
+        close(value.finalNodes().get(key(0, 0)).storedWaterCubicMetres(), expectedQ * SparseLandscapeEvolution.SECONDS_PER_YEAR, 0,
+                "True positive upstream sink storage lost");
+    }
+
+    private static GlobalNaturalHistory.Source materialRiver(boolean headErosion, java.util.Set<GlobalNaturalHistory.NodeKey> demanded) {
+        return new GlobalNaturalHistory.Source() {
+            @Override public String fingerprint() { return "remote-material-river/" + headErosion; }
+            @Override public String hostFingerprint() { return "remote-material-river-host"; }
+            @Override public NaturalSparseParentPlan.NodeData node(GlobalNaturalHistory.NodeKey n) {
+                demanded.add(n); boolean channel = n.z() == 0 && n.x() >= -8 && n.x() <= 0;
+                double height = channel ? 100 - 2 * n.x() : 150;
+                double erosion = n.equals(key(0, 0)) || !headErosion && n.equals(key(-8, 0)) ? 0 : .08;
+                return new NaturalSparseParentPlan.NodeData(height, 0, 0, n.equals(key(-8, 0)) ? 1 : 0, .5,
+                        new SparseLandscapeEvolution.Parameters(0, erosion, .003, 0));
+            }
+        };
+    }
+
+    private static void remoteMaterialSupply() {
+        var recipe = new GlobalNaturalHistory.Recipe("remote-material-river", 8,
+                List.of(new GlobalNaturalHistory.Epoch("supply", 2, 1, false, true)), 1, 0, .08, 0, 0, 100, .2, 1e-9);
+        var demanded = new HashSet<GlobalNaturalHistory.NodeKey>();
+        var value = engine(materialRiver(true, demanded), recipe).evaluate(List.of(key(0, 0)), ALLOWANCE); complete(value);
+        check(demanded.contains(key(-8, 0)), "Remote true material source was not demanded");
+        for (var history : value.history()) {
+            close(history.detachedBedrockCubicMetres(), 0, 0, "Sink fabricated local detachment");
+            close(history.entrainedSedimentCubicMetres(), 0, 0, "Sink fabricated local entrainment");
+            check(history.depositedSolidCubicMetres() > 0, "Zero local mobile stock hid actual later upstream material");
+        }
+        close(value.solidBalance().importedCubicMetres(), value.solidBalance().depositedCubicMetres(), 1e-12,
+                "Remote actual supply was not fully funded by face receipts");
+        close(value.finalNodes().get(key(0, 0)).storedWaterCubicMetres(), 64, 1e-12, "Remote true upstream rainfall lost");
+        var perturbed = engine(materialRiver(false, new HashSet<>()), recipe).evaluate(List.of(key(0, 0)), ALLOWANCE); complete(perturbed);
+        check(value.solidBalance().depositedCubicMetres() > perturbed.solidBalance().depositedCubicMetres(),
+                "Remote material perturbation has no downstream physical effect");
     }
 
     private static void changingReceiver() {

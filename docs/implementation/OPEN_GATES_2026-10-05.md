@@ -37,6 +37,12 @@ under the unchanged limits. The production entry still must complete the global 
 without resetting cumulative work or silently falling back to the legacy sparse
 compiler.
 
+The latest v1 `demand-minimal-3` direct production run still exhausts the
+stage-key allowance: 1,999,884 completed keys, 32,831 nodes and 20,093,891
+logical work. Its finite reference fixture has 44.0% less logical work and
+fresh downstream regressions pass, but these do not close the production gate.
+See the [new revision record](GLOBAL_HISTORY_REVERSE_ROUTE_OPTIMIZATION_2026-10-05.md).
+
 ### 2. Native final state
 
 There is no jointly verified bridge from the complete history to exact native

@@ -24,7 +24,9 @@ import java.util.TreeSet;
  * Discharge is steady within each split stage, without water travel-time or
  * stored-water feedback. Cotangent diffusion uses the declared W/L=1 stencil. */
 public final class GlobalNaturalHistory {
-    public static final String VERSION = "global-natural-square-cv-fluvial-v1-demand-minimal-2";
+    /** Dependency-execution revision: irrelevant downhill route competitors
+     * are no longer demanded or diagnosed. The physical recipe is unchanged. */
+    public static final String VERSION = "global-natural-square-cv-fluvial-v1-demand-minimal-3";
     private static final double SECONDS_PER_YEAR = SparseLandscapeEvolution.SECONDS_PER_YEAR;
     private static final int MAXIMUM_FIXED_STEPS = 1_000_000;
 
@@ -295,12 +297,13 @@ public final class GlobalNaturalHistory {
     private enum Op { INITIAL, DIFFUSED, ROUTE0, Q0, CUT, ROUTE1, Q1, PASS, FINAL, ROUTE2, Q2, WATER, DIFFUSION_X, DIFFUSION_Z }
     private enum DemandRole { PHYSICAL, ACCOUNT_DIAGNOSTIC, FACE_RECEIPT }
     private record Key(int step, Op op, NodeKey node) {}
-    private record State(double rock, double sediment) {}
+    private record State(double rock, double sediment, double surfaceY) {}
     private record Route(NodeKey receiver, double drop, double slope) {}
     private record Cut(State state, double detached, double entrained, double mobile) {}
     private record Pass(double outgoing, double deposited) {}
+    private enum Phase { INITIAL, CANDIDATE_ROUTES, ACTUAL_UPSTREAMS, COMPUTE }
     private static final class Frame {
-        final Key key; List<Key> dependencies; int cursor, phase; double available;
+        final Key key; List<Key> dependencies; int cursor; Phase phase = Phase.INITIAL; double available;
         Frame(Key key) { this.key = key; }
     }
     private static final class Halt extends RuntimeException {
@@ -390,21 +393,29 @@ public final class GlobalNaturalHistory {
                     if (active.contains(dependency)) throw new Halt(UnknownReason.CYCLIC_DEPENDENCY, "Cyclic executed space-time dependency at " + dependency);
                     register(dependency, stack.size() + 1); stack.push(new Frame(dependency)); continue;
                 }
-                if (f.phase == 0 && (isDischarge(f.key.op()) || f.key.op() == Op.PASS || isDiffusionFace(f.key.op()) || f.key.op() == Op.CUT)) {
-                    f.phase = 1;
-                    f.dependencies = switch (f.key.op()) {
-                        case DIFFUSION_X, DIFFUSION_Z -> diffusionDependencies(f.key);
-                        case CUT -> cutDependencies(f.key);
-                        default -> upstreamDependencies(f.key);
-                    };
+                if (f.phase == Phase.INITIAL && (isDischarge(f.key.op()) || f.key.op() == Op.PASS)) {
+                    f.phase = Phase.CANDIDATE_ROUTES;
+                    f.dependencies = candidateRouteDependencies(f.key);
                     f.cursor = 0; continue;
                 }
-                if (f.key.op() == Op.PASS && f.phase == 1) {
-                    f.phase = 2; f.available = availableSolid(f.key);
-                    if (f.available == 0) zeroSupplyWitnesses++; else positiveSupplyWitnesses++;
-                    f.dependencies = f.available > 0 && needsTransportDischarge(f.key.step(), f.key.node())
-                            ? List.of(new Key(f.key.step(), Op.Q1, f.key.node())) : List.of();
+                if (f.phase == Phase.INITIAL && (isDiffusionFace(f.key.op()) || f.key.op() == Op.CUT)) {
+                    f.phase = Phase.COMPUTE;
+                    f.dependencies = isDiffusionFace(f.key.op()) ? diffusionDependencies(f.key) : cutDependencies(f.key);
                     f.cursor = 0; continue;
+                }
+                if (f.phase == Phase.CANDIDATE_ROUTES) {
+                    f.phase = Phase.ACTUAL_UPSTREAMS; f.dependencies = upstreamDependencies(f.key);
+                    f.cursor = 0; continue;
+                }
+                if (f.phase == Phase.ACTUAL_UPSTREAMS) {
+                    f.phase = Phase.COMPUTE;
+                    if (f.key.op() == Op.PASS) {
+                        f.available = availableSolid(f.key);
+                        if (f.available == 0) zeroSupplyWitnesses++; else positiveSupplyWitnesses++;
+                        f.dependencies = f.available > 0 && needsTransportDischarge(f.key.step(), f.key.node())
+                                ? List.of(new Key(f.key.step(), Op.Q1, f.key.node())) : List.of();
+                        f.cursor = 0; continue;
+                    }
                 }
                 tick(); Object value = compute(f.key, f.available); values.put(f.key, value); active.remove(f.key); stack.pop();
             }
@@ -442,13 +453,11 @@ public final class GlobalNaturalHistory {
                     for (NodeKey a : neighbours(n)) { face(n, a); result.add(new Key(t, geometry, a)); }
                 }
                 case Q0, Q1, Q2 -> {
-                    Op route = route(key.op()); result.add(new Key(t, route, n));
-                    for (NodeKey a : neighbours(n)) { face(n, a); result.add(new Key(t, route, a)); }
+                    result.add(new Key(t, route(key.op()), n));
                 }
                 case CUT -> { result.add(new Key(t, Op.DIFFUSED, n)); result.add(new Key(t, Op.ROUTE0, n)); }
                 case PASS -> {
                     result.add(new Key(t, Op.CUT, n)); result.add(new Key(t, Op.ROUTE1, n));
-                    for (NodeKey a : neighbours(n)) { face(n, a); result.add(new Key(t, Op.ROUTE1, a)); }
                 }
                 case FINAL -> { result.add(new Key(t, Op.CUT, n)); result.add(new Key(t, Op.PASS, n)); }
                 case WATER -> {
@@ -458,9 +467,25 @@ public final class GlobalNaturalHistory {
             }
             return result;
         }
+        Op upstreamRoute(Key key) { return key.op() == Op.PASS ? Op.ROUTE1 : route(key.op()); }
+        /** Strictly downhill D4 routing excludes an adjacent equal/lower
+         * contemporary surface before its unrelated route stencil is demanded.
+         * Own ROUTE has already evaluated these five geometry values. */
+        List<NodeKey> uphillCandidates(Key key) {
+            Op geometry = geometry(upstreamRoute(key)); int t = key.step(); NodeKey n = key.node();
+            double height = surface(n, getGeometry(t, geometry, n));
+            var result = new ArrayList<NodeKey>();
+            for (NodeKey a : neighbours(n)) if (surface(a, getGeometry(t, geometry, a)) > height) result.add(a);
+            return result;
+        }
+        List<Key> candidateRouteDependencies(Key key) {
+            var result = new ArrayList<Key>(); Op r = upstreamRoute(key);
+            for (NodeKey a : uphillCandidates(key)) result.add(new Key(key.step(), r, a));
+            return result;
+        }
         List<Key> upstreamDependencies(Key key) {
-            var result = new ArrayList<Key>(); Op r = key.op() == Op.PASS ? Op.ROUTE1 : route(key.op());
-            for (NodeKey a : neighbours(key.node())) if (key.node().equals(getRoute(key.step(), r, a).receiver()))
+            var result = new ArrayList<Key>(); Op r = upstreamRoute(key);
+            for (NodeKey a : uphillCandidates(key)) if (key.node().equals(getRoute(key.step(), r, a).receiver()))
                 result.add(new Key(key.step(), key.op(), a));
             return result;
         }
@@ -496,7 +521,11 @@ public final class GlobalNaturalHistory {
         }
         Object compute(Key key, double available) {
             int t = key.step(); NodeKey n = key.node(); var data = input(n); double area = area();
-            if (key.op() == Op.INITIAL) return new State(data.bedrockYMetres(), data.sedimentBulkThicknessMetres() * area * (1 - data.porosity()));
+            if (key.op() == Op.INITIAL) {
+                double sediment = data.sedimentBulkThicknessMetres() * area * (1 - data.porosity());
+                double height = data.bedrockYMetres() + sediment / (area * (1 - data.porosity()));
+                calculated(sediment, height); return new State(data.bedrockYMetres(), sediment, height);
+            }
             Step step = steps.get(t); double dt = step.durationYears();
             switch (key.op()) {
                 case DIFFUSED -> {
@@ -580,8 +609,9 @@ public final class GlobalNaturalHistory {
         }
         State checkedState(NodeKey n, double rock, double sediment) {
             calculated(rock, sediment); sediment = nonnegative(sediment);
-            envelope(rock, rock + sediment / (area() * (1 - input(n).porosity())));
-            return new State(rock, sediment);
+            double height = rock + sediment / (area() * (1 - input(n).porosity()));
+            calculated(height); envelope(rock, height);
+            return new State(rock, sediment, height);
         }
         State getState(Key key) {
             Object value = values.get(key);
@@ -591,7 +621,9 @@ public final class GlobalNaturalHistory {
         State getGeometry(int t, Op op, NodeKey n) { Object value = values.get(new Key(t, op, n)); return value instanceof Cut cut ? cut.state() : (State) value; }
         Route getRoute(int t, Op op, NodeKey n) { return (Route) values.get(new Key(t, op, n)); }
         double getQ(int t, Op op, NodeKey n) { return (Double) values.get(new Key(t, op, n)); }
-        double surface(NodeKey n, State s) { return s.rock() + s.sediment() / (area() * (1 - input(n).porosity())); }
+        /** Immutable geometry keeps the original stock-to-height operation
+         * order; a route certificate never substitutes source.surfaceYMetres. */
+        double surface(NodeKey n, State s) { return s.surfaceY(); }
         NodeState state(NodeKey n, int t) {
             State s = (State) evaluate(t < 0 ? new Key(-1, Op.INITIAL, n) : new Key(t, Op.FINAL, n));
             double water = t < 0 ? initialWater.get(n) : (Double) evaluate(new Key(t, Op.WATER, n));
