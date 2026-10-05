@@ -90,6 +90,15 @@ public final class NaturalExtensionRegistry {
         return ScientificGenerationOptions.natural(selections,registry().definitionSignature(enabled,variants));
     }
 
+    public static ScientificGenerationOptions regionalAlpineDefaults() {
+        return regionalAlpineOptions(defaults().naturalSelections());
+    }
+
+    public static ScientificGenerationOptions regionalAlpineOptions(Map<String,ScientificGenerationOptions.ModuleSelection> selections) {
+        var natural = options(selections);
+        return ScientificGenerationOptions.regionalAlpine(selections, natural.definitionsFingerprint());
+    }
+
     public static void requireDefinitions(ScientificGenerationOptions options,ExtensionRegistry registry) {
         var enabled=new java.util.TreeSet<Id>();var variants=new TreeMap<Id,Id>();
         options.naturalSelections().forEach((id,selection)->{

@@ -1,4 +1,8 @@
 {
+  "geolab.terrain_config.regional": "Cold alpine bare rock",
+  "geolab.terrain_config.regional_active": "Cold alpine (selected)",
+  "geolab.terrain_config.regional_package": "Cold → Alpine → Bare rock · Regional mode",
+  "geolab.terrain_config.regional_scope": "Validates local landforms and inherited environment constraints. Some features are still in development.",
   "geolab.terrain_config.v3_selected": "V3 - Integrated landscape",
   "geolab.terrain_config.natural": "Natural TEST",
   "geolab.terrain_config.natural_active": "Natural TEST *",

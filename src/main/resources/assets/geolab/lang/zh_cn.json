@@ -1,4 +1,8 @@
 {
+  "geolab.terrain_config.regional": "高寒高山裸岩",
+  "geolab.terrain_config.regional_active": "高寒高山裸岩（已选）",
+  "geolab.terrain_config.regional_package": "高寒 → 高山 → 裸岩 · 区域模式",
+  "geolab.terrain_config.regional_scope": "验证本区域地貌和上级环境约束；部分地貌仍在完善。",
   "geolab.terrain_config.v3_selected": "V3 - 综合地貌",
   "geolab.terrain_config.natural": "自然 TEST",
   "geolab.terrain_config.natural_active": "自然 TEST *",

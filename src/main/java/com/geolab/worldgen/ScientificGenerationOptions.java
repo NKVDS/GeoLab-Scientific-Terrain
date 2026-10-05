@@ -21,6 +21,7 @@ public record ScientificGenerationOptions(int revision, Set<Module> enabled, Str
         Map<String, ModuleSelection> naturalSelections, String definitionsFingerprint) {
     public static final String PROFILE_PREFIX = "seeded-world/";
     public static final String NATURAL_MODEL = "v4-natural-1m-v1";
+    public static final String REGIONAL_ALPINE_MODEL = "v4-regional-alpine-bare-rock-1m-v1";
     private static final String NATURAL_ENCODING = "natural:";
     private static final int MAX_SELECTIONS = 256;
     private static final int MAX_PARAMETERS = 128;
@@ -74,7 +75,7 @@ public record ScientificGenerationOptions(int revision, Set<Module> enabled, Str
         if (modelId == null || naturalSelections == null || definitionsFingerprint == null)
             throw new IllegalArgumentException("Missing generation model identity");
         naturalSelections = Collections.unmodifiableMap(new TreeMap<>(naturalSelections));
-        if (NATURAL_MODEL.equals(modelId)) {
+        if (isNamespacedModel(modelId)) {
             if (revision != 4 || naturalSelections.size() > MAX_SELECTIONS
                     || !definitionsFingerprint.matches("[0-9a-f]{64}"))
                 throw new IllegalArgumentException("Invalid frozen natural model selection");
@@ -98,7 +99,11 @@ public record ScientificGenerationOptions(int revision, Set<Module> enabled, Str
         return enabled.contains(module);
     }
 
-    public boolean isNatural() { return NATURAL_MODEL.equals(modelId); }
+    public boolean isNatural() { return isNamespacedModel(modelId); }
+    public boolean isRegionalAlpine() { return REGIONAL_ALPINE_MODEL.equals(modelId); }
+    private static boolean isNamespacedModel(String modelId) {
+        return NATURAL_MODEL.equals(modelId) || REGIONAL_ALPINE_MODEL.equals(modelId);
+    }
 
     public Set<String> moduleIds() {
         return isNatural() ? naturalSelections.keySet()
@@ -113,6 +118,13 @@ public record ScientificGenerationOptions(int revision, Set<Module> enabled, Str
                                                        String definitionsFingerprint) {
         if (modules == null) throw new IllegalArgumentException("Missing natural module selections");
         return new ScientificGenerationOptions(4, legacyModules(modules.keySet()), NATURAL_MODEL,
+                modules, definitionsFingerprint);
+    }
+
+    public static ScientificGenerationOptions regionalAlpine(Map<String, ModuleSelection> modules,
+                                                              String definitionsFingerprint) {
+        if (modules == null) throw new IllegalArgumentException("Missing regional module selections");
+        return new ScientificGenerationOptions(4, legacyModules(modules.keySet()), REGIONAL_ALPINE_MODEL,
                 modules, definitionsFingerprint);
     }
 
@@ -203,8 +215,11 @@ public record ScientificGenerationOptions(int revision, Set<Module> enabled, Str
         try {
             byte[] bytes = Base64.getUrlDecoder().decode(encoded.substring(NATURAL_ENCODING.length()));
             try (var input = new DataInputStream(new ByteArrayInputStream(bytes))) {
-                if (input.readInt() != 1 || !NATURAL_MODEL.equals(input.readUTF()))
+                if (input.readInt() != 1)
                     throw new IllegalArgumentException("Unsupported natural profile schema or model");
+                String modelId = input.readUTF();
+                if (!isNamespacedModel(modelId))
+                    throw new IllegalArgumentException("Unsupported natural profile model");
                 String definitions = input.readUTF();
                 int count = boundedCount(input.readInt(), MAX_SELECTIONS);
                 var modules = new TreeMap<String, ModuleSelection>();
@@ -222,7 +237,8 @@ public record ScientificGenerationOptions(int revision, Set<Module> enabled, Str
                         throw new IllegalArgumentException("Duplicate natural module");
                 }
                 if (input.read() != -1) throw new IllegalArgumentException("Trailing natural profile bytes");
-                var options = natural(modules, definitions);
+                var options = modelId.equals(REGIONAL_ALPINE_MODEL)
+                        ? regionalAlpine(modules, definitions) : natural(modules, definitions);
                 if (!options.encode().equals(encoded)) throw new IllegalArgumentException("Noncanonical natural profile");
                 return options;
             }

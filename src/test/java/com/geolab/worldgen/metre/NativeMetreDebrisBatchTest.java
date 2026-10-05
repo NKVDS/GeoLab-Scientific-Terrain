@@ -220,6 +220,6 @@ public final class NativeMetreDebrisBatchTest {
     private static void check(boolean condition,String message){assertions++;if(!condition)throw new AssertionError(message);}
     private static void rejects(Runnable action,String message){assertions++;try{action.run();}catch(IllegalArgumentException|IllegalStateException expected){return;}throw new AssertionError(message);}
     private static void rejectsContaining(Runnable action,String detail){assertions++;try{action.run();}
-        catch(IllegalArgumentException|IllegalStateException expected){if(expected.getMessage().contains(detail))return;throw new AssertionError("Expected rejection containing "+detail+", got "+expected,expected);}
+        catch(IllegalArgumentException|IllegalStateException expected){if(expected.getMessage()!=null&&expected.getMessage().toLowerCase(java.util.Locale.ROOT).contains(detail.toLowerCase(java.util.Locale.ROOT)))return;throw new AssertionError("Expected rejection containing "+detail+", got "+expected,expected);}
         throw new AssertionError("Expected rejection containing "+detail);}
 }

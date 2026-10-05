@@ -22,6 +22,7 @@ public final class ScientificTerrainSelectionModelTest {
 
     public static void main(String[] args) {
         registrationAndPages(); legacyAndPrivateRestoration(); rejectUnknownAndChangedDefinitions();
+        regionalIdentityRestoration();
         System.out.println("ScientificTerrainSelectionModelTest assertions=" + assertions);
     }
     private static void registrationAndPages() {
@@ -96,6 +97,20 @@ public final class ScientificTerrainSelectionModelTest {
                 List.of(), Set.of(), Set.of(), 0, Set.of(), 1, AbsencePolicy.SKIP_WITH_REASON,
                 "variant-detector/1", observation -> new ModuleSpec.Detection(false, Set.of(), Map.of(), "fixture only"), List.of()));
         return registry;
+    }
+    private static void regionalIdentityRestoration() {
+        var registry = com.geolab.worldgen.natural.NaturalExtensionRegistry.registry();
+        var old = com.geolab.worldgen.natural.NaturalExtensionRegistry.defaults();
+        var model = new ScientificTerrainSelectionModel(old, registry, old.naturalSelections());
+        check(model.options().equals(old), "restored global natural identity unchanged");
+        model.selectRegionalAlpine();
+        check(model.options().isRegionalAlpine(), "explicit regional topic selection");
+        model.setNaturalEnabled("geolab:lakes", false);
+        check(model.options().isRegionalAlpine(), "checkbox editing retains regional model");
+        var restored = new ScientificTerrainSelectionModel(ScientificGenerationOptions.decode(model.options().encode()), registry, Map.of());
+        restored.setNaturalEnabled("geolab:lakes", true);
+        check(restored.options().isRegionalAlpine(), "regional saved identity survives restoration and reenabling");
+        check(restored.validatedOptions(registry).isRegionalAlpine(), "regional definitions validated at apply");
     }
     private static void register(ExtensionRegistry registry, String id, String version) {
         Id operator = new Id(id + "_operator");

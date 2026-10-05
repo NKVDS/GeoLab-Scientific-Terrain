@@ -8,6 +8,7 @@ import com.geolab.worldgen.metre.SpatialMetrePlanCompiler;
 import com.geolab.worldgen.metre.MetrePeakRidgeCompiler;
 import com.geolab.worldgen.natural.NaturalExtensionRegistry;
 import com.geolab.worldgen.natural.NaturalMetrePlanSource;
+import com.geolab.worldgen.natural.RegionalAlpinePlanSource;
 import java.util.List;
 import java.util.Objects;
 import net.minecraft.server.level.ServerLevel;
@@ -59,11 +60,13 @@ public final class ScientificSpatialPublicationFactory implements ScientificChun
     private synchronized PlanSource resolve(String profile) {
         ScientificGenerationOptions options = decodeProfile(profile);
         requireDensityProfile(profile);
-        if (!(source instanceof SeededV4PlanSource) && !(source instanceof NaturalMetrePlanSource)) {
+        if (!(source instanceof SeededV4PlanSource) && !(source instanceof NaturalMetrePlanSource)
+                && !(source instanceof RegionalAlpinePlanSource)) {
             if (options.isNatural()) throw new IllegalStateException("This publication source cannot execute the natural model");
             return source;
         }
-        var selected = selectedProfiles.computeIfAbsent(profile, ignored -> options.isNatural()
+        var selected = selectedProfiles.computeIfAbsent(profile, ignored -> options.isRegionalAlpine()
+                ? new RegionalAlpinePlanSource(options) : options.isNatural()
                 ? new NaturalMetrePlanSource(options) : new SeededV4PlanSource(options));
         if (selectedProfiles.size() > 4) selectedProfiles.remove(selectedProfiles.keySet().iterator().next());
         return selected;
@@ -73,6 +76,8 @@ public final class ScientificSpatialPublicationFactory implements ScientificChun
         if (selected instanceof SeededV4PlanSource seeded) bridge.bindSeededRegions(seeded);
         else if (selected instanceof NaturalMetrePlanSource natural) bridge.bindRegions((seed, region) ->
                 natural.prepare(seed, new NaturalMetrePlanSource.RegionKey(region.x(), region.z())));
+        else if (selected instanceof RegionalAlpinePlanSource alpine) bridge.bindRegions((seed, region) ->
+                alpine.prepare(seed, new NaturalMetrePlanSource.RegionKey(region.x(), region.z())));
     }
 
     private static ScientificGenerationOptions decodeProfile(String profile) {

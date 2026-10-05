@@ -45,6 +45,11 @@ public final class ScientificTerrainSelectionModel {
     }
 
     public void selectNatural() { current = natural; }
+    /** Explicit new-world choice; restoring/toggling the old model never migrates it. */
+    public void selectRegionalAlpine() {
+        natural = ScientificGenerationOptions.regionalAlpine(natural.naturalSelections(), natural.definitionsFingerprint());
+        current = natural;
+    }
     public void selectLegacy(int revision) {
         if (revision != legacy.revision()) legacy = new ScientificGenerationOptions(revision, legacy.enabled());
         current = legacy;
@@ -114,7 +119,10 @@ public final class ScientificTerrainSelectionModel {
             enabled.add(key);
             if (selection.variantId() != null) variants.put(key, new Id(selection.variantId()));
         });
-        return ScientificGenerationOptions.natural(selections, registry.definitionSignature(enabled, variants));
+        String definitions = registry.definitionSignature(enabled, variants);
+        return natural != null && natural.isRegionalAlpine()
+                ? ScientificGenerationOptions.regionalAlpine(selections, definitions)
+                : ScientificGenerationOptions.natural(selections, definitions);
     }
     private static void validateSelection(String id, ModuleSelection selection, ExtensionRegistry registry) {
         ModuleSpec<?> module = registry.modules().get(new Id(id));

@@ -72,13 +72,13 @@ public final class ScientificTerrainPresetScreen extends Screen {
                 .bounds(left, 46, segmentWidth, 20).build());
         addRenderableWidget(Button.builder(versionLabel(4), button -> setRevision(4))
                 .bounds(left + segmentWidth + segmentGap, 46, segmentWidth, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable(options.isNatural()
-                        ? "geolab.terrain_config.natural_active" : "geolab.terrain_config.natural"), button -> {
-                    selection.selectNatural();
+        addRenderableWidget(Button.builder(Component.translatable(options.isRegionalAlpine()
+                        ? "geolab.terrain_config.regional_active" : "geolab.terrain_config.regional"), button -> {
+                    selection.selectRegionalAlpine();
                     changedModel();
                 }).bounds(left + 2 * (segmentWidth + segmentGap), 46,
                         contentWidth - 2 * (segmentWidth + segmentGap), 20)
-                .tooltip(Tooltip.create(Component.literal(ScientificGenerationOptions.NATURAL_MODEL))).build());
+                .tooltip(Tooltip.create(Component.translatable("geolab.terrain_config.regional_scope"))).build());
 
         int rows = Math.max(1, (this.height - 94 - 96) / 24);
         int pageSize = rows * (options.isNatural() ? 1 : 2);
@@ -149,8 +149,8 @@ public final class ScientificTerrainPresetScreen extends Screen {
             if (applyOptions()) this.onClose();
         })
                 .bounds(buttonLeft, this.height - 30, buttonWidth, 20).build());
-        done.active = !options.isNatural();
-        if (options.isNatural())
+        done.active = !options.isNatural() || options.isRegionalAlpine();
+        if (options.isNatural() && !options.isRegionalAlpine())
             done.setTooltip(Tooltip.create(Component.translatable("geolab.terrain_config.natural_warning")));
     }
 
@@ -184,11 +184,12 @@ public final class ScientificTerrainPresetScreen extends Screen {
     private boolean applyOptions() {
         try {
             options = selection.validatedOptions(NaturalExtensionRegistry.registry());
+            if (options.isRegionalAlpine()) new com.geolab.worldgen.natural.RegionalAlpinePlanSource(options);
         } catch (IllegalArgumentException invalidDefinitions) {
             rejectDefinitions(invalidDefinitions);
             return false;
         }
-        if (options.isNatural()) {
+        if (options.isNatural() && !options.isRegionalAlpine()) {
             platformStatus = Component.translatable("geolab.terrain_config.natural_warning");
             return false;
         }
@@ -301,11 +302,12 @@ public final class ScientificTerrainPresetScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         this.extractMenuBackground(graphics);
         graphics.text(this.font, this.title, this.width / 2 - this.font.width(this.title) / 2, 12, 0xFFFFFFFF, true);
-        Component packageName = Component.translatable(options.isNatural()
-                ? "geolab.terrain_config.natural_package" : "geolab.terrain_config.package");
+        Component packageName = Component.translatable(options.isRegionalAlpine() ? "geolab.terrain_config.regional_package"
+                : options.isNatural() ? "geolab.terrain_config.natural_package" : "geolab.terrain_config.package");
         graphics.text(this.font, packageName, this.width / 2 - this.font.width(packageName) / 2, 27, 0xFFE0E0E0, false);
         if (options.isNatural()) {
-            graphics.textWithWordWrap(this.font, Component.translatable("geolab.terrain_config.natural_warning"),
+            graphics.textWithWordWrap(this.font, Component.translatable(options.isRegionalAlpine()
+                            ? "geolab.terrain_config.regional_scope" : "geolab.terrain_config.natural_warning"),
                     (this.width - Math.min(600, this.width - 32)) / 2, 71, Math.min(600, this.width - 32), 0xFFFFC060);
         }
         int rows = Math.max(1, (this.height - 94 - 96) / 24);

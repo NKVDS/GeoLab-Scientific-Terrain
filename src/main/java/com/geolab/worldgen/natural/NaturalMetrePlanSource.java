@@ -42,7 +42,7 @@ public final class NaturalMetrePlanSource implements ScientificSpatialPublicatio
     public NaturalMetrePlanSource(ScientificGenerationOptions options){this(options,NaturalExtensionRegistry.registry());}
     public NaturalMetrePlanSource(ScientificGenerationOptions options,ExtensionRegistry registry){
         this.options=java.util.Objects.requireNonNull(options);this.registry=java.util.Objects.requireNonNull(registry).snapshot();
-        if(!options.isNatural())throw new IllegalArgumentException("Natural source requires its saved opt-in model ID");
+        if(!MODEL_ID.equals(options.modelId()))throw new IllegalArgumentException("Global natural source requires its saved opt-in model ID");
         NaturalExtensionRegistry.requireDefinitions(options,this.registry);
     }
     public ScientificGenerationOptions options(){return options;}

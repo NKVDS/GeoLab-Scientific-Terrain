@@ -1,17 +1,37 @@
 # GeoLab natural rebuild: open gates — 2026-10-05
 
-## Latest handoff update — 2026-10-05
+## Regional topic scope update — 2026-10-05
+
+The current alpine topic now has an explicit new-world model,
+`v4-regional-alpine-bare-rock-1m-v1`. Its local science and inherited-parent
+admission do not depend on executing full tectonic/magmatic/global evolution.
+This does not relax the old `v4-natural-1m-v1` global executor or reinterpret its
+saved profiles. Global production-history tests remain explicit verification
+tasks, outside the default regional `check`/`test` dependency graph.
+
+Regional preparation, approval and native metre-column reads have targeted
+pure-Java evidence. Parent-conflicting, unfunded and locally unresolved proposals
+remain withheld; admitted checkpoints can still publish. Cross-boundary basin
+recharge, downstream overflow and deposit-dam receipts remain open. Independent
+rarity classification, full Java 25/NeoForge build, final chunks and gameplay
+are also open. The 79-group whole-group evidence remains 0/79.
+See [regional scope and next steps](REGIONAL_ALPINE_ADMISSION_2026-10-05.md).
+
+The historical global-route gates below remain applicable to their own model.
+
+## Historical global-route handoff — base commit 265068b
 
 The 79-group inventory remains 0/79 at the required whole-group production
 evidence level; this is not a claim that no code exists. The first bounded
 geometry batch is S05 residual ridges + S07 saddles because they share a host
-ridge/divide and can share continuity and final-geometry observers. They are
-not independently publishable while global history is `UNKNOWN / WORK_EXHAUSTED`
-and the native final-state bridge remains open. See the [dated handoff](../handoff/HANDOFF_79_GROUP_REPAIR_2026-10-05.md)
+ridge/divide and can share continuity and final-geometry observers. At that historical global snapshot, they were
+not independently publishable while global history was `UNKNOWN / WORK_EXHAUSTED`
+and the native final-state bridge remained open. New regional work instead
+uses the local and inherited-parent obligations described above. See the [dated handoff](../handoff/HANDOFF_79_GROUP_REPAIR_2026-10-05.md)
 and [79-group batch plan](79_GROUP_REPAIR_PLAN_2026-10-05.md).
 
-The current working branch is `codex/79-groups-first-batch-20261005`.
-Uncommitted code under review includes global-history dependency pruning,
+The historical handoff branch was `codex/79-groups-first-batch-20261005`.
+Code recorded as under review at that time included global-history dependency pruning,
 `RollingBasinHistoryExecutor`, and synthetic audit/fixture tests. These are not
 production closure evidence. The previous full Gradle graph was not rerun on
 these edits. No 79-group production acceptance or playable candidate JAR is
@@ -114,8 +134,10 @@ passed a Gradle rerun. The older ZIP-lock and native-DLL reports must not be
 used as the current status. Exact scopes and excerpts are recorded in
 [`NATURAL_SNAPSHOT_VERIFICATION_2026-10-05.md`](NATURAL_SNAPSHOT_VERIFICATION_2026-10-05.md).
 
-`verifyNaturalProductionHistory` requires both real-seed histories and remains
-mandatory for `check` and `test`; fixture-only success cannot bypass it.
+`verifyNaturalProductionHistory` requires both real-seed histories. At the old
+snapshot it was mandatory for `check` and `test`. In this regional update it
+remains an explicit global-model gate, outside their default dependency graph;
+fixture-only success still cannot certify the global model.
 
 Completion requires every gate above to have direct production evidence; this
 file is a handoff, not a completion claim.
