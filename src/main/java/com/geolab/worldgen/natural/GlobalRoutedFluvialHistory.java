@@ -27,7 +27,7 @@ import java.util.TreeSet;
  * physical boundary. COMPLETE does not certify numerical convergence, lakes,
  * ice, marine water, native blocks or world publication. */
 public final class GlobalRoutedFluvialHistory {
-    public static final String VERSION = "global-natural-square-cv-fluvial-shared-route-v2";
+    public static final String VERSION = "global-natural-square-cv-fluvial-shared-route-v2-uphill-1";
     private static final double SECONDS_PER_YEAR = SparseLandscapeEvolution.SECONDS_PER_YEAR;
     private static final int MAXIMUM_FIXED_STEPS = 1_000_000;
 
@@ -244,7 +244,7 @@ public final class GlobalRoutedFluvialHistory {
     private record Cut(State state, double detached, double entrained, double mobile) {}
     private record Pass(double outgoing, double deposited) {}
     private static final class Frame {
-        final Key key; List<Key> dependencies; int cursor, phase; double available;
+        final Key key; List<Key> dependencies; int cursor, phase, zeroDiffusionMask; double available;
         Frame(Key key) { this.key = key; }
     }
     private static final class Halt extends RuntimeException {
@@ -340,21 +340,27 @@ public final class GlobalRoutedFluvialHistory {
                     f.phase = 1;
                     f.dependencies = switch (f.key.op()) {
                         case DIFFUSION_X, DIFFUSION_Z -> diffusionDependencies(f.key);
-                        case DIFFUSED -> activeDiffusionDependencies(f.key);
+                        case DIFFUSED -> activeDiffusionDependencies(f);
                         case CUT -> cutDependencies(f.key);
                         case WATER -> waterDependencies(f.key);
-                        default -> upstreamDependencies(f.key);
+                        case FLUVIAL_Q, FINAL_WATER_Q, PASS -> candidateRouteDependencies(f.key);
+                        default -> throw new IllegalStateException("Unexpected routed substage");
                     };
                     f.cursor = 0; continue;
                 }
-                if (f.key.op() == Op.PASS && f.phase == 1) {
-                    f.phase = 2; f.available = availableSolid(f.key);
+                if (f.phase == 1 && (isDischarge(f.key.op()) || f.key.op() == Op.PASS)) {
+                    f.phase = 2; f.dependencies = upstreamDependencies(f.key);
+                    f.cursor = 0; continue;
+                }
+                if (f.key.op() == Op.PASS && f.phase == 2) {
+                    f.phase = 3; f.available = availableSolid(f.key);
                     if (f.available == 0) zeroSupplyWitnesses++; else positiveSupplyWitnesses++;
                     f.dependencies = f.available > 0 && needsTransportDischarge(f.key.step(), f.key.node())
                             ? List.of(new Key(f.key.step(), Op.FLUVIAL_Q, f.key.node())) : List.of();
                     f.cursor = 0; continue;
                 }
-                tick(); Object value = compute(f.key, f.available); values.put(f.key, value); active.remove(f.key); stack.pop();
+                tick(); Object value = compute(f.key, f.available, f.zeroDiffusionMask);
+                values.put(f.key, value); active.remove(f.key); stack.pop();
             }
             return values.get(requested);
         }
@@ -392,12 +398,10 @@ public final class GlobalRoutedFluvialHistory {
                 }
                 case FLUVIAL_Q, FINAL_WATER_Q -> {
                     Op route = route(key.op()); result.add(new Key(t, route, n));
-                    for (NodeKey a : neighbours(n)) { face(n, a); result.add(new Key(t, route, a)); }
                 }
                 case CUT -> { result.add(new Key(t, Op.DIFFUSED, n)); result.add(new Key(t, Op.FLUVIAL_ROUTE, n)); }
                 case PASS -> {
                     result.add(new Key(t, Op.CUT, n)); result.add(new Key(t, Op.FLUVIAL_ROUTE, n));
-                    for (NodeKey a : neighbours(n)) { face(n, a); result.add(new Key(t, Op.FLUVIAL_ROUTE, a)); }
                 }
                 case FINAL -> { result.add(new Key(t, Op.CUT, n)); result.add(new Key(t, Op.PASS, n)); }
                 case WATER -> {
@@ -407,9 +411,23 @@ public final class GlobalRoutedFluvialHistory {
             }
             return result;
         }
+        List<NodeKey> uphillCandidates(Key key) {
+            Op r = key.op() == Op.PASS ? Op.FLUVIAL_ROUTE : route(key.op());
+            Op geometry = geometry(r); int t = key.step(); NodeKey n = key.node();
+            double height = surface(n, getGeometry(t, geometry, n));
+            var result = new ArrayList<NodeKey>();
+            for (NodeKey a : neighbours(n))
+                if (surface(a, getGeometry(t, geometry, a)) > height) result.add(a);
+            return result;
+        }
+        List<Key> candidateRouteDependencies(Key key) {
+            var result = new ArrayList<Key>(); Op r = key.op() == Op.PASS ? Op.FLUVIAL_ROUTE : route(key.op());
+            for (NodeKey a : uphillCandidates(key)) result.add(new Key(key.step(), r, a));
+            return result;
+        }
         List<Key> upstreamDependencies(Key key) {
             var result = new ArrayList<Key>(); Op r = key.op() == Op.PASS ? Op.FLUVIAL_ROUTE : route(key.op());
-            for (NodeKey a : neighbours(key.node())) if (key.node().equals(getRoute(key.step(), r, a).receiver()))
+            for (NodeKey a : uphillCandidates(key)) if (key.node().equals(getRoute(key.step(), r, a).receiver()))
                 result.add(new Key(key.step(), key.op(), a));
             return result;
         }
@@ -447,13 +465,19 @@ public final class GlobalRoutedFluvialHistory {
             for (NodeKey other : neighbours(donor)) { face(donor, other); support.add(other); }
             var result = new ArrayList<Key>(); for (NodeKey supportNode : support) result.add(previous(t, supportNode)); return result;
         }
-        List<Key> activeDiffusionDependencies(Key key) {
+        List<Key> activeDiffusionDependencies(Frame frame) {
+            Key key = frame.key;
             if (!steps.get(key.step()).diffusion()) return List.of();
             var result = new ArrayList<Key>();
+            int index = 0;
             for (NodeKey a : neighbours(key.node())) {
                 tick(); FaceKey face = FaceKey.between(key.node(), a);
-                if (zeroDiffusionFace(key.step(), face)) directZeroFaceCertificates++;
+                if (zeroDiffusionFace(key.step(), face)) {
+                    frame.zeroDiffusionMask |= 1 << index;
+                    directZeroFaceCertificates++;
+                }
                 else result.add(diffusionKey(key.step(), face));
+                index++;
             }
             return result;
         }
@@ -466,7 +490,7 @@ public final class GlobalRoutedFluvialHistory {
             calculated(raw);
             return raw == 0 || getState(previous(t, donor)).sediment() == 0;
         }
-        Object compute(Key key, double available) {
+        Object compute(Key key, double available, int zeroDiffusionMask) {
             int t = key.step(); NodeKey n = key.node(); var data = input(n); double area = area();
             if (key.op() == Op.INITIAL) return new State(data.bedrockYMetres(), data.sedimentBulkThicknessMetres() * area * (1 - data.porosity()));
             Step step = steps.get(t); double dt = step.durationYears();
@@ -474,11 +498,13 @@ public final class GlobalRoutedFluvialHistory {
                 case DIFFUSED -> {
                     State prior = getState(previous(t, n)); if (!step.diffusion()) return prior;
                     double sediment = prior.sediment();
+                    int index = 0;
                     for (NodeKey a : neighbours(n)) {
                         FaceKey face = FaceKey.between(n, a);
-                        Object executed = values.get(diffusionKey(t, face));
-                        double flux = executed == null && zeroDiffusionFace(t, face) ? 0 : (Double) executed;
+                        double flux = (zeroDiffusionMask & (1 << index)) != 0
+                                ? 0 : (Double) values.get(diffusionKey(t, face));
                         sediment += n.compareTo(a) < 0 ? -flux : flux;
+                        index++;
                     }
                     return checkedState(n, prior.rock(), nonnegative(sediment));
                 }

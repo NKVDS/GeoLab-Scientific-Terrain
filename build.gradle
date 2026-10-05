@@ -40,6 +40,7 @@ def naturalContractTests = [
     verifyInitialDrainageGraph: 'com.geolab.worldgen.natural.InitialDrainageGraphTest',
     verifyGlobalNaturalHistoryFixtures: 'com.geolab.worldgen.natural.GlobalNaturalHistoryTest',
     verifyGlobalRoutedFluvialHistoryFixtures: 'com.geolab.worldgen.natural.GlobalRoutedFluvialHistoryTest',
+    verifyRollingBasinHistoryExecutor: 'com.geolab.worldgen.natural.RollingBasinHistoryExecutorTest',
     verifyGlobalHistoryObservation: 'com.geolab.worldgen.natural.GlobalHistoryObservationTest',
     verifyGlobalFinalHydrology: 'com.geolab.worldgen.natural.GlobalFinalHydrologyTest',
     verifyNaturalEventClosure: 'com.geolab.worldgen.natural.NaturalEventClosureTest',
@@ -79,6 +80,12 @@ naturalContractTests.each { taskName, entryPoint ->
 }
 tasks.named('verifyGlobalNaturalHistoryFixtures', JavaExec) { args 'fixtures' }
 tasks.named('verifyGlobalRoutedFluvialHistoryFixtures', JavaExec) { args 'fixtures' }
+tasks.register('verifyGlobalHistoryMultiscaleAudit', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.natural.GlobalHistoryMultiscaleAuditTest'
+    maxHeapSize = '4G'
+}
 
 // This real-source gate must pass before natural-world delivery; fixture success
 // and the broad contract checks do not establish full production closure.

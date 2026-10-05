@@ -1,5 +1,22 @@
 # GeoLab natural rebuild: open gates — 2026-10-05
 
+## Latest handoff update — 2026-10-05
+
+The 79-group inventory remains 0/79 at the required whole-group production
+evidence level; this is not a claim that no code exists. The first bounded
+geometry batch is S05 residual ridges + S07 saddles because they share a host
+ridge/divide and can share continuity and final-geometry observers. They are
+not independently publishable while global history is `UNKNOWN / WORK_EXHAUSTED`
+and the native final-state bridge remains open. See the [dated handoff](../handoff/HANDOFF_79_GROUP_REPAIR_2026-10-05.md)
+and [79-group batch plan](79_GROUP_REPAIR_PLAN_2026-10-05.md).
+
+The current working branch is `codex/79-groups-first-batch-20261005`.
+Uncommitted code under review includes global-history dependency pruning,
+`RollingBasinHistoryExecutor`, and synthetic audit/fixture tests. These are not
+production closure evidence. The previous full Gradle graph was not rerun on
+these edits. No 79-group production acceptance or playable candidate JAR is
+claimed by this update.
+
 This is an evidence index for the `v4-natural-1m-v1` branch snapshot. It is
 deliberately conservative: missing or indirect evidence remains open.
 
@@ -7,7 +24,7 @@ deliberately conservative: missing or indirect evidence remains open.
 
 | Item | Value |
 | --- | --- |
-| Branch | `codex/v4-natural-rebuild-20261005` |
+| Branch | `codex/79-groups-first-batch-20261005` |
 | Model identity | `v4-natural-1m-v1` |
 | Reference seed | `440088799599254137` |
 | Scope | new worlds only; no old-world migration or rule mixing |
@@ -32,10 +49,12 @@ Minecraft world acceptance result.
 ### 1. Global history closure
 
 Both v1 and experimental routed-v2 directly returned `UNKNOWN / WORK_EXHAUSTED`
-on the fixed seed in the 2026-10-05 checks, exhausting the stage-key allowance
-under the unchanged limits. The production entry still must complete the global history
-without resetting cumulative work or silently falling back to the legacy sparse
-compiler.
+on the fixed seed in the current 2026-10-05 checks, exhausting the stage-key
+allowance under the unchanged limits. The current outputs are v1
+`stageKeys=1999884, globalNodes=37925, logicalWork=30604005` and routed-v2
+`stageKeys=1999841, globalNodes=34974, logicalWork=38759763`. The production
+entry still must complete the global history without resetting cumulative work
+or silently falling back to the legacy sparse compiler.
 
 The latest v1 `demand-minimal-3` direct production run still exhausts the
 stage-key allowance: 1,999,884 completed keys, 32,831 nodes and 20,093,891

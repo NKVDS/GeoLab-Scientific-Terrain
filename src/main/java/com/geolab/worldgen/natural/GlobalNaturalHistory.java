@@ -303,7 +303,8 @@ public final class GlobalNaturalHistory {
     private record Pass(double outgoing, double deposited) {}
     private enum Phase { INITIAL, CANDIDATE_ROUTES, ACTUAL_UPSTREAMS, COMPUTE }
     private static final class Frame {
-        final Key key; List<Key> dependencies; int cursor; Phase phase = Phase.INITIAL; double available;
+        final Key key; List<Key> dependencies; int cursor, zeroDiffusionMask; Phase phase = Phase.INITIAL; double available;
+        final double[] zeroDiffusionFluxes = new double[4];
         Frame(Key key) { this.key = key; }
     }
     private static final class Halt extends RuntimeException {
@@ -403,6 +404,17 @@ public final class GlobalNaturalHistory {
                     f.dependencies = isDiffusionFace(f.key.op()) ? diffusionDependencies(f.key) : cutDependencies(f.key);
                     f.cursor = 0; continue;
                 }
+                if (f.phase == Phase.INITIAL && f.key.op() == Op.DIFFUSED) {
+                    f.phase = Phase.COMPUTE;
+                    f.dependencies = activeDiffusionDependencies(f);
+                    f.cursor = 0; continue;
+                }
+                if (f.phase == Phase.INITIAL && f.key.op() == Op.WATER) {
+                    f.phase = Phase.COMPUTE;
+                    f.dependencies = getRoute(f.key.step(), Op.ROUTE2, f.key.node()).receiver() == null
+                            ? List.of(new Key(f.key.step(), Op.Q2, f.key.node())) : List.of();
+                    f.cursor = 0; continue;
+                }
                 if (f.phase == Phase.CANDIDATE_ROUTES) {
                     f.phase = Phase.ACTUAL_UPSTREAMS; f.dependencies = upstreamDependencies(f.key);
                     f.cursor = 0; continue;
@@ -417,7 +429,8 @@ public final class GlobalNaturalHistory {
                         f.cursor = 0; continue;
                     }
                 }
-                tick(); Object value = compute(f.key, f.available); values.put(f.key, value); active.remove(f.key); stack.pop();
+                tick(); Object value = compute(f.key, f.available, f.zeroDiffusionMask, f.zeroDiffusionFluxes);
+                values.put(f.key, value); active.remove(f.key); stack.pop();
             }
             return values.get(requested);
         }
@@ -441,7 +454,7 @@ public final class GlobalNaturalHistory {
                 case DIFFUSED -> {
                     result.add(previous(t, n));
                     if (steps.get(t).diffusion()) for (NodeKey a : neighbours(n)) {
-                        face(n, a); result.add(diffusionKey(t, FaceKey.between(n, a)));
+                        face(n, a); result.add(previous(t, a));
                     }
                 }
                 case DIFFUSION_X, DIFFUSION_Z -> {
@@ -461,7 +474,7 @@ public final class GlobalNaturalHistory {
                 }
                 case FINAL -> { result.add(new Key(t, Op.CUT, n)); result.add(new Key(t, Op.PASS, n)); }
                 case WATER -> {
-                    result.add(new Key(t, Op.FINAL, n)); result.add(new Key(t, Op.ROUTE2, n)); result.add(new Key(t, Op.Q2, n));
+                    result.add(new Key(t, Op.FINAL, n)); result.add(new Key(t, Op.ROUTE2, n));
                     if (t > 0) result.add(new Key(t - 1, Op.WATER, n));
                 }
             }
@@ -479,13 +492,18 @@ public final class GlobalNaturalHistory {
             return result;
         }
         List<Key> candidateRouteDependencies(Key key) {
-            var result = new ArrayList<Key>(); Op r = upstreamRoute(key);
-            for (NodeKey a : uphillCandidates(key)) result.add(new Key(key.step(), r, a));
+            var result = new ArrayList<Key>(); Op g = geometry(upstreamRoute(key)); int t = key.step();
+            for (NodeKey a : uphillCandidates(key)) {
+                result.add(new Key(t, g, a));
+                for (NodeKey other : neighbours(a)) {
+                    face(a, other); result.add(new Key(t, g, other));
+                }
+            }
             return result;
         }
         List<Key> upstreamDependencies(Key key) {
             var result = new ArrayList<Key>(); Op r = upstreamRoute(key);
-            for (NodeKey a : uphillCandidates(key)) if (key.node().equals(getRoute(key.step(), r, a).receiver()))
+            for (NodeKey a : uphillCandidates(key)) if (key.node().equals(routeFromGeometry(key.step(), r, a).receiver()))
                 result.add(new Key(key.step(), key.op(), a));
             return result;
         }
@@ -498,6 +516,25 @@ public final class GlobalNaturalHistory {
         }
         List<Key> cutDependencies(Key key) {
             return needsCutDischarge(key.step(), key.node()) ? List.of(new Key(key.step(), Op.Q0, key.node())) : List.of();
+        }
+        List<Key> activeDiffusionDependencies(Frame frame) {
+            int t = frame.key.step(); NodeKey n = frame.key.node();
+            if (!steps.get(t).diffusion()) return List.of();
+            var result = new ArrayList<Key>(); int index = 0;
+            for (NodeKey a : neighbours(n)) {
+                FaceKey face = FaceKey.between(n, a);
+                double raw = rawDiffusionFromKnownInputs(t, face);
+                NodeKey donor = diffusionDonor(t, face);
+                if (raw == 0 || getState(previous(t, donor)).sediment() == 0) {
+                    frame.zeroDiffusionMask |= 1 << index;
+                    frame.zeroDiffusionFluxes[index] = Math.copySign(0, raw);
+                    zeroDiffusionWitnesses++;
+                } else {
+                    result.add(diffusionKey(t, face));
+                }
+                index++;
+            }
+            return result;
         }
         boolean needsCutDischarge(int t, NodeKey n) {
             return steps.get(t).streamErosion() && input(n).parameters().streamErodibility() != 0
@@ -519,7 +556,7 @@ public final class GlobalNaturalHistory {
             for (NodeKey other : neighbours(donor)) { face(donor, other); support.add(other); }
             var result = new ArrayList<Key>(); for (NodeKey supportNode : support) result.add(previous(t, supportNode)); return result;
         }
-        Object compute(Key key, double available) {
+        Object compute(Key key, double available, int zeroDiffusionMask, double[] zeroDiffusionFluxes) {
             int t = key.step(); NodeKey n = key.node(); var data = input(n); double area = area();
             if (key.op() == Op.INITIAL) {
                 double sediment = data.sedimentBulkThicknessMetres() * area * (1 - data.porosity());
@@ -531,23 +568,17 @@ public final class GlobalNaturalHistory {
                 case DIFFUSED -> {
                     State prior = getState(previous(t, n)); if (!step.diffusion()) return prior;
                     double sediment = prior.sediment();
+                    int index = 0;
                     for (NodeKey a : neighbours(n)) {
-                        double flux = (Double) values.get(diffusionKey(t, FaceKey.between(n, a)));
+                        double flux = (zeroDiffusionMask & (1 << index)) != 0 ? zeroDiffusionFluxes[index]
+                                : (Double) values.get(diffusionKey(t, FaceKey.between(n, a)));
                         sediment += n.compareTo(a) < 0 ? -flux : flux;
+                        index++;
                     }
                     return checkedState(n, prior.rock(), nonnegative(sediment));
                 }
                 case DIFFUSION_X, DIFFUSION_Z -> { return diffusion(t, diffusionFace(key)); }
-                case ROUTE0, ROUTE1, ROUTE2 -> {
-                    double surface = surface(n, getGeometry(t, geometry(key.op()), n)); NodeKey receiver = null; double best = 0, drop = 0;
-                    for (NodeKey a : neighbours(n)) {
-                        double d = surface - surface(a, getGeometry(t, geometry(key.op()), a)); double slope = d / recipe.spacingMetres();
-                        if (slope > best || slope > 0 && slope == best && (receiver == null || a.compareTo(receiver) < 0)) {
-                            receiver = a; best = slope; drop = d;
-                        }
-                    }
-                    return new Route(receiver, drop, best);
-                }
+                case ROUTE0, ROUTE1, ROUTE2 -> { return routeFromGeometry(t, key.op(), n); }
                 case Q0, Q1, Q2 -> {
                     double q = data.rainfallMetresPerYear() * step.rainfallMultiplier() * area * data.runoffFraction() / SECONDS_PER_YEAR;
                     for (Key upstream : upstreamDependencies(key)) q += (Double) values.get(upstream);
@@ -589,12 +620,19 @@ public final class GlobalNaturalHistory {
                 default -> throw new IllegalStateException("Unimplemented global substage");
             }
         }
+        Route routeFromGeometry(int t, Op routeOp, NodeKey n) {
+            double surface = surface(n, getGeometry(t, geometry(routeOp), n)); NodeKey receiver = null; double best = 0, drop = 0;
+            for (NodeKey a : neighbours(n)) {
+                double d = surface - surface(a, getGeometry(t, geometry(routeOp), a)); double slope = d / recipe.spacingMetres();
+                if (slope > best || slope > 0 && slope == best && (receiver == null || a.compareTo(receiver) < 0)) {
+                    receiver = a; best = slope; drop = d;
+                }
+            }
+            return new Route(receiver, drop, best);
+        }
         double diffusion(int t, FaceKey face) {
-            NodeKey a = face.first(), b = face.second(); State sa = getState(previous(t, a)), sb = getState(previous(t, b));
-            double drop = surface(a, sa) - surface(b, sb); NodeKey donor = drop >= 0 ? a : b;
-            double raw = diffusivity(a, b) * drop * steps.get(t).durationYears() * (1 - input(donor).porosity());
+            double raw = rawDiffusion(t, face); NodeKey donor = diffusionDonor(t, face);
             State stock = getState(previous(t, donor));
-            calculated(raw);
             if (raw == 0 || stock.sediment() == 0) return Math.copySign(0, raw);
             double outgoing = 0; double h = surface(donor, stock);
             for (NodeKey other : neighbours(donor)) {
@@ -602,6 +640,28 @@ public final class GlobalNaturalHistory {
                 if (d > 0) outgoing += diffusivity(donor, other) * d * steps.get(t).durationYears() * (1 - input(donor).porosity());
             }
             calculated(raw, outgoing); return raw * (outgoing > 0 ? Math.min(1, stock.sediment() / outgoing) : 1);
+        }
+        double rawDiffusion(int t, FaceKey face) {
+            NodeKey a = face.first(), b = face.second(); State sa = getState(previous(t, a)), sb = getState(previous(t, b));
+            double drop = surface(a, sa) - surface(b, sb); NodeKey donor = drop >= 0 ? a : b;
+            double raw = diffusivity(a, b) * drop * steps.get(t).durationYears() * (1 - input(donor).porosity());
+            calculated(raw); return raw;
+        }
+        double rawDiffusionFromKnownInputs(int t, FaceKey face) {
+            NodeKey a = face.first(), b = face.second(); State sa = getState(previous(t, a)), sb = getState(previous(t, b));
+            double drop = surface(a, sa) - surface(b, sb); NodeKey donor = drop >= 0 ? a : b;
+            NaturalSparseParentPlan.NodeData da = Objects.requireNonNull(inputs.get(a));
+            NaturalSparseParentPlan.NodeData db = Objects.requireNonNull(inputs.get(b));
+            NaturalSparseParentPlan.NodeData dd = Objects.requireNonNull(inputs.get(donor));
+            double x = da.parameters().diffusivitySquareMetresPerYear();
+            double y = db.parameters().diffusivitySquareMetresPerYear();
+            double d = x == 0 || y == 0 ? 0 : 2 * Math.min(x, y) / (1 + Math.min(x, y) / Math.max(x, y));
+            double raw = d * drop * steps.get(t).durationYears() * (1 - dd.porosity());
+            calculated(raw); return raw;
+        }
+        NodeKey diffusionDonor(int t, FaceKey face) {
+            NodeKey a = face.first(), b = face.second();
+            return surface(a, getState(previous(t, a))) - surface(b, getState(previous(t, b))) >= 0 ? a : b;
         }
         double diffusivity(NodeKey a, NodeKey b) {
             double x = input(a).parameters().diffusivitySquareMetresPerYear(), y = input(b).parameters().diffusivitySquareMetresPerYear();
