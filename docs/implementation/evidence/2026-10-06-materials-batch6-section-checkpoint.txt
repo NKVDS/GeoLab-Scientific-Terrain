@@ -1,0 +1,19 @@
+GeoLab material batch 6: real section checkpoint
+tested_commit=3d60c4c8d80b3584afa3f2c928a59e265dfb25e4
+run=37463079141
+job=112267238206
+overall_conclusion=failure
+actual_probe_checks=8201
+probe_scope=real_LevelChunkSection_palette_codec_only
+failure_reason=success_marker_was_stdout_only_not_latest_log
+subsequent_fix=send_success_to_NeoForge_logger
+world_started=false
+actual_client=false
+full_world_save_reopen=false
+gravity_and_fluid_ticks=false
+79_group_acceptance=false
+
+2026-10-06T12:27:20.4195373Z MC_SECTION_STORAGE_OK checks=8201 distinctRocks=2 real_section=true codec_restore=true actual_game=false
+2026-10-06T12:27:20.4199085Z [12:27:20] [modloading-sync-worker/INFO] [co.ge.GeoLab/]: GEOLAB_MATERIALS_SECTION_LAUNCH_OK sha256=e8c894eaddedf7eb4f7604ce1619932d88d8948667369a92ea8c5beed46b3567 scope=bootstrap_real_section_codec_only world_started=false
+2026-10-06T12:27:20.7238933Z > Task :runMaterialsSectionVerification FAILED
+2026-10-06T12:27:20.7368543Z > Actual Minecraft section storage did not pass; inspect /home/runner/work/GeoLab-Scientific-Terrain/GeoLab-Scientific-Terrain/run-materials-section-verification/logs/latest.log

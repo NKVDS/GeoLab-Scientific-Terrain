@@ -1,0 +1,48 @@
+GeoLab material batch 6: exact official build evidence
+scope=Java25/MC26.2/NeoForge26.2.0.76 + pure contracts + isolated packaged real section codec
+branch=codex/79-groups-first-batch-20261005
+tested_commit=f241965951fb56951bab63b01162d8ee5038b44b
+workflow_run=37463649237
+workflow_url=https://github.com/NKVDS/GeoLab-Scientific-Terrain/actions/runs/37463649237
+job=112269153906
+job_conclusion=success
+workflow_conclusion=success
+actual_client=false
+full_world_save_reopen=false
+gravity_and_fluid_ticks=false
+79_group_acceptance=false
+
+Exact selected official log lines:
+2026-10-06T12:31:32.8243472Z > Task :compileJava
+2026-10-06T12:31:48.2244815Z > Task :jar
+2026-10-06T12:31:51.2322558Z > Task :runMaterialsSectionVerification
+2026-10-06T12:31:58.1232846Z > Task :compileTestJava
+2026-10-06T12:32:07.3265596Z > Task :runMaterialsSectionVerification
+2026-10-06T12:32:08.7220275Z [12:32:08] [modloading-sync-worker/INFO] [co.ge.GeoLab/]: MC_SECTION_STORAGE_OK checks=8201 distinctRocks=2 real_section=true codec_restore=true actual_game=false
+2026-10-06T12:32:08.7222927Z [12:32:08] [modloading-sync-worker/INFO] [co.ge.GeoLab/]: GEOLAB_MATERIALS_SECTION_LAUNCH_OK sha256=e8c894eaddedf7eb4f7604ce1619932d88d8948667369a92ea8c5beed46b3567 scope=bootstrap_real_section_codec_only world_started=false
+2026-10-06T12:32:09.0452046Z BUILD SUCCESSFUL in 2m 8s
+2026-10-06T12:32:20.7437422Z > Task :compileJava UP-TO-DATE
+2026-10-06T12:32:20.8472837Z > Task :jar UP-TO-DATE
+2026-10-06T12:32:20.8532942Z > Task :compileTestJava UP-TO-DATE
+2026-10-06T12:32:21.3603366Z GENERATION_PROFILE_COMPATIBILITY_OK namespacedModels=5 legacy_unchanged=true
+2026-10-06T12:32:21.9498888Z GEOLOGICAL_CROSS_SECTION_OK assertions=29275 pure_model=true actual_game=false
+2026-10-06T12:32:23.0482478Z GEOLOGICAL_STRUCTURE_OK checks=41013 metamorphic_and_nonfoliated=true actual_game=false
+2026-10-06T12:32:24.2473707Z INTRUSIVE_SYSTEM_OK checks=142962 shared_magma=true finite_heat=true actual_game=false
+2026-10-06T12:32:26.1462199Z PALEO_VOLCANIC_OK checks=101296 facies=5 finite_sources=true actual_game=false
+2026-10-06T12:32:26.7553394Z SCIENTIFIC_SEDIMENT_OK checks=116 units=3 proxies=[GRAVEL, COARSE_DIRT, SAND, STONE, GRANITE] bulk=57600 solid=56817 actual_game=false
+2026-10-06T12:32:27.2532386Z SURFACE_MATERIAL_PHYSICS_OK checks=33 snow_layers=2 water_closed=true actual_game=false
+2026-10-06T12:32:28.2192356Z SEASONAL_SURFACE_COVER_OK checks=14 snowLayers=2 negative_column=true actual_game=false
+2026-10-06T12:32:28.5004703Z MATERIAL_PHYSICAL_COUPLING_OK checks=7 rockIntervals=2 workJPerM2=8.553E7 finalRainQ=6.3E-9 actual_game=false
+2026-10-06T12:32:31.8502187Z GEOLOGICAL_SECTION_WRITE_OK blocks=805322 sections=197 dikeColumns=192 countryColumns=64 actual_chunk=false
+2026-10-06T12:33:25.4483141Z REGIONAL_GEOLOGICAL_PUBLICATION_OK plans=10 columns=2380 lithologies=[QUARTZITE_PROXY, SCHIST_PROXY] runtime=false
+2026-10-06T12:33:28.3864461Z SCIENTIFIC_NATIVE_CHUNK_FILL_OK assertions=12348 scope=approved_synthetic_snapshot_and_section_loop_not_actual_chunk_or_runtime
+2026-10-06T12:33:41.2483321Z REGIONAL_WATER_CONTRACTS_OK checks=21092 minecraft_runtime=false
+2026-10-06T12:37:45.3523295Z REGIONAL_LAKE_CONTRACTS_OK checks=15584 lakes=4 lakeColumns=20 lakeBlocks=33 rainColumns=1351 qIn=7.783931507303092E-5 qSurface=7.783868967373057E-5 qGround=6.253993003561584E-10 sharedBoundaryTransfers=7086 gameplay=false
+2026-10-06T12:37:49.9507434Z NATIVE_METRE_LAKE_BATCH_OK assertions=432 synthetic_native_geometry=true actual_chunks=false
+2026-10-06T12:37:55.5492687Z NATIVE_METRE_ANCIENT_ICE_BATCH_OK assertions=6529 scope=S30,S31,S32,F10,F11,F36 synthetic=true actual_chunks=false
+2026-10-06T12:37:56.4472614Z METRE_HYDROLOGY_OK assertions=34 staged_water_blocks=175 callback_columns=81 fingerprint=2648c9dfcc420e8649905bcf7f3ad1665aae7a8083c065f9576af55fc2373ab7
+2026-10-06T12:40:09.4430322Z REGIONAL_GEOLOGICAL_COUPLING_OK checks=48 plans=8 deposits=23 lakes=6 actual_game=false
+2026-10-06T12:40:47.3550729Z BUILD SUCCESSFUL in 8m 38s
+
+A bootstrap probe is not gameplay acceptance. A real LevelChunkSection/palette
+codec restoration is not a full-world save/reopen receipt.
