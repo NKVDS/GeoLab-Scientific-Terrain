@@ -36,6 +36,9 @@ public final class GeologicalField {
                 case METAMORPHIC_STRUCTURE->GeologicalHistory.structured(seed,key.x,key.z,true);};histories.put(key,h);
             if(histories.size()>128)histories.remove(histories.keySet().iterator().next());return h;}
     }
+    /** Rock state before the explicitly late exposure-year weathering. */
+    public GeologicalMaterial sampleBeforeExposure(double x,double y,double z){return history(x,z).sample(x,y,z);}
+    public List<GeologicalHistory.RockInterval> columnBeforeExposure(int x,int z,int minY,int topY){return history(x+.5,z+.5).column(x,z,minY,topY);}
     public GeologicalMaterial sample(double x,double y,double z){return weather(history(x,z).sample(x,y,z),x,y,z);}
     private GeologicalMaterial weather(GeologicalMaterial rock,double x,double y,double z){
         if(weathering==null)return rock;var climate=weathering.at(x,z);int top=(int)Math.floor(climate.exposedGroundY());

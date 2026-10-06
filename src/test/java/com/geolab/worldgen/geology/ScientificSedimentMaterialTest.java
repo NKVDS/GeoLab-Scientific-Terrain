@@ -48,6 +48,59 @@ public final class ScientificSedimentMaterialTest {
         var packed=SedimentMaterial.derive(source,SedimentMaterial.Process.COLLUVIAL,-1,.15,-5,1040,980);
         check(packed.conductivityMPerS()<ordinary.conductivityMPerS(),"Packing has no physical consequence");
         var mixed=deposits.get(0).grainDebit();check(Math.abs(Arrays.stream(mixed).sum()-deposits.get(0).solidCubicMetres())<1e-8,"Grain rounding reserve not closed");
+        var allocator=new SedimentAllocation(source,SedimentMaterial.Process.GLACIAL);
+        double[] drawn=new double[4];var drawnClasts=new TreeMap<String,Double>();
+        for(int i=0;i<1000;i++){
+            var choice=allocator.take(100,((i*137L)%1000)/1000d,false);if(choice==null)break;
+            drawn[choice.grain()]+=100;if(choice.clast()!=null)drawnClasts.merge(choice.clast().unitId(),100d,Double::sum);
+        }
+        var yields=SedimentMaterial.productionGrains(SedimentMaterial.Process.GLACIAL);
+        for(int i=0;i<4;i++){check(drawn[i]>0,"Allocator never executes an available grain");check(drawn[i]<=source.solidCubicMetres()*yields.fraction(i),"Allocator creates grain supply");}
+        var stock=new TreeMap<String,Double>();for(var c:particles.components())stock.merge(c.rock().unitId(),c.solidM3(),Double::sum);
+        for(var c:drawnClasts.entrySet())check(c.getValue()<=stock.get(c.getKey())/particles.solidM3()*source.solidCubicMetres()*yields.blocks(),"Allocator enlarges rare source rock");
+        check(allocator.take(source.solidCubicMetres(),.5,true)==null,"Allocator manufactures unfunded intact clasts");
+
+        // A single geological unit has many independently measured late
+        // weathering receipts. One erratic is still one m3, not one per receipt.
+        var weatherField=new GeologicalField(83,GeologicalField.Mode.INTRUSIVE_SYSTEM,
+                (x,z)->new GeologicalField.ExposureClimate(1100,0,1e-8+x*1e-12),"varying-fixed-exposure");
+        var weatherFields=new MetreRegionalEnvironment.ContinuousFields(){
+            public MetreRegionalEnvironment.Control at(double x,double z){return control;}
+            public Optional<GeologicalField> geology(){return Optional.of(weatherField);}
+        };
+        var weatherCommon=MetreRegionalEnvironment.freezeContinuous(83,"weather-source",weatherField.fingerprint(),
+                MetreRegionalEnvironment.Reference.scientific(),grid,controls,128,weatherFields);
+        var weatherRaw=weatherCommon.stageContinuousProcess((x,z)->new StagedMetrePatch.DryColumn(1100,1099),
+                "fixed-one-metre-weathered-source",sourceBounds,64,MetreGenerationEvents.Stage.DETACHMENT);
+        var weatherSource=new MetreErosionInventory.Source("weather-variants",weatherRaw);
+        var ancientRaw=weatherCommon.stageContinuousProcess((x,z)->new StagedMetrePatch.DryColumn(1100,1099),
+                "same-interval-ancient-ice",sourceBounds,64,MetreGenerationEvents.Stage.GLACIAL_EROSION);
+        var ancientSource=new MetreErosionInventory.Source("before-late-weathering",ancientRaw);
+        check(ancientSource.geologicalParticles().orElseThrow().components().stream().noneMatch(c->c.rock().unitId().contains("exposure-weathered")),
+                "Ancient ice receives late weathering history");
+        check(SedimentMaterial.fragmentationProcess(ancientSource,SedimentMaterial.Process.LAKE_FLOOR)==SedimentMaterial.Process.GLACIAL,
+                "Lake transport changes actual glacial fragment production");
+        var before=weatherField.sampleBeforeExposure(1024.5,1100.5,960.5);
+        check(weatherCommon.sampleBeforeExposureAtHeight(1024,1100,960).rockResistance()==before.properties().resistance(),
+                "Ancient ice spends work on late weathered strength");
+        var weatherStock=weatherSource.geologicalParticles().orElseThrow();var grouped=new TreeMap<String,Double>();
+        for(var c:weatherStock.components())grouped.merge(c.rock().unitId(),c.solidM3(),Double::sum);
+        var unit=grouped.entrySet().stream().max(Map.Entry.comparingByValue()).orElseThrow();
+        check(weatherStock.components().stream().filter(c->c.rock().unitId().equals(unit.getKey())).count()>1,"Fixture misses shared-unit state records");
+        var rock=weatherStock.components().stream().filter(c->c.rock().unitId().equals(unit.getKey())).findFirst().orElseThrow().rock();
+        double blockCredit=unit.getValue()/weatherStock.solidM3()*weatherSource.solidCubicMetres()*.10;
+        check(blockCredit>=1,"Shared-unit source lacks independently funded clast");
+        var weatherHost=weatherCommon.hostPatch(bounds,1024);int index=(976-bounds.minZ())*bounds.width()+1040-bounds.minX();
+        var oneClast=SpatialMetreMaterialLedger.sampleDeposit(weatherHost,"one-weather-clast",weatherSource.resource(),
+                SpatialMetreMaterialLedger.DepositMaterial.STONE,0,(x,z)->1100+(x==1040&&z==976?1:0),1024)
+                .withSediment(weatherSource,SedimentMaterial.Process.GLACIAL,3,Map.of(index,rock));
+        check(Math.abs(oneClast.componentGrainDebit().get(unit.getKey())[3]-1)<1e-12,"One clast charged once per weathering receipt");
+        SedimentMaterial.verify(List.of(oneClast));
+        int excessive=(int)Math.floor(blockCredit)+1;
+        var falseClasts=SpatialMetreMaterialLedger.sampleDeposit(weatherHost,"weather-unit-overdraw",weatherSource.resource(),
+                SpatialMetreMaterialLedger.DepositMaterial.STONE,0,(x,z)->1100+(x==1040&&z==976?excessive:0),1024)
+                .withSediment(weatherSource,SedimentMaterial.Process.GLACIAL,3,Map.of(index,rock));
+        reject(()->SedimentMaterial.verify(List.of(falseClasts)));
         System.out.println("SCIENTIFIC_SEDIMENT_OK checks="+checks+" units="+particles.components().size()+" proxies="+proxies+" bulk="+voxels+" solid="+source.solidCubicMetres()+" actual_game=false");
     }
 }

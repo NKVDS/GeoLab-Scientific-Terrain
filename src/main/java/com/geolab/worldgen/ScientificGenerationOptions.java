@@ -24,7 +24,7 @@ public record ScientificGenerationOptions(int revision, Set<Module> enabled, Str
     public static final String REGIONAL_ALPINE_MODEL = "v4-regional-alpine-bare-rock-1m-v1";
     public static final String REGIONAL_ALPINE_WATER_MODEL = "v4-regional-alpine-bare-rock-1m-v2";
     public static final String REGIONAL_ALPINE_LAKE_MODEL = "v4-regional-alpine-bare-rock-1m-v3";
-    public static final String REGIONAL_ALPINE_MATERIAL_MODEL = "v4-regional-alpine-geological-materials-1m-experiment-v1";
+    public static final String REGIONAL_ALPINE_MATERIAL_MODEL = "v4-regional-alpine-geological-materials-1m-experiment-v2";
     private static final String NATURAL_ENCODING = "natural:";
     private static final int MAX_SELECTIONS = 256;
     private static final int MAX_PARAMETERS = 128;
@@ -235,6 +235,8 @@ public record ScientificGenerationOptions(int revision, Set<Module> enabled, Str
                 if (input.readInt() != 1)
                     throw new IllegalArgumentException("Unsupported natural profile schema or model");
                 String modelId = input.readUTF();
+                if(modelId.equals("v4-regional-alpine-geological-materials-1m-experiment-v1"))
+                    throw new IllegalArgumentException("Geological experiment v1 requires its original build; it cannot silently migrate to v2");
                 if (!isNamespacedModel(modelId))
                     throw new IllegalArgumentException("Unsupported natural profile model");
                 String definitions = input.readUTF();

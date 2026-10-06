@@ -14,15 +14,17 @@ public final class SourcedRockInventory {
     private SourcedRockInventory(StagedMetrePatch patch,GeologicalField field,List<Endmember> members,long voxels,long credit){
         patchFingerprint=patch.witness().patchFingerprint();geologyFingerprint=field.fingerprint();components=List.copyOf(members);removedVoxels=voxels;
         solidM3=members.stream().mapToDouble(Endmember::solidM3).sum();massKg=members.stream().mapToDouble(Endmember::massKg).sum();
-        creditedSolidM3=credit;fingerprint=GeologicalHistory.digest("removed-geological-particles-v1",patchFingerprint,geologyFingerprint,members.toString(),Long.toString(voxels),Long.toString(credit));
+        creditedSolidM3=credit;fingerprint=GeologicalHistory.digest("removed-geological-particles-v2",patchFingerprint,geologyFingerprint,members.toString(),Long.toString(voxels),Long.toString(credit));
     }
     public static Optional<SourcedRockInventory> measure(StagedMetrePatch patch){
         var geology=patch.lineage().flatMap(l->l.environment().geology());if(geology.isEmpty())return Optional.empty();
-        var field=geology.get();var b=patch.bounds();var solids=new TreeMap<String,Double>();var masses=new TreeMap<String,Double>();var rocks=new TreeMap<String,GeologicalMaterial>();long voxels=0;
+        var field=geology.get();var b=patch.bounds();
+        var lineage=patch.lineage().orElseThrow();
+        boolean ancient=lineage.current().stage()==com.geolab.worldgen.metre.MetreGenerationEvents.Stage.GLACIAL_EROSION||lineage.nodes().stream().anyMatch(node->lineage.current().parents().contains(node.id())&&node.stage()==com.geolab.worldgen.metre.MetreGenerationEvents.Stage.GLACIAL_EROSION);var solids=new TreeMap<String,Double>();var masses=new TreeMap<String,Double>();var rocks=new TreeMap<String,GeologicalMaterial>();long voxels=0;
         var exactSolid=java.math.BigDecimal.ZERO;
         for(int z=b.minZ();z<(long)b.minZ()+b.depth();z++)for(int x=b.minX();x<(long)b.minX()+b.width();x++){
             int low=Math.addExact((int)Math.floor(patch.stagedHeight(x,z)),1),high=(int)Math.floor(patch.stagedHostHeight(x,z));if(low>high)continue;
-            for(var span:field.column(x,z,low,high)){
+            for(var span:ancient?field.columnBeforeExposure(x,z,low,high):field.column(x,z,low,high)){
                 long count=(long)span.maxY()-span.minY()+1;voxels=Math.addExact(voxels,count);var rock=span.material();double solid=count*(1-rock.properties().porosity());
                 exactSolid=exactSolid.add(java.math.BigDecimal.valueOf(count).multiply(java.math.BigDecimal.ONE.subtract(java.math.BigDecimal.valueOf(rock.properties().porosity()))));
                 // Structure orientation varies continuously; the original unit/alteration identifies composition.

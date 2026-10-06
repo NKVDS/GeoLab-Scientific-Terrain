@@ -119,9 +119,11 @@ public final class MetreRegionalEnvironment {
     }
     public double height(double x,double z){return sample(x,z).groundY();}
     /** Re-read exposed rock after a local cut, keeping inherited relief separate. */
-    public Sample sampleAtHeight(double x,double y,double z){
+    public Sample sampleAtHeight(double x,double y,double z){return sampleAtHeight(x,y,z,false);}
+    public Sample sampleBeforeExposureAtHeight(double x,double y,double z){return sampleAtHeight(x,y,z,true);}
+    private Sample sampleAtHeight(double x,double y,double z,boolean beforeExposure){
         var inherited=sample(x,z);if(geology==null)return inherited;
-        var rock=geology.sample(x+.5,Math.floor(y)+.5,z+.5);var p=rock.properties();
+        var rock=beforeExposure?geology.sampleBeforeExposure(x+.5,Math.floor(y)+.5,z+.5):geology.sample(x+.5,Math.floor(y)+.5,z+.5);var p=rock.properties();
         double lapse=continuousFields==null?.006:continuousFields.at(x,z).lapseCPerMetre();
         return new Sample(y,p.resistance(),p.jointDensity(),inherited.jointStrike(),Math.min(1,p.conductivityMPerS()/1e-7),0,inherited.ancientIce(),
                 inherited.temperatureC()+lapse*(inherited.groundY()-y),inherited.precipitationMetresPerSecond(),inherited.snowSupply(),inherited.windAxis());

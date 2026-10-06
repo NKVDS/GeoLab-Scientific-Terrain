@@ -32,6 +32,8 @@ public record SedimentMaterial(SourcedRockInventory source,Process process,Grain
         var trace=measured.patch().lineage();
         if(trace.isPresent()){
             var l=trace.orElseThrow();var parents=l.current().parents();
+            if(l.current().stage()==com.geolab.worldgen.metre.MetreGenerationEvents.Stage.GLACIAL_EROSION)return Process.GLACIAL;
+            if(l.current().stage()==com.geolab.worldgen.metre.MetreGenerationEvents.Stage.FLUVIAL_DRY)return Process.FLUVIAL;
             for(var node:l.nodes())if(parents.contains(node.id())){
                 if(node.stage()==com.geolab.worldgen.metre.MetreGenerationEvents.Stage.GLACIAL_EROSION)return Process.GLACIAL;
                 if(node.stage()==com.geolab.worldgen.metre.MetreGenerationEvents.Stage.FLUVIAL_DRY)return Process.FLUVIAL;

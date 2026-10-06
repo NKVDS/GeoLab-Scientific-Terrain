@@ -26,6 +26,7 @@ public final class RegionalLakePlanSource {
         var parent=new RegionalTerrainValidator.Parent(RegionalTerrainValidator.Topic.COLD_ALPINE_BARE_ROCK,common,512,List.of());
         var slots=new ArrayList<SpatialMetrePlanCompiler.Slot>();var states=new ArrayList<State>();var receipts=new ArrayList<RegionalLakeClosure.Receipt>();
         for(int z=bounds.minZ();z<(long)bounds.minZ()+bounds.depth();z+=512)for(int x=bounds.minX();x<(long)bounds.minX()+bounds.width();x+=512) {
+            int domainReasonStart=reasons.size();
             String id="regional/physical/512/"+Math.floorDiv(x,512)+"/"+Math.floorDiv(z,512);
             var support=new StagedMetrePatch.Bounds(x,z,512,512);int n=512*512;slots.add(new SpatialMetrePlanCompiler.Slot(id,support));
             var host=common.hostPatch(support,n);var materials=SpatialMetreMaterialLedger.forPatch(host,List.of(new SpatialMetreMaterialLedger.Entry(options.isRegionalAlpineMaterials()?"geolab:geological-substrate":"minecraft:stone",fieldFingerprint,n,n)));
@@ -70,7 +71,7 @@ public final class RegionalLakePlanSource {
             }
             if(Boolean.getBoolean("geolab.materialsPlanningDiagnostics")&&options.isRegionalAlpineMaterials()){
                 System.out.println("MATERIAL_DOMAIN "+id+" sources="+state.evidence().sources().size()+" deposits="+state.geometry().materials().deposits().size()+" lake="+(state.closure()!=null));
-                for(var reason:reasons)if(reason.startsWith(id)||reason.startsWith("ancient-ice:")||reason.startsWith("debris:")||reason.startsWith("lake:"))System.out.println("MATERIAL_DOMAIN_REASON "+reason);
+                for(var reason:reasons.subList(domainReasonStart,reasons.size()))System.out.println("MATERIAL_DOMAIN_REASON "+reason);
             }
             states.add(state);
         }

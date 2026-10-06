@@ -41,7 +41,6 @@ def naturalContractTests = [
     verifySurfaceMaterialPhysics: 'com.geolab.worldgen.geology.SurfaceMaterialPhysicsTest',
     verifySeasonalSurfaceCover: 'com.geolab.worldgen.geology.SeasonalSurfaceCoverTest',
     verifyMaterialPhysicalCoupling: 'com.geolab.worldgen.geology.MaterialPhysicalCouplingTest',
-    verifyMinecraftSectionStorage: 'com.geolab.worldgen.MinecraftSectionStorageProbe',
     verifyRegionalGeologicalCoupling: 'com.geolab.worldgen.geology.RegionalGeologicalCouplingTest',
     verifyGeologicalSectionWrite: 'com.geolab.worldgen.GeologicalSectionWriteTest',
     verifyRegionalGeologicalPublication: 'com.geolab.worldgen.geology.RegionalGeologicalPublicationTest',
@@ -243,7 +242,17 @@ tasks.register('verifyScientificPlanningBootstrap', JavaExec) {
 // Physically separate experimental test harness, never embedded in the product.
 // ModDevGradle isolated source sets / per-run loadedMods are documented at
 // https://github.com/neoforged/ModDevGradle#isolated-source-sets
-sourceSets { tallWorldQa }
+sourceSets { tallWorldQa; materialsQa }
+sourceSets.materialsQa.compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath + sourceSets.test.output
+sourceSets.materialsQa.runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath + sourceSets.test.output
+tasks.register('materialsSectionQaJar', Jar) {
+    dependsOn tasks.named('testClasses'), tasks.named('materialsQaClasses')
+    from sourceSets.materialsQa.output
+    from(sourceSets.test.output) { include 'com/geolab/worldgen/MinecraftSectionStorageProbe*.class' }
+    archiveBaseName = 'geolab-materials-qa'
+    archiveVersion = '1'
+    destinationDirectory = layout.buildDirectory.dir('qa-harness')
+}
 sourceSets.tallWorldQa.compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
 sourceSets.tallWorldQa.runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
 tasks.register('tallWorldQaJar', Jar) {
@@ -273,6 +282,19 @@ neoForge {
             server()
             programArgument '--nogui'
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        materialsSectionVerification {
+            server()
+            loadedMods = []
+            gameDirectory = project.file('run-materials-section-verification')
+            programArgument '--nogui'
+            systemProperty 'geolab.materialsSectionVerification', 'true'
+            taskBefore tasks.register('stageMaterialsSectionCandidate', Copy) {
+                from tasks.named('jar')
+                from tasks.named('materialsSectionQaJar')
+                into layout.projectDirectory.dir('run-materials-section-verification/mods')
+            }
         }
 
         regionalVerification {
@@ -463,6 +485,31 @@ neoForge {
         }
     }
 }
+
+// The isolated probe exits before any world starts; exact current-launch markers
+// and product SHA are required. No QA classes are embedded in the product JAR.
+tasks.named('runMaterialsSectionVerification') {
+    doFirst {
+        ext.startedAt = System.currentTimeMillis()
+        def jar = tasks.named('jar', Jar).get().archiveFile.get().asFile
+        ext.productSha = java.security.MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString()
+        jvmArguments.add('-Dgeolab.materialsSectionProductSha256=' + ext.productSha)
+    }
+    doLast {
+        def log = file('run-materials-section-verification/logs/latest.log')
+        if (!log.isFile() || log.lastModified() < ext.startedAt)
+            throw new GradleException('Current Minecraft section probe log is missing')
+        def text = log.getText('UTF-8')
+        if (!text.contains('MC_SECTION_STORAGE_OK') || !text.contains('GEOLAB_MATERIALS_SECTION_LAUNCH_OK sha256=' + ext.productSha)
+                || text.contains('GEOLAB_MATERIALS_SECTION_FAILED'))
+            throw new GradleException('Actual Minecraft section storage did not pass; inspect ' + log)
+    }
+}
+tasks.register('verifyMinecraftSectionStorage') {
+    group = 'verification'
+    dependsOn tasks.named('runMaterialsSectionVerification')
+}
+tasks.named('verifyNaturalFoundation') { dependsOn tasks.named('verifyMinecraftSectionStorage') }
 
 // A graceful server halt is not a passing test if the in-process probe logged
 // a failure. Require the current launch's semantic result markers as well.

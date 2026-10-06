@@ -1,5 +1,7 @@
 package com.geolab.worldgen;
 
+import java.io.*;
+import java.util.Base64;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
@@ -47,12 +49,46 @@ public final class ScientificGenerationOptionsTest {
         reject("natural:broken");
         require(!natural.fingerprint().equals(ScientificGenerationOptions.natural(natural.naturalSelections(),
                 "2".repeat(64)).fingerprint()), "Definition versions isolate identities");
+        var selections=Map.of("geolab:ancient_ice",ScientificGenerationOptions.ModuleSelection.defaults());
+        var models=java.util.List.of(
+                ScientificGenerationOptions.natural(selections,"3".repeat(64)),
+                ScientificGenerationOptions.regionalAlpine(selections,"3".repeat(64)),
+                ScientificGenerationOptions.regionalAlpineWater(selections,"3".repeat(64)),
+                ScientificGenerationOptions.regionalAlpineLake(selections,"3".repeat(64)),
+                ScientificGenerationOptions.regionalAlpineMaterials(selections,"3".repeat(64)));
+        var savedIds=java.util.List.of("v4-natural-1m-v1","v4-regional-alpine-bare-rock-1m-v1",
+                "v4-regional-alpine-bare-rock-1m-v2","v4-regional-alpine-bare-rock-1m-v3",
+                "v4-regional-alpine-geological-materials-1m-experiment-v2");
+        for(int i=0;i<models.size();i++){
+            require(models.get(i).modelId().equals(savedIds.get(i)),"Existing profile identity changed");
+            require(ScientificGenerationOptions.fromProfile(models.get(i).profile()).equals(models.get(i)),
+                    "Profile selection must survive save/reopen decoding");
+        }
+        var v2=models.getLast();
+        try {
+            ScientificGenerationOptions.decode(originalExperimentProfile(v2.encode()));
+            throw new AssertionError("Original experiment silently migrated");
+        } catch(IllegalArgumentException expected) {
+            require(expected.getMessage().contains("original build"),"Original experiment rejection needs its recovery reason");
+        }
+        System.out.println("GENERATION_PROFILE_COMPATIBILITY_OK namespacedModels=5 legacy_unchanged=true");
         try {
             ScientificGenerationOptions.fromProfile("other/v4:REGIONAL");
             throw new AssertionError("Invalid profile prefix was accepted");
         } catch (IllegalArgumentException expected) {
             // Expected.
         }
+    }
+
+    private static String originalExperimentProfile(String encoded) {
+        try {
+            var input=new DataInputStream(new ByteArrayInputStream(Base64.getUrlDecoder().decode(encoded.substring("natural:".length()))));
+            var bytes=new ByteArrayOutputStream();var output=new DataOutputStream(bytes);
+            output.writeInt(input.readInt());input.readUTF();
+            output.writeUTF("v4-regional-alpine-geological-materials-1m-experiment-v1");
+            output.write(input.readAllBytes());output.flush();
+            return "natural:"+Base64.getUrlEncoder().withoutPadding().encodeToString(bytes.toByteArray());
+        } catch(IOException impossible){throw new AssertionError(impossible);}
     }
 
     private static void reject(String encoded) {

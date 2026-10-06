@@ -147,8 +147,13 @@ public final class SpatialMetreMaterialLedger {
         public Map<String,double[]> componentGrainDebit(){var result=new TreeMap<String,double[]>();if(sediment.isEmpty())return result;
             double total=bulkCubicMetres*(1-voidFraction),rounding=solidCubicMetres/total;
             for(var e:sediment.entrySet()){int i=e.getKey();var physical=e.getValue();double solid=((int)Math.floor(surfaces[i])-baseTops[i])*(1-voidFraction)*rounding;
-                for(var member:physical.source().components()){
-                    double fraction=physical.clastUnitId().isEmpty()?member.solidM3()/physical.source().solidM3():member.rock().unitId().equals(physical.clastUnitId())?1:0;
+                if(!physical.clastUnitId().isEmpty()){
+                    // One transported clast consumes its unit once, even when the
+                    // measured unit retains many weathering/structure states.
+                    double[] grain=result.computeIfAbsent(physical.clastUnitId(),k->new double[4]);
+                    for(int n=0;n<4;n++)grain[n]+=solid*physical.grains().fraction(n);
+                }else for(var member:physical.source().components()){
+                    double fraction=member.solidM3()/physical.source().solidM3();
                     if(fraction==0)continue;double[] grain=result.computeIfAbsent(member.rock().unitId(),k->new double[4]);for(int n=0;n<4;n++)grain[n]+=solid*fraction*physical.grains().fraction(n);
                 }
             }return result;

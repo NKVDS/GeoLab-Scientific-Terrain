@@ -1,0 +1,18 @@
+license="All Rights Reserved"
+[[mods]]
+modId="geolab_materials_qa"
+version="1"
+displayName="GeoLab isolated material section QA - NOT FOR DISTRIBUTION"
+description='''Actual Minecraft section and palette codec probe. Exits before world creation.'''
+[[dependencies.geolab_materials_qa]]
+modId="geolab"
+type="required"
+versionRange="[0,)"
+ordering="AFTER"
+side="SERVER"
+[[dependencies.geolab_materials_qa]]
+modId="minecraft"
+type="required"
+versionRange="[26.2]"
+ordering="NONE"
+side="SERVER"
