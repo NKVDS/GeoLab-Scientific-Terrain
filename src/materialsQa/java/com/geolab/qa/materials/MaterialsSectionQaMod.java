@@ -1,7 +1,6 @@
 package com.geolab.qa.materials;
 
 import com.geolab.GeoLab;
-import com.geolab.worldgen.MinecraftSectionStorageProbe;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent;

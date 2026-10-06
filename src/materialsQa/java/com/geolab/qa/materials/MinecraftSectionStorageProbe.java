@@ -1,4 +1,7 @@
-package com.geolab.worldgen;
+package com.geolab.qa.materials;
+
+import com.geolab.worldgen.NativeRockBlockStates;
+import com.geolab.worldgen.AlpineSurfaceFeature;
 
 import com.geolab.worldgen.geology.*;
 import com.mojang.serialization.JsonOps;

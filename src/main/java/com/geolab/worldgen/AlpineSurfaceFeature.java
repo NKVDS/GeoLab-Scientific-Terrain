@@ -159,7 +159,7 @@ public final class AlpineSurfaceFeature extends Feature<NoneFeatureConfiguration
         return true;
     }
 
-    static BlockState nativeSnowState(int layers){
+    public static BlockState nativeSnowState(int layers){
         if(layers<1||layers>7)throw new IllegalArgumentException("Snow state outside approved partial layers");
         return Blocks.SNOW.defaultBlockState().setValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS,layers);
     }

@@ -243,12 +243,11 @@ tasks.register('verifyScientificPlanningBootstrap', JavaExec) {
 // ModDevGradle isolated source sets / per-run loadedMods are documented at
 // https://github.com/neoforged/ModDevGradle#isolated-source-sets
 sourceSets { tallWorldQa; materialsQa }
-sourceSets.materialsQa.compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath + sourceSets.test.output
-sourceSets.materialsQa.runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath + sourceSets.test.output
+sourceSets.materialsQa.compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+sourceSets.materialsQa.runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
 tasks.register('materialsSectionQaJar', Jar) {
-    dependsOn tasks.named('testClasses'), tasks.named('materialsQaClasses')
+    dependsOn tasks.named('materialsQaClasses')
     from sourceSets.materialsQa.output
-    from(sourceSets.test.output) { include 'com/geolab/worldgen/MinecraftSectionStorageProbe*.class' }
     archiveBaseName = 'geolab-materials-qa'
     archiveVersion = '1'
     destinationDirectory = layout.buildDirectory.dir('qa-harness')
