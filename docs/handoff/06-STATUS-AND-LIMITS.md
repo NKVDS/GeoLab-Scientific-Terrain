@@ -1,6 +1,6 @@
 # 06 历史状态、证据边界与接手待办
 
-> 2026-10-06 最新区域批：[湖泊闭合交接](HANDOFF_REGIONAL_ALPINE_LAKES_2026-10-06.md)，并已整理下一批原版地表/地下材质方案。下方旧状态按历史保留。
+> 2026-10-06 最新区域批：[湖泊闭合交接](HANDOFF_REGIONAL_ALPINE_LAKES_2026-10-06.md)，[V3正式Java25/NeoForge构建及指定门禁已通过](../implementation/evidence/2026-10-06-regional-lakes-java25.txt)，并已整理下一批原版地表/地下材质方案。下方旧状态按历史保留；本批未执行客户端流体tick及保存重开验收。
 
 
 > 2026-10-06：当前区域分支的新证据与待办见[区域水路交接](HANDOFF_REGIONAL_ALPINE_WATER_2026-10-06.md)。下方历史包、全球路线及旧范围不替代本批状态。

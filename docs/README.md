@@ -2,7 +2,7 @@
 
 ## 当前区域湖泊批（2026-10-06）
 
-先读[区域湖泊闭合交接](handoff/HANDOFF_REGIONAL_ALPINE_LAKES_2026-10-06.md)和[下一批原版地表/地下材质方案](implementation/VANILLA_SURFACE_SUBSURFACE_PLAN_2026-10-06.md)。新建区域主题使用独立 V3；旧 V1/V2/全球路线保留。实际小湖、父域水账、接缝及最新构建证据以该交接为准；下方历史“未有 Java25 构建”不能覆盖此前已成功的 V2 CI。
+先读[区域湖泊闭合交接](handoff/HANDOFF_REGIONAL_ALPINE_LAKES_2026-10-06.md)和[下一批原版地表/地下材质方案](implementation/VANILLA_SURFACE_SUBSURFACE_PLAN_2026-10-06.md)。新建区域主题使用独立 V3；旧 V1/V2/全球路线保留。实际小湖、父域水账、接缝及最新构建证据以该交接为准；[本批V3正式Java25构建与门禁已通过](implementation/evidence/2026-10-06-regional-lakes-java25.txt)。下方历史“未有 Java25 构建”不能覆盖 V2 和本批 V3 的成功 CI；游戏实测仍待做。
 
 
 ## 当前自然米制重建（2026-10-05）

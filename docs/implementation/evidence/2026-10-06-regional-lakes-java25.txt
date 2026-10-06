@@ -1,0 +1,81 @@
+GeoLab regional alpine V3 lake closure — official build evidence
+Date: 2026-10-06 UTC
+Repository: NKVDS/GeoLab-Scientific-Terrain
+Branch: codex/79-groups-first-batch-20261005
+Code commit: fd9a6aea03112046feb255a643b36cd9cb85b5b4
+True parent: dcf4ad31bdae8b26007a4b82f1fb168476cd7734
+Code tree: 66e6c2928c8def91c6511fbf5367d8615c66aa0b
+Changes: 25 files; unchanged remote blobs verified before the leased fast-forward.
+
+OFFICIAL RUN
+Workflow: .github/workflows/regional-water.yml
+Run ID: 37420595014
+Job ID: 112128851585
+Run: https://github.com/NKVDS/GeoLab-Scientific-Terrain/actions/runs/37420595014
+Job: https://github.com/NKVDS/GeoLab-Scientific-Terrain/actions/runs/37420595014/job/112128851585
+Run head SHA matches the code commit above.
+Run and all job steps: completed / success.
+Runner: ubuntu-latest
+JDK: Eclipse Temurin 25.0.4+1 (setup-java output)
+Minecraft: 26.2 (repository gradle.properties)
+NeoForge: 26.2.0.76 (repository gradle.properties)
+Mod version: 0.3.8-playtest.1 (repository gradle.properties)
+The actual repository Java and test sources were compiled against Minecraft/NeoForge.
+Java17 compatibility adaptations and Minecraft boundary stand-ins were not used here.
+
+COMMAND (shell: bash, fail-on-pipeline-error)
+java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain --no-daemon compileJava compileTestJava verifyRegionalTerrainAdmission verifyRegionalPublicationRouting verifyRegionalWaterContracts verifyRegionalLakeContracts verifyNativeMetreLakeBatch verifyNativeMetreAncientIceBatch verifyMetreHydrology verifyRegionalAlpineNative verifyRegionalAlpineRiverOnly verifyRegionalAlpineDryV2 jar | tee regional-water-verification.log
+
+SELECTED EXACT JOB OUTPUT
+ScientificSpatialPublicationFactoryRoutingTest checks=6 gameplay=false
+RegionalTerrainValidatorTest assertions=24 local_lake=true global_history_required=false gameplay=false
+REGIONAL_WATER_CONTRACTS_OK checks=21092 minecraft_runtime=false
+NATIVE_METRE_LAKE_BATCH_OK assertions=432 synthetic_native_geometry=true actual_chunks=false
+NATIVE_METRE_ANCIENT_ICE_BATCH_OK assertions=6529 scope=S30,S31,S32,F10,F11,F36 synthetic=true actual_chunks=false
+METRE_HYDROLOGY_OK assertions=34 staged_water_blocks=175 callback_columns=81 fingerprint=2648c9dfcc420e8649905bcf7f3ad1665aae7a8083c065f9576af55fc2373ab7
+REGIONAL_LAKE_CONTRACTS_OK checks=15584 lakes=4 lakeColumns=20 lakeBlocks=33 rainColumns=1351 qIn=7.783931507303092E-5 qSurface=7.783868967373057E-5 qGround=6.253993003561584E-10 sharedBoundaryTransfers=7086 gameplay=false
+BUILD SUCCESSFUL in 4m 54s
+
+OLD V2 PRODUCTION ROUTES (each selected 10 plans)
+verifyRegionalAlpineNative: FEASIBLE_FOR_POOL; common=0, rare=0, unclassified=10.
+verifyRegionalAlpineRiverOnly: FEASIBLE_FOR_POOL; common=0, rare=0, unclassified=10.
+verifyRegionalAlpineDryV2: FEASIBLE_FOR_POOL; common=10, rare=0, unclassified=0.
+V3 all-enabled, river-only and all-optional-disabled routes are separately exercised
+inside verifyRegionalLakeContracts. Saved V1/V2 and global profile identities are retained.
+
+WHAT THE V3 GATE ESTABLISHES
+Seed: 440088799599254137; region: (0,0); absolute 1m columns.
+Eight complete 512x512m physical domains cover the original 2048x1024m publication.
+Four real seeded bedrock-controlled small standing ponds pass local science,
+production approval and native column reads: 20 standing-water columns / 33 blocks.
+Nearby parent stream columns are excluded from these lake counts.
+1351 unique rainfall columns are debited exactly once from inherited local supply.
+Verified surface and declared local open-drain groundwater returns balance lake input.
+7086 shared-boundary parent transfers retain exactly matching full records.
+Duplicate rain, forged receiving head, stale conductance, cropped receiving support,
+reversed receipt order, exclusion routes and whole-parent inventory are checked.
+Native fixture gates additionally test moraine/debris controls and missing/forged
+export-receiving paths. The four production ponds are not those synthetic dam cases.
+
+RETAINED BUILD ARTIFACT RECEIPT
+Artifact ID: 11392981773
+Name: regional-water-fd9a6aea03112046feb255a643b36cd9cb85b5b4
+ZIP bytes: 2932389
+Metadata-provided ZIP digest: sha256:527664a54e7011a7ecafcff6c0689975fce4f93fd90751c11b924f800441446f
+Expiry: 2026-10-13T05:56:14Z
+Artifact contains the workflow verification log and build/libs/*.jar.
+This receipt records the archive digest returned by GitHub; it is not a claimed
+locally recomputed JAR digest. The run page provides the artifact download.
+
+LIMITS
+No actual client/server launch, game chunk screenshots, vanilla fluid ticks,
+save/reopen or independent physical calibration was performed by this workflow.
+79 full-group game acceptance remains 0/79.
+Surface overflow is quasi-static topographic mass handoff, not finite-head weir flow.
+Groundwater uses a declared observed local open-drain Darcy boundary, not a world aquifer.
+Export path receipts do not assert that external deposits were generated.
+Cross-publication lake returns, interception of existing parent channels and
+production diversity of moraine/debris dams remain withheld pending shared evidence.
+Hydraulic balance does not certify long-term piping/erosion stability.
+No rarity ratio is forced locally; the later world checker composes the topic checks.
+Vanilla surface/subsurface material overhaul is the next documented batch, not done here.
