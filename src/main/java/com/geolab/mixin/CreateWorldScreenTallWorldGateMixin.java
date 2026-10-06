@@ -85,7 +85,7 @@ abstract class CreateWorldScreenTallWorldGateMixin {
                 java.util.concurrent.CompletableFuture.runAsync(() ->
                         com.geolab.worldgen.ScientificChunkMapRuntimeBinder.preflightNewWorld(seed, profile), GEOLAB_PLANNER)
                         .whenComplete((ignored, failure) -> minecraft.execute(() -> {
-                            if (minecraft.screen != progress) return; // cancellation cannot create a world later
+                            if (minecraft.gui.screen() != progress) return; // cancellation cannot create a world later
                             if (failure != null) { geolab$showPlanningFailure(createScreen, failure); return; }
                             geolab$preparedSeed = seed;
                             geolab$preparedProfile = profile;

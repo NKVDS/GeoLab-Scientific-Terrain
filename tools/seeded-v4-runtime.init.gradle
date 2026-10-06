@@ -20,13 +20,17 @@ allprojects { project ->
         def jfrOption = project.providers.gradleProperty('seededV4Jfr').getOrElse('false')
         if (!(jfrOption in ['true', 'false'])) throw new GradleException('JFR capture must be exactly true/false')
         def seed = Long.parseLong(project.providers.gradleProperty('seededV4Seed').getOrElse('2609258192'))
-        def trialOptions = [inlineSettings: inlineSettings, seed: seed.toString(), nativeFill: nativeFillOption, jfr: jfrOption]
+        def regionalOption = project.providers.gradleProperty('seededV4Regional').getOrElse('false')
+        if (!(regionalOption in ['true', 'false'])) throw new GradleException('Regional option must be true/false')
+        if (regionalOption == 'true' && !inlineSettings) throw new GradleException('Regional editor QA requires inline settings')
+        def trialOptions = [regional: regionalOption, inlineSettings: inlineSettings, seed: seed.toString(), nativeFill: nativeFillOption, jfr: jfrOption]
         def root = project.layout.buildDirectory.dir("seeded-v4-runtime/${runId}").get().asFile
         def product = project.tasks.named('jar', Jar)
         def digest = { File file -> java.security.MessageDigest.getInstance('SHA-256')
                 .digest(file.bytes).encodeHex().toString() }
         def stage = project.tasks.register('stageSeededV4Runtime') {
             dependsOn product
+            if (regionalOption == 'true') dependsOn project.tasks.named('writeRegionalRuntimeProfile')
             doLast {
                 if (phase == 'fresh') {
                     if (root.exists()) throw new GradleException('Fresh run refuses existing trial')
@@ -61,6 +65,17 @@ pause-when-empty-seconds=0
                         def preset = parser.parse(project.file('src/main/resources/data/geolab/worldgen/world_preset/scientific_region_terrain.json'))
                         preset.dimensions['minecraft:overworld'].generator.settings = parser.parse(
                                 project.file('src/main/resources/data/geolab/worldgen/noise_settings/scientific_tall_bare_rock.json'))
+                        if (regionalOption == 'true') {
+                            def profile = project.layout.buildDirectory.file('regional-runtime-profile.txt').get().asFile.text.trim()
+                            def visit
+                            visit = { node ->
+                                if (node instanceof Map) {
+                                    if (node.type == 'geolab:horn_peak_height') { node.profile = profile; node.generation_revision = 4 }
+                                    node.values().each { visit(it) }
+                                } else if (node instanceof List) node.each { visit(it) }
+                            }
+                            visit(preset.dimensions['minecraft:overworld'].generator.settings)
+                        }
                         presetFile.setText(JsonOutput.prettyPrint(JsonOutput.toJson(preset)), 'UTF-8')
                     }
                     java.nio.file.Files.copy(product.get().archiveFile.get().asFile.toPath(),

@@ -1,0 +1,46 @@
+name: Regional packaged world startup
+on:
+  push:
+    branches: [codex/79-groups-first-batch-20261005]
+    paths: ['src/**', 'build.gradle', 'tools/seeded-v4-runtime.init.gradle', '.github/workflows/regional-world-startup.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: regional-world-startup-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  world:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - name: Compile and check editor and creation eligibility
+        shell: bash
+        run: java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain --no-daemon compileJava compileTestJava verifyScientificWorldCreationPolicy verifyTerrainDirectory verifyNaturalSelectionModel jar | tee regional-startup.log
+      - name: Create a real regional materials world with editor defaults
+        shell: bash
+        run: timeout 20m java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain --no-daemon --no-configuration-cache -I tools/seeded-v4-runtime.init.gradle -PseededV4RunId=regional-materials-editor -PseededV4Regional=true -PseededV4InlineSettings=true -PseededV4Seed=73 -PseededV4Phase=fresh runSeededV4Runtime | tee -a regional-startup.log
+      - name: Reopen the same save with the exact same product JAR
+        shell: bash
+        run: timeout 15m java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain --no-daemon --no-configuration-cache -I tools/seeded-v4-runtime.init.gradle -PseededV4RunId=regional-materials-editor -PseededV4Regional=true -PseededV4InlineSettings=true -PseededV4Seed=73 -PseededV4Phase=reopen runSeededV4Runtime | tee -a regional-startup.log
+      - name: Retain product and real-world witnesses
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regional-world-startup-${{ github.sha }}
+          path: |
+            regional-startup.log
+            build/libs/*.jar
+            build/seeded-v4-runtime/regional-materials-editor/logs/*.log
+            build/seeded-v4-runtime/regional-materials-editor/verified-*.log
+            build/seeded-v4-runtime/regional-materials-editor/*-sha256.txt
+            build/seeded-v4-runtime/regional-materials-editor/seeded-v4-provenance.txt
+            build/seeded-v4-runtime/regional-materials-editor/trial-options.json
+            build/seeded-v4-runtime/regional-materials-editor/GeoLab-V4-Seeded-QA/level.dat
+          retention-days: 7

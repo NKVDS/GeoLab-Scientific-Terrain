@@ -1515,3 +1515,11 @@ tasks.register('verifyMetreSupportIndex', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.performance.MetreSupportIndexTest'
 }
+
+// Exact eight-module defaults of the regional editor, with scientific geology enabled.
+tasks.register('writeRegionalRuntimeProfile', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.RegionalRuntimeProfile'
+    args layout.buildDirectory.file('regional-runtime-profile.txt').get().asFile.absolutePath
+}

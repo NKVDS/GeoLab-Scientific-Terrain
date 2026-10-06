@@ -65,10 +65,12 @@ public final class SeededV4RuntimeProbe {
                     .append(lifecycle.approvalFingerprint()).append('\n');
             var positions = new java.util.LinkedHashSet<Point>();
             positions.add(new Point(0, 0));
+            if (!ScientificGenerationOptions.fromProfile(density.profile()).isRegionalAlpine()) {
             positions.add(new Point(1536, 64));
             positions.add(new Point(-1536, -64));
             positions.add(new Point(-342, -252));
             positions.add(new Point(-341, -252));
+            }
             for (String label : new String[]{"geolab:enclosed_water", "geolab:deposited_body"}) {
                 bridge.observations().stream().filter(o -> o.target().labels().contains(label)).findFirst()
                         .ifPresent(o -> positions.add(new Point((int)Math.floor(o.target().x()), (int)Math.floor(o.target().z()))));
@@ -156,14 +158,16 @@ public final class SeededV4RuntimeProbe {
             long validationStarted = System.nanoTime();
             var column = bridge.column(p.x(), p.z());
             var top = new BlockPos(p.x(), column.solidTopY(), p.z());
-            var expected = column.deposits().isEmpty() ? Blocks.STONE.defaultBlockState()
-                    : AlpineSurfaceFeature.nativeDepositState(column.deposits().getLast().material());
+            var expected = column.snowLayers() > 0 ? AlpineSurfaceFeature.nativeSnowState(column.snowLayers())
+                    : !column.deposits().isEmpty() ? AlpineSurfaceFeature.nativeDepositState(column.deposits().getLast().material())
+                    : !column.rocks().isEmpty() ? NativeRockBlockStates.state(column.rockAt(column.substrateTopY()))
+                    : Blocks.STONE.defaultBlockState();
             if (!chunk.getBlockState(top).equals(expected))
                 throw new IllegalStateException("Realized solid top differs at " + top);
             if (column.waterFirstAirY().isPresent()) {
                 wetColumns++;
                 for (int y = column.solidTopY() + 1; y < column.waterFirstAirY().getAsInt(); y++)
-                    if (!chunk.getBlockState(new BlockPos(p.x(), y, p.z())).is(Blocks.WATER))
+                    if (!chunk.getBlockState(new BlockPos(p.x(), y, p.z())).equals(Blocks.WATER.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, column.waterLevelAt(y))))
                         throw new IllegalStateException("Missing approved water at " + p + " y=" + y);
             } else if (!chunk.getBlockState(top.above()).isAir())
                 throw new IllegalStateException("Unexpected occupancy above " + top);
@@ -171,6 +175,9 @@ public final class SeededV4RuntimeProbe {
             for (var layer : column.deposits()) for (int y = layer.minY(); y <= layer.maxY(); y++)
                 if (!chunk.getBlockState(new BlockPos(p.x(), y, p.z())).equals(AlpineSurfaceFeature.nativeDepositState(layer.material())))
                     throw new IllegalStateException("Missing typed deposit at " + p + " y=" + y);
+            for (var rock : column.rocks()) for (int y = Math.max(rock.minY(), level.getMinY() + 3); y <= rock.maxY(); y++)
+                if (!chunk.getBlockState(new BlockPos(p.x(), y, p.z())).equals(NativeRockBlockStates.state(rock.material())))
+                    throw new IllegalStateException("Missing historical rock interval at " + p + " y=" + y);
             receipt.append(p.x()).append(',').append(p.z()).append(':').append(column.solidTopY())
                     .append(':').append(column.approvalFingerprint()).append('\n');
             var digests = digestChunk(level, chunk);
@@ -192,8 +199,8 @@ public final class SeededV4RuntimeProbe {
             } else Files.writeString(file, receipt.toString(), java.nio.file.StandardOpenOption.CREATE_NEW);
             int spawnY = bridge.column(0, 0).solidTopY() + 1;
             server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "setworldspawn 0 " + spawnY + " 0");
-            GeoLab.LOGGER.info("SEEDED_V4_RUNTIME_OK phase={} actual_chunks=true regions=3 wet_columns={} deposit_columns={} sha256={}",
-                    reopen ? "reopen" : "fresh", wetColumns, depositColumns, hash);
+            GeoLab.LOGGER.info("SEEDED_V4_RUNTIME_OK phase={} actual_chunks=true samples={} wet_columns={} deposit_columns={} sha256={}",
+                    reopen ? "reopen" : "fresh", positions.size(), wetColumns, depositColumns, hash);
             return true;
         }
 

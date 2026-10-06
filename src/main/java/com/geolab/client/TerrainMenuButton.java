@@ -14,7 +14,7 @@ final class TerrainMenuButton extends Button {
         super(x, y, width, height, label, pressed, DEFAULT_NARRATION);
         this.selected = selected;
     }
-    @Override protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         boolean chosen = selected.getAsBoolean();
         int background = !active ? 0xFF202A34 : chosen ? 0xFF294B4B : isHoveredOrFocused() ? 0xFF314353 : 0xFF233140;
         graphics.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), background);
