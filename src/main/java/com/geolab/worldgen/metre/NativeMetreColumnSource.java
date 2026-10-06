@@ -49,7 +49,11 @@ public final class NativeMetreColumnSource {
     public record Column(double surfaceY, int solidTopY, OptionalInt waterFirstAirY,
                          String planId, String approvalFingerprint, int substrateTopY,
                          List<SpatialMetreMaterialLedger.DepositLayer> deposits, int topWaterLevel,
-                         List<com.geolab.worldgen.geology.GeologicalHistory.RockInterval> rocks) {
+                         List<com.geolab.worldgen.geology.GeologicalHistory.RockInterval> rocks,
+                         com.geolab.worldgen.geology.CryosphereMaterial.Receipt seasonal) {
+        public Column(double surfaceY,int solidTopY,OptionalInt waterFirstAirY,String planId,String approvalFingerprint,int substrateTopY,List<SpatialMetreMaterialLedger.DepositLayer> deposits,int topWaterLevel,List<com.geolab.worldgen.geology.GeologicalHistory.RockInterval> rocks){
+            this(surfaceY,solidTopY,waterFirstAirY,planId,approvalFingerprint,substrateTopY,deposits,topWaterLevel,rocks,null);
+        }
         public Column(double surfaceY,int solidTopY,OptionalInt waterFirstAirY,String planId,String approvalFingerprint,int substrateTopY,List<SpatialMetreMaterialLedger.DepositLayer> deposits,int topWaterLevel){
             this(surfaceY,solidTopY,waterFirstAirY,planId,approvalFingerprint,substrateTopY,deposits,topWaterLevel,List.of());
         }
@@ -75,14 +79,18 @@ public final class NativeMetreColumnSource {
                     throw new IllegalArgumentException("Deposited intervals must join the frozen substrate without gaps or overlaps");
                 priorTop = deposit.maxY();
             }
-            if (priorTop != solidTopY)
-                throw new IllegalArgumentException("Final material top differs or intersects approved standing water");
+            int snow=seasonal==null?0:seasonal.snowLayers();
+            if (priorTop+(snow==0?0:1) != solidTopY
+                    ||snow>0&&(waterFirstAirY.isPresent()||Double.compare(surfaceY,priorTop+1+snow/8d)!=0))
+                throw new IllegalArgumentException("Final mineral/snow top differs or intersects liquid standing water");
         }
         public Column(double surfaceY, int solidTopY, OptionalInt waterFirstAirY, String planId, String approvalFingerprint) {
             this(surfaceY, solidTopY, waterFirstAirY, planId, approvalFingerprint, solidTopY, List.of());
         }
 
-        /** Positive at every approved solid block, negative at the first water/air block. */
+        public int snowLayers(){return seasonal==null?0:seasonal.snowLayers();}
+
+        /** Positive at every approved occupied block, negative at the first water/air block. */
         public double density(double blockY) { return solidTopY + 0.5 - blockY; }
 
         /** Exact integer occupancy, without rounding the solved head a second time. */
@@ -104,7 +112,7 @@ public final class NativeMetreColumnSource {
          * append their additional value rather than silently rehashing V1. */
         @Override public String toString() {
             String prefix="Column[surfaceY="+surfaceY+", solidTopY="+solidTopY+", waterFirstAirY="+waterFirstAirY+", planId="+planId+", approvalFingerprint="+approvalFingerprint+", substrateTopY="+substrateTopY+", deposits="+deposits;
-            return prefix+(topWaterLevel==0?"":", topWaterLevel="+topWaterLevel)+(rocks.isEmpty()?"":", rocks="+rocks)+"]";
+            return prefix+(topWaterLevel==0?"":", topWaterLevel="+topWaterLevel)+(rocks.isEmpty()?"":", rocks="+rocks)+(seasonal==null?"":", seasonal="+seasonal)+"]";
         }
     }
 
@@ -248,7 +256,7 @@ public final class NativeMetreColumnSource {
             var rocks=material==null||material.geology().isEmpty()?List.<com.geolab.worldgen.geology.GeologicalHistory.RockInterval>of():
                     material.geology().orElseThrow().column(x,z,world.selectionRecipe().minY(),top);
             return new Column(finalSurface, (int) Math.floor(finalSurface), water, binding.planId(),
-                    approvalFingerprint, top, deposits, waterLevel,rocks);
+                    approvalFingerprint, top, deposits, waterLevel,rocks,material==null?null:material.seasonalAt(x,z).orElse(null));
         }
         return null;
     }

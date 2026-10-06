@@ -58,5 +58,8 @@
   "geolab.profile.labyrinth_desc": "Narrow arêtes, cliffs, offset cirques, and difficult high-alpine traversal.",
   "geolab.profile.lake": "Cirque Lakes and Hanging Waterfalls",
   "geolab.profile.lake_desc": "High cirque basins, localized water bodies, and hanging waterfalls.",
-  "geolab.terrain_config.description": "All profiles share one linked alpine landform region. Only goats spawn; no other land or aquatic creatures are generated."
+  "geolab.terrain_config.description": "All profiles share one linked alpine landform region. Only goats spawn; no other land or aquatic creatures are generated.",
+  "geolab.terrain_config.materials": "Scientific materials (experimental)",
+  "geolab.terrain_config.materials_active": "✓ Scientific materials (experimental)",
+  "geolab.terrain_config.materials_scope": "Cold alpine bare rock; finite geological history, vanilla rocks and measured sources. Tall-world platform admission still applies; see development notes for gameplay validation."
 }

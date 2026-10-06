@@ -212,7 +212,7 @@ public final class SpatialMetreMaterialLedger {
         double[] surfaces = new double[(int) columns]; int[] baseTops = new int[(int) columns];
         for (int dz = 0; dz < bounds.depth(); dz++) for (int dx = 0; dx < bounds.width(); dx++) {
             int x = bounds.minX() + dx, z = bounds.minZ() + dz;
-            double base = current == null ? dry.stagedHeight(x, z) : current.finalSurfaceY(dry, x, z);
+            double base = current == null ? dry.stagedHeight(x, z) : current.mineralSurfaceY(dry, x, z);
             double surface = top.surfaceY(x, z);
             if (!Double.isFinite(surface) || surface < base
                     || surface < Integer.MIN_VALUE || surface > Integer.MAX_VALUE)
@@ -238,6 +238,7 @@ public final class SpatialMetreMaterialLedger {
     private final Map<ExhibitSelection.Resource, Long> demand;
     private final String fingerprint;
     private final com.geolab.worldgen.geology.GeologicalField geology;
+    private final com.geolab.worldgen.geology.SeasonalSurfaceCover seasonal;
     private record ColumnDeposit(List<DepositLayer> layers, double surfaceY) {}
     private final Map<Integer, ColumnDeposit> columns;
 
@@ -318,6 +319,7 @@ public final class SpatialMetreMaterialLedger {
             frozenColumns.put(index, new ColumnDeposit(List.copyOf(layers), surfaceY));
         }
         this.columns = Map.copyOf(frozenColumns);
+        this.seasonal=geology==null?null:new com.geolab.worldgen.geology.SeasonalSurfaceCover(dry.lineage().orElseThrow().environment(),support,(x,z)->mineralSurfaceY(dry,x,z));
         this.deposits = List.copyOf(sortedDeposits); this.demand = Map.copyOf(debits);
         List<String> identity = new ArrayList<>();
         identity.add(VERSION);
@@ -337,7 +339,7 @@ public final class SpatialMetreMaterialLedger {
             identity.add(Double.toString(deposit.voidFraction()));
             identity.add(deposit.material().blockId());
         }
-        if(geology!=null)identity.add(geology.fingerprint());
+        if(geology!=null){identity.add(geology.fingerprint());identity.add(com.geolab.worldgen.geology.SeasonalSurfaceCover.VERSION);identity.add(com.geolab.worldgen.geology.SeasonalSurfaceCover.EPOCH);}
         this.fingerprint = digest(identity.toArray(String[]::new));
     }
 
@@ -361,10 +363,18 @@ public final class SpatialMetreMaterialLedger {
         ColumnDeposit column = columns.get(index(x, z));
         return column == null ? List.of() : column.layers();
     }
-    public double finalSurfaceY(StagedMetrePatch dry, int x, int z) {
+    public double mineralSurfaceY(StagedMetrePatch dry, int x, int z) {
         if (!binds(dry)) throw new IllegalArgumentException("Final deposit surface needs the exact dry witness");
         ColumnDeposit column = columns.get(index(x, z));
         return column == null ? dry.stagedHeight(x, z) : column.surfaceY();
+    }
+    public double finalSurfaceY(StagedMetrePatch dry, int x, int z) {
+        if (!binds(dry)) throw new IllegalArgumentException("Final seasonal bed needs the exact dry witness");
+        return seasonal==null?mineralSurfaceY(dry,x,z):seasonal.surfaceY(x,z);
+    }
+    public java.util.Optional<com.geolab.worldgen.geology.CryosphereMaterial.Receipt> seasonalAt(int x,int z){
+        index(x,z);
+        return seasonal==null?java.util.Optional.empty():java.util.Optional.of(seasonal.at(x,z));
     }
     public String fingerprint() { return fingerprint; }
     public java.util.Optional<com.geolab.worldgen.geology.GeologicalField> geology(){return java.util.Optional.ofNullable(geology);}

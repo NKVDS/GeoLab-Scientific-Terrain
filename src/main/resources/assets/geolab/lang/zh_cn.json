@@ -58,5 +58,8 @@
   "geolab.profile.labyrinth_desc": "窄刃脊、断崖、错位冰斗和需要绕行的高寒险地。",
   "geolab.profile.lake": "冰斗湖—悬谷瀑布",
   "geolab.profile.lake_desc": "高位冰斗湖、局部水体盆地和悬谷瀑布景观。",
-  "geolab.terrain_config.description": "所有景观共享同一套高山地貌区域；仅生成山羊，不生成其他地表或水中生物。"
+  "geolab.terrain_config.description": "所有景观共享同一套高山地貌区域；仅生成山羊，不生成其他地表或水中生物。",
+  "geolab.terrain_config.materials": "科学材质（实验）",
+  "geolab.terrain_config.materials_active": "✓ 科学材质（实验）",
+  "geolab.terrain_config.materials_scope": "高寒 · 高山 · 裸岩；有限地史、原版岩石与实际料源。仍须通过高世界平台门禁，游戏验收进度见开发文档。"
 }

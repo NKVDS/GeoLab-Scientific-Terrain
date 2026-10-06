@@ -39,6 +39,8 @@ def naturalContractTests = [
     verifyPaleoVolcanicSection: 'com.geolab.worldgen.geology.PaleoVolcanicSectionTest',
     verifyScientificSedimentMaterial: 'com.geolab.worldgen.geology.ScientificSedimentMaterialTest',
     verifySurfaceMaterialPhysics: 'com.geolab.worldgen.geology.SurfaceMaterialPhysicsTest',
+    verifySeasonalSurfaceCover: 'com.geolab.worldgen.geology.SeasonalSurfaceCoverTest',
+    verifyMinecraftSectionStorage: 'com.geolab.worldgen.MinecraftSectionStorageProbe',
     verifyRegionalGeologicalCoupling: 'com.geolab.worldgen.geology.RegionalGeologicalCouplingTest',
     verifyGeologicalSectionWrite: 'com.geolab.worldgen.GeologicalSectionWriteTest',
     verifyRegionalGeologicalPublication: 'com.geolab.worldgen.geology.RegionalGeologicalPublicationTest',

@@ -129,6 +129,7 @@ public final class AlpineSurfaceFeature extends Feature<NoneFeatureConfiguration
                 throw new IllegalStateException("Approved native column exceeds the generation envelope");
             validateNativeDeposits(level, minX + dx, minZ + dz, column);
             validateNativeGeology(level,minX+dx,minZ+dz,column);
+            com.geolab.worldgen.metre.NativeSnowBlockWriter.validate(column,snowAccess(level,minX+dx,minZ+dz));
         }
         int highest = Math.min(level.getMaxY(), snapshot.highestOccupiedY());
         for (int sectionMin = level.getMinY(); sectionMin <= highest; sectionMin += 16) {
@@ -148,6 +149,7 @@ public final class AlpineSurfaceFeature extends Feature<NoneFeatureConfiguration
                     }
                     realizeNativeDeposits(level, x, z, column, low, high, () -> {});
                     realizeNativeGeology(level,x,z,column,low,high);
+                    com.geolab.worldgen.metre.NativeSnowBlockWriter.write(column,low,high,snowAccess(level,x,z),()->{});
                     realizeNativeStandingWater(level, x, z, column, low, high, () -> {});
                 }
             });
@@ -155,6 +157,19 @@ public final class AlpineSurfaceFeature extends Feature<NoneFeatureConfiguration
         bridge.requireWorld(level);
         snapshot.requireLive();
         return true;
+    }
+
+    static BlockState nativeSnowState(int layers){
+        if(layers<1||layers>7)throw new IllegalArgumentException("Snow state outside approved partial layers");
+        return Blocks.SNOW.defaultBlockState().setValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS,layers);
+    }
+    private static com.geolab.worldgen.metre.NativeSnowBlockWriter.Access snowAccess(WorldGenLevel level,int x,int z){
+        var pos=new BlockPos.MutableBlockPos();
+        return new com.geolab.worldgen.metre.NativeSnowBlockWriter.Access(){
+            public boolean matches(int y,int layers){pos.set(x,y,z);return level.getBlockState(pos).equals(nativeSnowState(layers));}
+            public boolean placeholder(int y){pos.set(x,y,z);return level.getBlockState(pos).equals(Blocks.STONE.defaultBlockState());}
+            public boolean setSnow(int y,int layers){pos.set(x,y,z);return level.setBlock(pos,nativeSnowState(layers),2);}
+        };
     }
 
     private static void validateNativeGeology(WorldGenLevel level,int x,int z,

@@ -8,7 +8,7 @@ import java.util.*;
  * ratio check in this local registry, and no user-disable exemptions yet. */
 public final class RegionalChecks {
     public static final String VERSION="regional-composable-checks-v1";
-    public enum Check { BINDING, COLD_CLIMATE, ALPINE_PARENT, VANILLA_MATERIALS, MATERIAL_SOURCE, RUNOFF_CHANNEL, LAKE_RECHARGE, DAM_CONTROL }
+    public enum Check { BINDING, COLD_CLIMATE, ALPINE_PARENT, VANILLA_MATERIALS, MATERIAL_SOURCE, SEASONAL_COVER, RUNOFF_CHANNEL, LAKE_RECHARGE, DAM_CONTROL }
     public record Context(RegionalTerrainValidator.Parent parent,SpatialMetrePlanCompiler.Geometry geometry,
                           RegionalTerrainValidator.Evidence evidence,RegionalParentDrainage drainage,
                           RegionalLakeControls.Receipt lakeControls,int maximumColumns,RegionalLakeClosure.Receipt lakeClosure) {
@@ -22,6 +22,7 @@ public final class RegionalChecks {
         var checks=new LinkedHashSet<>(List.of(Check.BINDING));
         if(c.parent().topic()==RegionalTerrainValidator.Topic.COLD_ALPINE_BARE_ROCK)checks.addAll(List.of(Check.COLD_CLIMATE,Check.ALPINE_PARENT,Check.VANILLA_MATERIALS));
         if(!c.geometry().materials().deposits().isEmpty()||!c.evidence().sources().isEmpty())checks.add(Check.MATERIAL_SOURCE);
+        if(c.geometry().materials().geology().isPresent())checks.add(Check.SEASONAL_COVER);
         var water=c.geometry().water();if(water!=null) {
             if(water.surfaceFlow().isPresent())checks.add(Check.RUNOFF_CHANNEL);
             if(!water.parents().isEmpty())checks.addAll(List.of(Check.LAKE_RECHARGE,Check.DAM_CONTROL));
@@ -59,6 +60,17 @@ public final class RegionalChecks {
                         }
                     }else if(e.geology().isPresent()||g.materials().entries().stream().anyMatch(m->!m.materialId().equals("minecraft:stone")))local.add("UNSUPPORTED_VANILLA_SUBSTRATE_PROXY");}
                     case MATERIAL_SOURCE->materials(c,local,parent,unknown);
+                    case SEASONAL_COVER->{
+                        // All receipts are derived by the bound immutable recipe, never
+                        // submitted as an exemption or generated after water approval.
+                        for(int dz=0;dz<b.depth();dz++)for(int dx=0;dx<b.width();dx++){
+                            int x=b.minX()+dx,z=b.minZ()+dz;var snow=g.materials().seasonalAt(x,z).orElseThrow();
+                            if(!snow.epoch().equals(com.geolab.worldgen.geology.SeasonalSurfaceCover.EPOCH)||snow.poreIceWaterM3()!=0)
+                                local.add("SEASONAL_PHASE_RECIPE_CONFLICT");
+                            if(snow.snowLayers()>0&&g.water()!=null&&g.water().stagedColumn(x,z).waterFirstAirY().isPresent())
+                                local.add("SNOW_AND_LIQUID_PHASE_CONFLICT");
+                        }
+                    }
                     case RUNOFF_CHANNEL->{
                         var flow=g.water().surfaceFlow().orElseThrow();
                         if(c.drainage()==null||!c.drainage().verifies(flow))unknown.add("UPSTREAM_AND_RECEIVER_PARENT_TRANSFER_RECEIPT");
@@ -84,11 +96,15 @@ public final class RegionalChecks {
         for(int dz=0;dz<b.depth();dz++)for(int dx=0;dx<b.width();dx++) {
             int x=b.minX()+dx,z=b.minZ()+dz;var conditions=e.sample(x,z);double h=conditions.groundY(),cut=h-g.dry().stagedHeight(x,z),surface=g.materials().finalSurfaceY(g.dry(),x,z);e.requireNatural(surface);
             cold&=conditions.temperatureC()<=6;host&=Double.compare(h,g.dry().stagedHostHeight(x,z))==0;allow&=cut>=0&&cut<=c.parent().maximumLocalCutMetres();changed|=cut!=0;
-            boolean altered=Double.compare(surface,h)!=0;
+            // Background seasonal cover is inherited climate forcing. Local relief
+            // changes are measured at the mineral bed; the occupied snow is checked
+            // separately and cannot share a current liquid-water column.
+            double mineral=g.materials().mineralSurfaceY(g.dry(),x,z);
+            boolean altered=Double.compare(mineral,h)!=0;
             if(c.drainage()!=null&&Math.floorMod((long)x-RegionalParentDrainage.SPACING/2,RegionalParentDrainage.SPACING)==0&&Math.floorMod((long)z-RegionalParentDrainage.SPACING/2,RegionalParentDrainage.SPACING)==0)drainage&=!altered;
             boundary|=altered&&(dx==0||dz==0||dx==b.width()-1||dz==b.depth()-1);
             for(var p:c.parent().protectedCorridors())if(contains(p,x,z))protectedChange|=altered;
-            if(g.water()!=null&&g.water().stagedColumn(x,z).waterFirstAirY().isPresent())liquid&=conditions.temperatureC()+RegionalParentDrainage.WARM_SEASON_OFFSET_C>0;
+            if(g.water()!=null&&g.water().stagedColumn(x,z).waterFirstAirY().isPresent())liquid&=e.sampleAtHeight(x,surface,z).temperatureC()+RegionalParentDrainage.WARM_SEASON_OFFSET_C>0;
         }
         return new Facts(cold,host,allow,changed,boundary,protectedChange,liquid,drainage);
     }

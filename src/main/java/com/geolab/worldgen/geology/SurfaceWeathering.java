@@ -3,7 +3,7 @@ package com.geolab.worldgen.geology;
 /** Explicit preceding exposure-year climate forcing. No thick soil, organic matter or
  * new clay minerals are inferred from cold weather or a rock's vanilla proxy. */
 public final class SurfaceWeathering {
-    public static final String VERSION="wet-joint-exposure-year-v1";
+    public static final String VERSION="wet-joint-exposure-year-v2";
     public static final double SECONDS=365.25*86400,DEPTH_METRES=1;
     public record Receipt(int freezeThawCycles,double precipitationWaterM3,double jointWaterM3,
             double returnedWaterM3,String model) {
@@ -25,7 +25,7 @@ public final class SurfaceWeathering {
         double incoming=precipitationMPerS*SECONDS;
         double wet=rock.properties().jointDensity()>0&&rock.structure().connectedApertureMetres()>0?
                 Math.min(incoming,rock.structure().connectedApertureMetres()*rock.properties().jointDensity()):0;
-        return new Receipt(cycles,incoming,wet,incoming,"preceding-exposure-year/quarter-day/0.25C-bin/annual8C-diurnal4C/uncalibrated");
+        return new Receipt(cycles,incoming,wet,incoming,"exposure-year[-2y,-1y)/quarter-day/0.25C-bin/annual8C-diurnal4C/uncalibrated");
     }
     public static GeologicalMaterial apply(GeologicalMaterial rock,Receipt result){
         if(!result.effective())return rock;

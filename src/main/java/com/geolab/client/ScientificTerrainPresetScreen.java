@@ -79,6 +79,12 @@ public final class ScientificTerrainPresetScreen extends Screen {
                 }).bounds(left + 2 * (segmentWidth + segmentGap), 46,
                         contentWidth - 2 * (segmentWidth + segmentGap), 20)
                 .tooltip(Tooltip.create(Component.translatable("geolab.terrain_config.regional_scope"))).build());
+        addRenderableWidget(Button.builder(Component.translatable(options.isRegionalAlpineMaterials()
+                        ? "geolab.terrain_config.materials_active" : "geolab.terrain_config.materials"),button->{
+                    selection.selectRegionalAlpineMaterials();
+                    changedModel();
+                }).bounds(left,70,contentWidth,20)
+                .tooltip(Tooltip.create(Component.translatable("geolab.terrain_config.materials_scope"))).build());
 
         int rows = Math.max(1, (this.height - 94 - 96) / 24);
         int pageSize = rows * (options.isNatural() ? 1 : 2);

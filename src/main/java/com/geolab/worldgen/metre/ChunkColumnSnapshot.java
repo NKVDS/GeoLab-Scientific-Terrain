@@ -8,7 +8,7 @@ import java.util.function.Consumer;
 /** Exact immutable 16x16 final columns; a snapshot is not itself a write permit. */
 public final class ChunkColumnSnapshot {
     public enum Representation { HEIGHTFIELD, MULTI_LAYER }
-    public enum Occupancy { SUBSTRATE, DEPOSIT, WATER, AIR }
+    public enum Occupancy { SUBSTRATE, DEPOSIT, WATER, AIR, SNOW }
     public record Interval(int minY, int maxY, Occupancy occupancy,
                            SpatialMetreMaterialLedger.DepositMaterial material) {
         public Interval {
@@ -61,6 +61,8 @@ public final class ChunkColumnSnapshot {
             spans.add(new Interval(minY, column.substrateTopY(), Occupancy.SUBSTRATE, null));
             for (var deposit : column.deposits())
                 spans.add(new Interval(deposit.minY(), deposit.maxY(), Occupancy.DEPOSIT, deposit.material()));
+            if(column.snowLayers()>0)
+                spans.add(new Interval(column.solidTopY(),column.solidTopY(),Occupancy.SNOW,null));
             int firstAir = Math.addExact(column.solidTopY(), 1);
             if (column.waterFirstAirY().isPresent()) {
                 firstAir = column.waterFirstAirY().getAsInt();

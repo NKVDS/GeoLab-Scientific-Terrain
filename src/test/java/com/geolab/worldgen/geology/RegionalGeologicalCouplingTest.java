@@ -18,6 +18,7 @@ public final class RegionalGeologicalCouplingTest {
         var registry=NaturalExtensionRegistry.regionalAlpineOptions(modules);
         var options=ScientificGenerationOptions.regionalAlpineMaterials(modules,registry.definitionsFingerprint());
         var diagnostic=new RegionalLakePlanSource(options).diagnose(73,new NaturalMetrePlanSource.RegionKey(0,0));
+        for(var reason:diagnostic.withheld())System.out.println("COUPLING_DIAGNOSTIC "+reason);
         var prepared=diagnostic.prepared();var compiled=prepared.frozen().compile(prepared.candidates());
         check(compiled.result().status()==ExhibitSelection.Status.FEASIBLE_FOR_POOL,"Full material route rejected");
         var source=NativeMetreColumnSource.bind(compiled.world(),compiled.contract(),compiled.provider(),compiled.bindings());
