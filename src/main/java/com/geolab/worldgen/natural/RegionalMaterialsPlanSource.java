@@ -13,7 +13,7 @@ public final class RegionalMaterialsPlanSource {
         this.options=Objects.requireNonNull(options);if(!options.isRegionalAlpineMaterials())throw new IllegalArgumentException("Geological recipe required");
     }
     public RegionalAlpinePlanSource.Diagnostics diagnose(long seed,NaturalMetrePlanSource.RegionKey region) {
-        if(!options.enabled().isEmpty())throw new IllegalArgumentException("Geological experiment: optional landform coupling is not admitted yet");
+        if(!options.enabled().isEmpty())return new RegionalLakePlanSource(options).diagnose(seed,region);
         var b=NaturalMetrePlanSource.support(region);var field=new GeologicalEnvironment(seed,null);
         var common=field.freeze(seed,b,options.modelId()+"/"+options.fingerprint()+"/"+region);
         var parent=new RegionalTerrainValidator.Parent(RegionalTerrainValidator.Topic.COLD_ALPINE_BARE_ROCK,common,512,List.of());

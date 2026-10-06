@@ -325,8 +325,8 @@ public final class SeededV4SolidAssembler {
         if(bankIce)sourceOffset=Math.max(4,axisLength/2);
         int sx = axis.startX() + axis.dx() * sourceOffset, sz = axis.startZ() + axis.dz() * sourceOffset;
         if(bankIce){sx-=axis.dz()*9;sz+=axis.dx()*9;}
-        double joint = common.sample(sx, sz).jointDensity();
-        double resistance = common.sample(sx, sz).rockResistance();
+        double joint = common.sampleAtHeight(sx,dry.stagedHeight(sx,sz),sz).jointDensity();
+        double resistance = common.sampleAtHeight(sx,dry.stagedHeight(sx,sz),sz).rockResistance();
         double cutDepth = Math.min(6.0, (2.0 + Math.min(2.0, axis.fall() * .04) + 1.8 * joint)
                 * (1.15 - .3 * resistance));
         double iceAxis = Math.atan2(axis.dz(), axis.dx());
@@ -337,7 +337,7 @@ public final class SeededV4SolidAssembler {
             double weight = scar.weight(x, z);
             if (weight <= 0) continue;
             double before = dry.stagedHeight(x, z);
-            double after = before - cutDepth * weight;
+            double after = before - com.geolab.worldgen.geology.GeologicalErosion.proposed(common,x,z,before,cutDepth*weight);
             if (Math.floor(before) > Math.floor(after)) removals.add(new MetreAncientIceHistory.Removal(new Point(x, z), before, after));
         }
         if (removals.isEmpty()) throw new IllegalStateException("NO_BLOCK_RESOLVED_GLACIAL_SOURCE");

@@ -209,8 +209,7 @@ public final class SeededV4WetAssembler {
                                             postCut.bounds(), columns);
                                     var materialSources = new ArrayList<>(existingSources);
                                     if (cutSource.solidCubicMetres() > 0) materialSources.add(cutSource);
-                                    var postCutMaterials = new SpatialMetreMaterialLedger(postCut.bounds(),
-                                            postCut.witness().patchFingerprint(), initialMaterials.entries());
+                                    var postCutMaterials = SpatialMetreMaterialLedger.forPatch(postCut,initialMaterials.entries());
                                     var originalParent = standing.parents().get(0);
                                     var postCutParent = waterParent(common, postCut, originalParent.id(),
                                             originalParent.seedX(), originalParent.seedZ(), originalParent.budget(), postCutMaterials);
@@ -372,8 +371,7 @@ public final class SeededV4WetAssembler {
         var zero = zeroStock(diagnosticDry, columns, "seeded-v4-fluvial-batch-zero-stock");
         var compiledFloor = MetreLakeFloorCompiler.compile(diagnosticDry, zero, List.of(), List.of(),
                 columns, MAXIMUM_BODIES, MAXIMUM_ROUTE_STEPS, MAXIMUM_VISITS, MAXIMUM_VISITS);
-        var rebound = new SpatialMetreMaterialLedger(diagnosticDry.bounds(),
-                diagnosticDry.witness().patchFingerprint(), originalMaterials.entries());
+        var rebound = SpatialMetreMaterialLedger.forPatch(diagnosticDry,originalMaterials.entries());
         var trace = materialTrace(diagnosticDry, rebound, existingSources, solidEventTrace);
         var floor = new MetreLakeFloorCompiler.Result(diagnosticDry, rebound, compiledFloor.inventory(),
                 compiledFloor.settlements(), compiledFloor.exports(), compiledFloor.balances(), trace,

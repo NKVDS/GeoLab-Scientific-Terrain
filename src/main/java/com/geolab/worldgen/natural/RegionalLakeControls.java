@@ -65,7 +65,7 @@ public final class RegionalLakeControls {
                 var source=sourceById.get(layer.source().sourceId());
                 if(debit==null||source==null||kind==Kind.UNKNOWN_DEPOSIT||debit.solidCubicMetres()>source.solidCubicMetres())missing.add("ACTUAL_DAM_TYPE_SOURCE_HISTORY_RECEIPT:"+layer.depositId());
                 double porosity=debit==null?0:debit.voidFraction();
-                double k=conductivity(layer.material())*(.5+porosity);
+                double k=layer.sediment()==null?conductivity(layer.material())*(.5+porosity):layer.sediment().conductivityMPerS();
                 double length=0;for(var cell:solution.outletPath())if(materials.layersAt(cell.x(),cell.z()).stream().anyMatch(l->l.depositId().equals(layer.depositId())))length++;
                 length=Math.max(1,length);double conductance=k/length;
                 controls.add(new Control(point.x(),point.z(),kind,layer.depositId(),layer.source().sourceId(),history,porosity,k,length,conductance,toe));

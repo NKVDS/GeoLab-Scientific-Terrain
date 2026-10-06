@@ -54,7 +54,10 @@ public final class MetreDebrisDetachment {
         }
         var rawDry=StagedMetrePatch.sampleFinalDry((x,z)->{
             double surface=base.stagedHeight(x,z);
-            for(var p:sorted)if(contains(p.scar().bounds(),new Point(x,z)))surface-=p.maximumCutMetres()*p.scar().weight(x,z);
+            for(var p:sorted)if(contains(p.scar().bounds(),new Point(x,z))){
+                double proposed=p.maximumCutMetres()*p.scar().weight(x,z);
+                surface-=base.lineage().isEmpty()?proposed:com.geolab.worldgen.geology.GeologicalErosion.proposed(base.lineage().orElseThrow().environment(),x,z,surface,proposed);
+            }
             return new StagedMetrePatch.DryColumn(base.stagedHostHeight(x,z),surface);
         },"native-debris-detachment-v1/"+base.witness().patchFingerprint()+"/"+sorted,base.bounds(),maximumColumns);
         var dry=MetreGenerationEvents.derive(base,rawDry,MetreGenerationEvents.Stage.DETACHMENT,rawDry.witness().patchFingerprint());

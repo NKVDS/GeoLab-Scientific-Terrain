@@ -210,7 +210,14 @@ public final class GeologicalHistory {
             if(next!=input){m=next;originOrder=episode.order();}
         }
         var structure=frame.presentNormal(m.structure(),frame.atEpoch(present,originOrder),originOrder);
-        if(!structure.equals(m.structure()))m=new GeologicalMaterial(m.unitId(),m.lithology(),m.origin(),m.properties(),structure,m.alteration());
+        if(!structure.equals(m.structure())){
+            var p=m.properties();
+            if(structure.connectedApertureMetres()>m.structure().connectedApertureMetres()){
+                double ratio=structure.connectedApertureMetres()/Math.max(1e-5,m.structure().connectedApertureMetres());
+                p=new Properties(p.grainDensityKgM3(),p.porosity(),Math.min(.01,p.conductivityMPerS()*Math.pow(ratio,3)),p.resistance(),p.jointDensity(),p.calibration()+"/fault-connectivity-cubic-proxy");
+            }
+            m=new GeologicalMaterial(m.unitId(),m.lithology(),m.origin(),p,structure,m.alteration());
+        }
         return m;
     }
     private GeologicalMaterial hostAt(double y) {

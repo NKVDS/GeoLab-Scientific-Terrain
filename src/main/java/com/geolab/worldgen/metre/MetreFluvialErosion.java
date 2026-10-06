@@ -49,7 +49,7 @@ public final class MetreFluvialErosion {
                 var cells=wetSection(before,diagnostic,s,work);if(cells.isEmpty())continue;
                 double power=Math.max(0,1000*G*s.outflow()*s.drop()-a.thresholdWattsPerSquareMetre()*cells.size());
                 double energy=power*a.durationSeconds()*a.channelEfficiency()*ratio*(1-ratio)/cells.size();
-                for(Point p:cells){int i=index(b,p);double add=energy/(a.specificEnergyJoulesPerCubicMetre()*(1+e.sample(p.x(),p.z()).rockResistance()));if(cuts[i]+add>a.maximumIncision())throw new IllegalStateException("SEARCH_EXHAUSTED_UNKNOWN: channel incision");e.requireNatural(before.stagedHeight(p.x(),p.z())-cuts[i]-add);cuts[i]+=add;}
+                for(Point p:cells){int i=index(b,p);double add=incision(e,p,before.stagedHeight(p.x(),p.z())-cuts[i],energy,a.specificEnergyJoulesPerCubicMetre(),a.maximumIncision()-cuts[i]);if(cuts[i]+add>a.maximumIncision())throw new IllegalStateException("SEARCH_EXHAUSTED_UNKNOWN: channel incision");e.requireNatural(before.stagedHeight(p.x(),p.z())-cuts[i]-add);cuts[i]+=add;}
             }
         }
         var pools=new ArrayList<Pool>();var poolOwners=new HashSet<Integer>();
@@ -64,7 +64,7 @@ public final class MetreFluvialErosion {
             for(int iteration=0;iteration<p.iterations();iteration++){work.tick();double depth=Math.max(0,lipHeight-initial+cuts[index(b,centre)]);double spread=radius+depth*Math.tan(p.spreadingHalfAngle());if(spread>p.maximumRadius()){state=PoolState.MODEL_LIMIT_REACHED;break;}
                 double impact=Math.max(0,velocity*radius/Math.max(radius,spread)-p.settlingVelocity());double energy=.5*p.sedimentDensity()*a.solidFlux()*impact*impact*(1-ratio)*p.impactEfficiency()*a.durationSeconds()/p.iterations();
                 var cells=new ArrayList<Point>();for(int iz=(int)Math.floor(z-spread);iz<=(int)Math.ceil(z+spread);iz++)for(int ix=(int)Math.floor(x-spread);ix<=(int)Math.ceil(x+spread);ix++){work.tick();if(Math.hypot(ix-x,iz-z)>spread)continue;Point v=new Point(ix,iz);index(b,v);double h=before.stagedHeight(ix,iz);if(h<=floorLimit&&h<s.bedY()&&(ix-launchX)*dx+(iz-launchZ)*dz>0)cells.add(v);}
-                if(cells.isEmpty()||energy==0)continue;double[] additions=new double[cells.size()];for(int k=0;k<cells.size();k++){Point v=cells.get(k);int i=index(b,v);if(poolOwners.contains(i)&&!ownedHere.contains(i))throw new IllegalStateException("UNRESOLVED_INTERACTING_JETS");double add=energy/cells.size()/(a.specificEnergyJoulesPerCubicMetre()*(1+e.sample(v.x(),v.z()).rockResistance()));if(cuts[i]+add>p.maximumIncision())throw new IllegalStateException("SEARCH_EXHAUSTED_UNKNOWN: pool incision");e.requireNatural(before.stagedHeight(v.x(),v.z())-cuts[i]-add);additions[k]=add;}
+                if(cells.isEmpty()||energy==0)continue;double[] additions=new double[cells.size()];for(int k=0;k<cells.size();k++){Point v=cells.get(k);int i=index(b,v);if(poolOwners.contains(i)&&!ownedHere.contains(i))throw new IllegalStateException("UNRESOLVED_INTERACTING_JETS");double add=incision(e,v,before.stagedHeight(v.x(),v.z())-cuts[i],energy/cells.size(),a.specificEnergyJoulesPerCubicMetre(),p.maximumIncision()-cuts[i]);if(cuts[i]+add>p.maximumIncision())throw new IllegalStateException("SEARCH_EXHAUSTED_UNKNOWN: pool incision");e.requireNatural(before.stagedHeight(v.x(),v.z())-cuts[i]-add);additions[k]=add;}
                 for(int k=0;k<cells.size();k++){Point v=cells.get(k);int i=index(b,v);double h=before.stagedHeight(v.x(),v.z())-cuts[i];cuts[i]+=additions[k];removed+=additions[k];blocks+=(long)Math.floor(h)-(long)Math.floor(h-additions[k]);poolOwners.add(i);ownedHere.add(i);}state=PoolState.ERODED;
             }
             pools.add(new Pool(p.reachId(),p.sampleIndex(),x,z,fall,velocity,radius,removed,blocks,state));
@@ -74,6 +74,13 @@ public final class MetreFluvialErosion {
         var dry=e.adopt(raw,trace,MetreGenerationEvents.Stage.FLUVIAL_DRY,evidence,false);
         long removed=0;for(int z=b.minZ();z<b.minZ()+b.depth();z++)for(int x=b.minX();x<b.minX()+b.width();x++)removed+=(long)Math.floor(before.stagedHeight(x,z))-(long)Math.floor(dry.stagedHeight(x,z));
         return new Result(before,dry,pools,removed,evidence);
+    }
+    private static double incision(MetreRegionalEnvironment e,Point p,double y,double energy,double specific,double limit){
+        if(e.geology().isEmpty())return energy/(specific*(1+e.sample(p.x(),p.z()).rockResistance()));
+        if(limit<=0&&energy>0)throw new IllegalStateException("SEARCH_EXHAUSTED_UNKNOWN: geological incision limit");
+        var cut=com.geolab.worldgen.geology.GeologicalErosion.spend(e,p.x(),p.z(),y,energy,specific,Math.max(1e-9,limit));
+        if(cut.unspentJPerM2()>1e-8*Math.max(1,energy))throw new IllegalStateException("SEARCH_EXHAUSTED_UNKNOWN: geological incision work limit");
+        return cut.depthMetres();
     }
     private static Pool empty(Plunge p,PoolState state){return new Pool(p.reachId(),p.sampleIndex(),0,0,0,0,0,0,0,state);}
     private static List<Point> wetSection(StagedMetrePatch dry,MetreSurfaceFlowCompiler.Result flow,Sample s,Work work){var out=new ArrayList<Point>();if(s.headY()<=s.bedY())return out;out.add(s.point());int dx=s.next().x()-s.point().x(),dz=s.next().z()-s.point().z();for(int sign:new int[]{-1,1})for(int k=1;k<=128;k++){work.tick();Point p=new Point(s.point().x()+sign*k*dz,s.point().z()-sign*k*dx);index(dry.bounds(),p);if(dry.stagedHeight(p.x(),p.z())>=s.headY()||Double.isNaN(flow.head(p)))break;out.add(p);}return out;}

@@ -116,6 +116,14 @@ public final class MetreRegionalEnvironment {
                 sum(c,w,Control::precipitationMetresPerSecond),sum(c,w,Control::snowSupply),angle(c,w,Control::windAxis));
     }
     public double height(double x,double z){return sample(x,z).groundY();}
+    /** Re-read exposed rock after a local cut, keeping inherited relief separate. */
+    public Sample sampleAtHeight(double x,double y,double z){
+        var inherited=sample(x,z);if(geology==null)return inherited;
+        var rock=geology.sample(x+.5,Math.floor(y)+.5,z+.5);var p=rock.properties();
+        double lapse=continuousFields==null?.006:continuousFields.at(x,z).lapseCPerMetre();
+        return new Sample(y,p.resistance(),p.jointDensity(),inherited.jointStrike(),Math.min(1,p.conductivityMPerS()/1e-7),0,inherited.ancientIce(),
+                inherited.temperatureC()+lapse*(inherited.groundY()-y),inherited.precipitationMetresPerSecond(),inherited.snowSupply(),inherited.windAxis());
+    }
     public MetreCatchmentCompiler.Conditions conditions(double x,double z){var s=sample(x,z);return new MetreCatchmentCompiler.Conditions(s.rockResistance(),s.ancientIce(),s.lateralContrast());}
     public MetreCatchmentDiscovery.Host topographicHost(){return (x,z)->MetreCatchmentDiscovery.Sample.dry(height(x,z),0);}
     public record ElevationPoint(int x,int z,double groundY) {}

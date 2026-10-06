@@ -4,7 +4,7 @@ import java.util.*;
 
 /** Stable absolute geology; bounded province cache is an optimization, never a publishing boundary. */
 public final class GeologicalField {
-    public static final String RECIPE="regional-geological-materials-experiment-v5";
+    public static final String RECIPE="regional-geological-materials-experiment-v6";
     public enum Mode { MINIMAL_CROSS_SECTION, SEDIMENTARY_STRUCTURE, METAMORPHIC_STRUCTURE, INTRUSIVE_SYSTEM, ANCIENT_VOLCANIC }
     private record Province(long x,long z) {}
     private final long seed;

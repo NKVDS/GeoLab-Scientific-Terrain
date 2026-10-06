@@ -12,19 +12,23 @@ import java.util.*;
 public final class RegionalLakePlanSource {
     public static final String VERSION=ScientificGenerationOptions.REGIONAL_ALPINE_LAKE_MODEL;
     private final ScientificGenerationOptions options;
+    private final String recipeVersion;
     private record State(SpatialMetrePlanCompiler.Geometry geometry,RegionalTerrainValidator.Evidence evidence,
             RegionalLakeControls.Receipt controls,RegionalLakeClosure.Receipt closure,RegionalChecks.Result audit) {}
-    public RegionalLakePlanSource(ScientificGenerationOptions options){this.options=Objects.requireNonNull(options);if(!options.isRegionalAlpineLake())throw new IllegalArgumentException("V3 regional lake recipe required");}
+    public RegionalLakePlanSource(ScientificGenerationOptions options){this.options=Objects.requireNonNull(options);if(!options.isRegionalAlpineLake()&&!options.isRegionalAlpineMaterials())throw new IllegalArgumentException("Regional lake/material recipe required");recipeVersion=options.modelId();}
     public RegionalAlpinePlanSource.Diagnostics diagnose(long seed,NaturalMetrePlanSource.RegionKey region) {
         var bounds=NaturalMetrePlanSource.support(region);var reasons=new ArrayList<String>();
         var original=options.enabled(ScientificGenerationOptions.Module.FLUVIAL)?RegionalParentDrainage.discover(seed,bounds):null;
-        var fields=new RegionalAlpineEnvironment(seed,original);var common=fields.freeze(seed,bounds,VERSION+"/"+options.fingerprint()+"/"+region);
+        MetreRegionalEnvironment common;String fieldFingerprint;
+        if(options.isRegionalAlpineMaterials()){
+            var fields=new com.geolab.worldgen.geology.GeologicalEnvironment(seed,original);fieldFingerprint=fields.fingerprint();common=fields.freeze(seed,bounds,recipeVersion+"/"+options.fingerprint()+"/"+region);
+        }else{var fields=new RegionalAlpineEnvironment(seed,original);fieldFingerprint=fields.fingerprint();common=fields.freeze(seed,bounds,recipeVersion+"/"+options.fingerprint()+"/"+region);}
         var parent=new RegionalTerrainValidator.Parent(RegionalTerrainValidator.Topic.COLD_ALPINE_BARE_ROCK,common,512,List.of());
         var slots=new ArrayList<SpatialMetrePlanCompiler.Slot>();var states=new ArrayList<State>();var receipts=new ArrayList<RegionalLakeClosure.Receipt>();
         for(int z=bounds.minZ();z<(long)bounds.minZ()+bounds.depth();z+=512)for(int x=bounds.minX();x<(long)bounds.minX()+bounds.width();x+=512) {
             String id="regional/physical/512/"+Math.floorDiv(x,512)+"/"+Math.floorDiv(z,512);
             var support=new StagedMetrePatch.Bounds(x,z,512,512);int n=512*512;slots.add(new SpatialMetrePlanCompiler.Slot(id,support));
-            var host=common.hostPatch(support,n);var materials=SpatialMetreMaterialLedger.forPatch(host,List.of(new SpatialMetreMaterialLedger.Entry("minecraft:stone",fields.fingerprint(),n,n)));
+            var host=common.hostPatch(support,n);var materials=SpatialMetreMaterialLedger.forPatch(host,List.of(new SpatialMetreMaterialLedger.Entry(options.isRegionalAlpineMaterials()?"geolab:geological-substrate":"minecraft:stone",fieldFingerprint,n,n)));
             var g=new SpatialMetrePlanCompiler.Geometry(id,"inherited-alpine",host,null,materials);
             State state=inspect(parent,original,g,RegionalTerrainValidator.Evidence.inherited(),null,null,n);
             requireAccepted(state);
@@ -39,7 +43,7 @@ public final class RegionalLakePlanSource {
             if(options.enabled(ScientificGenerationOptions.Module.ANCIENT_ICE))choices.add(SeededV4SolidAssembler.SolidModule.ANCIENT_ICE);
             if(options.enabled(ScientificGenerationOptions.Module.RELICT_TONGUE))reasons.add(id+"/relict: complete lake-compatible receiver account unavailable; withheld");
             if(!choices.isEmpty())try {
-                var choice=choices.get((int)Long.remainderUnsigned(Long.parseUnsignedLong(NaturalDigests.digest(VERSION,Long.toString(seed),id).substring(0,16),16),choices.size()));
+                var choice=choices.get((int)Long.remainderUnsigned(Long.parseUnsignedLong(NaturalDigests.digest(recipeVersion,Long.toString(seed),id).substring(0,16),16),choices.size()));
                 var solid=choice==SeededV4SolidAssembler.SolidModule.ANCIENT_ICE?SeededV4SolidAssembler.assembleRegionalIce(common,state.geometry().dry(),options,seed)
                         :SeededV4SolidAssembler.assembleEligible(common,state.geometry().dry(),options,seed,choice);
                 reasons.addAll(solid.rejectedProposals());reasons.addAll(solid.unavailableEvidence());
@@ -91,10 +95,10 @@ public final class RegionalLakePlanSource {
             reasons.add(g.slotId()+"/checks="+state.audit().executed());
             if(state.closure()!=null)reasons.add(g.slotId()+"/lake-receiver="+state.closure().receiver()+"; owned-rain-columns="+state.closure().rain().size()+"; q-surface="+state.closure().surfaceDischarge()+"; q-ground="+state.closure().groundwaterDischarge());
         }
-        var classifier=new SpatialMetrePlanCompiler.FinalGeometryClassifier(){public String version(){return VERSION+"/"+RegionalChecks.VERSION;}public SpatialMetrePlanCompiler.FinalClassification observe(SpatialMetrePlanCompiler.Geometry g,int budget){var s=directory.get(key(g));return new SpatialMetrePlanCompiler.FinalClassification(s!=null&&s.audit().audit().accepted()&&g.dry().witness().columns()<=budget?SpatialMetrePlanCompiler.FinalRole.ORDINARY:SpatialMetrePlanCompiler.FinalRole.UNKNOWN,"regional:unclassified",key(g),"Exact local physical receipts; no world rarity classification");}};
-        String parentId=drainage==null?fields.fingerprint():drainage.fingerprint();
-        var spatial=new SpatialMetrePlanCompiler.Parent(VERSION+"/"+region,bounds,drainage==null?"dry-inherited-substrate":drainage.graph().fingerprint(),parentId,slots,ExhibitSelection.Mode.PRODUCTION_NATURAL);
-        var frozen=SpatialMetrePlanCompiler.freezeNaturalSoftTarget(common,100_000,NaturalDigests.digest(VERSION,options.fingerprint(),parentId,receipts.stream().map(RegionalLakeClosure.Receipt::fingerprint).toList().toString()),new SpatialMetrePlanCompiler.Criteria(24,32),List.of(spatial),sources,classifier,VERSION);
+        var classifier=new SpatialMetrePlanCompiler.FinalGeometryClassifier(){public String version(){return recipeVersion+"/"+RegionalChecks.recipeVersion;}public SpatialMetrePlanCompiler.FinalClassification observe(SpatialMetrePlanCompiler.Geometry g,int budget){var s=directory.get(key(g));return new SpatialMetrePlanCompiler.FinalClassification(s!=null&&s.audit().audit().accepted()&&g.dry().witness().columns()<=budget?SpatialMetrePlanCompiler.FinalRole.ORDINARY:SpatialMetrePlanCompiler.FinalRole.UNKNOWN,"regional:unclassified",key(g),"Exact local physical receipts; no world rarity classification");}};
+        String parentId=drainage==null?fieldFingerprint:drainage.fingerprint();
+        var spatial=new SpatialMetrePlanCompiler.Parent(recipeVersion+"/"+region,bounds,drainage==null?"dry-inherited-substrate":drainage.graph().fingerprint(),parentId,slots,ExhibitSelection.Mode.PRODUCTION_NATURAL);
+        var frozen=SpatialMetrePlanCompiler.freezeNaturalSoftTarget(common,100_000,NaturalDigests.digest(recipeVersion,options.fingerprint(),parentId,receipts.stream().map(RegionalLakeClosure.Receipt::fingerprint).toList().toString()),new SpatialMetrePlanCompiler.Criteria(24,32),List.of(spatial),sources,classifier,recipeVersion);
         return new RegionalAlpinePlanSource.Diagnostics(new ScientificSpatialPublicationFactory.Prepared(frozen,selected,new ApprovedMetreCatalogue.Settings(16,Math.multiplyExact(bounds.width(),bounds.depth()),64)),audits,RegionalTerrainValidator.composition(audits.values()),reasons.stream().distinct().toList(),receipts);
     }
     private static State lake(MetreRegionalEnvironment common,RegionalTerrainValidator.Parent parent,RegionalParentDrainage drainage,

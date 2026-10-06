@@ -1,0 +1,9 @@
+Remote commit: 2494d8ffd40b76556c5be5eb2acbebc219c1d0e3
+Run: https://github.com/NKVDS/GeoLab-Scientific-Terrain/actions/runs/37451405222
+Job: 112228588121, conclusion success; actual Java25/MC26.2/NeoForge compilation.
+No gameplay/gravity/fluid/save-reopen certification. No new 79-group completion.
+2026-10-06T10:42:57.2499232Z SCIENTIFIC_SEDIMENT_OK checks=94 units=3 proxies=[STONE, COARSE_DIRT, GRAVEL, GRANITE, SAND] bulk=57600 solid=56817 actual_game=false
+2026-10-06T10:42:57.3454603Z SURFACE_MATERIAL_PHYSICS_OK checks=33 snow_layers=2 water_closed=true actual_game=false
+2026-10-06T10:43:41.2407142Z REGIONAL_GEOLOGICAL_PUBLICATION_OK plans=10 columns=2380 lithologies=[SCHIST_PROXY, QUARTZITE_PROXY] runtime=false
+2026-10-06T10:46:40.1380630Z REGIONAL_LAKE_CONTRACTS_OK checks=15584 lakes=4 lakeColumns=20 lakeBlocks=33 rainColumns=1351 qIn=7.783931507303092E-5 qSurface=7.783868967373057E-5 qGround=6.253993003561584E-10 sharedBoundaryTransfers=7086 gameplay=false
+2026-10-06T10:46:42.3549004Z BUILD SUCCESSFUL in 5m 23s

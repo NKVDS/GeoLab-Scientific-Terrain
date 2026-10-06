@@ -108,6 +108,7 @@ public final class RegionalLakeClosure {
         return new Receiver(boundary,best,bed,height);
     }
     public static double floorConductance(StagedMetreHydrology water,Receiver receiver) {
+        if(water.finalBedMaterials().orElseThrow().geology().isPresent())return GeologicalHydraulics.floor(water,receiver).conductance();
         var p=water.parent();double length=Math.max(1,Math.abs((long)p.seedX()-receiver.outside().x())+Math.abs((long)p.seedZ()-receiver.outside().z()));
         double permeability=water.dry().lineage().orElseThrow().environment().sample(p.seedX(),p.seedZ()).permeability();
         return 1e-10*(.5+permeability)*water.solution().waterCells().cardinality()/length;
