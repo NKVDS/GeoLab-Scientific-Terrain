@@ -27,7 +27,13 @@ public record SedimentMaterial(SourcedRockInventory source,Process process,Grain
     public String sourceFingerprint(){return source.fingerprint();}
     public String fingerprint(){return GeologicalHistory.digest("sourced-sediment-material-v1",source.fingerprint(),process.name(),grains.toString(),proxy.name(),semantic,clastUnitId,
             Double.toString(porosity),Double.toString(conductivityMPerS),Double.toString(temperatureC),Double.toString(poreIceFraction),calibration);}
-    public double massKg(double solidM3){return solidM3*source.densityKgM3();}
+    public double massKg(double solidM3){
+        GeologicalMaterial.finite(solidM3);if(solidM3<0)throw new IllegalArgumentException("Negative sediment volume");
+        if(clastUnitId.isEmpty())return solidM3*source.densityKgM3();
+        double mass=0,solid=0;
+        for(var component:source.components())if(component.rock().unitId().equals(clastUnitId)){mass+=component.massKg();solid+=component.solidM3();}
+        return solidM3*mass/solid;
+    }
     public static Process fragmentationProcess(MetreErosionInventory.Source measured,Process proposed){
         var trace=measured.patch().lineage();
         if(trace.isPresent()){

@@ -48,6 +48,29 @@ public final class ScientificSedimentMaterialTest {
         var packed=SedimentMaterial.derive(source,SedimentMaterial.Process.COLLUVIAL,-1,.15,-5,1040,980);
         check(packed.conductivityMPerS()<ordinary.conductivityMPerS(),"Packing has no physical consequence");
         var mixed=deposits.get(0).grainDebit();check(Math.abs(Arrays.stream(mixed).sum()-deposits.get(0).solidCubicMetres())<1e-8,"Grain rounding reserve not closed");
+        // Independent carbonate/siliciclastic source with genuinely different
+        // grain densities: an intact carbonate clast cannot inherit mixture density.
+        var massField=new GeologicalField(84,GeologicalField.Mode.SEDIMENTARY_STRUCTURE);
+        var massControl=new MetreRegionalEnvironment.Control(4724,.6,.2,0,.1,0,.8,8,.006,1e-9,.4,0);
+        var massFields=new MetreRegionalEnvironment.ContinuousFields(){
+            public MetreRegionalEnvironment.Control at(double x,double z){return massControl;}
+            public Optional<GeologicalField> geology(){return Optional.of(massField);}
+        };
+        var massControls=new ArrayList<MetreRegionalEnvironment.Control>();for(int i=0;i<16;i++)massControls.add(massControl);
+        var massCommon=MetreRegionalEnvironment.freezeContinuous(84,"distinct-density-source",massField.fingerprint(),
+                MetreRegionalEnvironment.Reference.scientific(),grid,massControls,128,massFields);
+        var massRaw=massCommon.stageContinuousProcess((x,z)->new StagedMetrePatch.DryColumn(3700,3200),
+                "independent-carbonate-sandstone-cut",sourceBounds,64,MetreGenerationEvents.Stage.DETACHMENT);
+        var massSource=new MetreErosionInventory.Source("different-densities",massRaw);
+        var massStock=massSource.geologicalParticles().orElseThrow();
+        check(massStock.components().stream().map(c->c.rock().properties().grainDensityKgM3()).distinct().count()>1,
+                "Mass fixture does not cross independently different densities");
+        var denseRock=massStock.components().stream().max(Comparator.comparingDouble(c->c.rock().properties().grainDensityKgM3())).orElseThrow().rock();
+        var denseClast=SedimentMaterial.derive(massSource,SedimentMaterial.Process.GLACIAL,3,0,-5,1040,980,denseRock);
+        check(Math.abs(denseClast.massKg(2)-2*denseRock.properties().grainDensityKgM3())<1e-9,"Intact clast gets source mixture density");
+        var densityMixture=SedimentMaterial.derive(massSource,SedimentMaterial.Process.GLACIAL,-1,.25,-5,1040,980);
+        check(Math.abs(densityMixture.massKg(2)-2*massStock.massKg()/massStock.solidM3())<1e-9,"Mixed grains lose source mass fractions");
+        reject(()->denseClast.massKg(-1));
         var allocator=new SedimentAllocation(source,SedimentMaterial.Process.GLACIAL);
         double[] drawn=new double[4];var drawnClasts=new TreeMap<String,Double>();
         for(int i=0;i<1000;i++){

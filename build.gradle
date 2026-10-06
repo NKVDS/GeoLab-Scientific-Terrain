@@ -488,15 +488,18 @@ neoForge {
 
 // The isolated probe exits before any world starts; exact current-launch markers
 // and product SHA are required. No QA classes are embedded in the product JAR.
+def materialsSectionProduct = tasks.named('jar', Jar).flatMap { it.archiveFile }
+def materialsSectionLog = layout.projectDirectory.file('run-materials-section-verification/logs/latest.log')
 tasks.named('runMaterialsSectionVerification') {
+    inputs.file(materialsSectionProduct)
     doFirst {
         ext.startedAt = System.currentTimeMillis()
-        def jar = tasks.named('jar', Jar).get().archiveFile.get().asFile
+        def jar = materialsSectionProduct.get().asFile
         ext.productSha = java.security.MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString()
         jvmArguments.add('-Dgeolab.materialsSectionProductSha256=' + ext.productSha)
     }
     doLast {
-        def log = file('run-materials-section-verification/logs/latest.log')
+        def log = materialsSectionLog.asFile
         if (!log.isFile() || log.lastModified() < ext.startedAt)
             throw new GradleException('Current Minecraft section probe log is missing')
         def text = log.getText('UTF-8')
