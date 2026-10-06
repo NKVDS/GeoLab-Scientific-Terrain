@@ -73,7 +73,7 @@ public final class ChunkColumnSnapshot {
             allIntervals.add(List.copyOf(spans));
             // Conservative fixed-layout accounting, including the retained column,
             // optional water value, list backing arrays and frozen deposit records.
-            bytes += 128 + spans.size() * 64L + column.deposits().size() * 96L + column.rocks().size()*256L;
+            bytes += 128 + spans.size() * 64L + column.deposits().size() * 96L + column.rocks().size()*256L+(column.seasonal()==null?0:192L);
         }
         this.intervals = List.copyOf(allIntervals);
         this.retainedBytes = bytes;
@@ -206,7 +206,7 @@ public final class ChunkColumnSnapshot {
         }
         double distance = Double.POSITIVE_INFINITY;
         for (var interval : intervals.get(index)) {
-            if (interval.occupancy() != Occupancy.SUBSTRATE && interval.occupancy() != Occupancy.DEPOSIT) continue;
+            if (interval.occupancy() != Occupancy.SUBSTRATE && interval.occupancy() != Occupancy.DEPOSIT && interval.occupancy()!=Occupancy.SNOW) continue;
             double below = y - ((double) interval.minY() - .5), above = interval.maxY() + .5 - y;
             if (below > 0 && above > 0) return Math.min(below, above);
             distance = Math.min(distance, Math.min(Math.abs(below), Math.abs(above)));

@@ -12,9 +12,10 @@ public final class SeasonalSurfaceCoverTest {
     public static void main(String[] args){
         long seed=84;var field=new GeologicalField(seed,GeologicalField.Mode.SEDIMENTARY_STRUCTURE);
         var bounds=new StagedMetrePatch.Bounds(-16,-16,32,32);
+        var climateReads=new java.util.concurrent.atomic.AtomicInteger();
         MetreRegionalEnvironment.ContinuousFields fields=new MetreRegionalEnvironment.ContinuousFields(){
             public Optional<GeologicalField> geology(){return Optional.of(field);}
-            public MetreRegionalEnvironment.Control at(double x,double z){return new MetreRegionalEnvironment.Control(1924,.6,.2,0,.1,0,0,-20,.006,1e-8,.7,0);}
+            public MetreRegionalEnvironment.Control at(double x,double z){climateReads.incrementAndGet();return new MetreRegionalEnvironment.Control(1924,.6,.2,0,.1,0,0,-20,.006,1e-8,.7,0);}
         };
         var grid=new MetreRegionalEnvironment.Grid(-32,-32,5,5,16);
         var controls=new ArrayList<MetreRegionalEnvironment.Control>();
@@ -22,6 +23,9 @@ public final class SeasonalSurfaceCoverTest {
         var common=MetreRegionalEnvironment.freezeContinuous(seed,"cold-snow",field.fingerprint(),MetreRegionalEnvironment.Reference.scientific(),grid,controls,100,fields);
         var dry=common.hostPatch(bounds,1024);
         var ledger=SpatialMetreMaterialLedger.forPatch(dry,List.of(new SpatialMetreMaterialLedger.Entry("geolab:geological-substrate",field.fingerprint(),1024,1024)));
+        int frozenReads=climateReads.get();
+        for(int i=0;i<100;i++)ledger.finalSurfaceY(dry,-1,-1);
+        check(climateReads.get()==frozenReads,"Bed queries replan snow climate");
         var snow=ledger.seasonalAt(-1,-1).orElseThrow();
         check(snow.snowLayers()>0&&snow.snowLayers()<8,"No finite partial snow");
         check(Math.abs(snow.priorWaterM3()-snow.retainedSnowWaterM3()-snow.exportedWaterM3()-snow.unallocatedWaterM3())<1e-12,"Season water not closed");

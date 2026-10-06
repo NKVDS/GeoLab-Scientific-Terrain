@@ -152,8 +152,15 @@ public final class RegionalLakeClosure {
             byte state=at>=0?drains[at]:(byte)2;for(int cell:path)drains[cell]=state;if(drains[i]!=1)continue;
             int x=b.minX()+i%b.width(),z=b.minZ()+i/b.width();
             if(i%b.width()==0||i/b.width()==0||i%b.width()==b.width()-1||i/b.width()==b.depth()-1)throw new IllegalArgumentException("UNKNOWN: complete lake catchment leaves physical support");
-            var c=common.sample(x,z);if(c.temperatureC()+RegionalParentDrainage.WARM_SEASON_OFFSET_C<=0)throw new IllegalArgumentException("Frozen catchment cannot supply liquid rainfall");
-            result.add(new Rain(x,z,c.precipitationMetresPerSecond()*.7*(1-.5*c.permeability())));
+            var c=common.sample(x,z);
+            if(g.materials().geology().isPresent()){
+                double q=com.geolab.worldgen.geology.MaterialRunoff.discharge(g.dry(),g.materials(),x,z);
+                if(q<=0)throw new IllegalArgumentException("Frozen final catchment cannot supply liquid rainfall");
+                result.add(new Rain(x,z,q));
+            }else{
+                if(c.temperatureC()+RegionalParentDrainage.WARM_SEASON_OFFSET_C<=0)throw new IllegalArgumentException("Frozen catchment cannot supply liquid rainfall");
+                result.add(new Rain(x,z,c.precipitationMetresPerSecond()*.7*(1-.5*c.permeability())));
+            }
         }
         return result;
     }

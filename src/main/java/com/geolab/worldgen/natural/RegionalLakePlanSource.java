@@ -68,6 +68,10 @@ public final class RegionalLakePlanSource {
                     state=next;receipts.add(next.closure());break;
                 }catch(IllegalArgumentException|IllegalStateException failure){reasons.add(id+"/lake: "+failure.getMessage());}
             }
+            if(Boolean.getBoolean("geolab.materialsPlanningDiagnostics")&&options.isRegionalAlpineMaterials()){
+                System.out.println("MATERIAL_DOMAIN "+id+" sources="+state.evidence().sources().size()+" deposits="+state.geometry().materials().deposits().size()+" lake="+(state.closure()!=null));
+                for(var reason:reasons)if(reason.startsWith(id)||reason.startsWith("ancient-ice:")||reason.startsWith("debris:")||reason.startsWith("lake:"))System.out.println("MATERIAL_DOMAIN_REASON "+reason);
+            }
             states.add(state);
         }
         var drainage=original==null?null:original.rebudget(receipts);var physical=new ArrayList<MetreSurfaceFlowCompiler.Result>();

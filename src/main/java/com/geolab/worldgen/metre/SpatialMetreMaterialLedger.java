@@ -339,7 +339,7 @@ public final class SpatialMetreMaterialLedger {
             identity.add(Double.toString(deposit.voidFraction()));
             identity.add(deposit.material().blockId());
         }
-        if(geology!=null){identity.add(geology.fingerprint());identity.add(com.geolab.worldgen.geology.SeasonalSurfaceCover.VERSION);identity.add(com.geolab.worldgen.geology.SeasonalSurfaceCover.EPOCH);}
+        if(geology!=null){identity.add(geology.fingerprint());identity.add(com.geolab.worldgen.geology.SeasonalSurfaceCover.VERSION);identity.add(com.geolab.worldgen.geology.SeasonalSurfaceCover.EPOCH);identity.add(seasonal.fingerprint());}
         this.fingerprint = digest(identity.toArray(String[]::new));
     }
 
@@ -375,6 +375,10 @@ public final class SpatialMetreMaterialLedger {
     public java.util.Optional<com.geolab.worldgen.geology.CryosphereMaterial.Receipt> seasonalAt(int x,int z){
         index(x,z);
         return seasonal==null?java.util.Optional.empty():java.util.Optional.of(seasonal.at(x,z));
+    }
+    public int snowLayersAt(int x,int z){index(x,z);return seasonal==null?0:seasonal.snowLayers(x,z);}
+    public java.util.Optional<com.geolab.worldgen.geology.SeasonalSurfaceCover.Summary> seasonalSummary(){
+        return seasonal==null?java.util.Optional.empty():java.util.Optional.of(seasonal.summary());
     }
     public String fingerprint() { return fingerprint; }
     public java.util.Optional<com.geolab.worldgen.geology.GeologicalField> geology(){return java.util.Optional.ofNullable(geology);}

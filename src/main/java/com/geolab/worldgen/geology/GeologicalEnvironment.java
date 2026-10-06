@@ -16,6 +16,7 @@ public final class GeologicalEnvironment implements MetreRegionalEnvironment.Con
                 c.temperatureAtSeaLevelC()-c.lapseCPerMetre()*c.groundAltitudeMetres(),c.precipitationMetresPerSecond());},parent.fingerprint());
     }
     public String fingerprint(){return GeologicalHistory.digest("geological-alpine-environment-v1",parent.fingerprint(),geology.fingerprint());}
+    @Override public MetreRegionalEnvironment.Control climateAt(double x,double z){return parent.at(x,z);}
     @Override public Optional<GeologicalField> geology(){return Optional.of(geology);}
     @Override public MetreRegionalEnvironment.Control at(double x,double z) {
         var c=parent.at(x,z);double y=c.groundAltitudeMetres()-1024;geology.requireExposure(x,y,z);

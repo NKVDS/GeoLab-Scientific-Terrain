@@ -457,7 +457,8 @@ public final class SeededV4WetAssembler {
             ties[i] = coordinateTie(seed, ax, az);
             var climate = common.sample(ax, az);
             precipitation[i] = climate.precipitationMetresPerSecond() * MODELED_STORM_SECONDS;
-            runoff[i] = precipitation[i] * RUNOFF_FRACTION * (1 - .5 * climate.permeability());
+            runoff[i] = materials.geology().isEmpty()?precipitation[i] * RUNOFF_FRACTION * (1 - .5 * climate.permeability()):
+                    com.geolab.worldgen.geology.MaterialRunoff.discharge(dry,materials,ax,az)*MODELED_STORM_SECONDS;
             contributingCells[i] = 1;
             if (x == 0 || z == 0 || x == b.width() - 1 || z == b.depth() - 1) {
                 edgeContributor[i] = true;

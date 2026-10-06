@@ -12,6 +12,7 @@ public final class RegionalGeologicalCouplingTest {
     private static int checks;
     private static void check(boolean condition,String why){checks++;if(!condition)throw new AssertionError(why);}
     public static void main(String[] args){
+        System.setProperty("geolab.materialsPlanningDiagnostics","true");
         var modules=new TreeMap<String,ScientificGenerationOptions.ModuleSelection>();
         for(var m:List.of(ScientificGenerationOptions.Module.ANCIENT_ICE,ScientificGenerationOptions.Module.DEBRIS,ScientificGenerationOptions.Module.LAKES,ScientificGenerationOptions.Module.FLUVIAL))
             modules.put(ScientificGenerationOptions.moduleId(m),ScientificGenerationOptions.ModuleSelection.defaults());

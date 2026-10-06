@@ -61,6 +61,8 @@ public final class MetreRegionalEnvironment {
     private final MetreGenerationEvents.Lineage root;
     @FunctionalInterface public interface ContinuousFields {
         Control at(double x,double z);
+        /** Climate-only queries may avoid replaying geological material. */
+        default Control climateAt(double x,double z){return at(x,z);}
         default java.util.Optional<com.geolab.worldgen.geology.GeologicalField> geology(){return java.util.Optional.empty();}
     }
     private ContinuousFields continuousFields;
@@ -123,6 +125,14 @@ public final class MetreRegionalEnvironment {
         double lapse=continuousFields==null?.006:continuousFields.at(x,z).lapseCPerMetre();
         return new Sample(y,p.resistance(),p.jointDensity(),inherited.jointStrike(),Math.min(1,p.conductivityMPerS()/1e-7),0,inherited.ancientIce(),
                 inherited.temperatureC()+lapse*(inherited.groundY()-y),inherited.precipitationMetresPerSecond(),inherited.snowSupply(),inherited.windAxis());
+    }
+    public record Climate(double temperatureC,double precipitationMetresPerSecond,double snowSupply) {}
+    public Climate climateAtHeight(double x,double y,double z){
+        finite(x,y,z);
+        if(x<grid.minX()||z<grid.minZ()||x>grid.maxX()||z>grid.maxZ())throw new IllegalArgumentException("Outside frozen climate support");
+        if(continuousFields!=null){var c=continuousFields.climateAt(x,z);
+            return new Climate(c.temperatureAtSeaLevelC()-c.lapseCPerMetre()*reference.altitude(y),c.precipitationMetresPerSecond(),c.snowSupply());}
+        var s=sample(x,z);return new Climate(s.temperatureC()+.006*(s.groundY()-y),s.precipitationMetresPerSecond(),s.snowSupply());
     }
     public MetreCatchmentCompiler.Conditions conditions(double x,double z){var s=sample(x,z);return new MetreCatchmentCompiler.Conditions(s.rockResistance(),s.ancientIce(),s.lateralContrast());}
     public MetreCatchmentDiscovery.Host topographicHost(){return (x,z)->MetreCatchmentDiscovery.Sample.dry(height(x,z),0);}

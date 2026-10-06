@@ -17,7 +17,7 @@ public final class RegionalChecks {
     }
     public record Result(RegionalTerrainValidator.Audit audit,List<Check> executed) {public Result{executed=List.copyOf(executed);}}
     private record Facts(boolean cold,boolean hostMatches,boolean withinAllowance,boolean changed,
-                         boolean boundaryChanged,boolean protectedChanged,boolean liquid,boolean drainageNodesMatch) {}
+                         boolean boundaryChanged,boolean protectedChanged,boolean liquid,boolean drainageNodesMatch,boolean seasonalValid) {}
     public static List<Check> required(Context c) {
         var checks=new LinkedHashSet<>(List.of(Check.BINDING));
         if(c.parent().topic()==RegionalTerrainValidator.Topic.COLD_ALPINE_BARE_ROCK)checks.addAll(List.of(Check.COLD_CLIMATE,Check.ALPINE_PARENT,Check.VANILLA_MATERIALS));
@@ -61,15 +61,9 @@ public final class RegionalChecks {
                     }else if(e.geology().isPresent()||g.materials().entries().stream().anyMatch(m->!m.materialId().equals("minecraft:stone")))local.add("UNSUPPORTED_VANILLA_SUBSTRATE_PROXY");}
                     case MATERIAL_SOURCE->materials(c,local,parent,unknown);
                     case SEASONAL_COVER->{
-                        // All receipts are derived by the bound immutable recipe, never
-                        // submitted as an exemption or generated after water approval.
-                        for(int dz=0;dz<b.depth();dz++)for(int dx=0;dx<b.width();dx++){
-                            int x=b.minX()+dx,z=b.minZ()+dz;var snow=g.materials().seasonalAt(x,z).orElseThrow();
-                            if(!snow.epoch().equals(com.geolab.worldgen.geology.SeasonalSurfaceCover.EPOCH)||snow.poreIceWaterM3()!=0)
-                                local.add("SEASONAL_PHASE_RECIPE_CONFLICT");
-                            if(snow.snowLayers()>0&&g.water()!=null&&g.water().stagedColumn(x,z).waterFirstAirY().isPresent())
-                                local.add("SNOW_AND_LIQUID_PHASE_CONFLICT");
-                        }
+                        var snow=g.materials().seasonalSummary().orElseThrow();
+                        if(snow.columns()!=n||!snow.epoch().equals(com.geolab.worldgen.geology.SeasonalSurfaceCover.EPOCH)||!facts.seasonalValid())
+                            local.add("SEASONAL_PHASE_RECIPE_CONFLICT");
                     }
                     case RUNOFF_CHANNEL->{
                         var flow=g.water().surfaceFlow().orElseThrow();
@@ -92,9 +86,12 @@ public final class RegionalChecks {
         }catch(IllegalArgumentException|IllegalStateException failure){local.add("LOCAL_WITNESS_INVALID: "+failure.getMessage());return finish(local,parent,unknown,"UNKNOWN",true,checks);}
     }
     private static Facts survey(Context c) {
-        var g=c.geometry();var e=c.parent().environment();var b=g.dry().bounds();boolean cold=true,host=true,allow=true,changed=false,boundary=false,protectedChange=false,liquid=true,drainage=true;
+        var g=c.geometry();var e=c.parent().environment();var b=g.dry().bounds();boolean cold=true,host=true,allow=true,changed=false,boundary=false,protectedChange=false,liquid=true,drainage=true,seasonal=true;
         for(int dz=0;dz<b.depth();dz++)for(int dx=0;dx<b.width();dx++) {
             int x=b.minX()+dx,z=b.minZ()+dz;var conditions=e.sample(x,z);double h=conditions.groundY(),cut=h-g.dry().stagedHeight(x,z),surface=g.materials().finalSurfaceY(g.dry(),x,z);e.requireNatural(surface);
+            if(g.materials().geology().isPresent()){
+                seasonal&=!(g.materials().snowLayersAt(x,z)>0&&g.water()!=null&&g.water().stagedColumn(x,z).waterFirstAirY().isPresent());
+            }
             cold&=conditions.temperatureC()<=6;host&=Double.compare(h,g.dry().stagedHostHeight(x,z))==0;allow&=cut>=0&&cut<=c.parent().maximumLocalCutMetres();changed|=cut!=0;
             // Background seasonal cover is inherited climate forcing. Local relief
             // changes are measured at the mineral bed; the occupied snow is checked
@@ -106,7 +103,7 @@ public final class RegionalChecks {
             for(var p:c.parent().protectedCorridors())if(contains(p,x,z))protectedChange|=altered;
             if(g.water()!=null&&g.water().stagedColumn(x,z).waterFirstAirY().isPresent())liquid&=e.sampleAtHeight(x,surface,z).temperatureC()+RegionalParentDrainage.WARM_SEASON_OFFSET_C>0;
         }
-        return new Facts(cold,host,allow,changed,boundary,protectedChange,liquid,drainage);
+        return new Facts(cold,host,allow,changed,boundary,protectedChange,liquid,drainage,seasonal);
     }
     private static void materials(Context c,List<String> local,List<String> parent,List<String> unknown) {
         var g=c.geometry();var e=c.parent().environment();
