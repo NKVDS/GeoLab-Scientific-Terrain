@@ -69,23 +69,74 @@ public final class GeologicalHistory {
             for(int i=-16;i<=20;i++)best=Math.max(best,temperature(halfWidth+distanceFromWall,halfWidth,scale*Math.pow(2,i)));
             return best;
         }
+        /** Exact 3D heat-kernel solution for a finite uniformly hot sphere at fixed reference geometry. */
+        public double sphereTemperature(double radiusFromCentre,double radius,double seconds){
+            double s=Math.sqrt(4*diffusivityM2S*seconds),r=radiusFromCentre;
+            double fraction=r<1e-7?erf(radius/s)-2*radius/(s*Math.sqrt(Math.PI))*Math.exp(-radius*radius/(s*s)):
+                    .5*(erf((radius+r)/s)+erf((radius-r)/s))+s/(2*r*Math.sqrt(Math.PI))*(Math.exp(-Math.pow((radius+r)/s,2))-Math.exp(-Math.pow((radius-r)/s,2)));
+            return countryC+(magmaC-countryC)*Math.max(0,Math.min(1,fraction));
+        }
+        public double maximumSphereCountryTemperature(double distanceFromWall,double radius){
+            double best=countryC,scale=radius*radius/diffusivityM2S;
+            for(int i=-16;i<=20;i++)best=Math.max(best,sphereTemperature(radius+distanceFromWall,radius,scale*Math.pow(2,i)));return best;
+        }
         private static double erf(double x) {
             double sign=x<0?-1:1,t=1/(1+.3275911*Math.abs(x));
             return sign*(1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x));
         }
     }
+    public enum IntrusionKind { DIKE_X, SILL_Y, SPHERICAL_STOCK }
     public record Intrusion(String id,Box body,MagmaSupply supply,Accommodation accommodation,Cooling cooling,
-            int emplacementOrder,int coolingOrder,GeologicalMaterial rock) {
+            int emplacementOrder,int coolingOrder,GeologicalMaterial rock,IntrusionKind kind) {
+        public Intrusion(String id,Box body,MagmaSupply supply,Accommodation accommodation,Cooling cooling,int emplacementOrder,int coolingOrder,GeologicalMaterial rock){
+            this(id,body,supply,accommodation,cooling,emplacementOrder,coolingOrder,rock,IntrusionKind.DIKE_X);
+        }
         public Intrusion { text(id); Objects.requireNonNull(body); Objects.requireNonNull(supply); Objects.requireNonNull(accommodation);
-            Objects.requireNonNull(cooling); Objects.requireNonNull(rock);
+            Objects.requireNonNull(cooling); Objects.requireNonNull(rock);Objects.requireNonNull(kind);
             if(emplacementOrder<0||coolingOrder<=emplacementOrder)throw new IllegalArgumentException("Invalid intrusive chronology"); }
-        double halfWidth(){return (body.maxX-body.minX)/2;}
+        double halfWidth(){return kind==IntrusionKind.SILL_Y?(body.maxY-body.minY)/2:(body.maxX-body.minX)/2;}
         double centreX(){return (body.minX+body.maxX)/2;}
+        double centreY(){return (body.minY+body.maxY)/2;}
+        double centreZ(){return (body.minZ+body.maxZ)/2;}
+        public double occupiedVolumeM3(){return kind==IntrusionKind.SPHERICAL_STOCK?4*Math.PI*Math.pow(halfWidth(),3)/3:body.volume();}
+        public double halfOpening(double x,double z){return kind==IntrusionKind.SPHERICAL_STOCK?
+                Math.sqrt(Math.max(0,halfWidth()*halfWidth()-(x-centreX())*(x-centreX())-(z-centreZ())*(z-centreZ()))):halfWidth();}
+        public boolean contains(Point p){return kind==IntrusionKind.SPHERICAL_STOCK?
+                Math.pow(p.x-centreX(),2)+Math.pow(p.y-centreY(),2)+Math.pow(p.z-centreZ(),2)<halfWidth()*halfWidth():body.contains(p);}
         boolean inSheetPlane(Point p){return p.y>=body.minY&&p.y<body.maxY&&p.z>=body.minZ&&p.z<body.maxZ;}
         public Point priorCountryPoint(Point p) {
-            if(body.contains(p))throw new IllegalArgumentException("Magma occupies new opening, not surviving country rock");
-            if(!inSheetPlane(p))return p;
-            return new Point(p.x-(p.x<centreX()?accommodation.leftDisplacementX:accommodation.rightDisplacementX),p.y,p.z);
+            if(contains(p))throw new IllegalArgumentException("Magma occupies new opening, not surviving country rock");
+            if(kind==IntrusionKind.DIKE_X){if(!inSheetPlane(p))return p;
+                return new Point(p.x-(p.x<centreX()?accommodation.leftDisplacementX:accommodation.rightDisplacementX),p.y,p.z);}
+            if(p.x<body.minX||p.x>=body.maxX||p.z<body.minZ||p.z>=body.maxZ)return p;
+            double half=halfOpening(p.x,p.z);if(half==0)return p;
+            return new Point(p.x,p.y-(p.y<centreY()?-half:half),p.z);
+        }
+        public record PhaseVolume(double magmaUsedKg,double liquidUsedM3,double coldSolidM3,double wallReturnedM3) {}
+        public PhaseVolume phaseVolume(){double solid=occupiedVolumeM3()*(1-rock.properties().porosity()),mass=solid*rock.properties().grainDensityKgM3(),liquid=mass/supply.densityKgM3;
+            return new PhaseVolume(mass,liquid,solid,liquid-occupiedVolumeM3());}
+        private record ThermalKey(Cooling cooling,IntrusionKind kind,double halfWidth) {}
+        private static final Map<ThermalKey,Double> REACHES=new LinkedHashMap<>();
+        public double contactReach(){var key=new ThermalKey(cooling,kind,halfWidth());synchronized(REACHES){var old=REACHES.get(key);if(old!=null)return old;
+            double lo=0,hi=8*halfWidth();if(maximumHeat(0)<cooling.contactProxyThresholdC)return 0;
+            for(int i=0;i<40;i++){double mid=(lo+hi)/2;if(maximumHeat(mid)>=cooling.contactProxyThresholdC)lo=mid;else hi=mid;}
+            REACHES.put(key,lo);if(REACHES.size()>128)REACHES.remove(REACHES.keySet().iterator().next());return lo;}}
+        private double maximumHeat(double distance){return kind==IntrusionKind.SPHERICAL_STOCK?cooling.maximumSphereCountryTemperature(distance,halfWidth()):cooling.maximumCountryTemperature(distance,halfWidth());}
+        public boolean heatedCountry(Point p){
+            if(contains(p))return false;double reach=contactReach();if(reach==0)return false;
+            if(kind==IntrusionKind.SPHERICAL_STOCK){double r=Math.sqrt(Math.pow(p.x-centreX(),2)+Math.pow(p.y-centreY(),2)+Math.pow(p.z-centreZ(),2));return r<halfWidth()+reach;}
+            if(kind==IntrusionKind.SILL_Y){double edge=Math.min(Math.min(p.x-body.minX,body.maxX-p.x),Math.min(p.z-body.minZ,body.maxZ-p.z));
+                return edge>=4*halfWidth()&&Math.abs(p.y-centreY())-halfWidth()<reach;}
+            double edge=Math.min(Math.min(p.y-body.minY,body.maxY-p.y),Math.min(p.z-body.minZ,body.maxZ-p.z));
+            return edge>=4*halfWidth()&&Math.abs(p.x-centreX())-halfWidth()<reach;
+        }
+        /** All boundary/thermal changes along the current translated vertical ray. */
+        public List<Double> rayCuts(double x,double z){var cuts=new ArrayList<Double>();
+            if(kind==IntrusionKind.DIKE_X){if(z>=body.minZ&&z<body.maxZ){cuts.add(body.minY);cuts.add(body.maxY);cuts.add(body.minY+4*halfWidth());cuts.add(body.maxY-4*halfWidth());}}
+            else if(kind==IntrusionKind.SILL_Y){if(x>=body.minX&&x<body.maxX&&z>=body.minZ&&z<body.maxZ){cuts.add(body.minY);cuts.add(body.maxY);cuts.add(body.minY-contactReach());cuts.add(body.maxY+contactReach());}}
+            else {double h=halfOpening(x,z);if(h>0){cuts.add(centreY()-h);cuts.add(centreY()+h);}
+                double rr=halfWidth()+contactReach(),delta=rr*rr-(x-centreX())*(x-centreX())-(z-centreZ())*(z-centreZ());if(delta>0){double hot=Math.sqrt(delta);cuts.add(centreY()-hot);cuts.add(centreY()+hot);}}
+            return cuts;
         }
     }
     public record RockInterval(int minY,int maxY,GeologicalMaterial material) {
@@ -128,32 +179,27 @@ public final class GeologicalHistory {
     public GeologicalFrame frame(){return frame;}public List<RegionalMetamorphism> metamorphism(){return metamorphism;}public List<Unconformity> unconformities(){return unconformities;}
     public double presentPaleoSurfaceY(double x,double z){return frame.presentY(x,paleoSurfaceY,z,0);}
     public GeologicalMaterial sample(double x,double y,double z) {
-        Point present=new Point(x,y,z),p=frame.atEpoch(present,0);GeologicalMaterial intrusive=null;int originOrder=0;
-        for(int i=intrusions.size()-1;i>=0;i--){var body=intrusions.get(i);var atBody=frame.atEpoch(present,body.emplacementOrder);
-            if(body.body.contains(atBody)){intrusive=body.rock;originOrder=body.coolingOrder;break;}}
-        Point country=p;
-        if(intrusive==null)for(int i=intrusions.size()-1;i>=0;i--)country=intrusions.get(i).priorCountryPoint(country);
-        GeologicalMaterial m=intrusive==null?hostAt(country.y):intrusive;
-        if(intrusive==null)for(var layer:layers)if(layer.material.origin().equals(m.origin()))originOrder=layer.result.lithificationOrder;
-        for(var body:intrusions)if(body.inSheetPlane(p)) {
-            if(intrusive!=null)break;
-            double distance=Math.abs(p.x-body.centreX())-body.halfWidth();
-            if(distance<0)continue;
-            // Gaussian heat-kernel upper bound; distant columns need no thermal time survey.
-            double bound=2*body.halfWidth()*(body.cooling.magmaC-body.cooling.countryC)
-                    /Math.sqrt(2*Math.PI*Math.E)/(body.cooling.contactProxyThresholdC-body.cooling.countryC);
-            if(distance>bound)continue;
-            // The slab model only claims an inner face, away from unresolved tip/end cooling.
-            double edge=Math.min(Math.min(p.y-body.body.minY,body.body.maxY-p.y),Math.min(p.z-body.body.minZ,body.body.maxZ-p.z));
-            if(edge<4*body.halfWidth())continue;
-            if(body.cooling.maximumCountryTemperature(distance,body.halfWidth())>=body.cooling.contactProxyThresholdC) {
-                Lithology changed=switch(m.lithology()){case MUDSTONE->Lithology.HORNFELS_PROXY;case SANDSTONE->Lithology.QUARTZITE_PROXY;case CARBONATE_ROCK->Lithology.MARBLE_PROXY;default->null;};
-                if(changed!=null)m=new GeologicalMaterial(m.unitId()+"/contact/"+body.id,changed,m.origin(),
-                        new Properties(m.properties().grainDensityKgM3(),m.properties().porosity(),2e-10,.82,.2,"isochoric-slab-contact-teaching-v2"),
-                        m.structure(),"finite-slab-heating/"+body.id+"/host="+m.unitId());
-            }
+        Point present=new Point(x,y,z),country=frame.atEpoch(present,0);
+        GeologicalMaterial m=null;int originOrder=0;var contacts=new ArrayList<Intrusion>();
+        // Undo actual younger accommodation before querying an older body.
+        for(int i=intrusions.size()-1;i>=0;i--){var d=intrusions.get(i);
+            if(d.contains(country)){m=d.rock;originOrder=d.coolingOrder;break;}
+            if(d.heatedCountry(country))contacts.add(d);
+            country=d.priorCountryPoint(country);
         }
-        for(var episode:metamorphism)if(episode.order()>originOrder){var next=episode.apply(m,frame.atEpoch(present,episode.order()));if(next!=m){m=next;originOrder=episode.order();}}
+        if(m==null){m=hostAt(country.y);for(var l:layers)if(l.material.origin().equals(m.origin()))originOrder=l.result.lithificationOrder;}
+        for(int i=contacts.size()-1;i>=0;i--){var d=contacts.get(i);
+            Lithology changed=switch(m.lithology()){case MUDSTONE->Lithology.HORNFELS_PROXY;case SANDSTONE->Lithology.QUARTZITE_PROXY;case CARBONATE_ROCK->Lithology.MARBLE_PROXY;default->null;};
+            if(changed!=null)m=new GeologicalMaterial(m.unitId()+"/contact/"+d.id,changed,m.origin(),
+                    new Properties(m.properties().grainDensityKgM3(),m.properties().porosity(),2e-10,.82,.2,"isochoric-contact-teaching-v3"),
+                    m.structure(),"finite-heat-contact/"+d.id+"/host="+m.unitId());
+        }
+        for(var episode:metamorphism)if(episode.order()>originOrder){
+            var atMeta=frame.normalUntil(m.structure(),frame.atEpoch(present,originOrder),originOrder,episode.order());
+            var input=new GeologicalMaterial(m.unitId(),m.lithology(),m.origin(),m.properties(),atMeta,m.alteration());
+            var next=episode.apply(input,frame.atEpoch(present,episode.order()));
+            if(next!=input){m=next;originOrder=episode.order();}
+        }
         var structure=frame.presentNormal(m.structure(),frame.atEpoch(present,originOrder),originOrder);
         if(!structure.equals(m.structure()))m=new GeologicalMaterial(m.unitId(),m.lithology(),m.origin(),m.properties(),structure,m.alteration());
         return m;
@@ -167,10 +213,7 @@ public final class GeologicalHistory {
     public List<RockInterval> column(int x,int z,int minY,int topY) {
         if(minY>topY)throw new IllegalArgumentException("Empty geological column");
         var cuts=new TreeSet<Integer>();cuts.add(minY);cuts.add(Math.addExact(topY,1));
-        for(var layer:layers){cut(cuts,frame.presentY(x+.5,layer.baseY,z+.5,0),minY,topY);cut(cuts,frame.presentY(x+.5,layer.topY,z+.5,0),minY,topY);}
-        for(var u:unconformities)cut(cuts,frame.presentY(x+.5,u.afterTopY,z+.5,u.order),minY,topY);
-        for(var d:intrusions){cut(cuts,frame.presentY(x+.5,d.body.minY,z+.5,d.emplacementOrder),minY,topY);cut(cuts,frame.presentY(x+.5,d.body.maxY,z+.5,d.emplacementOrder),minY,topY);
-            cut(cuts,frame.presentY(x+.5,d.body.minY+4*d.halfWidth(),z+.5,d.emplacementOrder),minY,topY);cut(cuts,frame.presentY(x+.5,d.body.maxY-4*d.halfWidth(),z+.5,d.emplacementOrder),minY,topY);}
+        for(double y:GeologicalRayCompiler.boundaries(this,x+.5,z+.5,minY,topY))cut(cuts,y,minY,topY);
         for(var m:metamorphism){cut(cuts,frame.presentY(x+.5,m.affected().minY(),z+.5,m.order()),minY,topY);cut(cuts,frame.presentY(x+.5,m.affected().maxY(),z+.5,m.order()),minY,topY);}
         var result=new ArrayList<RockInterval>();Integer previous=null;
         for(int next:cuts){if(previous!=null){var m=sample(x+.5,previous+.5,z+.5);
@@ -237,6 +280,37 @@ public final class GeologicalHistory {
         var rock=new GeologicalMaterial(id,type,id+"/deposition-and-lithification",new Properties(density,porosity,type==Lithology.MUDSTONE?1e-11:2e-8,type==Lithology.MUDSTONE?.45:.7,.28,"regional-rock-teaching-v1"),
                 new Structure(0,1,0,false,.0002,id+"/bedding"),"unmodified");
         return new Layer(id,base,top,rock,result,area);
+    }
+    public static GeologicalHistory intrusiveSystem(long seed,long provinceX,long provinceZ) {
+        var base=structured(seed,provinceX,provinceZ,false,false);var first=crossSection(seed,provinceX,provinceZ).intrusions.get(0);
+        String prefix="geology/"+seed+"/intrusive-system/"+provinceX+"/"+provinceZ;
+        double x=provinceX*4096d+1024,z=provinceZ*4096d+1024,radius=600;
+        var sillBox=new Box(x-350,x+350,1000,1016,z-800,z+800);
+        var stockBox=new Box(x-radius,x+radius,200-radius,200+radius,z-radius,z+radius);
+        double earlyMass=(first.occupiedVolumeM3()+sillBox.volume()+4*Math.PI*Math.pow(radius,3)/3)*2650;
+        var early=new MagmaSupply(prefix+"/shared-felsic-pulse",earlyMass*1.15,2400,.71);
+        var dike=new Intrusion(first.id,first.body,early,first.accommodation,first.cooling,10,11,first.rock);
+        var sill=intrusion(prefix+"/sill",sillBox,IntrusionKind.SILL_Y,early,12);
+        var stock=intrusion(prefix+"/stock",stockBox,IntrusionKind.SPHERICAL_STOCK,early,14);
+        var lateBox=new Box(x+26,x+38,-2000,4000,z-700,z+700);
+        var lateSupply=new MagmaSupply(prefix+"/late-mafic-pulse",lateBox.volume()*2950*1.1,2600,.49);
+        var late=intrusion(prefix+"/late-dike",lateBox,IntrusionKind.DIKE_X,lateSupply,18);
+        var parent=new Parent(base.parent.id,EnumSet.of(Background.SEDIMENTARY,Background.INTRUSIVE),false,1500,0);
+        var frame=new GeologicalFrame(List.of(new GeologicalFrame.Fold("geology/"+seed+"/late-fold",40,120,2048,0),new GeologicalFrame.Fault("geology/"+seed+"/late-fault",44,1536,96,3,.001)));
+        return new GeologicalHistory(parent,base.layers,List.of(dike,sill,stock,late),10000,frame,List.of(),base.unconformities);
+    }
+    private static Intrusion intrusion(String id,Box box,IntrusionKind kind,MagmaSupply supply,int age) {
+        double half=kind==IntrusionKind.SILL_Y?(box.maxY-box.minY)/2:(box.maxX-box.minX)/2;
+        double volume=kind==IntrusionKind.SPHERICAL_STOCK?4*Math.PI*Math.pow(half,3)/3:box.volume();
+        var opening=new Accommodation(-half,half,volume/2,volume/2,kind==IntrusionKind.DIKE_X?"tensile-opening-and-cooling-wall-return":
+                "prescribed-roof-floor-lift-and-cooling-wall-return/edge-mechanics-unresolved");
+        var type=supply.silicaWeightFraction>.66?Lithology.GRANITIC_INTRUSIVE:supply.silicaWeightFraction>.52?Lithology.INTERMEDIATE_INTRUSIVE:Lithology.MAFIC_INTRUSIVE_PROXY;
+        double density=type==Lithology.MAFIC_INTRUSIVE_PROXY?2950:2650;
+        var rock=new GeologicalMaterial(id,type,id+"/emplaced-and-cooled",new Properties(density,0,1e-10,.85,.18,"intrusive-rock-teaching-v3"),
+                new Structure(kind==IntrusionKind.DIKE_X?1:0,kind==IntrusionKind.DIKE_X?0:1,0,false,.0001,id+"/declared-subgrid-joint-family"),"cold-solid/finite-phase-volume-and-cooling");
+        var cooling=new Cooling(type==Lithology.MAFIC_INTRUSIVE_PROXY?1100:950,150,1e-6,3.15576e13,450,
+                kind==IntrusionKind.SPHERICAL_STOCK?"finite-sensible-heat-sphere-fixed-reference-geometry-v1":"finite-sensible-heat-slab-fixed-reference-geometry-v1");
+        return new Intrusion(id,box,supply,opening,cooling,age,age+1,rock,kind);
     }
     public static String digest(String... strings) {
         try {var d=MessageDigest.getInstance("SHA-256");for(String s:strings){byte[] b=s.getBytes(StandardCharsets.UTF_8);d.update(java.nio.ByteBuffer.allocate(4).putInt(b.length).array());d.update(b);}return HexFormat.of().formatHex(d.digest());}

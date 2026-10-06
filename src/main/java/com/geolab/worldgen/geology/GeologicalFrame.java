@@ -40,8 +40,9 @@ public final class GeologicalFrame {
     public List<Change> changes(){return changes;}
     public Point atEpoch(Point present,int order){Point p=present;for(int i=changes.size()-1;i>=0;i--){var c=changes.get(i);if(c.order()>order)p=c.inverse(p);}return p;}
     public Point present(Point historic,int order){Point p=historic;for(var c:changes)if(c.order()>order)p=c.forward(p);return p;}
-    public GeologicalMaterial.Structure presentNormal(GeologicalMaterial.Structure n,Point historic,int order){Point p=historic;
-        for(var c:changes)if(c.order()>order){n=c.normal(n,p);p=c.forward(p);}return n;}
+    public GeologicalMaterial.Structure presentNormal(GeologicalMaterial.Structure n,Point historic,int order){return normalUntil(n,historic,order,Integer.MAX_VALUE);}
+    public GeologicalMaterial.Structure normalUntil(GeologicalMaterial.Structure n,Point historic,int order,int endOrder){Point p=historic;
+        for(var c:changes)if(c.order()>order&&c.order()<=endOrder){n=c.normal(n,p);p=c.forward(p);}return n;}
     public double presentY(double x,double historicY,double z,int order){return present(new Point(x,historicY,z),order).y();}
     public String fingerprint(){return GeologicalHistory.digest("shared-geological-frame-v1",changes.toString());}
 }

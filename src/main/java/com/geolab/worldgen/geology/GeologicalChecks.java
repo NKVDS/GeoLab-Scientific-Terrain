@@ -37,23 +37,31 @@ public final class GeologicalChecks {
             checks.add("intrusive-age-composition");checks.add("finite-magma-and-wall-opening");checks.add("cooling-and-conditional-contact");
             if(!h.parent().allowed().contains(Background.INTRUSIVE))failures.add("Parent prohibits intrusion");
             var spent=new HashMap<String,Double>();var credits=new HashMap<String,MagmaSupply>();
+            int priorIntrusiveAge=last;
             for(var d:h.intrusions()){
                 var b=d.body();var a=d.accommodation();
-                if(!ids.add(d.id())||d.emplacementOrder()<=last||!d.rock().origin().equals(d.id()+"/emplaced-and-cooled"))failures.add("Intrusion precedes country or has forged origin");
+                if(!ids.add(d.id())||d.emplacementOrder()<=priorIntrusiveAge||!d.rock().origin().equals(d.id()+"/emplaced-and-cooled"))failures.add("Intrusion precedes country or has forged origin");
+                priorIntrusiveAge=d.coolingOrder();
                 if(b.minY()<h.layers().get(0).baseY()||b.maxY()>h.paleoSurfaceY())failures.add("Intrusion outside existing buried country");
-                double width=b.maxX()-b.minX(),face=(b.maxY()-b.minY())*(b.maxZ()-b.minZ());
-                if(width>h.parent().maximumOpeningMetres()||a.leftDisplacementX()>=0||a.rightDisplacementX()<=0
+                double width=2*d.halfWidth(),face=d.kind()==IntrusionKind.DIKE_X?(b.maxY()-b.minY())*(b.maxZ()-b.minZ()):(b.maxX()-b.minX())*(b.maxZ()-b.minZ());
+                double sweptNegative=d.kind()==IntrusionKind.SPHERICAL_STOCK?d.occupiedVolumeM3()/2:-a.leftDisplacementX()*face;
+                double sweptPositive=d.kind()==IntrusionKind.SPHERICAL_STOCK?d.occupiedVolumeM3()/2:a.rightDisplacementX()*face;
+                if(d.kind()==IntrusionKind.SPHERICAL_STOCK&&(!close(b.maxY()-b.minY(),width)||!close(b.maxZ()-b.minZ(),width)))failures.add("Stock geometry is not the supported finite sphere");
+                var phase=d.phaseVolume();
+                if(width*phase.liquidUsedM3()/d.occupiedVolumeM3()>h.parent().maximumOpeningMetres()||a.leftDisplacementX()>=0||a.rightDisplacementX()<=0
                         ||!close(a.rightDisplacementX()-a.leftDisplacementX(),width)
-                        ||!close(-a.leftDisplacementX()*face,a.sweptLeftM3())||!close(a.rightDisplacementX()*face,a.sweptRightM3())
-                        ||!close(a.sweptLeftM3()+a.sweptRightM3(),b.volume()))failures.add("Country accommodation does not match measured opening");
+                        ||!close(sweptNegative,a.sweptLeftM3())||!close(sweptPositive,a.sweptRightM3())
+                        ||!close(a.sweptLeftM3()+a.sweptRightM3(),d.occupiedVolumeM3()))failures.add("Country accommodation does not match measured opening");
+                if(phase.wallReturnedM3()<0||!close(phase.liquidUsedM3()-phase.wallReturnedM3(),phase.coldSolidM3()))failures.add("Unaccounted phase volume change");
                 var old=credits.putIfAbsent(d.supply().id(),d.supply());if(old!=null&&!old.equals(d.supply()))failures.add("Conflicting magma source");
-                spent.merge(d.supply().id(),b.volume()*d.rock().properties().grainDensityKgM3(),Double::sum);
+                spent.merge(d.supply().id(),phase.magmaUsedKg(),Double::sum);
                 var expected=d.supply().silicaWeightFraction()>.66?GeologicalMaterial.Lithology.GRANITIC_INTRUSIVE:
                         d.supply().silicaWeightFraction()>.52?GeologicalMaterial.Lithology.INTERMEDIATE_INTRUSIVE:GeologicalMaterial.Lithology.MAFIC_INTRUSIVE_PROXY;
                 if(d.rock().lithology()!=expected)failures.add("Intrusive composition/proxy mismatch");
-                double centre=d.cooling().temperature(0,width/2,d.cooling().elapsedSeconds());
+                double centre=d.kind()==IntrusionKind.SPHERICAL_STOCK?d.cooling().sphereTemperature(0,width/2,d.cooling().elapsedSeconds()):d.cooling().temperature(0,width/2,d.cooling().elapsedSeconds());
                 if(centre>d.cooling().countryC()+30)failures.add("Ancient snapshot still hot; no modern heat permission/result");
-                if(!close(d.rock().structure().normalX(),1))failures.add("Wrong sheet contact normal");
+                if(d.kind()==IntrusionKind.DIKE_X&&!close(d.rock().structure().normalX(),1)
+                        ||d.kind()==IntrusionKind.SILL_Y&&!close(d.rock().structure().normalY(),1))failures.add("Wrong sheet/bedding contact normal");
             }
             for(var e:spent.entrySet())if(e.getValue()>credits.get(e.getKey()).massKg()*(1+1e-12))failures.add("Magma supply reused/overdrawn");
         }

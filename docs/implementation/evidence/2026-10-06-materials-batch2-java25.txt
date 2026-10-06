@@ -1,0 +1,10 @@
+Code: 815fe90ec03e1da08084689791a11b56149f9d8d
+Workflow: https://github.com/NKVDS/GeoLab-Scientific-Terrain/actions/runs/37444485295
+Official Java25/Minecraft26.2/NeoForge build; actual game acceptance separate.
+2026-10-06T09:39:43.7920332Z   Version: 25.0.4+1
+2026-10-06T09:41:27.8477730Z GEOLOGICAL_CROSS_SECTION_OK assertions=29275 pure_model=true actual_game=false
+2026-10-06T09:41:28.2464238Z GEOLOGICAL_STRUCTURE_OK checks=41013 metamorphic_and_nonfoliated=true actual_game=false
+2026-10-06T09:41:31.0425056Z GEOLOGICAL_SECTION_WRITE_OK blocks=805322 sections=197 dikeColumns=192 countryColumns=64 actual_chunk=false
+2026-10-06T09:42:00.5394359Z REGIONAL_GEOLOGICAL_PUBLICATION_OK plans=10 columns=2380 lithologies=[QUARTZITE_PROXY, SCHIST_PROXY] runtime=false
+2026-10-06T09:45:56.4448023Z REGIONAL_LAKE_CONTRACTS_OK checks=15584 lakes=4 lakeColumns=20 lakeBlocks=33 rainColumns=1351 qIn=7.783931507303092E-5 qSurface=7.783868967373057E-5 qGround=6.253993003561584E-10 sharedBoundaryTransfers=7086 gameplay=false
+2026-10-06T09:45:56.4657008Z BUILD SUCCESSFUL in 6m 7s
