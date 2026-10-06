@@ -214,7 +214,8 @@ public final class AlpineSurfaceFeature extends Feature<NoneFeatureConfiguration
         };
     }
 
-    /** Exact staged occupancy: no head shift, dry-column flooding, ice or scheduled flow. */
+    /** Writes the approved native occupancy and vanilla level. Fluid ticks
+     * and long-running stability require separate runtime verification. */
     static void realizeNativeStandingWater(WorldGenLevel level, int x, int z,
             com.geolab.worldgen.metre.NativeMetreColumnSource.Column column) {
         realizeNativeStandingWater(level, x, z, column, () -> {});
@@ -245,20 +246,11 @@ public final class AlpineSurfaceFeature extends Feature<NoneFeatureConfiguration
             throw new IllegalStateException("Approved standing water has no realized native substrate at " + pos);
         // Reject conflicting terrain rather than lowering the head, replacing
         // solid rock, or silently emitting an incomplete approved basin.
-        for (int y = first; y <= last; y++) {
-            pos.set(x, y, z);
-            BlockState actual = level.getBlockState(pos);
-            if (!actual.isAir() && !actual.is(Blocks.WATER))
-                throw new IllegalStateException("Approved standing water conflicts with realized substrate at " + pos);
-        }
-        for (int y = first; y <= last; y++) {
-            pos.set(x, y, z);
-            if (level.getBlockState(pos).isAir()) {
-                authorization.run();
-                if (!level.setBlock(pos, Blocks.WATER.defaultBlockState(), 2))
-                    throw new IllegalStateException("Approved standing-water write failed at " + pos);
-            }
-        }
+        com.geolab.worldgen.metre.NativeWaterBlockWriter.write(column,minY,maxY,new com.geolab.worldgen.metre.NativeWaterBlockWriter.Access() {
+            public boolean canContainWater(int y) {pos.set(x,y,z);var actual=level.getBlockState(pos);return actual.isAir()||actual.is(Blocks.WATER);}
+            public boolean matchesWater(int y,int fluidLevel) {pos.set(x,y,z);return level.getBlockState(pos).equals(Blocks.WATER.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL,fluidLevel));}
+            public boolean setWater(int y,int fluidLevel) {pos.set(x,y,z);return level.setBlock(pos,Blocks.WATER.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL,fluidLevel),2);}
+        },authorization);
     }
 
     static BlockState materialState(com.geolab.worldgen.v3.ScientificTerrainV3.MaterialLayer layer,int x,int y,int z,long grain){

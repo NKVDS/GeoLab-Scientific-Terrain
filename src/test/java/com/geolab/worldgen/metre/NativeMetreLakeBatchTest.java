@@ -120,6 +120,10 @@ public final class NativeMetreLakeBatchTest {
                 check(floor(f.dry(),f.inventory(),List.of(replayBody),List.of()).materialTrace().fingerprint().equals(floor.materialTrace().fingerprint()),"recreated numeric inlet diagnostic has stable identity across objects");
             }
             if(kind==MetreLakeFloorCompiler.Kind.FINE_SHALLOWS||kind==MetreLakeFloorCompiler.Kind.INFLOW_FAN)check(observed.wetFineColumns()>0,"actual wet clay floor");
+            if(kind==MetreLakeFloorCompiler.Kind.THIN_COVER) {
+                var actualControls=com.geolab.worldgen.natural.RegionalLakeControls.observeNativeFloor(water,floor);
+                check(actualControls.complete()&&actualControls.controls().stream().allMatch(c->c.kind()==com.geolab.worldgen.natural.RegionalLakeControls.Kind.BEDROCK),"unrelated shoreline sediment does not become an untyped dam obligation");
+            }
             rejects(()->MetreLakeFloorCompiler.compile(f.dry(),f.inventory(),List.of(body),List.of(),N,16,200,2_000_000,2_000_000),"unplaced solid requires an independently observed export");
             rejects(()->before.requireMaterials(floor.materials()),"bare-bed water cannot approve post-fill solids");
             report.add(kind+" stock=250 deposit="+floor.materials().deposits().get(0).bulkCubicMetres()+" finalWater="+water.witness().quantizedWaterBlocks()+" shores="+observed.shores().size());
@@ -141,10 +145,17 @@ public final class NativeMetreLakeBatchTest {
         var stock=new MetreErosionInventory(List.of(new MetreErosionInventory.Source("donor",MetreGenerationEvents.incrementalSource(host,stockRaw))));
         var bare=floor(dry,stock,List.of(),List.of());var original=bare.solve(List.of(parent(dry,bare.materials(),"rock-control",0,0,20,0,50)),N,4,N*4L);
         check(MetreLakeObservation.observe(bare,original,N,100000).controls().stream().allMatch(c->c.proposedOrigin().equals("BEDROCK")),"unfilled control is actual bedrock");
+        var rockReceipt=com.geolab.worldgen.natural.RegionalLakeControls.observeNativeFloor(original,bare);
+        check(rockReceipt.complete()&&rockReceipt.controls().stream().allMatch(c->c.kind()==com.geolab.worldgen.natural.RegionalLakeControls.Kind.BEDROCK),"regional audit consumes actual bare escape controls");
         for(var kind:List.of(MetreLakeFloorCompiler.Kind.MORAINE_CONTROL,MetreLakeFloorCompiler.Kind.DEBRIS_CONTROL)){
             var settled=floor(dry,stock,List.of(body(dry,"real-control/"+kind,kind,14,0,5,Optional.empty())),List.of());
             var water=settled.solve(List.of(parent(dry,settled.materials(),"deposited-control",0,0,20,0,50)),N,4,N*4L);var observed=MetreLakeObservation.observe(settled,water,N,100000);
             check(water.solution().spillLevel()>original.solution().spillLevel()&&observed.controls().stream().anyMatch(c->c.proposedOrigin().equals(kind.name())&&!c.sourceIdentity().isBlank()),"actual funded controlling sill "+kind);
+            var receipt=com.geolab.worldgen.natural.RegionalLakeControls.observeNativeFloor(water,settled);
+            check(receipt.complete()&&receipt.addedConductance()>0&&receipt.controls().stream().anyMatch(c->!c.sourceId().isBlank()&&c.kind().name().equals(kind==MetreLakeFloorCompiler.Kind.MORAINE_CONTROL?"MORAINE":"DEBRIS")),"regional dam receipt binds native history, source, porosity and actual sill "+kind);
+            var physicalBudget=com.geolab.worldgen.natural.RegionalLakeControls.budget(receipt,20,1e-10,50);
+            check(physicalBudget.receivingHead()>50&&physicalBudget.leakConductance()>1e-10,"through-dam leakage uses local toe rather than sea datum");
+            check(!com.geolab.worldgen.natural.RegionalLakeControls.observe(water,null,settled.inventory().sources()).complete(),"funded deposit without typed native history cannot certify dam origin");
             var leaking=settled.solve(List.of(parent(dry,settled.materials(),"permeable-control",0,0,5,1,80)),N,4,N*4L);check(leaking.solution().state()==StaticBasinSolver.State.LEAKING_LAKE&&leaking.witness().surfaceOutflow()==0,"independently supplied permeability counterexample "+kind);
             report.add(kind+" rockSpill="+original.solution().spillLevel()+" depositedSpill="+water.solution().spillLevel()+" control="+observed.controls());
         }

@@ -10,9 +10,9 @@ import static com.geolab.worldgen.metre.MetreDebrisGeometry.Point;
 public final class MetreSurfaceFlowCompiler {
     private MetreSurfaceFlowCompiler() {}
     static final double G=9.81;
-    public enum Origin { BOUNDARY_INFLOW, LAKE_OUTLET }
+    public enum Origin { BOUNDARY_INFLOW, LAKE_OUTLET, PARENT_RUNOFF }
     public enum Regime { DRY, NORMAL, STEEP_CRITICAL_PROXY, OVERFALL_CRITICAL_PROXY }
-    public enum End { BOUNDARY_EXPORT, LAKE_INLET, INFILTRATED }
+    public enum End { BOUNDARY_EXPORT, LAKE_INLET, INFILTRATED, PARENT_RECEIVER }
     public record Supply(String id,Origin origin,Point start,String basinId,double discharge,
                          String catchmentEvidence,String conditionsFingerprint) {
         public Supply { MetreGenerationEvents.text(id);Objects.requireNonNull(origin);Objects.requireNonNull(start);
@@ -47,12 +47,62 @@ public final class MetreSurfaceFlowCompiler {
         public List<Reach> reaches(){return reaches;}public String fingerprint(){return fingerprint;}
         public MetreGenerationEvents.Lineage lineage(){return trace;}
         public int firstAir(int x,int z){return tops[index(dry.bounds(),new Point(x,z))];}
+        public Optional<VanillaWaterColumn> visibleColumn(int x,int z) {
+            int i=index(dry.bounds(),new Point(x,z));
+            double bed=materials.finalSurfaceY(dry,x,z);
+            return Double.isFinite(heads[i])&&heads[i]>bed ? Optional.of(VanillaWaterColumn.realize(bed,heads[i])) : Optional.empty();
+        }
         public double head(Point p){return heads[index(dry.bounds(),p)];}
         public double energyHead(Point p){return energy[index(dry.bounds(),p)];}
     }
     static final class Work {long visits;final long max;Work(long max){this.max=max;}void tick(){if(++visits>max)throw new IllegalStateException("SEARCH_EXHAUSTED_UNKNOWN: hydraulic work");}}
     private record Section(double head,double area,double width,double perimeter,List<Point> wet) {}
+    /** The downstream node owns its own water state and accumulated supply.
+     * Retain the delivery sample/receipt, but exclude its cross-section from
+     * this upstream process's occupancy. This makes ownership independent of
+     * publication request order; it does not solve an unsupported confluence. */
+    public static Result ownParentInterval(Result full) {
+        if(full.reaches().size()!=1||full.reaches().get(0).end()!=End.PARENT_RECEIVER)throw new IllegalArgumentException("Not a single parent transfer");
+        var samples=full.reaches().get(0).samples();var last=samples.get(samples.size()-1).point();var prior=samples.get(samples.size()-2).point();
+        int dx=last.x()-prior.x(),dz=last.z()-prior.z();var b=full.dry().bounds();
+        int[] tops=full.tops.clone();double[] heads=full.heads.clone(),energy=full.energy.clone();
+        for(int z=b.minZ();z<(long)b.minZ()+b.depth();z++)for(int x=b.minX();x<(long)b.minX()+b.width();x++)if((long)(x-last.x())*dx+(long)(z-last.z())*dz>=0) {
+            int i=index(b,new Point(x,z));tops[i]=Integer.MIN_VALUE;heads[i]=Double.NaN;energy[i]=Double.NaN;
+        }
+        return new Result(full.dry(),full.materials(),null,full.reaches(),tops,heads,energy,MetreGenerationEvents.digest("parent-half-open-ownership-v1",full.fingerprint()));
+    }
+    /** Crop immutable physical process results after solving them. Accounting
+     * boundaries never become hydraulic walls. Changed receiver beds reject the
+     * crop and require a fresh solve. Overlapping independent flows are rejected. */
+    public static Result project(StagedMetrePatch dry,SpatialMetreMaterialLedger materials,List<Result> processes) {
+        if(processes.isEmpty()||!materials.binds(dry))throw new IllegalArgumentException("Missing final-bed processes");
+        var b=dry.bounds();int n=Math.multiplyExact(b.width(),b.depth());
+        int[] tops=new int[n];Arrays.fill(tops,Integer.MIN_VALUE);
+        double[] heads=new double[n],energy=new double[n];Arrays.fill(heads,Double.NaN);Arrays.fill(energy,Double.NaN);
+        var reaches=new ArrayList<Reach>();var ids=new HashSet<String>();
+        for(var process:processes.stream().sorted(Comparator.comparing(Result::fingerprint)).toList()) {
+            if(!ids.add(process.fingerprint()))throw new IllegalArgumentException("Repeated physical flow");
+            boolean observed=false;var support=process.dry().bounds();
+            for(int z=Math.max(b.minZ(),support.minZ());z<Math.min((long)b.minZ()+b.depth(),(long)support.minZ()+support.depth());z++)
+                for(int x=Math.max(b.minX(),support.minX());x<Math.min((long)b.minX()+b.width(),(long)support.minX()+support.width());x++) {
+                    int i=index(b,new Point(x,z));double h=process.head(new Point(x,z));
+                    if(!Double.isFinite(h))continue;
+                    if(Double.compare(materials.finalSurfaceY(dry,x,z),process.materials().finalSurfaceY(process.dry(),x,z))!=0)throw new IllegalArgumentException("Parent flow final bed changed; recompute hydrology");
+                    if(Double.isFinite(heads[i]))throw new IllegalStateException("UNRESOLVED_CONFLUENCE: independently solved flows overlap");
+                    heads[i]=h;energy[i]=process.energyHead(new Point(x,z));tops[i]=process.firstAir(x,z);observed=true;
+                }
+            if(observed)reaches.addAll(process.reaches());
+        }
+        String fp=MetreGenerationEvents.digest("surface-flow-projection-v1",dry.witness().patchFingerprint(),materials.fingerprint(),processes.stream().map(Result::fingerprint).sorted().toList().toString());
+        return new Result(dry,materials,null,reaches,tops,heads,energy,fp);
+    }
     public static Result compile(StagedMetrePatch dry,SpatialMetreMaterialLedger materials,StagedMetreHydrology standing,List<Supply> inputs,Parameters p,Limits limits) {
+        return compileRouted(dry,materials,standing,inputs,p,limits,Map.of());
+    }
+    /** Parent-defined metre paths are surveyed against the final bed. The
+     * caller must independently audit their runoff and receiving-node receipts.
+     * A numeric Supply alone is still not scientific admission. */
+    public static Result compileRouted(StagedMetrePatch dry,SpatialMetreMaterialLedger materials,StagedMetreHydrology standing,List<Supply> inputs,Parameters p,Limits limits,Map<String,List<Point>> routes) {
         Objects.requireNonNull(dry);Objects.requireNonNull(materials);var e=dry.lineage().orElseThrow().environment();
         if(!materials.binds(dry))throw new IllegalArgumentException("Flow materials mismatch");
         int n=Math.multiplyExact(dry.bounds().width(),dry.bounds().depth());
@@ -61,6 +111,14 @@ public final class MetreSurfaceFlowCompiler {
         var supplies=inputs.stream().sorted(Comparator.comparing(Supply::id)).toList();var ids=new HashSet<String>();var released=new HashMap<String,Double>();var received=new HashMap<String,Double>();
         for(var s:supplies){if(!ids.add(s.id())||!s.conditionsFingerprint().equals(e.fingerprint()))throw new IllegalArgumentException("Duplicate or foreign flow");index(dry.bounds(),s.start());
             if(s.origin()==Origin.BOUNDARY_INFLOW){if(!boundary(dry.bounds(),s.start()))throw new IllegalArgumentException("Inflow needs surveyed boundary");}
+            else if(s.origin()==Origin.PARENT_RUNOFF){
+                var route=routes.get(s.id());
+                if(route==null||route.size()<2||!route.get(0).equals(s.start())||route.size()>limits.maximumRouteSteps())throw new IllegalArgumentException("Parent runoff needs a complete surveyed route");
+                for(int k=1;k<route.size();k++){
+                    var a=route.get(k-1);var b=route.get(k);index(dry.bounds(),b);
+                    if(Math.abs((long)a.x()-b.x())+Math.abs((long)a.z()-b.z())!=1||!(bed(dry,materials,a)>bed(dry,materials,b)))throw new IllegalArgumentException("Parent route must be D4 and strictly downhill on the final bed");
+                }
+            }
             else {int b=basin(standing,s.basinId());var sol=standing.solutions().get(b);
                 if(bed(dry,materials,s.start())!=sol.spillLevel()||neighbours(dry.bounds(),s.start()).stream().noneMatch(q->sol.wet(index(dry.bounds(),q))))throw new IllegalArgumentException("Inactive lake sill");
                 double q=released.merge(s.basinId(),s.discharge(),Double::sum);if(q>sol.surfaceOutflow()+1e-9)throw new IllegalArgumentException("Lake outflow counted twice");}
@@ -72,8 +130,11 @@ public final class MetreSurfaceFlowCompiler {
             for(int step=0;step<limits.maximumRouteSteps();step++){
                 work.tick();int wet=wetBasin(standing,at);
                 if(step>0&&wet>=0){receiver=standing.parents().get(wet).id();double total=received.merge(receiver,q,Double::sum);if(total>standing.parents().get(wet).budget().netRecharge()+1e-9)throw new IllegalArgumentException("Receiver recharge does not include routed inlet");end=End.LAKE_INLET;break;}
-                boolean terminal=step>0&&boundary(dry.bounds(),at);Point next=null;double drop=0;
-                if(!terminal){double lowest=bed(dry,materials,at);for(Point candidate:neighbours(dry.bounds(),at)){work.tick();if(s.origin()==Origin.LAKE_OUTLET&&wetBasin(standing,candidate)==basin(standing,s.basinId()))continue;double h=bed(dry,materials,candidate);if(h<lowest){lowest=h;next=candidate;}}if(next==null){if(q==0){end=End.INFILTRATED;break;}throw new IllegalStateException("UNRESOLVED_RECEIVER: supplied water reaches a pit");}drop=bed(dry,materials,at)-lowest;}
+                var route=routes.get(s.id());
+                boolean terminal=route!=null?step==route.size()-1:step>0&&boundary(dry.bounds(),at);Point next=null;double drop=0;
+                if(!terminal){double lowest=bed(dry,materials,at);
+                    if(route!=null){next=route.get(step+1);lowest=bed(dry,materials,next);}else for(Point candidate:neighbours(dry.bounds(),at)){work.tick();if(s.origin()==Origin.LAKE_OUTLET&&wetBasin(standing,candidate)==basin(standing,s.basinId()))continue;double h=bed(dry,materials,candidate);if(h<lowest){lowest=h;next=candidate;}}
+                    if(next==null){if(q==0){end=End.INFILTRATED;break;}throw new IllegalStateException("UNRESOLVED_RECEIVER: supplied water reaches a pit");}drop=bed(dry,materials,at)-lowest;}
                 Regime regime=q==0?Regime.DRY:terminal?lastRegime:drop>=p.minimumOverfallDrop()?Regime.OVERFALL_CRITICAL_PROXY:drop>p.maximumNormalSlope()?Regime.STEEP_CRITICAL_PROXY:Regime.NORMAL;
                 Point direction=terminal?new Point(at.x()-previous.x(),at.z()-previous.z()):new Point(next.x()-at.x(),next.z()-at.z());
                 double slope=terminal?lastSlope:drop;Section section=q==0?new Section(bed(dry,materials,at),0,0,0,List.of()):solve(dry,materials,at,direction,q,slope,regime,p,work);
@@ -82,7 +143,7 @@ public final class MetreSurfaceFlowCompiler {
                 for(Point cell:section.wet()){work.tick();if(wetBasin(standing,cell)>=0)continue;int i=index(dry.bounds(),cell);if(owners[i]>=0&&owners[i]!=reaches.size())throw new IllegalStateException("UNRESOLVED_CONFLUENCE: overlapping stream sections");owners[i]=reaches.size();heads[i]=section.head();energy[i]=energyHead;e.requireNatural(section.head());int first=(int)Math.floor(section.head()),solid=(int)Math.floor(bed(dry,materials,cell));if(first>solid+1)tops[i]=Math.max(tops[i],first);}
                 samples.add(new Sample(at,next,bed(dry,materials,at),section.head(),section.head()-bed(dry,materials,at),section.width(),velocity,q,out,loss,drop,regime));
                 if(regime==Regime.OVERFALL_CRITICAL_PROXY&&out>0&&next!=null&&wetBasin(standing,next)<0){int i=index(dry.bounds(),next);int first=(int)Math.floor(section.head());if(first>(int)Math.floor(bed(dry,materials,next))+1)tops[i]=Math.max(tops[i],first);}
-                q=out;if(terminal){end=End.BOUNDARY_EXPORT;break;}previous=at;at=next;lastSlope=slope;lastRegime=regime;
+                q=out;if(terminal){end=route==null?End.BOUNDARY_EXPORT:End.PARENT_RECEIVER;break;}previous=at;at=next;lastSlope=slope;lastRegime=regime;
             }
             if(end==null)throw new IllegalStateException("SEARCH_EXHAUSTED_UNKNOWN: full stream path");
             if(Math.abs(s.discharge()-lost-q)>1e-8*Math.max(1,s.discharge()))throw new IllegalStateException("Water balance mismatch");

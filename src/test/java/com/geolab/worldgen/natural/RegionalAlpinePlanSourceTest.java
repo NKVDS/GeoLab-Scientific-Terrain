@@ -16,8 +16,17 @@ public final class RegionalAlpinePlanSourceTest {
         try { new NaturalMetrePlanSource(defaults); throw new AssertionError("regional identity entered global source"); }
         catch (IllegalArgumentException expected) { }
         // The fast gate exercises the full publication domain without optional
-        // process searches. --native additionally executes all current modules.
-        var options = args.length > 0 && args[0].equals("--native") ? defaults : NaturalExtensionRegistry.regionalAlpineOptions(Map.of());
+        // process searches. Additional modes exercise V2 with all modules,
+        // rivers alone (lakes disabled), or every optional module disabled.
+        String mode=args.length==0?"":args[0];
+        var options=switch(mode) {
+            case "--native" -> defaults;
+            case "--river-only", "--v2-dry" -> {
+                var selected=NaturalExtensionRegistry.options(mode.equals("--river-only")?Map.of("geolab:fluvial",ScientificGenerationOptions.ModuleSelection.defaults()):Map.of());
+                yield ScientificGenerationOptions.regionalAlpineWater(selected.naturalSelections(),selected.definitionsFingerprint());
+            }
+            default -> NaturalExtensionRegistry.regionalAlpineOptions(Map.of());
+        };
         var source = new RegionalAlpinePlanSource(options);
         var diagnostics = source.diagnose(seed,new NaturalMetrePlanSource.RegionKey(0,0));
         require(source.prepare(seed) == diagnostics.prepared(), "repeat preparation reuses the exact immutable regional snapshot");
@@ -35,14 +44,20 @@ public final class RegionalAlpinePlanSourceTest {
         System.out.println("RegionalAlpinePlanSourceTest plans="+diagnostics.composition().plans()+" composition="+diagnostics.composition()
                 +" selection="+compiled.result().status()+" target="+compiled.result().targetStatus()+" global_history_required=false gameplay=false");
         if (args.length > 0) {
-            int changed = 0;
+            int changed = 0;long wet=0;
             for (var candidate : prepared.candidates()) {
                 var measured = NaturalLandformWitness.capture("diagnostic-only",candidate.dry(),candidate.water(),candidate.materials(),candidate.lineage());
                 if (measured.changedColumns() > 0 || measured.wetColumns() > 0) changed++;
+                wet+=measured.wetColumns();
                 System.out.println("SELECTED "+candidate.slotId()+" alternative="+candidate.alternativeId()+" changed="+measured.changedColumns()
                         +" deposited="+measured.depositedColumns()+" wet="+measured.wetColumns()+" dam="+diagnostics.selectedAudits().get(candidate.slotId()).damType());
             }
-            require(changed > 0,"fixed-seed native gate must admit a measured feature, not pass by retaining only background");
+            if(mode.equals("--v2-dry"))require(changed==0&&wet==0&&prepared.candidates().stream().allMatch(c->c.water()==null),"disabled optional modules preserve the dry inherited topic without loading water");
+            else {
+                require(changed > 0,"fixed-seed native gate must admit a measured feature, not pass by retaining only background");
+                if(options.isRegionalAlpineWater())require(wet>0,"V2 native gate must publish actual visible water, not only a numeric flow or host");
+            }
+            if(mode.equals("--river-only"))require(prepared.candidates().stream().allMatch(c->c.water()!=null&&c.water().parents().isEmpty()),"lakes disabled: all rivers publish without an invented lake");
             diagnostics.withheld().forEach(System.out::println);
         }
     }

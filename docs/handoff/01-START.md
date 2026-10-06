@@ -1,5 +1,7 @@
 # 01 从零理解与启动 GeoLab
 
+> 2026-10-06当前分支：区域水路V2与组合检查器已进入源码，先读[本批交接](HANDOFF_REGIONAL_ALPINE_WATER_2026-10-06.md)。本页旧电脑路径、启动和版本记录按日期保留。
+
 > 2026-09-24：旧目标已暂停。本手册的启动步骤与既有范围仅作历史参考，不授权恢复实施。当前计划、改动及后续需求统一记录于[唯一总账](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/implementation/STATUS_0.3.0.md)。
 
 ## 1. 我们在做什么

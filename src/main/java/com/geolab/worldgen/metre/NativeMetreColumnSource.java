@@ -48,13 +48,17 @@ public final class NativeMetreColumnSource {
     /** Water occupies solidTopY+1 through waterFirstAirY-1, when present. */
     public record Column(double surfaceY, int solidTopY, OptionalInt waterFirstAirY,
                          String planId, String approvalFingerprint, int substrateTopY,
-                         List<SpatialMetreMaterialLedger.DepositLayer> deposits) {
+                         List<SpatialMetreMaterialLedger.DepositLayer> deposits, int topWaterLevel) {
+        public Column(double surfaceY,int solidTopY,OptionalInt waterFirstAirY,String planId,String approvalFingerprint,int substrateTopY,List<SpatialMetreMaterialLedger.DepositLayer> deposits){
+            this(surfaceY,solidTopY,waterFirstAirY,planId,approvalFingerprint,substrateTopY,deposits,0);
+        }
         public Column {
             if (!Double.isFinite(surfaceY) || Math.floor(surfaceY) != solidTopY
                     || waterFirstAirY == null || planId == null || approvalFingerprint == null)
                 throw new IllegalArgumentException("Invalid selected column snapshot");
             if (waterFirstAirY.isPresent() && (long) waterFirstAirY.getAsInt() <= (long) solidTopY + 1)
                 throw new IllegalArgumentException("Standing water must fit above the frozen substrate");
+            if(topWaterLevel<0||topWaterLevel>7||waterFirstAirY.isEmpty()&&topWaterLevel!=0)throw new IllegalArgumentException("Invalid vanilla water level");
             deposits = List.copyOf(deposits);
             long priorTop = substrateTopY;
             for (var deposit : deposits) {
@@ -76,6 +80,16 @@ public final class NativeMetreColumnSource {
         public boolean waterAt(int blockY) {
             return waterFirstAirY.isPresent() && blockY > solidTopY
                     && blockY < waterFirstAirY.getAsInt();
+        }
+        public int waterLevelAt(int blockY) {
+            if(!waterAt(blockY))throw new IllegalArgumentException("Not an approved water block");
+            return blockY==waterFirstAirY.getAsInt()-1?topWaterLevel:0;
+        }
+        /** Preserve legacy level-zero observation identities. V2 partial states
+         * append their additional value rather than silently rehashing V1. */
+        @Override public String toString() {
+            String prefix="Column[surfaceY="+surfaceY+", solidTopY="+solidTopY+", waterFirstAirY="+waterFirstAirY+", planId="+planId+", approvalFingerprint="+approvalFingerprint+", substrateTopY="+substrateTopY+", deposits="+deposits;
+            return prefix+(topWaterLevel==0?"]":", topWaterLevel="+topWaterLevel+"]");
         }
     }
 
@@ -203,9 +217,11 @@ public final class NativeMetreColumnSource {
             double surface = binding.dry().stagedHeight(x, z);
             int top = Math.toIntExact((long) Math.floor(surface));
             OptionalInt water;
+            int waterLevel=0;
             if (binding.hydrology() != null) {
                 var wet = binding.hydrology().stagedColumn(x, z);
                 water = wet.waterFirstAirY();
+                waterLevel=wet.topWaterLevel();
             } else {
                 water = OptionalInt.empty();
             }
@@ -213,7 +229,7 @@ public final class NativeMetreColumnSource {
             var deposits = material == null ? List.<SpatialMetreMaterialLedger.DepositLayer>of() : material.layersAt(x, z);
             double finalSurface = material == null ? surface : material.finalSurfaceY(binding.dry(), x, z);
             return new Column(finalSurface, (int) Math.floor(finalSurface), water, binding.planId(),
-                    approvalFingerprint, top, deposits);
+                    approvalFingerprint, top, deposits, waterLevel);
         }
         return null;
     }

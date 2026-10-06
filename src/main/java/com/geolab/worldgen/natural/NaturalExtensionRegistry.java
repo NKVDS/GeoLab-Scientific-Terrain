@@ -91,7 +91,8 @@ public final class NaturalExtensionRegistry {
     }
 
     public static ScientificGenerationOptions regionalAlpineDefaults() {
-        return regionalAlpineOptions(defaults().naturalSelections());
+        var defaults=defaults();
+        return ScientificGenerationOptions.regionalAlpineWater(defaults.naturalSelections(),defaults.definitionsFingerprint());
     }
 
     public static ScientificGenerationOptions regionalAlpineOptions(Map<String,ScientificGenerationOptions.ModuleSelection> selections) {

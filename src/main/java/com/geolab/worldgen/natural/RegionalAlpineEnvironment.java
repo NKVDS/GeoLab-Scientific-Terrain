@@ -9,11 +9,17 @@ import java.util.ArrayList;
 public final class RegionalAlpineEnvironment implements MetreRegionalEnvironment.ContinuousFields {
     public static final String VERSION = "regional-inherited-cold-alpine-v1";
     private final NaturalTerrainField inherited;
-    public RegionalAlpineEnvironment(long seed) { inherited = new NaturalTerrainField(seed); }
-    public String fingerprint() { return NaturalDigests.digest(VERSION, inherited.fingerprint(), "sea-temperature=6C"); }
+    private final RegionalParentDrainage drainage;
+    public RegionalAlpineEnvironment(long seed) { this(seed,null); }
+    public RegionalAlpineEnvironment(long seed,RegionalParentDrainage drainage) {
+        inherited = new NaturalTerrainField(seed);this.drainage=drainage;
+        if(drainage!=null&&drainage.seed()!=seed)throw new IllegalArgumentException("Foreign parent drainage");
+    }
+    public String fingerprint() { return drainage==null?NaturalDigests.digest(VERSION, inherited.fingerprint(), "sea-temperature=6C")
+            : NaturalDigests.digest(VERSION,inherited.fingerprint(),"sea-temperature=6C",drainage.fingerprint()); }
     @Override public MetreRegionalEnvironment.Control at(double x, double z) {
         var c = inherited.at(x, z);
-        return new MetreRegionalEnvironment.Control(c.groundAltitudeMetres(), c.rockResistance(),
+        return new MetreRegionalEnvironment.Control(drainage==null?c.groundAltitudeMetres():drainage.height(x,z)+1024, c.rockResistance(),
                 c.jointDensity(), c.jointStrike(), c.permeability(), c.lateralContrast(), c.ancientIce(),
                 6, c.lapseCPerMetre(), c.precipitationMetresPerSecond(), c.snowSupply(), c.windAxis());
     }

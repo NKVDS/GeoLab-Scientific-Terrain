@@ -1,0 +1,109 @@
+GeoLab regional water batch — 2026-10-06
+True parent: 77a62154a3598c2180165e726d6b5209dec31dd6
+Branch: codex/79-groups-first-batch-20261005
+
+LOCAL ONLY: Java17 compatibility tree, 239 compilation inputs, 47 temporary compatibility substitutions.
+Collection/Math APIs adapted only in scratch. Minecraft boundary stand-ins remain explicit.
+This is not Java25/NeoForge build, Minecraft fluid-tick or 79-group acceptance evidence.
+
+com.geolab.worldgen.natural.RegionalTerrainValidatorTest exit=0 elapsed=3.48s
+RegionalTerrainValidatorTest assertions=24 local_lake=true global_history_required=false gameplay=false
+
+com.geolab.worldgen.ScientificGenerationOptionsTest exit=0 elapsed=0.15s
+
+com.geolab.client.model.ScientificTerrainSelectionModelTest exit=0 elapsed=0.58s
+ScientificTerrainSelectionModelTest assertions=77
+
+com.geolab.worldgen.exhibit.NaturalSoftTargetSelectionTest exit=0 elapsed=0.73s
+NATURAL_SOFT_TARGET_TEST_OK assertions=157
+
+com.geolab.worldgen.metre.SpatialNaturalSoftTargetTest exit=0 elapsed=1.11s
+SPATIAL_NATURAL_SOFT_TARGET_OK assertions=46 synthetic_support=true actual_chunks=false
+
+com.geolab.worldgen.metre.StagedMetreHydrologyTest exit=0 elapsed=0.76s
+METRE_HYDROLOGY_OK assertions=34 staged_water_blocks=175 callback_columns=81 fingerprint=2648c9dfcc420e8649905bcf7f3ad1665aae7a8083c065f9576af55fc2373ab7
+
+com.geolab.worldgen.metre.MetreIncrementalInventoryTest exit=0 elapsed=0.28s
+METRE_INCREMENTAL_INVENTORY_OK assertions=43 sequential_negative=true duplicate_voxels_rejected=true budget_bounded=true actual_chunks=false
+
+com.geolab.worldgen.natural.NaturalEventClosureTest exit=0 elapsed=0.49s
+NATURAL_EVENT_CLOSURE_OK checks=22
+
+com.geolab.worldgen.extension.NaturalExtensionContractTest exit=0 elapsed=0.94s
+NaturalExtensionContractTest E01-E12 assertions=136
+
+com.geolab.worldgen.natural.SharedNaturalRegionCompilerTest exit=0 elapsed=0.71s
+SHARED_NATURAL_REGION_COMPILER_OK checks=86 native_realization=false game_tested=false
+
+com.geolab.worldgen.metre.NativeMetreLakeBatchTest exit=0 elapsed=2.76s
+NATIVE_METRE_LAKE_BATCH_OK assertions=426 synthetic_native_geometry=true actual_chunks=false
+
+com.geolab.worldgen.metre.NativeMetreDebrisBatchTest exit=0 elapsed=1.14s
+NATIVE_METRE_DEBRIS_BATCH_OK assertions=5237 scope=S03,S17,S27,S28,S29,F07,F08,F09,F37 synthetic_parents=true actual_chunks=false
+
+com.geolab.worldgen.metre.NativeMetreAncientIceBatchTest exit=0 elapsed=3.42s
+NATIVE_METRE_ANCIENT_ICE_BATCH_OK assertions=6526 scope=S30,S31,S32,F10,F11,F36 synthetic=true actual_chunks=false
+
+com.geolab.worldgen.metre.NativeMetreFluvialBatchTest exit=0 elapsed=1.90s
+NATIVE_METRE_FLUVIAL_BATCH_OK assertions=5689 synthetic=true actual_chunks=false
+
+com.geolab.worldgen.metre.NativeMetrePeakRidgeBatchTest exit=0 elapsed=4.41s
+NATIVE_METRE_PEAK_RIDGE_BATCH_OK assertions=74573 scope=S01,S02,S04,S05,S06,S07,S08,F06 synthetic_parents=true actual_chunks=false
+
+com.geolab.worldgen.metre.NativeMetreRegionalEnvironmentTest exit=0 elapsed=1.54s
+NATIVE_METRE_REGIONAL_ENVIRONMENT_OK assertions=16906 nodes=31 synthetic_region=true actual_chunks=false
+
+REGIONAL_REGRESSIONS_OK groups=16
+
+Targeted regional and water contracts:
+RegionalTerrainValidatorTest assertions=24 local_lake=true global_history_required=false gameplay=false
+REGIONAL_WATER_CONTRACTS_OK checks=21091 minecraft_runtime=false
+
+Actual factory source with runtime boundary stand-ins:
+ScientificSpatialPublicationFactoryRoutingTest checks=6 gameplay=false
+
+
+native-v2-final.txt (selected summary; full diagnostics retained in scratch):
+RegionalAlpinePlanSourceTest plans=10 composition=Composition[common=0, rare=0, unclassified=10, targetDeviationNumerator=null] selection=FEASIBLE_FOR_POOL target=CLOSEST_FOR_POOL global_history_required=false gameplay=false
+SELECTED natural/region/0/0/accounting/0/0 alternative=parent-runoff-river changed=27 deposited=16 wet=1536 dam=NONE
+SELECTED natural/region/0/0/accounting/0/1 alternative=parent-runoff-river changed=31 deposited=17 wet=1536 dam=NONE
+SELECTED natural/region/0/0/accounting/0/2 alternative=parent-runoff-river changed=0 deposited=0 wet=2048 dam=NONE
+SELECTED natural/region/0/0/accounting/0/3 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+SELECTED natural/region/0/0/accounting/0/4 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+SELECTED natural/region/0/0/accounting/1/0 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+SELECTED natural/region/0/0/accounting/1/1 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+SELECTED natural/region/0/0/accounting/1/2 alternative=parent-runoff-river changed=33 deposited=21 wet=1983 dam=NONE
+SELECTED natural/region/0/0/accounting/1/3 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+SELECTED natural/region/0/0/accounting/1/4 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+native-parent-rivers: evaluated=144 accepted=144; unique physical transfers, not accounting crops
+
+river-only-final.txt (selected summary; full diagnostics retained in scratch):
+RegionalAlpinePlanSourceTest plans=10 composition=Composition[common=0, rare=0, unclassified=10, targetDeviationNumerator=null] selection=FEASIBLE_FOR_POOL target=CLOSEST_FOR_POOL global_history_required=false gameplay=false
+SELECTED natural/region/0/0/accounting/0/0 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+SELECTED natural/region/0/0/accounting/0/1 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+SELECTED natural/region/0/0/accounting/0/2 alternative=parent-runoff-river changed=0 deposited=0 wet=2048 dam=NONE
+SELECTED natural/region/0/0/accounting/0/3 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+SELECTED natural/region/0/0/accounting/0/4 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+SELECTED natural/region/0/0/accounting/1/0 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+SELECTED natural/region/0/0/accounting/1/1 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+SELECTED natural/region/0/0/accounting/1/2 alternative=parent-runoff-river changed=0 deposited=0 wet=2048 dam=NONE
+SELECTED natural/region/0/0/accounting/1/3 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+SELECTED natural/region/0/0/accounting/1/4 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+native-parent-rivers: evaluated=144 accepted=144; unique physical transfers, not accounting crops
+
+dry-v2-final.txt (selected summary; full diagnostics retained in scratch):
+RegionalAlpinePlanSourceTest plans=10 composition=Composition[common=10, rare=0, unclassified=0, targetDeviationNumerator=-20] selection=FEASIBLE_FOR_POOL target=CLOSEST_FOR_POOL global_history_required=false gameplay=false
+SELECTED natural/region/0/0/accounting/0/0 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+SELECTED natural/region/0/0/accounting/0/1 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+SELECTED natural/region/0/0/accounting/0/2 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+SELECTED natural/region/0/0/accounting/0/3 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+SELECTED natural/region/0/0/accounting/0/4 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+SELECTED natural/region/0/0/accounting/1/0 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+SELECTED natural/region/0/0/accounting/1/1 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+SELECTED natural/region/0/0/accounting/1/2 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+SELECTED natural/region/0/0/accounting/1/3 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+SELECTED natural/region/0/0/accounting/1/4 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+native-parent-rivers: evaluated=0 accepted=0; unique physical transfers, not accounting crops
+
+Full actual Java25/NeoForge build and package verification are scheduled in .github/workflows/regional-water.yml.
+Their conclusion must be read from the exact pushed commit; no full local build is claimed.

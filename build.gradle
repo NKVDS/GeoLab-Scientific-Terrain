@@ -36,6 +36,7 @@ def naturalContractTests = [
     verifyNaturalExtensionContract: 'com.geolab.worldgen.extension.NaturalExtensionContractTest',
     verifyNaturalTerrainModel: 'com.geolab.worldgen.natural.NaturalTerrainModelTest',
     verifyRegionalTerrainAdmission: 'com.geolab.worldgen.natural.RegionalTerrainValidatorTest',
+    verifyRegionalWaterContracts: 'com.geolab.worldgen.natural.RegionalWaterContractsTest',
     verifyRegionalAlpinePublication: 'com.geolab.worldgen.natural.RegionalAlpinePlanSourceTest',
     verifyRegionalPublicationRouting: 'com.geolab.worldgen.ScientificSpatialPublicationFactoryRoutingTest',
     verifyNaturalTerrainFieldEquivalence: 'com.geolab.worldgen.natural.NaturalTerrainFieldEquivalenceTest',
@@ -91,6 +92,17 @@ tasks.register('verifyRegionalAlpineNative', JavaExec) {
     mainClass = 'com.geolab.worldgen.natural.RegionalAlpinePlanSourceTest'
     args '--native'
     maxHeapSize = '4G'
+}
+['verifyRegionalAlpineRiverOnly':'--river-only', 'verifyRegionalAlpineDryV2':'--v2-dry'].each { taskName, mode ->
+    tasks.register(taskName, JavaExec) {
+        group = 'verification'
+        description = 'Verify regional V2 publication with explicit module exclusions.'
+        dependsOn tasks.named('testClasses')
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = 'com.geolab.worldgen.natural.RegionalAlpinePlanSourceTest'
+        args mode
+        maxHeapSize = '4G'
+    }
 }
 tasks.register('verifyGlobalHistoryMultiscaleAudit', JavaExec) {
     dependsOn tasks.named('testClasses')

@@ -59,6 +59,13 @@ public final class RegionalTerrainValidatorTest {
         var lakeAudit = validator.inspect(waterParent, wet.selectedFinalGeometry(), wetEvidence, waterColumns);
         check(lakeAudit.accepted(), "complete local recharge and bedrock basin accepted without global history: " + lakeAudit.reasons());
         check(lakeAudit.damType().equals("BEDROCK_RIM"), "bedrock rim is an explicit local dam type");
+        var controls = RegionalLakeControls.observe(wet.selectedFinalGeometry().water(),null,List.of());
+        var composedLake = RegionalChecks.inspect(new RegionalChecks.Context(waterParent,wet.selectedFinalGeometry(),wetEvidence,null,controls,waterColumns));
+        check(composedLake.audit().accepted() && composedLake.executed().containsAll(List.of(RegionalChecks.Check.LAKE_RECHARGE,RegionalChecks.Check.DAM_CONTROL)),
+                "V2 composes independent recharge and actual bedrock-control checks: " + composedLake.audit().reasons());
+        var staleControls = new RegionalLakeControls.Receipt(controls.dryFingerprint(),controls.materialFingerprint(),controls.addedConductance()+1,controls.controls(),List.of(),"invented");
+        check(RegionalChecks.inspect(new RegionalChecks.Context(waterParent,wet.selectedFinalGeometry(),wetEvidence,null,staleControls,waterColumns)).audit().localFailures().contains("STALE_DAM_CONTROL_RECEIPT"),
+                "caller-supplied dam conductivity cannot replace reobserved controls");
         check(lakeAudit.frequency() == RegionalTerrainValidator.Frequency.UNCLASSIFIED, "a lake alone does not certify rarity");
         check(validator.inspect(waterParent, wet.selectedFinalGeometry(), inherited, waterColumns).unresolved()
                 .contains("LOCAL_BASIN_RECHARGE_RECEIPT"), "missing lake recharge withheld");

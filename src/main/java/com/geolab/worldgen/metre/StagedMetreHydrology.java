@@ -67,11 +67,13 @@ public final class StagedMetreHydrology {
                           long quantizedWaterBlocks, String scope) {}
 
     /** Water occupies solidTopY+1 .. firstAirY-1; empty means no standing water. */
-    public record Column(int solidTopY, OptionalInt waterFirstAirY) {
+    public record Column(int solidTopY, OptionalInt waterFirstAirY, int topWaterLevel) {
+        public Column(int solidTopY,OptionalInt waterFirstAirY){this(solidTopY,waterFirstAirY,0);}
         public Column {
             java.util.Objects.requireNonNull(waterFirstAirY);
             if (waterFirstAirY.isPresent() && (long) waterFirstAirY.getAsInt() <= (long) solidTopY + 1)
                 throw new IllegalArgumentException("Water must fit above the frozen solid surface");
+            if(topWaterLevel<0||topWaterLevel>7||waterFirstAirY.isEmpty()&&topWaterLevel!=0)throw new IllegalArgumentException("Invalid vanilla water level");
         }
     }
 
@@ -85,6 +87,7 @@ public final class StagedMetreHydrology {
     private final Witness witness;
     private final MetreGenerationEvents.Lineage materialTrace;
     private final MetreSurfaceFlowCompiler.Result surfaceFlow;
+    private final boolean visibleFlow;
 
     private StagedMetreHydrology(StagedMetrePatch dry,List<Component> components,SpatialMetreMaterialLedger materials,
                                  int[] waterFirstAir,Witness witness) {
@@ -96,9 +99,14 @@ public final class StagedMetreHydrology {
     }
     private StagedMetreHydrology(StagedMetrePatch dry,List<Component> components,SpatialMetreMaterialLedger materials,
             int[] waterFirstAir,Witness witness,MetreGenerationEvents.Lineage materialTrace,MetreSurfaceFlowCompiler.Result surfaceFlow) {
+        this(dry,components,materials,waterFirstAir,witness,materialTrace,surfaceFlow,false);
+    }
+    private StagedMetreHydrology(StagedMetrePatch dry,List<Component> components,SpatialMetreMaterialLedger materials,
+            int[] waterFirstAir,Witness witness,MetreGenerationEvents.Lineage materialTrace,MetreSurfaceFlowCompiler.Result surfaceFlow,boolean visibleFlow) {
+        this.visibleFlow=visibleFlow;
         this.surfaceFlow=surfaceFlow;
         this.dry=dry;this.components=List.copyOf(components);this.materials=materials;
-        this.parent=components.get(0).parent();this.solution=components.get(0).solution();
+        this.parent=components.isEmpty()?null:components.get(0).parent();this.solution=components.isEmpty()?null:components.get(0).solution();
         this.waterFirstAir=waterFirstAir.clone();this.witness=witness;
         this.materialTrace=materialTrace;
     }
@@ -195,6 +203,22 @@ public final class StagedMetreHydrology {
         return new StagedMetreHydrology(dry,components,materials,tops,w,materialTrace,flow);
     }
     public java.util.Optional<MetreSurfaceFlowCompiler.Result> surfaceFlow(){return java.util.Optional.ofNullable(surfaceFlow);}
+    /** No dummy lake, invented basin head or lake-storage credit. This route
+     * carries audited parent runoff as surface throughput only. */
+    public static StagedMetreHydrology flowOnly(MetreSurfaceFlowCompiler.Result flow,boolean visible) {
+        if(flow.standing().isPresent())throw new IllegalArgumentException("Use withSurfaceFlow for lake overflow");
+        var dry=flow.dry();var b=dry.bounds();int n=Math.multiplyExact(b.width(),b.depth());int[] tops=new int[n];
+        long blocks=0;double supplied=0,lost=0,delivered=0;
+        for(var r:flow.reaches()){supplied+=r.input();lost+=r.lost();delivered+=r.delivered();}
+        for(int z=0;z<b.depth();z++)for(int x=0;x<b.width();x++){
+            int ax=b.minX()+x,az=b.minZ()+z,i=z*b.width()+x;
+            tops[i]=visible?flow.visibleColumn(ax,az).map(VanillaWaterColumn::firstAirY).orElse(Integer.MIN_VALUE):flow.firstAir(ax,az);
+            if(tops[i]!=Integer.MIN_VALUE)blocks+=tops[i]-(long)Math.floor(flow.materials().finalSurfaceY(dry,ax,az))-1;
+        }
+        var witness=new Witness(MetreGenerationEvents.digest("flow-only-v1",flow.fingerprint(),visible?VanillaWaterColumn.VERSION:"legacy-full-cells"),dry.witness().patchFingerprint(),"parent-surface-runoff",StaticBasinSolver.State.COMPOSITE,n,0,supplied,delivered,lost,blocks,
+                "surface_throughput_only_no_lake_storage;voxel_approximation="+visible+";fluid_ticks_not_certified");
+        return new StagedMetreHydrology(dry,List.of(),flow.materials(),tops,witness,null,flow,visible);
+    }
     public java.util.Optional<MetreGenerationEvents.Lineage> lineage() {
         return dry.lineage().map(p->{var base=materials==null?MetreGenerationEvents.append(p,MetreGenerationEvents.Stage.WATER,witness.fingerprint())
                 :MetreGenerationEvents.append(p,MetreGenerationEvents.Stage.WATER,witness.fingerprint(),materialTrace==null?MetreGenerationEvents.append(p,MetreGenerationEvents.Stage.MATERIAL_SETTLEMENT,materials.fingerprint()):materialTrace);
@@ -210,7 +234,8 @@ public final class StagedMetreHydrology {
     /** Geometry is always relative to the final solid bed; deposited solids are retained separately. */
     public Column stagedColumn(int x,int z) {
         int i=index(dry.bounds(),x,z);double surface=materials==null?dry.stagedHeight(x,z):materials.finalSurfaceY(dry,x,z);
-        return new Column(Math.toIntExact((long)Math.floor(surface)),waterFirstAir[i]==Integer.MIN_VALUE?OptionalInt.empty():OptionalInt.of(waterFirstAir[i]));
+        int level=visibleFlow?surfaceFlow.visibleColumn(x,z).map(VanillaWaterColumn::topLevel).orElse(0):0;
+        return new Column(Math.toIntExact((long)Math.floor(surface)),waterFirstAir[i]==Integer.MIN_VALUE?OptionalInt.empty():OptionalInt.of(waterFirstAir[i]),level);
     }
 
     /** Both dry and water fingerprints AND the combined witness must be approved. */

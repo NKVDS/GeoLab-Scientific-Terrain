@@ -131,7 +131,7 @@ public final class RegionalTerrainValidator {
         }
     }
 
-    private static boolean certifiedDry(SpatialMetrePlanCompiler.Geometry g, Evidence e) {
+    static boolean certifiedDry(SpatialMetrePlanCompiler.Geometry g, Evidence e) {
         String fp = g.dry().witness().patchFingerprint();
         return e.mountain() != null && e.mountain().mountain().isPresent() && fp.equals(e.mountain().dry().witness().patchFingerprint())
                 || solidReceipt(e.solid())
@@ -139,7 +139,7 @@ public final class RegionalTerrainValidator {
                 || e.wet() != null && e.wet().fluvialBatchDiagnostic().isPresent()
                     && fp.equals(e.wet().fluvialBatchDiagnostic().orElseThrow().floor().dry().witness().patchFingerprint());
     }
-    private static boolean certifiedMaterials(SpatialMetrePlanCompiler.Geometry g, Evidence e) {
+    static boolean certifiedMaterials(SpatialMetrePlanCompiler.Geometry g, Evidence e) {
         return solidReceipt(e.solid()) && g.materials().fingerprint().equals(e.solid().materials().fingerprint());
     }
     private static boolean solidReceipt(SeededV4SolidAssembler.Result solid) {
@@ -171,6 +171,18 @@ public final class RegionalTerrainValidator {
         }
         if (water.parents().size() != 1) { missing.add("MULTI_BASIN_RECHARGE_OWNERSHIP"); return "UNKNOWN"; }
         var p = water.parent(); var budget = e.wet().lakeWaterBudget().orElseThrow();
+        int contributing=inspectRecharge(common,g,e.wet(),budget,p,local,missing);
+        // Existing declared bedrock proxy: inherited permeability modifies the
+        // conductance; the receiving head is the parent's datum, not a lake target.
+        double leak = 1e-10 * (.5 + common.sample(p.seedX(),p.seedZ()).permeability()) * contributing / 20;
+        if (!closeRate(p.budget().leakConductance(), leak)
+                || !close(p.budget().receivingHead(), common.reference().seaLevelY())) local.add("BEDROCK_DAM_SEEPAGE_RECEIPT");
+        if (!close(water.solution().spillLevel(), budget.escapeLevelY())) local.add("FINAL_BASIN_ESCAPE_CONFLICT");
+        if (water.surfaceFlow().isPresent() || water.witness().surfaceOutflow() > 0)
+            missing.add("DOWNSTREAM_OVERFLOW_PARENT_RECEIPT");
+        return "BEDROCK_RIM";
+    }
+    static int inspectRecharge(MetreRegionalEnvironment common, SpatialMetrePlanCompiler.Geometry g, SeededV4WetAssembler.Result wet, SeededV4WetAssembler.WaterBudgetEvidence budget, StagedMetreHydrology.Parent p, List<String> local, List<String> missing) {
         var b = g.dry().bounds(); int n = Math.multiplyExact(b.width(), b.depth());
         var receiver = new int[n]; var drains = new byte[n]; Arrays.fill(receiver, -1);
         int sink = (p.seedZ() - b.minZ()) * b.width() + p.seedX() - b.minX();
@@ -207,15 +219,8 @@ public final class RegionalTerrainValidator {
                 || !close(budget.contributingAreaSquareMetres(), contributing)
                 || !close(rain, budget.precipitationVolumeCubicMetres()) || !close(runoff, budget.runoffVolumeCubicMetres())
                 || !closeRate(p.budget().netRecharge(), runoff / budget.modeledSeconds())) local.add("INDEPENDENT_RECHARGE_BALANCE");
-        // Existing declared bedrock proxy: inherited permeability modifies the
-        // conductance; the receiving head is the parent's datum, not a lake target.
-        double leak = 1e-10 * (.5 + common.sample(p.seedX(),p.seedZ()).permeability()) * contributing / 20;
-        if (!closeRate(p.budget().leakConductance(), leak)
-                || !close(p.budget().receivingHead(), common.reference().seaLevelY())) local.add("BEDROCK_DAM_SEEPAGE_RECEIPT");
-        if (!close(water.solution().spillLevel(), budget.escapeLevelY())) local.add("FINAL_BASIN_ESCAPE_CONFLICT");
-        if (water.surfaceFlow().isPresent() || water.witness().surfaceOutflow() > 0)
-            missing.add("DOWNSTREAM_OVERFLOW_PARENT_RECEIPT");
-        return "BEDROCK_RIM";
+        if (!close(g.water().solution().spillLevel(), budget.escapeLevelY())) local.add("FINAL_BASIN_ESCAPE_CONFLICT");
+        return contributing;
     }
     private static boolean contains(StagedMetrePatch.Bounds b, int x, int z) {
         return x >= b.minX() && z >= b.minZ() && (long) x < (long) b.minX() + b.width() && (long) z < (long) b.minZ() + b.depth();

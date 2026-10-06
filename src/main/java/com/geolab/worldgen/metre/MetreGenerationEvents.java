@@ -230,7 +230,7 @@ public final class MetreGenerationEvents {
                 throw new IllegalArgumentException("Native dry process replaced its original host or invented rock");
         }
     }
-    static Lineage candidate(StagedMetrePatch dry,SpatialMetreMaterialLedger materials,StagedMetreHydrology water,String id,Lineage materialTrace){
+    public static Lineage candidate(StagedMetrePatch dry,SpatialMetreMaterialLedger materials,StagedMetreHydrology water,String id,Lineage materialTrace){
         if(dry.lineage().isEmpty())return null;
         if(materials==null||!materials.binds(dry))throw new IllegalArgumentException("Tracked candidate needs exact final materials");
         var p=dry.lineage().orElseThrow();var b=dry.bounds();

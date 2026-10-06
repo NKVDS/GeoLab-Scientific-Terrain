@@ -23,7 +23,7 @@ public final class RegionalAlpinePlanSource implements ScientificSpatialPublicat
         this.options = Objects.requireNonNull(options);
         if (!options.isRegionalAlpine()) throw new IllegalArgumentException("Regional source requires its saved model ID");
         NaturalExtensionRegistry.requireDefinitions(options, NaturalExtensionRegistry.registry());
-        // This v1 route consumes only native default recipes. Reuse the admission
+        // Both regional routes consume only native default recipes. Reuse the admission
         // contract, never the global executor or a legacy height fallback.
         var oldIdentity = ScientificGenerationOptions.natural(options.naturalSelections(), options.definitionsFingerprint());
         var unavailable = new NaturalMetrePlanSource(oldIdentity).admissionFailures();
@@ -65,6 +65,7 @@ public final class RegionalAlpinePlanSource implements ScientificSpatialPublicat
         }
     }
     private Diagnostics evaluate(long seed, NaturalMetrePlanSource.RegionKey region) {
+        if(options.isRegionalAlpineWater())return new RegionalWaterPlanSource(options).diagnose(seed,region);
         var bounds = NaturalMetrePlanSource.support(region);
         var field = new RegionalAlpineEnvironment(seed);
         var common = field.freeze(seed, bounds, MODEL_ID + "/" + options.fingerprint() + "/" + region);
