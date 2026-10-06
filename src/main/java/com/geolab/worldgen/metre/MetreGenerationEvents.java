@@ -67,7 +67,8 @@ public final class MetreGenerationEvents {
     static Lineage root(MetreRegionalEnvironment e){
         var nodes=new TreeMap<String,Node>();String datum=add(e,nodes,Stage.DATUM,List.of(),digest(e.reference().toString()));
         String host=null;
-        for(var stage:List.of(Stage.STRUCTURE,Stage.MATERIAL_FIELD,Stage.ANCIENT_ICE,Stage.CURRENT_CLIMATE))host=add(e,nodes,stage,List.of(datum),digest(e.fingerprint(),stage.name()));
+        for(var stage:List.of(Stage.STRUCTURE,Stage.MATERIAL_FIELD,Stage.ANCIENT_ICE,Stage.CURRENT_CLIMATE))host=add(e,nodes,stage,List.of(datum),
+                stage==Stage.MATERIAL_FIELD&&e.geology().isPresent()?e.geology().orElseThrow().fingerprint():digest(e.fingerprint(),stage.name()));
         host=add(e,nodes,Stage.HOST,new ArrayList<>(nodes.keySet()),e.fingerprint());
         return new Lineage(e,nodes,host);
     }

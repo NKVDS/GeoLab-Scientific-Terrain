@@ -182,6 +182,7 @@ public final class SpatialMetreMaterialLedger {
     private final List<DepositDebit> deposits;
     private final Map<ExhibitSelection.Resource, Long> demand;
     private final String fingerprint;
+    private final com.geolab.worldgen.geology.GeologicalField geology;
     private record ColumnDeposit(List<DepositLayer> layers, double surfaceY) {}
     private final Map<Integer, ColumnDeposit> columns;
 
@@ -203,6 +204,7 @@ public final class SpatialMetreMaterialLedger {
     private SpatialMetreMaterialLedger(StagedMetrePatch.Bounds support, String dryFingerprint,
                                       List<Entry> entries, List<DepositDebit> deposits, StagedMetrePatch dry) {
         this.support = Objects.requireNonNull(support, "support");
+        this.geology=dry==null?null:dry.lineage().flatMap(l->l.environment().geology()).orElse(null);
         text(dryFingerprint, "dry geometry fingerprint");
         if (entries == null || entries.isEmpty())
             throw new IllegalArgumentException("Missing bounded material witness entries");
@@ -278,13 +280,14 @@ public final class SpatialMetreMaterialLedger {
             identity.add(Double.toString(deposit.voidFraction()));
             identity.add(deposit.material().blockId());
         }
+        if(geology!=null)identity.add(geology.fingerprint());
         this.fingerprint = digest(identity.toArray(String[]::new));
     }
 
     /** Convenience constructor that binds a witness directly to a sampled patch. */
     public static SpatialMetreMaterialLedger forPatch(StagedMetrePatch dry, List<Entry> entries) {
         Objects.requireNonNull(dry, "dry");
-        return new SpatialMetreMaterialLedger(dry.bounds(), dry.witness().patchFingerprint(), entries);
+        return new SpatialMetreMaterialLedger(dry.bounds(), dry.witness().patchFingerprint(), entries, List.of(), dry);
     }
 
     public StagedMetrePatch.Bounds support() { return support; }
@@ -307,12 +310,15 @@ public final class SpatialMetreMaterialLedger {
         return column == null ? dry.stagedHeight(x, z) : column.surfaceY();
     }
     public String fingerprint() { return fingerprint; }
+    public java.util.Optional<com.geolab.worldgen.geology.GeologicalField> geology(){return java.util.Optional.ofNullable(geology);}
     public String geometryRelation() { return "geolab:staged-metre-material/" + fingerprint; }
 
     /** True only when this complete ledger belongs to the exact sampled patch. */
     public boolean binds(StagedMetrePatch dry) {
         return dry != null && support.equals(dry.bounds())
-                && dryFingerprint.equals(dry.witness().patchFingerprint());
+                && dryFingerprint.equals(dry.witness().patchFingerprint())
+                && java.util.Objects.equals(geology==null?null:geology.fingerprint(),
+                    dry.lineage().flatMap(l->l.environment().geology()).map(com.geolab.worldgen.geology.GeologicalField::fingerprint).orElse(null));
     }
 
     /**

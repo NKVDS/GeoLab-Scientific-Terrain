@@ -59,14 +59,24 @@ public final class MetreRegionalEnvironment {
     private final List<Control> controls;
     private final int maximumEvents;
     private final MetreGenerationEvents.Lineage root;
-    @FunctionalInterface public interface ContinuousFields { Control at(double x,double z); }
+    @FunctionalInterface public interface ContinuousFields {
+        Control at(double x,double z);
+        default java.util.Optional<com.geolab.worldgen.geology.GeologicalField> geology(){return java.util.Optional.empty();}
+    }
     private ContinuousFields continuousFields;
+    private final com.geolab.worldgen.geology.GeologicalField geology;
     private MetreRegionalEnvironment(long seed,String id,Reference reference,Grid grid,List<Control> controls,int maximumEvents){
+        this(seed,id,reference,grid,controls,maximumEvents,null);
+    }
+    private MetreRegionalEnvironment(long seed,String id,Reference reference,Grid grid,List<Control> controls,int maximumEvents,
+            com.geolab.worldgen.geology.GeologicalField geology){
         MetreGenerationEvents.text(id);java.util.Objects.requireNonNull(reference);java.util.Objects.requireNonNull(grid);
         if(controls.size()!=(long)grid.width()*grid.depth()||maximumEvents<8||maximumEvents>4096)throw new IllegalArgumentException("Incomplete common-field controls or event budget");
         this.seed=seed;this.id=id;this.reference=reference;this.grid=grid;this.controls=List.copyOf(controls);this.maximumEvents=maximumEvents;
         for(var c:controls)requireNatural(reference.worldY(c.groundAltitudeMetres()));
-        fingerprint=MetreGenerationEvents.digest("native-regional-environment-v2",Long.toString(seed),id,reference.toString(),grid.toString(),this.controls.toString(),Integer.toString(maximumEvents));
+        this.geology=geology;
+        String legacy=MetreGenerationEvents.digest("native-regional-environment-v2",Long.toString(seed),id,reference.toString(),grid.toString(),this.controls.toString(),Integer.toString(maximumEvents));
+        fingerprint=geology==null?legacy:MetreGenerationEvents.digest("native-geological-environment-v1",legacy,geology.fingerprint());
         root=MetreGenerationEvents.root(this);
     }
     public static MetreRegionalEnvironment freeze(long seed,String id,Reference reference,Grid grid,List<Control> controls,int maximumEvents){return new MetreRegionalEnvironment(seed,id,reference,grid,controls,maximumEvents);}
@@ -78,12 +88,13 @@ public final class MetreRegionalEnvironment {
         for(int z=0;z<grid.depth();z++)for(int x=0;x<grid.width();x++)
             if(!controls.get(z*grid.width()+x).equals(fields.at(grid.minX()+x*grid.stepMetres(),grid.minZ()+z*grid.stepMetres())))
                 throw new IllegalArgumentException("Continuous fields differ from frozen controls");
-        var common=new MetreRegionalEnvironment(seed,id+"/continuous/"+fieldFingerprint,reference,grid,controls,maximumEvents);
+        var common=new MetreRegionalEnvironment(seed,id+"/continuous/"+fieldFingerprint,reference,grid,controls,maximumEvents,fields.geology().orElse(null));
         common.continuousFields=fields;return common;
     }
     public long seed(){return seed;}public String id(){return id;}public String fingerprint(){return fingerprint;}
     public Reference reference(){return reference;}public Grid grid(){return grid;}public int maximumEvents(){return maximumEvents;}
     public MetreGenerationEvents.Lineage lineage(){return root;}
+    public java.util.Optional<com.geolab.worldgen.geology.GeologicalField> geology(){return java.util.Optional.ofNullable(geology);}
     public record ElevationSummary(double minimumHostY,double maximumHostY,double seaLevelY) {}
     public ElevationSummary elevations(){return new ElevationSummary(controls.stream().mapToDouble(c->reference.worldY(c.groundAltitudeMetres())).min().orElseThrow(),
             controls.stream().mapToDouble(c->reference.worldY(c.groundAltitudeMetres())).max().orElseThrow(),reference.seaLevelY());}

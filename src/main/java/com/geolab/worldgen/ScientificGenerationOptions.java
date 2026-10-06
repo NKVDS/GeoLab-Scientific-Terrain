@@ -24,6 +24,7 @@ public record ScientificGenerationOptions(int revision, Set<Module> enabled, Str
     public static final String REGIONAL_ALPINE_MODEL = "v4-regional-alpine-bare-rock-1m-v1";
     public static final String REGIONAL_ALPINE_WATER_MODEL = "v4-regional-alpine-bare-rock-1m-v2";
     public static final String REGIONAL_ALPINE_LAKE_MODEL = "v4-regional-alpine-bare-rock-1m-v3";
+    public static final String REGIONAL_ALPINE_MATERIAL_MODEL = "v4-regional-alpine-geological-materials-1m-experiment-v1";
     private static final String NATURAL_ENCODING = "natural:";
     private static final int MAX_SELECTIONS = 256;
     private static final int MAX_PARAMETERS = 128;
@@ -102,12 +103,13 @@ public record ScientificGenerationOptions(int revision, Set<Module> enabled, Str
     }
 
     public boolean isNatural() { return isNamespacedModel(modelId); }
-    public boolean isRegionalAlpine() { return REGIONAL_ALPINE_MODEL.equals(modelId) || isRegionalAlpineWater() || isRegionalAlpineLake(); }
+    public boolean isRegionalAlpine() { return REGIONAL_ALPINE_MODEL.equals(modelId) || isRegionalAlpineWater() || isRegionalAlpineLake() || isRegionalAlpineMaterials(); }
+    public boolean isRegionalAlpineMaterials(){return REGIONAL_ALPINE_MATERIAL_MODEL.equals(modelId);}
     public boolean isRegionalAlpineLake() { return REGIONAL_ALPINE_LAKE_MODEL.equals(modelId); }
     public boolean isRegionalAlpineWater() { return REGIONAL_ALPINE_WATER_MODEL.equals(modelId); }
     private static boolean isNamespacedModel(String modelId) {
         return NATURAL_MODEL.equals(modelId) || REGIONAL_ALPINE_MODEL.equals(modelId)
-                || REGIONAL_ALPINE_WATER_MODEL.equals(modelId) || REGIONAL_ALPINE_LAKE_MODEL.equals(modelId);
+                || REGIONAL_ALPINE_WATER_MODEL.equals(modelId) || REGIONAL_ALPINE_LAKE_MODEL.equals(modelId) || REGIONAL_ALPINE_MATERIAL_MODEL.equals(modelId);
     }
 
     public Set<String> moduleIds() {
@@ -138,6 +140,9 @@ public record ScientificGenerationOptions(int revision, Set<Module> enabled, Str
     }
     public static ScientificGenerationOptions regionalAlpineLake(Map<String, ModuleSelection> modules,String definitionsFingerprint) {
         return new ScientificGenerationOptions(4,legacyModules(modules.keySet()),REGIONAL_ALPINE_LAKE_MODEL,modules,definitionsFingerprint);
+    }
+    public static ScientificGenerationOptions regionalAlpineMaterials(Map<String,ModuleSelection> modules,String definitionsFingerprint){
+        return new ScientificGenerationOptions(4,legacyModules(modules.keySet()),REGIONAL_ALPINE_MATERIAL_MODEL,modules,definitionsFingerprint);
     }
 
     private static Set<Module> legacyModules(Set<String> ids) {
@@ -249,7 +254,8 @@ public record ScientificGenerationOptions(int revision, Set<Module> enabled, Str
                         throw new IllegalArgumentException("Duplicate natural module");
                 }
                 if (input.read() != -1) throw new IllegalArgumentException("Trailing natural profile bytes");
-                var options = modelId.equals(REGIONAL_ALPINE_LAKE_MODEL) ? regionalAlpineLake(modules,definitions)
+                var options = modelId.equals(REGIONAL_ALPINE_MATERIAL_MODEL) ? regionalAlpineMaterials(modules,definitions)
+                        : modelId.equals(REGIONAL_ALPINE_LAKE_MODEL) ? regionalAlpineLake(modules,definitions)
                         : modelId.equals(REGIONAL_ALPINE_WATER_MODEL) ? regionalAlpineWater(modules,definitions)
                         : modelId.equals(REGIONAL_ALPINE_MODEL) ? regionalAlpine(modules, definitions) : natural(modules, definitions);
                 if (!options.encode().equals(encoded)) throw new IllegalArgumentException("Noncanonical natural profile");

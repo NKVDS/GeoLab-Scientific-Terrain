@@ -68,6 +68,7 @@ public final class RegionalAlpinePlanSource implements ScientificSpatialPublicat
         }
     }
     private Diagnostics evaluate(long seed, NaturalMetrePlanSource.RegionKey region) {
+        if(options.isRegionalAlpineMaterials())return new RegionalMaterialsPlanSource(options).diagnose(seed,region);
         if(options.isRegionalAlpineLake())return new RegionalLakePlanSource(options).diagnose(seed,region);
         if(options.isRegionalAlpineWater())return new RegionalWaterPlanSource(options).diagnose(seed,region);
         var bounds = NaturalMetrePlanSource.support(region);

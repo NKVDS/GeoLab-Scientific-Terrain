@@ -71,7 +71,7 @@ public final class ChunkColumnSnapshot {
             allIntervals.add(List.copyOf(spans));
             // Conservative fixed-layout accounting, including the retained column,
             // optional water value, list backing arrays and frozen deposit records.
-            bytes += 128 + spans.size() * 64L + column.deposits().size() * 96L;
+            bytes += 128 + spans.size() * 64L + column.deposits().size() * 96L + column.rocks().size()*256L;
         }
         this.intervals = List.copyOf(allIntervals);
         this.retainedBytes = bytes;

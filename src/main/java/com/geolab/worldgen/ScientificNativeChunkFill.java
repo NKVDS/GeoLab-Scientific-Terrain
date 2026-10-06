@@ -30,7 +30,8 @@ public final class ScientificNativeChunkFill {
     private static final AtomicBoolean DISABLED_LOGGED = new AtomicBoolean();
     private static final AtomicBoolean APPLIED_LOGGED = new AtomicBoolean();
 
-    enum NoiseMaterial { STONE, WATER, LAVA, AIR }
+    enum NoiseMaterial { STONE, WATER, LAVA, AIR, GRANITE, DIORITE, ANDESITE, TUFF, OBSIDIAN,
+        SANDSTONE, CALCITE, DEEPSLATE, BASALT_X, BASALT_Y, BASALT_Z }
 
     record Capabilities(boolean exactFinalDensity, int minY, int height, int cellWidth, int cellHeight,
                         int seaLevel, boolean stone, boolean water, boolean aquifers,
@@ -135,11 +136,13 @@ public final class ScientificNativeChunkFill {
         if (snapshot.minY() != TallWorldSpec.MIN_Y || snapshot.maxYExclusive() != TallWorldSpec.MAX_BLOCK_Y + 1)
             throw unsupported("snapshot storage envelope");
         int[] solidTops = new int[256];
+        var columns = new com.geolab.worldgen.metre.NativeMetreColumnSource.Column[256];
         int highestNoiseY = seaLevel - 1;
         for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
             // Do not consume snapshot WATER spans here: their realization belongs
             // to AlpineSurfaceFeature, after all NOISE-stage solids remain stone.
-            int top = snapshot.column(x, z).solidTopY();
+            var column=snapshot.column(x,z);columns[z*16+x]=column;
+            int top = column.solidTopY();
             solidTops[z * 16 + x] = top;
             highestNoiseY = Math.max(highestNoiseY, top);
         }
@@ -155,7 +158,9 @@ public final class ScientificNativeChunkFill {
                 writer.beginSection(sectionY);
                 for (int y = sectionY + 15; y >= sectionY; y--) {
                     for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
-                        NoiseMaterial material = noiseMaterial(solidTops[z * 16 + x], y, seaLevel);
+                        var c=columns[z*16+x];
+                        NoiseMaterial material = c.rocks().isEmpty()?noiseMaterial(solidTops[z * 16 + x], y, seaLevel):
+                                y>c.solidTopY()?NoiseMaterial.AIR:y>c.substrateTopY()?NoiseMaterial.STONE:rockMaterial(c.rockAt(y));
                         if (material != NoiseMaterial.AIR) writer.write(x, y, z, material);
                     }
                 }
@@ -163,6 +168,15 @@ public final class ScientificNativeChunkFill {
             }));
         }
         snapshot.requireLive();
+    }
+
+    static NoiseMaterial rockMaterial(com.geolab.worldgen.geology.GeologicalMaterial rock){
+        return switch(rock.proxy()) {
+            case STONE->NoiseMaterial.STONE;case GRANITE->NoiseMaterial.GRANITE;case DIORITE->NoiseMaterial.DIORITE;
+            case ANDESITE->NoiseMaterial.ANDESITE;case TUFF->NoiseMaterial.TUFF;case OBSIDIAN->NoiseMaterial.OBSIDIAN;
+            case SANDSTONE->NoiseMaterial.SANDSTONE;case CALCITE->NoiseMaterial.CALCITE;case DEEPSLATE->NoiseMaterial.DEEPSLATE;
+            case BASALT->switch(NativeRockBlockStates.axis(rock)){case X->NoiseMaterial.BASALT_X;case Y->NoiseMaterial.BASALT_Y;case Z->NoiseMaterial.BASALT_Z;};
+        };
     }
 
     private static boolean isNative(HornPeakDensityFunction density) {
@@ -211,6 +225,13 @@ public final class ScientificNativeChunkFill {
         @Override public void write(int x, int y, int z, NoiseMaterial material) {
             BlockState state = switch (material) {
                 case STONE -> Blocks.STONE.defaultBlockState();
+                case GRANITE -> Blocks.GRANITE.defaultBlockState();case DIORITE -> Blocks.DIORITE.defaultBlockState();
+                case ANDESITE -> Blocks.ANDESITE.defaultBlockState();case TUFF -> Blocks.TUFF.defaultBlockState();
+                case OBSIDIAN -> Blocks.OBSIDIAN.defaultBlockState();case SANDSTONE -> Blocks.SANDSTONE.defaultBlockState();
+                case CALCITE -> Blocks.CALCITE.defaultBlockState();case DEEPSLATE -> Blocks.DEEPSLATE.defaultBlockState();
+                case BASALT_X -> Blocks.BASALT.defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS,net.minecraft.core.Direction.Axis.X);
+                case BASALT_Y -> Blocks.BASALT.defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS,net.minecraft.core.Direction.Axis.Y);
+                case BASALT_Z -> Blocks.BASALT.defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS,net.minecraft.core.Direction.Axis.Z);
                 case WATER -> Blocks.WATER.defaultBlockState();
                 case LAVA -> Blocks.LAVA.defaultBlockState();
                 case AIR -> throw new AssertionError("NOISE never writes air");

@@ -333,6 +333,7 @@ public final class SpatialMetrePlanCompiler {
                 Set<String> relations = new HashSet<>(Set.of(g.dry().geometryRelation(), "spatial-support/" + digest(s.id(), s.support().toString())));
                 if (g.water() != null) relations.add(g.water().geometryRelation());
                 relations.add(g.materials().geometryRelation());
+                g.materials().geology().ifPresent(geology->relations.add(geology.geometryRelation()));
                 g.materials().deposits().forEach(deposit -> relations.add(deposit.geometryRelation()));
                 erosionSources.forEach(source -> relations.add(source.geometryRelation()));
                 if(classification!=null)relations.add("final-classification/"+digest(finalClassifier.version(),classification.toString(),geometryId));

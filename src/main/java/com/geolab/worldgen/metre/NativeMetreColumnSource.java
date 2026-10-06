@@ -48,7 +48,11 @@ public final class NativeMetreColumnSource {
     /** Water occupies solidTopY+1 through waterFirstAirY-1, when present. */
     public record Column(double surfaceY, int solidTopY, OptionalInt waterFirstAirY,
                          String planId, String approvalFingerprint, int substrateTopY,
-                         List<SpatialMetreMaterialLedger.DepositLayer> deposits, int topWaterLevel) {
+                         List<SpatialMetreMaterialLedger.DepositLayer> deposits, int topWaterLevel,
+                         List<com.geolab.worldgen.geology.GeologicalHistory.RockInterval> rocks) {
+        public Column(double surfaceY,int solidTopY,OptionalInt waterFirstAirY,String planId,String approvalFingerprint,int substrateTopY,List<SpatialMetreMaterialLedger.DepositLayer> deposits,int topWaterLevel){
+            this(surfaceY,solidTopY,waterFirstAirY,planId,approvalFingerprint,substrateTopY,deposits,topWaterLevel,List.of());
+        }
         public Column(double surfaceY,int solidTopY,OptionalInt waterFirstAirY,String planId,String approvalFingerprint,int substrateTopY,List<SpatialMetreMaterialLedger.DepositLayer> deposits){
             this(surfaceY,solidTopY,waterFirstAirY,planId,approvalFingerprint,substrateTopY,deposits,0);
         }
@@ -60,6 +64,11 @@ public final class NativeMetreColumnSource {
                 throw new IllegalArgumentException("Standing water must fit above the frozen substrate");
             if(topWaterLevel<0||topWaterLevel>7||waterFirstAirY.isEmpty()&&topWaterLevel!=0)throw new IllegalArgumentException("Invalid vanilla water level");
             deposits = List.copyOf(deposits);
+            rocks=List.copyOf(rocks);
+            for(int i=0;i<rocks.size();i++)if(rocks.get(i).maxY()>substrateTopY
+                    ||i>0&&(long)rocks.get(i-1).maxY()+1!=rocks.get(i).minY())
+                throw new IllegalArgumentException("Geological intervals are not a contiguous frozen substrate");
+            if(!rocks.isEmpty()&&rocks.get(rocks.size()-1).maxY()!=substrateTopY)throw new IllegalArgumentException("Geology lost the exposed substrate");
             long priorTop = substrateTopY;
             for (var deposit : deposits) {
                 if ((long) deposit.minY() != priorTop + 1)
@@ -85,11 +94,17 @@ public final class NativeMetreColumnSource {
             if(!waterAt(blockY))throw new IllegalArgumentException("Not an approved water block");
             return blockY==waterFirstAirY.getAsInt()-1?topWaterLevel:0;
         }
+        public com.geolab.worldgen.geology.GeologicalMaterial rockAt(int y) {
+            if(rocks.isEmpty())throw new IllegalStateException("Legacy substrate has no geological declaration");
+            int low=0,high=rocks.size()-1;
+            while(low<=high){int mid=(low+high)>>>1;var r=rocks.get(mid);if(y<r.minY())high=mid-1;else if(y>r.maxY())low=mid+1;else return r.material();}
+            throw new IllegalArgumentException("Outside frozen geological substrate");
+        }
         /** Preserve legacy level-zero observation identities. V2 partial states
          * append their additional value rather than silently rehashing V1. */
         @Override public String toString() {
             String prefix="Column[surfaceY="+surfaceY+", solidTopY="+solidTopY+", waterFirstAirY="+waterFirstAirY+", planId="+planId+", approvalFingerprint="+approvalFingerprint+", substrateTopY="+substrateTopY+", deposits="+deposits;
-            return prefix+(topWaterLevel==0?"]":", topWaterLevel="+topWaterLevel+"]");
+            return prefix+(topWaterLevel==0?"":", topWaterLevel="+topWaterLevel)+(rocks.isEmpty()?"":", rocks="+rocks)+"]";
         }
     }
 
@@ -184,6 +199,8 @@ public final class NativeMetreColumnSource {
                             throw new IllegalArgumentException("Measured erosion source geometry is absent from approval");
                     }
                     if(binding.hydrology()!=null)binding.hydrology().requireMaterials(material);
+                    if(material.geology().isPresent()&&!outcome.relations().contains(material.geology().orElseThrow().geometryRelation()))
+                        throw new IllegalArgumentException("Geological result absent from approval");
 
                 }
                 readers.add(new Bound(binding));
@@ -228,8 +245,10 @@ public final class NativeMetreColumnSource {
             var material = binding.materials();
             var deposits = material == null ? List.<SpatialMetreMaterialLedger.DepositLayer>of() : material.layersAt(x, z);
             double finalSurface = material == null ? surface : material.finalSurfaceY(binding.dry(), x, z);
+            var rocks=material==null||material.geology().isEmpty()?List.<com.geolab.worldgen.geology.GeologicalHistory.RockInterval>of():
+                    material.geology().orElseThrow().column(x,z,world.selectionRecipe().minY(),top);
             return new Column(finalSurface, (int) Math.floor(finalSurface), water, binding.planId(),
-                    approvalFingerprint, top, deposits, waterLevel);
+                    approvalFingerprint, top, deposits, waterLevel,rocks);
         }
         return null;
     }

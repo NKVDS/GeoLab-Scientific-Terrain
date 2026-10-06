@@ -50,6 +50,9 @@ public final class ScientificTerrainSelectionModel {
         natural = ScientificGenerationOptions.regionalAlpineLake(natural.naturalSelections(), natural.definitionsFingerprint());
         current = natural;
     }
+    public void selectRegionalAlpineMaterials(){
+        natural=ScientificGenerationOptions.regionalAlpineMaterials(natural.naturalSelections(),natural.definitionsFingerprint());current=natural;
+    }
     public void selectLegacy(int revision) {
         if (revision != legacy.revision()) legacy = new ScientificGenerationOptions(revision, legacy.enabled());
         current = legacy;
@@ -120,7 +123,9 @@ public final class ScientificTerrainSelectionModel {
             if (selection.variantId() != null) variants.put(key, new Id(selection.variantId()));
         });
         String definitions = registry.definitionSignature(enabled, variants);
-        return natural != null && natural.isRegionalAlpineLake()
+        return natural != null && natural.isRegionalAlpineMaterials()
+                ? ScientificGenerationOptions.regionalAlpineMaterials(selections,definitions)
+                : natural != null && natural.isRegionalAlpineLake()
                 ? ScientificGenerationOptions.regionalAlpineLake(selections,definitions)
                 : natural != null && natural.isRegionalAlpineWater()
                 ? ScientificGenerationOptions.regionalAlpineWater(selections,definitions)

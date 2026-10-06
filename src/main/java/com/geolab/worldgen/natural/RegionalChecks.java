@@ -50,7 +50,14 @@ public final class RegionalChecks {
                         if(facts.boundaryChanged()||facts.protectedChanged())unknown.add("CHILD_CHANGE_REQUIRES_PARENT_PROCESS_HANDOFF");
                         if(facts.changed()&&!RegionalTerrainValidator.certifiedDry(g,c.evidence()))unknown.add("LOCAL_DRY_PROCESS_RECEIPT");
                     }
-                    case VANILLA_MATERIALS->{if(g.materials().entries().stream().anyMatch(m->!m.materialId().equals("minecraft:stone")))local.add("UNSUPPORTED_VANILLA_SUBSTRATE_PROXY");}
+                    case VANILLA_MATERIALS->{if(g.materials().geology().isPresent()) {
+                        var geology=g.materials().geology().orElseThrow();
+                        if(e.geology().isEmpty()||!e.geology().orElseThrow().fingerprint().equals(geology.fingerprint()))local.add("FOREIGN_GEOLOGICAL_HISTORY");
+                        for(var x:new int[]{b.minX(),b.minX()+b.width()-1})for(var z:new int[]{b.minZ(),b.minZ()+b.depth()-1}){
+                            if(!geology.history(x,z).audit().accepted())local.add("GEOLOGICAL_HISTORY_REJECTED");
+                            geology.requireExposure(x,g.dry().stagedHeight(x,z),z);
+                        }
+                    }else if(e.geology().isPresent()||g.materials().entries().stream().anyMatch(m->!m.materialId().equals("minecraft:stone")))local.add("UNSUPPORTED_VANILLA_SUBSTRATE_PROXY");}
                     case MATERIAL_SOURCE->materials(c,local,parent,unknown);
                     case RUNOFF_CHANNEL->{
                         var flow=g.water().surfaceFlow().orElseThrow();
