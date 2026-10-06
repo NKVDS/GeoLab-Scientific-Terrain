@@ -1,15 +1,21 @@
 # 文档总入口
 
+## 最新实际交付与本地测试交接（2026-10-06）
+
+**接手本仓库请先读[科学材料完整交接](handoff/HANDOFF_SCIENTIFIC_MATERIALS_2026-10-06.md)。**实际分支是 `codex/79-groups-first-batch-20261005`；最新材料模型为 `v4-regional-alpine-geological-materials-1m-experiment-v2`。正式通过代码提交 `f241965951fb56951bab63b01162d8ee5038b44b`，[本轮 CI](https://github.com/NKVDS/GeoLab-Scientific-Terrain/actions/runs/37463649237)已成功；后续交付文档提交保持相同源码。
+
+材料前五批和第六批代码/指定自动门禁均已交付，实际客户端、流体/重力、完整存档重开及性能仍待本地验收，整批/整项目不能登记为全部完成。新交接写明环境、准确产物、实验入口、种子/坐标、源码地图和待验收矩阵。下方湖泊批、自然重建与旧版本说明保留其历史语境，不覆盖当前材料交付范围；世界级生产门槛与79组游戏勾选不因本轮CI自动通过。
+
 ## 已批准地表与地下材料改造（2026-10-06）
 
 [详细开发方案](implementation/SCIENTIFIC_SURFACE_SUBSURFACE_MATERIALS_PLAN_2026-10-06.md)是本次六批改造的需求与验收依据；[实施记录](implementation/MATERIALS_IMPLEMENTATION_2026-10-06.md)记录每批实际交付、参数及证据。用户已批准按顺序连续实施，每批验证后提交推送。全部使用原版方块，三维地质成因、材料语义及物性与方块代理分离；不以随机换色或事件名称代替科学依据。此前初步材料方案保留为历史资料。
 
-## 当前区域湖泊批（2026-10-06）
+## 此前区域湖泊批（2026-10-06）
 
 先读[区域湖泊闭合交接](handoff/HANDOFF_REGIONAL_ALPINE_LAKES_2026-10-06.md)和[下一批原版地表/地下材质方案](implementation/VANILLA_SURFACE_SUBSURFACE_PLAN_2026-10-06.md)。新建区域主题使用独立 V3；旧 V1/V2/全球路线保留。实际小湖、父域水账、接缝及最新构建证据以该交接为准；[本批V3正式Java25构建与门禁已通过](implementation/evidence/2026-10-06-regional-lakes-java25.txt)。下方历史“未有 Java25 构建”不能覆盖 V2 和本批 V3 的成功 CI；游戏实测仍待做。
 
 
-## 当前自然米制重建（2026-10-05）
+## 历史自然米制重建（2026-10-05）
 
 本分支包含主要源码、资源、构建工具、测试及文档。当前状态请按以下顺序阅读：
 
