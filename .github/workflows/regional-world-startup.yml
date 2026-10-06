@@ -23,6 +23,9 @@ jobs:
       - name: Compile and check editor and creation eligibility
         shell: bash
         run: java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain --no-daemon compileJava compileTestJava verifyScientificWorldCreationPolicy verifyTerrainDirectory verifyNaturalSelectionModel jar | tee regional-startup.log
+      - name: Transform the actual client creation screen and new sidebar classes
+        shell: bash
+        run: java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain --no-daemon runTallClientClassProbe | tee -a regional-startup.log
       - name: Create a real regional materials world with editor defaults
         shell: bash
         run: timeout 20m java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain --no-daemon --no-configuration-cache -I tools/seeded-v4-runtime.init.gradle -PseededV4RunId=regional-materials-editor -PseededV4Regional=true -PseededV4InlineSettings=true -PseededV4Seed=73 -PseededV4Phase=fresh runSeededV4Runtime | tee -a regional-startup.log
@@ -37,6 +40,7 @@ jobs:
           path: |
             regional-startup.log
             build/libs/*.jar
+            run-tall-client-class-probe/logs/*.log
             build/seeded-v4-runtime/regional-materials-editor/logs/*.log
             build/seeded-v4-runtime/regional-materials-editor/verified-*.log
             build/seeded-v4-runtime/regional-materials-editor/*-sha256.txt

@@ -26,6 +26,10 @@ public final class TallClientClassRuntimeProbe {
             String sha256 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(artifact)));
             String[] classes = {
                 "net.minecraft.client.gui.screens.worldselection.CreateWorldScreen",
+                "com.geolab.client.ScientificTerrainPresetScreen",
+                "com.geolab.client.ScientificTerrainOptionsScreen",
+                "com.geolab.client.TerrainMenuButton",
+                "com.geolab.client.TerrainCreationProgressScreen",
                 "net.minecraft.client.multiplayer.ClientLevel",
                 "net.minecraft.client.multiplayer.prediction.BlockStatePredictionHandler",
                 "net.minecraft.client.renderer.extract.LevelExtractor",
@@ -33,6 +37,10 @@ public final class TallClientClassRuntimeProbe {
                 "net.minecraft.client.RotatingSectionStorage"
             };
             for (String name : classes) Class.forName(name, false, GeoLab.class.getClassLoader()).getDeclaredMethods();
+            if (!com.geolab.mixin.CreateWorldScreenInvoker.class.isAssignableFrom(
+                    net.minecraft.client.gui.screens.worldselection.CreateWorldScreen.class))
+                throw new IllegalStateException("Regional creation invoker did not transform the actual CreateWorldScreen");
+            GeoLab.LOGGER.info("REGIONAL_CLIENT_CREATION_CLASSES_OK invoker_applied=true visual_layout=unverified");
             BlockStatePredictionHandler prediction = new BlockStatePredictionHandler();
             if (!(prediction instanceof ScientificPredictionAccess)) throw new IllegalStateException("Prediction mixin not applied");
             if (prediction.updateKnownServerState(new BlockPos(17, 4096, -31), Blocks.STONE.defaultBlockState()))

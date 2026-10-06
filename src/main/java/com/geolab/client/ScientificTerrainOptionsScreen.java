@@ -24,8 +24,8 @@ final class ScientificTerrainOptionsScreen extends Screen {
         var l = TerrainScreenStyle.layout(width, height);
         addRenderableWidget(new TerrainMenuButton(12, 72, l.sidebarWidth() - 24, 28,
                 Component.translatable("geolab.terrain_directory.up"), b -> onClose(), () -> false));
-        addRenderableWidget(Checkbox.builder(Component.translatable("geolab.terrain_options.scientific_geology"), font)
-                .pos(l.contentLeft(), 63).selected(draft.options().isRegionalAlpineMaterials())
+        addRenderableWidget(Checkbox.builder(Component.literal(font.plainSubstrByWidth(Component.translatable("geolab.terrain_options.scientific_geology").getString(), l.contentWidth() - 24)), font)
+                .pos(l.contentLeft(), 63).maxWidth(l.contentWidth()).selected(draft.options().isRegionalAlpineMaterials())
                 .onValueChange((box, value) -> draft.setScientificMaterials(value)).build());
         int pages = ScientificTerrainSelectionModel.pageCount(draft.modules().size(), pageSize());
         page = Math.min(page, pages - 1);
@@ -33,10 +33,10 @@ final class ScientificTerrainOptionsScreen extends Screen {
         for (var module : ScientificTerrainSelectionModel.page(draft.modules(), page, pageSize())) {
             String id = module.id().value();
             int y = 103 + row++ * 26;
-            String key = "geolab.terrain_module." + id.substring(id.indexOf(':') + 1);
+            String key = "geolab.terrain_config.module." + id.substring(id.indexOf(':') + 1);
             Component label = net.minecraft.locale.Language.getInstance().has(key)
                     ? Component.translatable(key) : Component.literal(id);
-            addRenderableWidget(Checkbox.builder(label, font).pos(l.contentLeft(), y)
+            addRenderableWidget(Checkbox.builder(Component.literal(font.plainSubstrByWidth(label.getString(), l.contentWidth() - 84)), font).pos(l.contentLeft(), y).maxWidth(l.contentWidth() - 64)
                     .selected(draft.naturalEnabled(id)).onValueChange((box, value) -> draft.setNaturalEnabled(id, value)).build());
             addRenderableWidget(new TerrainMenuButton(l.contentLeft() + l.contentWidth() - 56, y - 1, 56, 22,
                     Component.translatable("geolab.terrain_options.parameters"), b -> minecraft.setScreenAndShow(
