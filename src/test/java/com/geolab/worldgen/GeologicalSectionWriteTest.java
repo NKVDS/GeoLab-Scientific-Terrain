@@ -8,10 +8,10 @@ import java.util.*;
 /** Runs the actual leased section loop against approved columns; this is not an actual MC chunk. */
 public final class GeologicalSectionWriteTest {
     public static void main(String[] args){
-        long seed=73;var field=new GeologicalField(seed);var h=field.history(2048,2048);var body=h.intrusions().get(0).body();
+        long seed=73;var field=new GeologicalField(seed,GeologicalField.Mode.MINIMAL_CROSS_SECTION);var h=field.history(2048,2048);var body=h.intrusions().get(0).body();
         int chunkX=Math.floorDiv((int)body.minX(),16),chunkZ=128;
         var bounds=new StagedMetrePatch.Bounds(chunkX*16,chunkZ*16,16,16);
-        var common=new GeologicalEnvironment(seed,null).freeze(seed,bounds,"actual-geological-write-loop-fixture");
+        var common=new GeologicalEnvironment(seed,null,GeologicalField.Mode.MINIMAL_CROSS_SECTION).freeze(seed,bounds,"actual-geological-write-loop-fixture");
         var host=common.hostPatch(bounds,256);var material=SpatialMetreMaterialLedger.forPatch(host,List.of(new SpatialMetreMaterialLedger.Entry("geolab:geological-substrate",field.fingerprint(),256,256)));
         var slot=new SpatialMetrePlanCompiler.Slot("section",bounds);
         var parent=new SpatialMetrePlanCompiler.Parent("teaching-section",bounds,field.fingerprint(),"dry-no-water",List.of(slot),ExhibitSelection.Mode.PRODUCTION_NATURAL);

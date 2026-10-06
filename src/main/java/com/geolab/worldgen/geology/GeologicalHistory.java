@@ -101,22 +101,42 @@ public final class GeologicalHistory {
     private final double paleoSurfaceY;
     private final String fingerprint;
     private final Audit audit;
+    private final GeologicalFrame frame;
+    private final List<RegionalMetamorphism> metamorphism;
+    public record Unconformity(String id,int order,String erodedUnit,double beforeTopY,double afterTopY,
+            double removedSolidKgPerM2,String inheritedReceiver) {
+        public Unconformity {text(id);text(erodedUnit);text(inheritedReceiver);finite(beforeTopY,afterTopY,removedSolidKgPerM2);
+            if(order<0||beforeTopY<=afterTopY||removedSolidKgPerM2<=0)throw new IllegalArgumentException("No executed unconformity removal");}
+    }
+    private final List<Unconformity> unconformities;
     public GeologicalHistory(Parent parent,List<Layer> layers,List<Intrusion> intrusions,double paleoSurfaceY) {
+        this(parent,layers,intrusions,paleoSurfaceY,GeologicalFrame.unchanged(),List.of(),List.of());
+    }
+    public GeologicalHistory(Parent parent,List<Layer> layers,List<Intrusion> intrusions,double paleoSurfaceY,
+            GeologicalFrame frame,List<RegionalMetamorphism> metamorphism,List<Unconformity> unconformities) {
         this.parent=Objects.requireNonNull(parent);this.layers=List.copyOf(layers);this.intrusions=List.copyOf(intrusions);
+        this.frame=Objects.requireNonNull(frame);this.metamorphism=List.copyOf(metamorphism);this.unconformities=List.copyOf(unconformities);
         finite(paleoSurfaceY);this.paleoSurfaceY=paleoSurfaceY;
         this.audit=GeologicalChecks.inspect(this);
         if(!audit.accepted())throw new IllegalArgumentException("Geological history rejected: "+audit.failures());
-        fingerprint=digest(VERSION,parent.toString(),this.layers.toString(),this.intrusions.toString(),Double.toString(paleoSurfaceY));
+        String old=digest(VERSION,parent.toString(),this.layers.toString(),this.intrusions.toString(),Double.toString(paleoSurfaceY));
+        fingerprint=frame.changes().isEmpty()&&metamorphism.isEmpty()&&unconformities.isEmpty()?old:
+                digest("geological-structure-v2",old,frame.fingerprint(),this.metamorphism.toString(),this.unconformities.toString());
     }
     public Parent parent(){return parent;} public List<Layer> layers(){return layers;} public List<Intrusion> intrusions(){return intrusions;}
     public double paleoSurfaceY(){return paleoSurfaceY;} public String fingerprint(){return fingerprint;} public Audit audit(){return audit;}
+    public GeologicalFrame frame(){return frame;}public List<RegionalMetamorphism> metamorphism(){return metamorphism;}public List<Unconformity> unconformities(){return unconformities;}
+    public double presentPaleoSurfaceY(double x,double z){return frame.presentY(x,paleoSurfaceY,z,0);}
     public GeologicalMaterial sample(double x,double y,double z) {
-        Point p=new Point(x,y,z);
-        for(int i=intrusions.size()-1;i>=0;i--){var body=intrusions.get(i);if(body.body.contains(p))return body.rock;}
+        Point present=new Point(x,y,z),p=frame.atEpoch(present,0);GeologicalMaterial intrusive=null;int originOrder=0;
+        for(int i=intrusions.size()-1;i>=0;i--){var body=intrusions.get(i);var atBody=frame.atEpoch(present,body.emplacementOrder);
+            if(body.body.contains(atBody)){intrusive=body.rock;originOrder=body.coolingOrder;break;}}
         Point country=p;
-        for(int i=intrusions.size()-1;i>=0;i--)country=intrusions.get(i).priorCountryPoint(country);
-        GeologicalMaterial m=hostAt(country.y);
+        if(intrusive==null)for(int i=intrusions.size()-1;i>=0;i--)country=intrusions.get(i).priorCountryPoint(country);
+        GeologicalMaterial m=intrusive==null?hostAt(country.y):intrusive;
+        if(intrusive==null)for(var layer:layers)if(layer.material.origin().equals(m.origin()))originOrder=layer.result.lithificationOrder;
         for(var body:intrusions)if(body.inSheetPlane(p)) {
+            if(intrusive!=null)break;
             double distance=Math.abs(p.x-body.centreX())-body.halfWidth();
             if(distance<0)continue;
             // Gaussian heat-kernel upper bound; distant columns need no thermal time survey.
@@ -129,22 +149,29 @@ public final class GeologicalHistory {
             if(body.cooling.maximumCountryTemperature(distance,body.halfWidth())>=body.cooling.contactProxyThresholdC) {
                 Lithology changed=switch(m.lithology()){case MUDSTONE->Lithology.HORNFELS_PROXY;case SANDSTONE->Lithology.QUARTZITE_PROXY;case CARBONATE_ROCK->Lithology.MARBLE_PROXY;default->null;};
                 if(changed!=null)m=new GeologicalMaterial(m.unitId()+"/contact/"+body.id,changed,m.origin(),
-                        new Properties(m.properties().grainDensityKgM3(),.015,2e-10,.82,.2,"slab-contact-teaching-v1"),
+                        new Properties(m.properties().grainDensityKgM3(),m.properties().porosity(),2e-10,.82,.2,"isochoric-slab-contact-teaching-v2"),
                         m.structure(),"finite-slab-heating/"+body.id+"/host="+m.unitId());
             }
         }
+        for(var episode:metamorphism)if(episode.order()>originOrder){var next=episode.apply(m,frame.atEpoch(present,episode.order()));if(next!=m){m=next;originOrder=episode.order();}}
+        var structure=frame.presentNormal(m.structure(),frame.atEpoch(present,originOrder),originOrder);
+        if(!structure.equals(m.structure()))m=new GeologicalMaterial(m.unitId(),m.lithology(),m.origin(),m.properties(),structure,m.alteration());
         return m;
     }
     private GeologicalMaterial hostAt(double y) {
-        for(var layer:layers)if(y>=layer.baseY&&y<layer.topY)return layer.material;
+        for(int i=layers.size()-1;i>=0;i--){var layer=layers.get(i);double top=layer.topY;
+            for(var u:unconformities)if(u.erodedUnit.equals(layer.id))top=Math.min(top,u.afterTopY);
+            if(y>=layer.baseY&&y<top)return layer.material;}
         throw new IllegalArgumentException("Outside inherited historical sequence; no stone fallback");
     }
     public List<RockInterval> column(int x,int z,int minY,int topY) {
         if(minY>topY)throw new IllegalArgumentException("Empty geological column");
         var cuts=new TreeSet<Integer>();cuts.add(minY);cuts.add(Math.addExact(topY,1));
-        for(var layer:layers){cut(cuts,layer.baseY,minY,topY);cut(cuts,layer.topY,minY,topY);}
-        for(var d:intrusions){cut(cuts,d.body.minY,minY,topY);cut(cuts,d.body.maxY,minY,topY);
-            cut(cuts,d.body.minY+4*d.halfWidth(),minY,topY);cut(cuts,d.body.maxY-4*d.halfWidth(),minY,topY);}
+        for(var layer:layers){cut(cuts,frame.presentY(x+.5,layer.baseY,z+.5,0),minY,topY);cut(cuts,frame.presentY(x+.5,layer.topY,z+.5,0),minY,topY);}
+        for(var u:unconformities)cut(cuts,frame.presentY(x+.5,u.afterTopY,z+.5,u.order),minY,topY);
+        for(var d:intrusions){cut(cuts,frame.presentY(x+.5,d.body.minY,z+.5,d.emplacementOrder),minY,topY);cut(cuts,frame.presentY(x+.5,d.body.maxY,z+.5,d.emplacementOrder),minY,topY);
+            cut(cuts,frame.presentY(x+.5,d.body.minY+4*d.halfWidth(),z+.5,d.emplacementOrder),minY,topY);cut(cuts,frame.presentY(x+.5,d.body.maxY-4*d.halfWidth(),z+.5,d.emplacementOrder),minY,topY);}
+        for(var m:metamorphism){cut(cuts,frame.presentY(x+.5,m.affected().minY(),z+.5,m.order()),minY,topY);cut(cuts,frame.presentY(x+.5,m.affected().maxY(),z+.5,m.order()),minY,topY);}
         var result=new ArrayList<RockInterval>();Integer previous=null;
         for(int next:cuts){if(previous!=null){var m=sample(x+.5,previous+.5,z+.5);
             if(!result.isEmpty()&&result.get(result.size()-1).material.equals(m)){var old=result.remove(result.size()-1);result.add(new RockInterval(old.minY,next-1,m));}
@@ -181,6 +208,35 @@ public final class GeologicalHistory {
         var rock=new GeologicalMaterial(id,Lithology.GRANITIC_INTRUSIVE,id+"/emplaced-and-cooled",new Properties(2650,0,1e-10,.85,.18,"regional-rock-teaching-v1"),
                 new Structure(1,0,0,false,.0001,id+"/sheet-normal-and-cooling"),"cold-solid/chilled-margin-submetre");
         return new GeologicalHistory(parent,layers,List.of(new Intrusion(id,box,supply,opening,cooling,10,11,rock)),10000);
+    }
+    public static GeologicalHistory structured(long seed,long provinceX,long provinceZ,boolean metamorphic) {
+        return structured(seed,provinceX,provinceZ,metamorphic,true);
+    }
+    public static GeologicalHistory structured(long seed,long provinceX,long provinceZ,boolean metamorphic,boolean includeIntrusions) {
+        var initial=crossSection(seed,provinceX,provinceZ);String prefix="geology/"+seed;
+        var layers=List.of(sedimentLayer(prefix+"/layered/0",-18000,-1000,Lithology.SANDSTONE,0),
+                sedimentLayer(prefix+"/layered/1",-1000,1400,Lithology.MUDSTONE,2),
+                sedimentLayer(prefix+"/layered/2",1000,3400,Lithology.SANDSTONE,6),
+                sedimentLayer(prefix+"/layered/3",3400,10000,Lithology.CARBONATE_ROCK,8));
+        var eroded=layers.get(1);double removed=400*(1-eroded.material.properties().porosity())*eroded.material.properties().grainDensityKgM3();
+        var u=new Unconformity(prefix+"/erosional-hiatus",4,eroded.id,1400,1000,removed,"inherited-ancient-basin-export");
+        var frame=new GeologicalFrame(List.of(new GeologicalFrame.Fold(prefix+"/fold",12,120,2048,0),
+                new GeologicalFrame.Fault(prefix+"/fault",16,1536,96,3,.001)));
+        var policy=new Parent(initial.parent.id,metamorphic?EnumSet.of(Background.SEDIMENTARY,Background.INTRUSIVE,Background.METAMORPHIC):initial.parent.allowed,
+                false,initial.parent.maximumOpeningMetres,0);
+        List<RegionalMetamorphism> episodes=List.of();
+        if(metamorphic){var origins=new TreeSet<String>();layers.forEach(l->origins.add(l.material.origin()));initial.intrusions.forEach(d->origins.add(d.rock.origin()));
+            episodes=List.of(new RegionalMetamorphism(prefix+"/regional-burial",14,new Box(-30000000,30000000,-20000,12000,-30000000,30000000),
+                    480,.48,18000,3.15576e13,.2,new Structure(0,1,0,true,.0002,"declared-regional-compressive-strain"),origins));}
+        return new GeologicalHistory(policy,layers,includeIntrusions?initial.intrusions:List.of(),10000,frame,episodes,List.of(u));
+    }
+    private static Layer sedimentLayer(String id,double base,double top,Lithology type,int age) {
+        double area=60_000_000d*60_000_000d,porosity=type==Lithology.SANDSTONE?.08:.04,density=type==Lithology.CARBONATE_ROCK?2700:2650;
+        double total=(top-base)*area*(1-porosity),cement=total*.01,clasts=total-cement;
+        var result=new Sedimentation(id+"/sediment-input",id+"/cement-input",clasts,cement,.38,porosity,clasts/(1-.38),(clasts+cement)/(1-porosity),density,"declared-ancient-basin",age,age+1);
+        var rock=new GeologicalMaterial(id,type,id+"/deposition-and-lithification",new Properties(density,porosity,type==Lithology.MUDSTONE?1e-11:2e-8,type==Lithology.MUDSTONE?.45:.7,.28,"regional-rock-teaching-v1"),
+                new Structure(0,1,0,false,.0002,id+"/bedding"),"unmodified");
+        return new Layer(id,base,top,rock,result,area);
     }
     public static String digest(String... strings) {
         try {var d=MessageDigest.getInstance("SHA-256");for(String s:strings){byte[] b=s.getBytes(StandardCharsets.UTF_8);d.update(java.nio.ByteBuffer.allocate(4).putInt(b.length).array());d.update(b);}return HexFormat.of().formatHex(d.digest());}

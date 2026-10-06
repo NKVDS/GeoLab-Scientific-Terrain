@@ -1,0 +1,13 @@
+Code: 7431cb341a56b12ceaf94645702aba326e1b2818
+Workflow run: https://github.com/NKVDS/GeoLab-Scientific-Terrain/actions/runs/37442940881
+Job: 112200812523
+Official Java25 + Minecraft26.2 + NeoForge compile and contracts; actual game not tested.
+2026-10-06T09:26:24.2998123Z Java configuration:
+2026-10-06T09:26:24.2998745Z   Version: 25.0.4+1
+2026-10-06T09:27:48.1873846Z GEOLOGICAL_CROSS_SECTION_OK assertions=29275 pure_model=true actual_game=false
+2026-10-06T09:27:49.3866138Z GEOLOGICAL_SECTION_WRITE_OK blocks=805322 sections=197 dikeColumns=192 countryColumns=64 actual_chunk=false
+2026-10-06T09:27:50.8853735Z SCIENTIFIC_NATIVE_CHUNK_FILL_OK assertions=12348 scope=approved_synthetic_snapshot_and_section_loop_not_actual_chunk_or_runtime
+2026-10-06T09:28:00.1864898Z REGIONAL_GEOLOGICAL_PUBLICATION_OK plans=10 columns=2380 lithologies=[CARBONATE_ROCK, SANDSTONE] runtime=false
+2026-10-06T09:30:17.5825045Z REGIONAL_LAKE_CONTRACTS_OK checks=15584 lakes=4 lakeColumns=20 lakeBlocks=33 rainColumns=1351 qIn=7.783931507303092E-5 qSurface=7.783868967373057E-5 qGround=6.253993003561584E-10 sharedBoundaryTransfers=7086 gameplay=false
+2026-10-06T09:30:17.5945614Z BUILD SUCCESSFUL in 3m 48s
+

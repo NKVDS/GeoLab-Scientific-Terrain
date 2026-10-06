@@ -13,14 +13,25 @@ public final class GeologicalChecks {
         var ids=new HashSet<String>();int last=-1;double prior=Double.NaN;
         for(var l:h.layers()){
             var r=l.result();
+            final double before=prior;
             if(!ids.add(l.id())||!l.id().equals(l.material().unitId())||!l.material().origin().equals(l.id()+"/deposition-and-lithification"))failures.add("Unbound sediment origin");
-            if(Double.isFinite(prior)&&l.baseY()!=prior||r.depositionOrder()<=last)failures.add("Unwitnessed gap or reversed sediment chronology");
+            if(Double.isFinite(prior)&&l.baseY()!=prior&&!h.unconformities().stream().anyMatch(u->u.beforeTopY()==before&&u.afterTopY()==l.baseY()
+                    &&u.order()<r.depositionOrder())||r.depositionOrder()<=last)failures.add("Unwitnessed gap or reversed sediment chronology");
             prior=l.topY();last=r.lithificationOrder();
             double solids=r.solidSupplyM3()+r.cementSolidM3();
             if(!close(r.depositedBulkM3()*(1-r.initialPorosity()),r.solidSupplyM3())
                     ||!close(r.consolidatedBulkM3()*(1-r.finalPorosity()),solids)
                     ||!close((l.topY()-l.baseY())*l.historicalAreaM2(),r.consolidatedBulkM3()))failures.add("Sediment/cement/compaction solid account mismatch");
             if(l.material().properties().porosity()!=r.finalPorosity())failures.add("Final lithification properties mismatch");
+        }
+        if(!h.unconformities().isEmpty()){
+            checks.add("unconformity-removal");
+            for(var u:h.unconformities()){
+                var l=h.layers().stream().filter(x->x.id().equals(u.erodedUnit())).findFirst().orElse(null);
+                if(l==null||u.beforeTopY()!=l.topY()||u.afterTopY()<l.baseY()||u.order()<=l.result().lithificationOrder()
+                        ||!close(u.removedSolidKgPerM2(),(u.beforeTopY()-u.afterTopY())*(1-l.material().properties().porosity())*l.material().properties().grainDensityKgM3()))
+                    failures.add("Unconformity has no matching actual removed country interval");
+            }
         }
         if(!h.intrusions().isEmpty()){
             checks.add("intrusive-age-composition");checks.add("finite-magma-and-wall-opening");checks.add("cooling-and-conditional-contact");
@@ -45,6 +56,22 @@ public final class GeologicalChecks {
                 if(!close(d.rock().structure().normalX(),1))failures.add("Wrong sheet contact normal");
             }
             for(var e:spent.entrySet())if(e.getValue()>credits.get(e.getKey()).massKg()*(1+1e-12))failures.add("Magma supply reused/overdrawn");
+        }
+        if(!h.frame().changes().isEmpty()){
+            checks.add("shared-structural-frame");
+            int rockAge=h.intrusions().stream().mapToInt(Intrusion::coolingOrder).max().orElse(last);
+            for(var c:h.frame().changes())if(c.order()<=rockAge)failures.add("This kinematic recipe requires structure after its country/intrusive formation");
+        }
+        if(!h.metamorphism().isEmpty()){
+            checks.add("conditional-regional-metamorphism");
+            if(!h.parent().allowed().contains(Background.METAMORPHIC))failures.add("Parent prohibits regional metamorphism");
+            var origins=new HashMap<String,Integer>();h.layers().forEach(l->origins.put(l.material().origin(),l.result().lithificationOrder()));
+            h.intrusions().forEach(d->origins.put(d.rock().origin(),d.coolingOrder()));int age=-1;
+            for(var m:h.metamorphism()){
+                if(m.order()<=age||m.sources().stream().anyMatch(s->!origins.containsKey(s)||origins.get(s)>=m.order()))failures.add("Metamorphic source/order mismatch");
+                if(!close(m.pressureGPa(),2700*9.81*m.inheritedBurialMetres()/1e9)&&Math.abs(m.pressureGPa()-2700*9.81*m.inheritedBurialMetres()/1e9)>.1*m.pressureGPa())failures.add("Pressure not supported by inherited burial");
+                age=m.order();
+            }
         }
         return new Audit(checks,failures);
     }

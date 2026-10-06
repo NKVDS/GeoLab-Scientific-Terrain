@@ -34,6 +34,7 @@ tasks.named('check') { dependsOn tasks.named('verifySeededV4'), tasks.named('ver
 // Contract gates are separate from measured performance and real-client acceptance.
 def naturalContractTests = [
     verifyGeologicalCrossSection: 'com.geolab.worldgen.geology.GeologicalCrossSectionTest',
+    verifyGeologicalStructure: 'com.geolab.worldgen.geology.GeologicalStructureTest',
     verifyGeologicalSectionWrite: 'com.geolab.worldgen.GeologicalSectionWriteTest',
     verifyRegionalGeologicalPublication: 'com.geolab.worldgen.geology.RegionalGeologicalPublicationTest',
     verifyNaturalExtensionContract: 'com.geolab.worldgen.extension.NaturalExtensionContractTest',

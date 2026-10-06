@@ -28,11 +28,11 @@ public record GeologicalMaterial(String unitId, Lithology lithology, String orig
         /** Declared broad source fractions, not a mineralogical inversion from a block texture. */
         public Composition composition() { return composition; }
     }
-    public record Composition(double silicate, double clayMinerals, double carbonate) {
+    public record Composition(double silicate, double clayBearingSource, double carbonate) {
         public Composition {
-            finite(silicate, clayMinerals, carbonate);
-            if (silicate < 0 || clayMinerals < 0 || carbonate < 0
-                    || Math.abs(silicate + clayMinerals + carbonate - 1) > 1e-10)
+            finite(silicate, clayBearingSource, carbonate);
+            if (silicate < 0 || clayBearingSource < 0 || carbonate < 0
+                    || Math.abs(silicate + clayBearingSource + carbonate - 1) > 1e-10)
                 throw new IllegalArgumentException("Composition fractions must close");
         }
     }
@@ -62,6 +62,12 @@ public record GeologicalMaterial(String unitId, Lithology lithology, String orig
     }
     public Proxy proxy() { return lithology.proxy(); }
     public Composition composition() { return lithology.composition(); }
+    /** Metamorphic proxies retain input component bookkeeping; their present clay mineral
+     * fraction is unknown without a reaction model, rather than equating source clay to final clay. */
+    public java.util.OptionalDouble clayMineralFraction(){return switch(lithology){
+        case HORNFELS_PROXY,QUARTZITE_PROXY,MARBLE_PROXY,SCHIST_PROXY,GNEISS_PROXY->java.util.OptionalDouble.empty();
+        default->java.util.OptionalDouble.of(composition().clayBearingSource());
+    };}
     static void text(String value) {
         if (value == null || value.isBlank()) throw new IllegalArgumentException("Missing geological evidence");
     }
