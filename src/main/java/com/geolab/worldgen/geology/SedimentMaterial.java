@@ -28,10 +28,27 @@ public record SedimentMaterial(SourcedRockInventory source,Process process,Grain
     public String fingerprint(){return GeologicalHistory.digest("sourced-sediment-material-v1",source.fingerprint(),process.name(),grains.toString(),proxy.name(),semantic,clastUnitId,
             Double.toString(porosity),Double.toString(conductivityMPerS),Double.toString(temperatureC),Double.toString(poreIceFraction),calibration);}
     public double massKg(double solidM3){return solidM3*source.densityKgM3();}
+    public static Process fragmentationProcess(MetreErosionInventory.Source measured,Process proposed){
+        var trace=measured.patch().lineage();
+        if(trace.isPresent()){
+            var l=trace.orElseThrow();var parents=l.current().parents();
+            for(var node:l.nodes())if(parents.contains(node.id())){
+                if(node.stage()==com.geolab.worldgen.metre.MetreGenerationEvents.Stage.GLACIAL_EROSION)return Process.GLACIAL;
+                if(node.stage()==com.geolab.worldgen.metre.MetreGenerationEvents.Stage.FLUVIAL_DRY)return Process.FLUVIAL;
+            }
+        }
+        return proposed;
+    }
     public static SedimentMaterial derive(MetreErosionInventory.Source measured,Process process,int selectedGrain,double porosity,double temperatureC,int x,int z){
+        return derive(measured,process,selectedGrain,porosity,temperatureC,x,z,null);
+    }
+    public static SedimentMaterial derive(MetreErosionInventory.Source measured,Process process,int selectedGrain,double porosity,double temperatureC,int x,int z,GeologicalMaterial allocatedClast){
+        var transport=process;process=fragmentationProcess(measured,process);
         var source=measured.geologicalParticles().orElseThrow();Grains g=selectedGrain<0?productionGrains(process):new Grains(selectedGrain==0?1:0,selectedGrain==1?1:0,selectedGrain==2?1:0,selectedGrain==3?1:0);
         long bits=Long.parseUnsignedLong(GeologicalHistory.digest(source.fingerprint(),Integer.toString(x),Integer.toString(z)).substring(0,16),16);
-        var clast=source.clast((bits>>>11)*0x1.0p-53);DepositMaterial proxy;
+        var clast=allocatedClast==null?source.clast((bits>>>11)*0x1.0p-53):allocatedClast;
+        if(allocatedClast!=null&&source.components().stream().noneMatch(c->c.rock().equals(allocatedClast)))throw new IllegalArgumentException("Allocated clast is not measured source rock");
+        DepositMaterial proxy;
         if(g.blocks()==1)proxy=rockProxy(clast.proxy());
         else if(g.gravel()>=.4)proxy=DepositMaterial.GRAVEL;
         else if(g.sand()>=.3)proxy=DepositMaterial.SAND;
@@ -41,7 +58,7 @@ public record SedimentMaterial(SourcedRockInventory source,Process process,Grain
         // Kozeny-Carman teaching estimate, harmonic grain diameter; no block-hardness inference.
         double[] sizes={1e-5,5e-4,.01,.10};double reciprocal=0;for(int i=0;i<4;i++)reciprocal+=g.fraction(i)/sizes[i];double diameter=1/reciprocal;
         double k=porosity==0?clast.properties().conductivityMPerS():Math.min(.01,1000*9.81/.001*diameter*diameter*Math.pow(porosity,3)/(180*Math.pow(1-porosity,2)));
-        String semantic=process.name().toLowerCase(Locale.ROOT)+"/"+(g.blocks()==1?"transported-clast/"+clast.lithology():"mineral-particle-mixture/grain="+g);
+        String semantic=transport.name().toLowerCase(Locale.ROOT)+"/fragmentation="+process.name().toLowerCase(Locale.ROOT)+"/"+(g.blocks()==1?"transported-clast/"+clast.lithology():"mineral-particle-mixture/grain="+g);
         return new SedimentMaterial(source,process,g,proxy,semantic,g.blocks()==1?clast.unitId():"",porosity,k,temperatureC,0,"harmonic-diameter-Kozeny-Carman/drained-season/uncalibrated-v1");
     }
     public static DepositMaterial rockProxy(GeologicalMaterial.Proxy p){return switch(p){
@@ -63,10 +80,16 @@ public record SedimentMaterial(SourcedRockInventory source,Process process,Grain
         }
         for(var use:uses.values())for(int i=0;i<4;i++)if(use.grains[i]>use.source.creditedSolidM3()*productionGrains(use.process).fraction(i)+1e-7)
             throw new IllegalArgumentException("Grain demand exceeds independent fragmented source; no fine/clast top-up");
-        for(var use:uses.values())for(var component:use.source.components()){
-            double[] debit=use.components.getOrDefault(component.rock().unitId(),new double[4]);
-            for(int i=0;i<4;i++)if(debit[i]>component.solidM3()/use.source.solidM3()*use.source.creditedSolidM3()*productionGrains(use.process).fraction(i)+1e-7)
-                throw new IllegalArgumentException("Clast/endmember demand exceeds its actual source grain stock");
+        for(var use:uses.values()){
+            // One geological unit may retain several measured weathering/structure
+            // states. Debits use unit IDs, so its stock must use the same grain.
+            var stock=new TreeMap<String,Double>();
+            for(var component:use.source.components())stock.merge(component.rock().unitId(),component.solidM3(),Double::sum);
+            for(var component:stock.entrySet()){
+                double[] debit=use.components.getOrDefault(component.getKey(),new double[4]);
+                for(int i=0;i<4;i++)if(debit[i]>component.getValue()/use.source.solidM3()*use.source.creditedSolidM3()*productionGrains(use.process).fraction(i)+1e-7)
+                    throw new IllegalArgumentException("Clast/endmember demand exceeds its actual source grain stock");
+            }
         }
     }
 }

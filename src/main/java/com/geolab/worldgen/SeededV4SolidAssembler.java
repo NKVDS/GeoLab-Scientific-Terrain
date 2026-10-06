@@ -141,6 +141,7 @@ public final class SeededV4SolidAssembler {
         if (assigned == SolidModule.ANCIENT_ICE) {
             try {
                 iceResult = Optional.of(compileAncientIce(common, dry, seed,bankIce));
+                rejected.addAll(iceResult.orElseThrow().withheldBodies().stream().map(reason->"ancient-ice body: "+reason).toList());
             } catch (IllegalArgumentException | IllegalStateException rejectedIce) {
                 rejected.add("ancient-ice: " + rejectedIce.getMessage());
             }

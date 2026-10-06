@@ -113,11 +113,14 @@ public final class SpatialMetreMaterialLedger {
             this.geometryRelation="geolab:staged-metre-deposit/"+digest(original.geometryRelation,this.sediment.entrySet().stream().map(e->e.getKey()+"/"+e.getValue().fingerprint()).toList().toString());
         }
         public DepositDebit withSediment(MetreErosionInventory.Source measured,com.geolab.worldgen.geology.SedimentMaterial.Process process,int selectedGrain){
+            return withSediment(measured,process,selectedGrain,Map.of());
+        }
+        public DepositDebit withSediment(MetreErosionInventory.Source measured,com.geolab.worldgen.geology.SedimentMaterial.Process process,int selectedGrain,Map<Integer,com.geolab.worldgen.geology.GeologicalMaterial> allocatedClasts){
             if(measured.geologicalParticles().isEmpty())return this;
             if(!source.equals(measured.resource())||!sediment.isEmpty())throw new IllegalArgumentException("Foreign/repeated deposit source evidence");
             var common=substrate.lineage().orElseThrow().environment();var evidence=new TreeMap<Integer,com.geolab.worldgen.geology.SedimentMaterial>();
             for(int i=occupied.nextSetBit(0);i>=0;i=occupied.nextSetBit(i+1)){int x=support.minX()+i%support.width(),z=support.minZ()+i/support.width();
-                evidence.put(i,com.geolab.worldgen.geology.SedimentMaterial.derive(measured,process,selectedGrain,voidFraction,common.sample(x,z).temperatureC(),x,z));}
+                evidence.put(i,com.geolab.worldgen.geology.SedimentMaterial.derive(measured,process,selectedGrain,voidFraction,common.sampleAtHeight(x,surfaces[i],z).temperatureC(),x,z,allocatedClasts.get(i)));}
             return new DepositDebit(this,evidence);
         }
         public Map<Integer,com.geolab.worldgen.geology.SedimentMaterial> sedimentEvidence(){return sediment;}
