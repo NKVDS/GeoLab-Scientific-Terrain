@@ -1,0 +1,84 @@
+GeoLab regional water — actual Java25 / Minecraft / NeoForge build evidence
+
+Code commit: 62f7de9833e3beef964a944d4c224133487af988
+Parent: 77a62154a3598c2180165e726d6b5209dec31dd6
+Run: https://github.com/NKVDS/GeoLab-Scientific-Terrain/actions/runs/37403819772
+Job: 112076780689
+Run conclusion: success
+MC/NeoForge project inputs: 26.2 / 26.2.0.76
+Workflow: .github/workflows/regional-water.yml from the code commit
+
+Executed compileJava, compileTestJava, six targeted contract/native verification tasks,
+three regional publication modes (native, rivers only, V2 dry), and jar on Temurin Java25.
+This is not a full check run or actual Minecraft game/fluid-tick acceptance.
+The documentation follow-up does not change these verified source/build bytes.
+
+Artifact ID: 11386143520
+Artifact name: regional-water-62f7de9833e3beef964a944d4c224133487af988
+Artifact archive digest: sha256:7b582de3b43514e934ad2752077c97c4fea184a827a035c8848f0535086d0877
+Archive size: 2893957 bytes
+Archive includes build/libs/*.jar and the Gradle verification log.
+Archive digest is NOT an individual JAR digest. Artifact expires 2026-10-13T02:26:23Z.
+
+Selected original job-log lines (timestamps retained):
+2026-10-06T02:22:42.3801581Z   distribution: temurin
+2026-10-06T02:22:42.3803170Z   java-version: 25
+2026-10-06T02:22:42.5569249Z Creating toolchains.xml for JDK version 25 from temurin
+2026-10-06T02:22:42.5655295Z   Distribution: temurin
+2026-10-06T02:23:58.3316003Z > Task :compileJava
+2026-10-06T02:24:13.5312548Z > Task :jar
+2026-10-06T02:24:18.1366895Z > Task :compileTestJava
+2026-10-06T02:24:19.6366577Z > Task :verifyRegionalPublicationRouting
+2026-10-06T02:24:19.6403319Z ScientificSpatialPublicationFactoryRoutingTest checks=6 gameplay=false
+2026-10-06T02:24:27.1400561Z > Task :verifyRegionalWaterContracts
+2026-10-06T02:24:27.1450959Z REGIONAL_WATER_CONTRACTS_OK checks=21091 minecraft_runtime=false
+2026-10-06T02:24:27.2392051Z > Task :verifyRegionalTerrainAdmission
+2026-10-06T02:24:27.2421427Z RegionalTerrainValidatorTest assertions=24 local_lake=true global_history_required=false gameplay=false
+2026-10-06T02:24:32.5380737Z > Task :verifyNativeMetreLakeBatch
+2026-10-06T02:24:32.5408990Z NATIVE_METRE_LAKE_BATCH_OK assertions=426 synthetic_native_geometry=true actual_chunks=false
+2026-10-06T02:24:33.8330578Z > Task :verifyMetreHydrology
+2026-10-06T02:24:33.8351753Z METRE_HYDROLOGY_OK assertions=34 staged_water_blocks=175 callback_columns=81 fingerprint=2648c9dfcc420e8649905bcf7f3ad1665aae7a8083c065f9576af55fc2373ab7
+2026-10-06T02:24:34.6360589Z > Task :verifyNativeMetreAncientIceBatch
+2026-10-06T02:24:34.6380921Z NATIVE_METRE_ANCIENT_ICE_BATCH_OK assertions=6526 scope=S30,S31,S32,F10,F11,F36 synthetic=true actual_chunks=false
+2026-10-06T02:25:03.8350483Z > Task :verifyRegionalAlpineNative
+2026-10-06T02:25:04.7324304Z > Task :verifyRegionalAlpineRiverOnly
+2026-10-06T02:25:42.0331780Z RegionalAlpinePlanSourceTest plans=10 composition=Composition[common=0, rare=0, unclassified=10, targetDeviationNumerator=null] selection=FEASIBLE_FOR_POOL target=CLOSEST_FOR_POOL global_history_required=false gameplay=false
+2026-10-06T02:25:42.1336029Z SELECTED natural/region/0/0/accounting/0/0 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+2026-10-06T02:25:42.1355827Z SELECTED natural/region/0/0/accounting/0/1 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+2026-10-06T02:25:42.1381103Z SELECTED natural/region/0/0/accounting/0/2 alternative=parent-runoff-river changed=0 deposited=0 wet=2048 dam=NONE
+2026-10-06T02:25:42.1400791Z SELECTED natural/region/0/0/accounting/0/3 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+2026-10-06T02:25:42.2361262Z SELECTED natural/region/0/0/accounting/0/4 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+2026-10-06T02:25:42.2380662Z SELECTED natural/region/0/0/accounting/1/0 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+2026-10-06T02:25:42.2400898Z SELECTED natural/region/0/0/accounting/1/1 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+2026-10-06T02:25:42.3335914Z SELECTED natural/region/0/0/accounting/1/2 alternative=parent-runoff-river changed=0 deposited=0 wet=2048 dam=NONE
+2026-10-06T02:25:42.3400849Z SELECTED natural/region/0/0/accounting/1/3 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+2026-10-06T02:25:42.3440957Z SELECTED natural/region/0/0/accounting/1/4 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+2026-10-06T02:25:42.3447806Z native-parent-rivers: evaluated=144 accepted=144; unique physical transfers, not accounting crops
+2026-10-06T02:25:59.5370629Z > Task :verifyRegionalAlpineDryV2
+2026-10-06T02:25:59.5391479Z RegionalAlpinePlanSourceTest plans=10 composition=Composition[common=10, rare=0, unclassified=0, targetDeviationNumerator=-20] selection=FEASIBLE_FOR_POOL target=CLOSEST_FOR_POOL global_history_required=false gameplay=false
+2026-10-06T02:25:59.6331019Z SELECTED natural/region/0/0/accounting/0/0 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+2026-10-06T02:25:59.6335514Z SELECTED natural/region/0/0/accounting/0/1 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+2026-10-06T02:25:59.6390725Z SELECTED natural/region/0/0/accounting/0/2 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+2026-10-06T02:25:59.6430665Z SELECTED natural/region/0/0/accounting/0/3 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+2026-10-06T02:25:59.7325597Z SELECTED natural/region/0/0/accounting/0/4 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+2026-10-06T02:25:59.7327087Z SELECTED natural/region/0/0/accounting/1/0 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+2026-10-06T02:25:59.7350669Z SELECTED natural/region/0/0/accounting/1/1 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+2026-10-06T02:25:59.7370539Z SELECTED natural/region/0/0/accounting/1/2 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+2026-10-06T02:25:59.7371895Z SELECTED natural/region/0/0/accounting/1/3 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+2026-10-06T02:25:59.7373235Z SELECTED natural/region/0/0/accounting/1/4 alternative=parent-alpine-host changed=0 deposited=0 wet=0 dam=NONE
+2026-10-06T02:25:59.7374742Z native-parent-rivers: evaluated=0 accepted=0; unique physical transfers, not accounting crops
+2026-10-06T02:26:23.2330462Z > Task :verifyRegionalAlpineNative
+2026-10-06T02:26:23.2351344Z RegionalAlpinePlanSourceTest plans=10 composition=Composition[common=0, rare=0, unclassified=10, targetDeviationNumerator=null] selection=FEASIBLE_FOR_POOL target=CLOSEST_FOR_POOL global_history_required=false gameplay=false
+2026-10-06T02:26:23.2360526Z SELECTED natural/region/0/0/accounting/0/0 alternative=parent-runoff-river changed=27 deposited=16 wet=1536 dam=NONE
+2026-10-06T02:26:23.3331644Z SELECTED natural/region/0/0/accounting/0/1 alternative=parent-runoff-river changed=31 deposited=17 wet=1536 dam=NONE
+2026-10-06T02:26:23.3343333Z SELECTED natural/region/0/0/accounting/0/2 alternative=parent-runoff-river changed=0 deposited=0 wet=2048 dam=NONE
+2026-10-06T02:26:23.3360549Z SELECTED natural/region/0/0/accounting/0/3 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+2026-10-06T02:26:23.4341000Z SELECTED natural/region/0/0/accounting/0/4 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+2026-10-06T02:26:23.4350725Z SELECTED natural/region/0/0/accounting/1/0 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+2026-10-06T02:26:23.4352258Z SELECTED natural/region/0/0/accounting/1/1 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+2026-10-06T02:26:23.4371149Z SELECTED natural/region/0/0/accounting/1/2 alternative=parent-runoff-river changed=33 deposited=21 wet=1983 dam=NONE
+2026-10-06T02:26:23.5315398Z SELECTED natural/region/0/0/accounting/1/3 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+2026-10-06T02:26:23.5359136Z SELECTED natural/region/0/0/accounting/1/4 alternative=parent-runoff-river changed=0 deposited=0 wet=1536 dam=NONE
+2026-10-06T02:26:23.5374083Z native-parent-rivers: evaluated=144 accepted=144; unique physical transfers, not accounting crops
+2026-10-06T02:26:23.6650256Z BUILD SUCCESSFUL in 3m 40s
+2026-10-06T02:26:23.6650778Z 15 actionable tasks: 15 executed

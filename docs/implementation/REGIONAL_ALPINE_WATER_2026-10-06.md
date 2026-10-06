@@ -59,7 +59,9 @@
 - 该生产样本没有已批准湖。基岩坝、原生冰碛/碎屑控水体和实际古冰混合材料坝有测试正例；不能用正例冒称生产湖或79组已验收。
 - 频率为common=0、rare=0、unclassified=10，偏差未知。候选池的 `CLOSEST_FOR_POOL` 不代表科学上达成3:2。
 
-新增GitHub Actions以Java25编译真实Minecraft/NeoForge源图，运行受影响的水/坝/区域合同以及全模块、仅河流、V2全禁用三种入口，并打包。CI是否通过须查看当前提交的运行结果；本地兼容验证不代替完整构建，也没有执行全量 `check` 或游戏验收。
+代码提交 `62f7de9833e3beef964a944d4c224133487af988` 的[Java25/NeoForge CI](https://github.com/NKVDS/GeoLab-Scientific-Terrain/actions/runs/37403819772)已成功：真实全源图 `compileJava/compileTestJava`、水/坝/区域定向合同、全模块/仅河流/V2全禁用三种入口及 `jar` 全部通过，Gradle用时3分40秒。新水合同21091、局部审核24、原生湖426、古冰6526、工厂路由6项与本地结果一致；三种入口的实际输出也一致。
+
+原始任务输出摘录与包/日志artifact身份见[Java25证据](evidence/2026-10-06-regional-water-java25.txt)。CI artifact保留7天，档案中的ZIP摘要不是单独JAR摘要。此后文档补记未改已核验的源码/构建字节。没有执行全量 `check`、实际游戏或长期流体验收。
 
 ## 后续顺序
 

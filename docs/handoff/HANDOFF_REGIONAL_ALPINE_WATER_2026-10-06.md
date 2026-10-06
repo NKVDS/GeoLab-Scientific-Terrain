@@ -19,7 +19,7 @@ Java17临时兼容树239输入编译，新水合同21091项检查，16组既有�
 
 同种子仅河流配置禁用湖和其它过程，十个无湖流水计划共16384湿列；V2全禁用配置十个干继承计划、零水路求解通过。关闭模块不以其它生成器偷偷补回。
 
-临时兼容改写和运行时接口替身未进入生产源码。完整Java25/NeoForge编译、包和受影响回归由新增 `.github/workflows/regional-water.yml` 验证；CI结论以本次提交的运行结果为准。实际游戏、流体tick及独立科学校准未验证。
+临时兼容改写和运行时接口替身未进入生产源码。代码提交 `62f7de9833e3beef964a944d4c224133487af988` 的[Java25/NeoForge CI](https://github.com/NKVDS/GeoLab-Scientific-Terrain/actions/runs/37403819772)已成功：完整源码/测试编译、受影响合同、全模块/仅河流/全禁用入口和JAR打包全部通过，3分40秒。输出和artifact身份见[Java25证据](../implementation/evidence/2026-10-06-regional-water-java25.txt)。本次文档补记不改变这些已核验的源码。全量check、实际游戏、流体tick及独立科学校准未验证。
 
 ## 复核命令
 
