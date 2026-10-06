@@ -34,8 +34,8 @@ abstract class ClientNewWorldIdentityMixin {
         if (overworld == null || !(overworld.generator() instanceof NoiseBasedChunkGenerator generator))
             throw new IllegalStateException("Scientific preset requires its final baked overworld noise generator");
         String profile = ScientificChunkMapRuntimeBinder.profileFor(generator);
-        if (ScientificGenerationOptions.fromProfile(profile).isNatural())
-            throw new IllegalStateException("Natural metre terrain is diagnostics-only; new-world creation is not certified");
+        com.geolab.worldgen.ScientificWorldCreationPolicy.requireCreatable(
+                ScientificGenerationOptions.fromProfile(profile));
         ((TallWorldIdentityAccess) data).geolab$identifyNewScientificWorld(
                 TallWorldSpec.SCIENTIFIC_REGION_PRESET, TallWorldProductionAdmission.capabilities());
         ScientificChunkMapRuntimeBinder.attachFreshPlanning((ScientificPlanningAccess) data,

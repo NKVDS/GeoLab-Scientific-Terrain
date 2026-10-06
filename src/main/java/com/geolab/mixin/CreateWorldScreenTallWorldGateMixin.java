@@ -44,6 +44,12 @@ abstract class CreateWorldScreenTallWorldGateMixin {
         Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_tall_bare_rock")
     );
 
+    @Unique private static final java.util.concurrent.ExecutorService GEOLAB_PLANNER =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                var thread = new Thread(r, "GeoLab regional planning"); thread.setDaemon(true); return thread;
+            });
+    @Unique private String geolab$preparedProfile;
+    @Unique private long geolab$preparedSeed;
     @Shadow @Final private WorldCreationUiState uiState;
     @Shadow private boolean recreated;
 
@@ -57,7 +63,43 @@ abstract class CreateWorldScreenTallWorldGateMixin {
 
         TallWorldSpec recipe = TallWorldRecipeGate.require(TallWorldSpec.SCIENTIFIC_REGION_PRESET);
         if (TallWorldAdmission.canCommit(TallWorldSpec.SCIENTIFIC_REGION_PRESET,
-                recipe, TallWorldProductionAdmission.capabilities(), false)) return;
+                recipe, TallWorldProductionAdmission.capabilities(), false)) {
+            CreateWorldScreen createScreen = (CreateWorldScreen)(Object)this;
+            Minecraft minecraft = Minecraft.getInstance();
+            try {
+                var context = uiState.getSettings();
+                var overworld = context.selectedDimensions().bake(context.datapackDimensions()).dimensions().getValue(LevelStem.OVERWORLD);
+                if (overworld == null || !(overworld.generator() instanceof NoiseBasedChunkGenerator generator))
+                    throw new IllegalStateException("Scientific preset requires a final baked noise generator");
+                String profile = com.geolab.worldgen.ScientificChunkMapRuntimeBinder.profileFor(generator);
+                com.geolab.worldgen.ScientificWorldCreationPolicy.requireCreatable(
+                        com.geolab.worldgen.ScientificGenerationOptions.fromProfile(profile));
+                long seed = context.options().seed();
+                if (profile.equals(geolab$preparedProfile) && seed == geolab$preparedSeed) {
+                    geolab$preparedProfile = null; // one attempt, never a saved approval
+                    return;
+                }
+                callback.cancel();
+                var progress = new com.geolab.client.TerrainCreationProgressScreen(createScreen);
+                minecraft.setScreenAndShow(progress);
+                java.util.concurrent.CompletableFuture.runAsync(() ->
+                        com.geolab.worldgen.ScientificChunkMapRuntimeBinder.preflightNewWorld(seed, profile), GEOLAB_PLANNER)
+                        .whenComplete((ignored, failure) -> minecraft.execute(() -> {
+                            if (minecraft.screen != progress) return; // cancellation cannot create a world later
+                            if (failure != null) { geolab$showPlanningFailure(createScreen, failure); return; }
+                            geolab$preparedSeed = seed;
+                            geolab$preparedProfile = profile;
+                            minecraft.setScreenAndShow(createScreen);
+                            try { ((CreateWorldScreenInvoker)createScreen).geolab$createPreparedWorld(); }
+                            catch (RuntimeException failed) { geolab$showPlanningFailure(createScreen, failed); }
+                            finally { geolab$preparedProfile = null; }
+                        }));
+            } catch (RuntimeException failure) {
+                callback.cancel();
+                geolab$showPlanningFailure(createScreen, failure);
+            }
+            return;
+        }
 
         callback.cancel();
         GeoLab.LOGGER.warn("Scientific region world creation blocked: H1b tall-world engine adapter is not admitted");
@@ -68,6 +110,16 @@ abstract class CreateWorldScreenTallWorldGateMixin {
             Component.translatable("geolab.tall_world.creation_blocked.title"),
             Component.translatable("geolab.tall_world.creation_blocked.message")
         ));
+    }
+
+    @Unique
+    private void geolab$showPlanningFailure(CreateWorldScreen parent, Throwable failure) {
+        while (failure instanceof java.util.concurrent.CompletionException && failure.getCause() != null) failure = failure.getCause();
+        GeoLab.LOGGER.error("Scientific regional world creation failed", failure);
+        var minecraft = Minecraft.getInstance();
+        minecraft.setScreenAndShow(new AlertScreen(() -> minecraft.setScreenAndShow(parent),
+                Component.translatable("geolab.terrain_creation.failed"),
+                Component.translatable("geolab.terrain_directory.apply_failed", String.valueOf(failure.getMessage()))));
     }
 
     @Unique

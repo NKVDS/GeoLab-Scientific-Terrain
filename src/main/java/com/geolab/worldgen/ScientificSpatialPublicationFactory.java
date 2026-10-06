@@ -87,11 +87,27 @@ public final class ScientificSpatialPublicationFactory implements ScientificChun
         return options;
     }
 
-    private Prepared prepare(long seed, String profile) {
+    // Keep one immutable initial region, shared by preview, identity attachment and ChunkMap.
+    // Failure is never cached; the key includes the exact profile and seed.
+    private long preparedSeed;
+    private String preparedProfile;
+    private Prepared prepared;
+    private synchronized Prepared prepare(long seed, String profile) {
+        requireDensityProfile(profile);
+        if (prepared != null && preparedSeed == seed && profile.equals(preparedProfile)) return prepared;
         Prepared plan = Objects.requireNonNull(resolve(profile).prepare(seed), "native spatial preparation");
         if (plan.frozen().world().selectionRecipe().seed() != seed)
             throw new IllegalStateException("Prepared native recipe belongs to another seed");
+        preparedSeed = seed;
+        preparedProfile = profile;
+        prepared = plan;
         return plan;
+    }
+    @Override public void preflightNewWorld(long seed, String profile) {
+        var plan = prepare(seed, profile);
+        var compilation = plan.frozen().compile(plan.candidates());
+        if (compilation.result().status() != com.geolab.worldgen.exhibit.ExhibitSelection.Status.FEASIBLE_FOR_POOL)
+            throw new IllegalStateException("Regional planning blocked: " + compilation.result().status() + " " + compilation.result().detail());
     }
     @Override public WorldRecipe recipeForFreshWorld(long seed) {
         return recipeForFreshWorld(seed, ScientificGenerationOptions.defaultOptions().profile());
@@ -109,7 +125,7 @@ public final class ScientificSpatialPublicationFactory implements ScientificChun
             throw new IllegalStateException("Fresh native approval requires actual tall-world identity");
         var before = access.geolab$scientificPlanningLifecycle().orElseThrow();
         PlanSource selectedSource = resolve(profile);
-        Prepared plan = Objects.requireNonNull(selectedSource.prepare(seed), "native spatial preparation");
+        Prepared plan = prepare(seed, profile);
         if (plan.frozen().world().selectionRecipe().seed() != seed)
             throw new IllegalStateException("Prepared native recipe belongs to another seed");
         var bridge = ScientificPublicationBootstrap.preparePublication(seed,
@@ -131,7 +147,7 @@ public final class ScientificSpatialPublicationFactory implements ScientificChun
         if (!(data instanceof TallWorldIdentityAccess identity) || !(data instanceof ScientificPlanningAccess planning))
             throw new IllegalStateException("Native publication requires the actual level-data contracts");
         PlanSource selectedSource = resolve(profile);
-        Prepared plan = Objects.requireNonNull(selectedSource.prepare(level.getSeed()), "native spatial preparation");
+        Prepared plan = prepare(level.getSeed(), profile);
         if (plan.frozen().world().selectionRecipe().seed() != level.getSeed())
             throw new IllegalStateException("Prepared native recipe belongs to another seed");
         var bridge = ScientificPublicationBootstrap.compilePublication(level, planning,

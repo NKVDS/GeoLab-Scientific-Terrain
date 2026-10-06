@@ -35,6 +35,7 @@ public final class ScientificChunkMapRuntimeBinder {
         }
         default WorldRecipe recipeForFreshWorld(long seed, String profile) { return recipeForFreshWorld(seed); }
         default void requireDensityProfile(String profile) {}
+        default void preflightNewWorld(long seed, String profile) { recipeForFreshWorld(seed, profile); }
         default void approveFreshPlanning(ScientificPlanningAccess access, long seed) {}
         default void approveFreshPlanning(ScientificPlanningAccess access, long seed, String profile) {
             approveFreshPlanning(access, seed);
@@ -50,6 +51,17 @@ public final class ScientificChunkMapRuntimeBinder {
         if (factory == null) throw new IllegalArgumentException("Missing scientific publication factory");
         if (!INSTALLED.compareAndSet(null, factory))
             throw new IllegalStateException("Scientific publication factory is already installed");
+    }
+
+    /** Read-only planning before the client creates a save. No identity or approval is persisted. */
+    public static void preflightNewWorld(long seed, String profile) {
+        var options = ScientificGenerationOptions.fromProfile(profile);
+        ScientificWorldCreationPolicy.requireCreatable(options);
+        if (profileRevision(profile) == 3) return;
+        var factory = INSTALLED.get();
+        if (factory == null) throw new IllegalStateException("Scientific publication factory is unavailable");
+        factory.requireDensityProfile(profile);
+        factory.preflightNewWorld(seed, profile);
     }
 
     /** Creation-time entry; absence still leaves the existing scaffold blocked, never approved. */

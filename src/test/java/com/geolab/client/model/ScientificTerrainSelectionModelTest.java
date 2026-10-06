@@ -22,7 +22,7 @@ public final class ScientificTerrainSelectionModelTest {
 
     public static void main(String[] args) {
         registrationAndPages(); legacyAndPrivateRestoration(); rejectUnknownAndChangedDefinitions();
-        regionalIdentityRestoration();
+        regionalIdentityRestoration(); settingsDraft();
         System.out.println("ScientificTerrainSelectionModelTest assertions=" + assertions);
     }
     private static void registrationAndPages() {
@@ -111,6 +111,26 @@ public final class ScientificTerrainSelectionModelTest {
         restored.setNaturalEnabled("geolab:lakes", true);
         check(restored.options().isRegionalAlpine(), "regional saved identity survives restoration and reenabling");
         check(restored.validatedOptions(registry).isRegionalAlpine(), "regional definitions validated at apply");
+    }
+    private static void settingsDraft() {
+        var registry = com.geolab.worldgen.natural.NaturalExtensionRegistry.registry();
+        var old = com.geolab.worldgen.natural.NaturalExtensionRegistry.regionalAlpineDefaults();
+        var model = new ScientificTerrainSelectionModel(old, registry, old.naturalSelections());
+        var draft = model.copy();
+        draft.setScientificMaterials(false);
+        check(draft.options().equals(old), "opening settings never migrates old regional identity");
+        draft.setScientificMaterials(true);
+        draft.setNaturalEnabled("geolab:lakes", false);
+        check(model.options().equals(old), "cancel/discard draft leaves parent unchanged");
+        check(draft.options().isRegionalAlpineMaterials(), "checkbox retains materials model");
+        model.adopt(draft);
+        check(model.options().equals(draft.options()), "save adopts exact draft profile");
+        draft.setNaturalEnabled("geolab:lakes", true);
+        check(!model.naturalEnabled("geolab:lakes"), "saved draft and parent remain independent");
+        model.setNaturalEnabled("geolab:lakes", true);
+        check(model.selection("geolab:lakes").equals(draft.selection("geolab:lakes")), "disabled selections survive draft save");
+        model.setScientificMaterials(false);
+        check(model.options().isRegionalAlpineLake() && !model.options().isRegionalAlpineMaterials(), "explicit off returns regional lake model");
     }
     private static void register(ExtensionRegistry registry, String id, String version) {
         Id operator = new Id(id + "_operator");

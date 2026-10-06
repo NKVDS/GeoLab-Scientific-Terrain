@@ -53,6 +53,34 @@ public final class ScientificTerrainSelectionModel {
     public void selectRegionalAlpineMaterials(){
         natural=ScientificGenerationOptions.regionalAlpineMaterials(natural.naturalSelections(),natural.definitionsFingerprint());current=natural;
     }
+    public void setScientificMaterials(boolean enabled) {
+        if (!current.isRegionalAlpine()) throw new IllegalStateException("Select the regional theme before configuring materials");
+        if (enabled == current.isRegionalAlpineMaterials()) return;
+        natural = enabled
+                ? ScientificGenerationOptions.regionalAlpineMaterials(current.naturalSelections(), current.definitionsFingerprint())
+                : ScientificGenerationOptions.regionalAlpineLake(current.naturalSelections(), current.definitionsFingerprint());
+        current = natural;
+    }
+
+    /** A settings page owns a draft; cancel never mutates the parent editor. */
+    public ScientificTerrainSelectionModel copy() {
+        var draft = new ScientificTerrainSelectionModel(current, registry, natural.naturalSelections());
+        draft.legacy = legacy;
+        draft.natural = natural;
+        draft.current = current;
+        draft.remembered.clear();
+        draft.remembered.putAll(remembered);
+        return draft;
+    }
+
+    public void adopt(ScientificTerrainSelectionModel draft) {
+        if (draft.registry != registry) throw new IllegalArgumentException("Settings draft belongs to another registry");
+        legacy = draft.legacy;
+        natural = draft.natural;
+        current = draft.current;
+        remembered.clear();
+        remembered.putAll(draft.remembered);
+    }
     public void selectLegacy(int revision) {
         if (revision != legacy.revision()) legacy = new ScientificGenerationOptions(revision, legacy.enabled());
         current = legacy;

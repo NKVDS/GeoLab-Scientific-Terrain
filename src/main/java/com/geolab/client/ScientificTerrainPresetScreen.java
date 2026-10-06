@@ -2,18 +2,14 @@ package com.geolab.client;
 
 import com.geolab.GeoLab;
 import com.geolab.client.model.ScientificTerrainSelectionModel;
+import com.geolab.client.model.ScientificTerrainDirectory;
 import com.geolab.worldgen.HornPeakDensityFunction;
 import com.geolab.worldgen.ScientificGenerationOptions;
 import com.geolab.worldgen.natural.NaturalExtensionRegistry;
-import com.geolab.worldgen.height.TallWorldAdmission;
-import com.geolab.worldgen.height.TallWorldEngineGate;
-import com.geolab.worldgen.height.TallWorldProductionAdmission;
-import com.geolab.worldgen.height.TallWorldRecipeGate;
-import com.geolab.worldgen.height.TallWorldSpec;
+import com.geolab.worldgen.height.*;
+import java.util.EnumSet;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Checkbox;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationContext;
@@ -30,161 +26,81 @@ import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.WorldDimensions;
 
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Map;
-
-/** Version and module choices for the single integrated scientific landscape. */
+/** Climate -> mountain -> surface directory. Options belong to a separate draft page. */
 public final class ScientificTerrainPresetScreen extends Screen {
     private static final String CANONICAL_SETTINGS = "scientific_tall_bare_rock";
     private static final String CANONICAL_BIOME = "alpine_bare_rock";
-    private static final Map<ScientificGenerationOptions.Module, String> MODULE_KEYS = Map.of(
-            ScientificGenerationOptions.Module.REGIONAL, "geolab.terrain_config.module.regional",
-            ScientificGenerationOptions.Module.MOUNTAIN, "geolab.terrain_config.module.mountain",
-            ScientificGenerationOptions.Module.PEAK_RIDGE, "geolab.terrain_config.module.peak_ridge",
-            ScientificGenerationOptions.Module.DEBRIS, "geolab.terrain_config.module.debris",
-            ScientificGenerationOptions.Module.LAKES, "geolab.terrain_config.module.lakes",
-            ScientificGenerationOptions.Module.FLUVIAL, "geolab.terrain_config.module.fluvial",
-            ScientificGenerationOptions.Module.ANCIENT_ICE, "geolab.terrain_config.module.ancient_ice",
-            ScientificGenerationOptions.Module.RELICT_TONGUE, "geolab.terrain_config.module.relict_tongue");
-
     private final CreateWorldScreen parent;
     private final ScientificTerrainSelectionModel selection;
+    private final ScientificTerrainDirectory directory;
     private ScientificGenerationOptions options;
     private Component platformStatus = Component.empty();
-    private int modulePage;
 
     public ScientificTerrainPresetScreen(CreateWorldScreen parent, WorldCreationContext settings) {
         super(Component.translatable("geolab.terrain_config.title"));
         this.parent = parent;
-        this.options = readOptions(settings);
-        this.selection = new ScientificTerrainSelectionModel(options, NaturalExtensionRegistry.registry(),
+        options = readOptions(settings);
+        selection = new ScientificTerrainSelectionModel(options, NaturalExtensionRegistry.registry(),
                 NaturalExtensionRegistry.defaults().naturalSelections());
+        directory = new ScientificTerrainDirectory(options.isRegionalAlpine());
     }
 
-    @Override
-    protected void init() {
-        int contentWidth = Math.max(160, Math.min(600, this.width - 32));
-        int left = (this.width - contentWidth) / 2;
-        int segmentGap = 4;
-        int segmentWidth = (contentWidth - 2 * segmentGap) / 3;
-        addRenderableWidget(Button.builder(versionLabel(3), button -> setRevision(3))
-                .bounds(left, 46, segmentWidth, 20).build());
-        addRenderableWidget(Button.builder(versionLabel(4), button -> setRevision(4))
-                .bounds(left + segmentWidth + segmentGap, 46, segmentWidth, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable(options.isRegionalAlpine()
-                        ? "geolab.terrain_config.regional_active" : "geolab.terrain_config.regional"), button -> {
-                    selection.selectRegionalAlpine();
-                    changedModel();
-                }).bounds(left + 2 * (segmentWidth + segmentGap), 46,
-                        contentWidth - 2 * (segmentWidth + segmentGap), 20)
-                .tooltip(Tooltip.create(Component.translatable("geolab.terrain_config.regional_scope"))).build());
-        addRenderableWidget(Button.builder(Component.translatable(options.isRegionalAlpineMaterials()
-                        ? "geolab.terrain_config.materials_active" : "geolab.terrain_config.materials"),button->{
-                    selection.selectRegionalAlpineMaterials();
-                    changedModel();
-                }).bounds(left,70,contentWidth,20)
-                .tooltip(Tooltip.create(Component.translatable("geolab.terrain_config.materials_scope"))).build());
-
-        int rows = Math.max(1, (this.height - 94 - 96) / 24);
-        int pageSize = rows * (options.isNatural() ? 1 : 2);
-        int entryCount = options.isNatural() ? selection.modules().size() : ScientificGenerationOptions.Module.values().length;
-        int pageCount = ScientificTerrainSelectionModel.pageCount(entryCount, pageSize);
-        modulePage = Math.min(modulePage, pageCount - 1);
-        if (options.isNatural()) {
-            int index = 0;
-            for (var module : ScientificTerrainSelectionModel.page(selection.modules(), modulePage, pageSize)) {
-                String id = module.id().value();
-                int y = 94 + index++ * 24;
-                Checkbox checkbox = Checkbox.builder(Component.literal(this.font.plainSubstrByWidth(id, contentWidth - 58)), this.font)
-                        .pos(left, y).maxWidth(contentWidth - 30).selected(selection.naturalEnabled(id))
-                        .onValueChange((changed, selected) -> {
-                            try {
-                                selection.setNaturalEnabled(id, selected);
-                                options = selection.options();
-                                applyOptions();
-                            } catch (IllegalArgumentException rejected) {
-                                rejectDefinitions(rejected);
-                                rebuildWidgets();
-                            }
-                        }).build();
-                checkbox.setTooltip(Tooltip.create(Component.literal(id + "\n" + module.genesis())));
-                addRenderableWidget(checkbox);
-                addRenderableWidget(Button.builder(Component.literal("..."), button ->
-                                this.minecraft.setScreenAndShow(new NaturalModuleSettingsScreen(this, selection, module, () -> {
-                                    options = selection.options();
-                                    applyOptions();
-                                })))
-                        .bounds(left + contentWidth - 24, y, 24, 20)
-                        .tooltip(Tooltip.create(Component.translatable("geolab.terrain_config.module_settings"))).build());
-            }
-        } else {
-            int columnGap = 10;
-            int columnWidth = (contentWidth - columnGap) / 2;
-            int index = 0;
-            for (ScientificGenerationOptions.Module module : ScientificTerrainSelectionModel.page(
-                    List.of(ScientificGenerationOptions.Module.values()), modulePage, pageSize)) {
-                int column = index % 2;
-                int row = index / 2;
-                Checkbox checkbox = Checkbox.builder(Component.translatable(MODULE_KEYS.get(module)), this.font)
-                        .pos(left + column * (columnWidth + columnGap), 94 + row * 24)
-                        .maxWidth(columnWidth).selected(options.enabled(module))
-                        .onValueChange((changed, selected) -> setModule(module, selected)).build();
-                checkbox.active = options.revision() == 4;
-                addRenderableWidget(checkbox);
-                index++;
-            }
+    @Override protected void init() {
+        var layout = TerrainScreenStyle.layout(width, height);
+        var page = directory.page();
+        String entry = switch (page) {
+            case CLIMATE -> "cold";
+            case MOUNTAIN -> "alpine";
+            case SURFACE -> "bare_rock";
+        };
+        addRenderableWidget(new TerrainMenuButton(12, 72, layout.sidebarWidth() - 24, 30,
+                Component.translatable("geolab.terrain_directory." + entry), b -> {
+                    switch (directory.page()) {
+                        case CLIMATE -> directory.enterCold();
+                        case MOUNTAIN -> directory.enterAlpine();
+                        case SURFACE -> {
+                            directory.selectBareRock();
+                            if (!selection.options().isRegionalAlpine()) selection.selectRegionalAlpine();
+                            options = selection.options();
+                        }
+                    }
+                    platformStatus = Component.empty();
+                    rebuildWidgets();
+                }, () -> directory.page() == ScientificTerrainDirectory.Page.SURFACE && directory.selected()));
+        if (page != ScientificTerrainDirectory.Page.CLIMATE)
+            addRenderableWidget(new TerrainMenuButton(12, 112, layout.sidebarWidth() - 24, 24,
+                    Component.translatable("geolab.terrain_directory.up"), b -> onClose(), () -> false));
+        if (page == ScientificTerrainDirectory.Page.SURFACE && directory.selected()) {
+            int buttonWidth = Math.min(112, layout.contentWidth() - 16);
+            addRenderableWidget(new TerrainMenuButton(layout.contentLeft() + 10, 136, buttonWidth, 24,
+                    Component.translatable("geolab.terrain_directory.configure"),
+                    b -> this.minecraft.setScreenAndShow(new ScientificTerrainOptionsScreen(this, selection)), () -> false));
         }
-
-        Button previous = addRenderableWidget(Button.builder(Component.literal("<"), button -> {
-            modulePage--;
-            rebuildWidgets();
-        }).bounds(left, this.height - 91, 24, 20)
-                .tooltip(Tooltip.create(Component.translatable("geolab.terrain_config.previous_page"))).build());
-        previous.active = modulePage > 0;
-        Button next = addRenderableWidget(Button.builder(Component.literal(">"), button -> {
-            modulePage++;
-            rebuildWidgets();
-        }).bounds(left + contentWidth - 24, this.height - 91, 24, 20)
-                .tooltip(Tooltip.create(Component.translatable("geolab.terrain_config.next_page"))).build());
-        next.active = modulePage + 1 < pageCount;
-
-        int buttonWidth = Math.min(300, this.width - 32);
-        int buttonLeft = (this.width - buttonWidth) / 2;
-        Button done = addRenderableWidget(Button.builder(Component.translatable("geolab.terrain_config.done"), button -> {
-            if (applyOptions()) this.onClose();
-        })
-                .bounds(buttonLeft, this.height - 30, buttonWidth, 20).build());
-        done.active = !options.isNatural() || options.isRegionalAlpine();
-        if (options.isNatural() && !options.isRegionalAlpine())
-            done.setTooltip(Tooltip.create(Component.translatable("geolab.terrain_config.natural_warning")));
+        int cancelWidth = Math.min(116, layout.sidebarWidth() - 24);
+        addRenderableWidget(new TerrainMenuButton(12, layout.footerY(), cancelWidth, 22,
+                Component.translatable("gui.cancel"), b -> returnToParent(), () -> false));
+        Button use = addRenderableWidget(new TerrainMenuButton(layout.contentLeft(), layout.footerY(),
+                layout.contentWidth(), 22, Component.translatable("geolab.terrain_directory.use"),
+                b -> {
+                    try {
+                        if (applyOptions()) returnToParent();
+                    } catch (RuntimeException failure) {
+                        GeoLab.LOGGER.error("Scientific terrain options could not be applied", failure);
+                        platformStatus = Component.translatable("geolab.terrain_directory.apply_failed", failure.getMessage());
+                    }
+                }, () -> directory.selected()));
+        use.active = directory.selected() && selection.options().isRegionalAlpine();
     }
 
-    private Component versionLabel(int revision) {
-        return Component.translatable(!options.isNatural() && revision == options.revision()
-                ? "geolab.terrain_config.version_active" : "geolab.terrain_config.version", revision);
-    }
-
-    private void setRevision(int revision) {
-        selection.selectLegacy(revision);
-        changedModel();
-    }
-
-    private void setModule(ScientificGenerationOptions.Module module, boolean enabled) {
-        selection.setLegacyModule(module, enabled);
+    void adoptOptions(ScientificTerrainSelectionModel draft) {
+        selection.adopt(draft);
         options = selection.options();
-        applyOptions();
+        platformStatus = Component.empty();
     }
-
-    private void changedModel() {
-        options = selection.options();
-        modulePage = 0;
-        rebuildWidgets();
-        applyOptions();
-    }
-
+    private void returnToParent() { this.minecraft.setScreenAndShow(parent); }
     @Override public void onClose() {
-        this.minecraft.setScreenAndShow(this.parent);
+        if (directory.back()) rebuildWidgets();
+        else returnToParent();
     }
 
     private boolean applyOptions() {
@@ -245,6 +161,7 @@ public final class ScientificTerrainPresetScreen extends Screen {
         platformStatus = Component.translatable("geolab.terrain_config.definitions_changed");
     }
 
+
     private static boolean containsHorn(NoiseGeneratorSettings settings) {
         boolean[] found = {false};
         settings.noiseRouter().mapAll(new DensityFunction.Visitor() {
@@ -304,33 +221,38 @@ public final class ScientificTerrainPresetScreen extends Screen {
                 && key.identifier().getPath().startsWith("v3/")).orElse(false);
     }
 
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        this.extractMenuBackground(graphics);
-        graphics.text(this.font, this.title, this.width / 2 - this.font.width(this.title) / 2, 12, 0xFFFFFFFF, true);
-        Component packageName = Component.translatable(options.isRegionalAlpine() ? "geolab.terrain_config.regional_package"
-                : options.isNatural() ? "geolab.terrain_config.natural_package" : "geolab.terrain_config.package");
-        graphics.text(this.font, packageName, this.width / 2 - this.font.width(packageName) / 2, 27, 0xFFE0E0E0, false);
-        if (options.isNatural()) {
-            graphics.textWithWordWrap(this.font, Component.translatable(options.isRegionalAlpine()
-                            ? "geolab.terrain_config.regional_scope" : "geolab.terrain_config.natural_warning"),
-                    (this.width - Math.min(600, this.width - 32)) / 2, 71, Math.min(600, this.width - 32), 0xFFFFC060);
+
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        var layout = TerrainScreenStyle.layout(width, height);
+        var page = directory.page();
+        String section = switch (page) {
+            case CLIMATE -> "climate";
+            case MOUNTAIN -> "mountain";
+            case SURFACE -> "surface";
+        };
+        TerrainScreenStyle.background(graphics, font, width, height,
+                Component.translatable("geolab.terrain_directory." + section));
+        graphics.text(font, Component.translatable("geolab.terrain_directory.breadcrumb." + section),
+                layout.contentLeft(), 20, TerrainScreenStyle.MUTED, false);
+        graphics.text(font, Component.translatable("geolab.terrain_directory.heading." + section),
+                layout.contentLeft(), 42, TerrainScreenStyle.TEXT, false);
+        graphics.textWithWordWrap(font, Component.translatable("geolab.terrain_directory.description." + section),
+                layout.contentLeft(), 64, layout.contentWidth(), TerrainScreenStyle.MUTED);
+        if (page == ScientificTerrainDirectory.Page.SURFACE) {
+            int cardHeight = Math.max(70, Math.min(106, layout.footerY() - 112));
+            TerrainScreenStyle.card(graphics, layout.contentLeft(), 96, layout.contentWidth(), cardHeight);
+            graphics.text(font, Component.translatable(directory.selected()
+                            ? "geolab.terrain_directory.selected" : "geolab.terrain_directory.choose"),
+                    layout.contentLeft() + 10, 106, TerrainScreenStyle.TEXT, false);
+            if (directory.selected())
+                graphics.text(font, Component.translatable(options.isRegionalAlpineMaterials()
+                                ? "geolab.terrain_options.geology_on" : "geolab.terrain_options.geology_off"),
+                        layout.contentLeft() + 10, 121, TerrainScreenStyle.MUTED, false);
         }
-        int rows = Math.max(1, (this.height - 94 - 96) / 24);
-        int entryCount = options.isNatural() ? selection.modules().size() : ScientificGenerationOptions.Module.values().length;
-        Component page = Component.translatable("geolab.terrain_config.page", modulePage + 1,
-                ScientificTerrainSelectionModel.pageCount(entryCount, rows * (options.isNatural() ? 1 : 2)));
-        graphics.text(this.font, page, this.width / 2 - this.font.width(page) / 2, this.height - 85, 0xFFE0E0E0, false);
-        Component current = options.isNatural()
-                ? Component.translatable("geolab.terrain_config.natural_selected", options.naturalSelections().size(), entryCount)
-                : options.revision() == 3
-                ? Component.translatable("geolab.terrain_config.v3_selected")
-                : Component.translatable("geolab.terrain_config.selected", options.revision(),
-                        options.enabled().size(), ScientificGenerationOptions.Module.values().length);
-        graphics.text(this.font, current, this.width / 2 - this.font.width(current) / 2,
-                this.height - 54, 0xFFA0A0A0, false);
-        graphics.text(this.font, this.font.plainSubstrByWidth(this.platformStatus.getString(), this.width - 32),
-                16, this.height - 43, 0xFFFFC060, false);
+        if (!platformStatus.getString().isBlank())
+            graphics.textWithWordWrap(font, platformStatus, layout.contentLeft(), height - 57,
+                    layout.contentWidth(), 0xFFFFBA89);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 }
+
