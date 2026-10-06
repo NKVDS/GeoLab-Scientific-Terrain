@@ -1,5 +1,8 @@
 # GeoLab natural rebuild: open gates — 2026-10-05
 
+> 2026-10-06: See the [V3 regional lake handoff](../handoff/HANDOFF_REGIONAL_ALPINE_LAKES_2026-10-06.md). Complete local material and off-channel lake/parent receiving accounts now have real seeded publication and seam regressions. Cross-publication lake transfer receipts, intercepted parent-channel coupling, production moraine/debris-dam diversity and real gameplay remain open. Historical global gates below are unchanged.
+
+
 ## Regional topic scope update — 2026-10-05
 
 The current alpine topic now has an explicit new-world model,

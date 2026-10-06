@@ -90,6 +90,19 @@ public final class SeededV4WetAssembler {
                                   SpatialMetreMaterialLedger initialMaterials,
                                   List<MetreErosionInventory.Source> existingSources,
                                   MetreGenerationEvents.Lineage solidEventTrace) {
+        return assemble(common,dry,options,seed,slotId,alternative,initialMaterials,existingSources,solidEventTrace,false);
+    }
+    /** V3 steady local catchment: complete upstream support, positive rates;
+     * the legacy one-hour volume threshold remains part of older recipes. */
+    public static Result assembleClosedRegional(MetreRegionalEnvironment common,StagedMetrePatch dry,
+            ScientificGenerationOptions options,long seed,String slotId,String alternative,
+            SpatialMetreMaterialLedger materials,List<MetreErosionInventory.Source> sources,MetreGenerationEvents.Lineage trace) {
+        return assemble(common,dry,options,seed,slotId,alternative,materials,sources,trace,true);
+    }
+    private static Result assemble(MetreRegionalEnvironment common,StagedMetrePatch dry,
+            ScientificGenerationOptions options,long seed,String slotId,String alternative,
+            SpatialMetreMaterialLedger initialMaterials,List<MetreErosionInventory.Source> existingSources,
+            MetreGenerationEvents.Lineage solidEventTrace,boolean closedRegional) {
         java.util.Objects.requireNonNull(common, "common environment");
         java.util.Objects.requireNonNull(dry, "final dry patch");
         java.util.Objects.requireNonNull(options, "generation options");
@@ -125,7 +138,7 @@ public final class SeededV4WetAssembler {
         SpatialMetrePlanCompiler.Geometry selectedGeometry = null;
 
         if (options.enabled(ScientificGenerationOptions.Module.LAKES)) {
-            var modeled = selectClosedCatchment(common, dry, initialMaterials, seed);
+            var modeled = selectClosedCatchment(common, dry, initialMaterials, seed,closedRegional);
             if (modeled.isEmpty()) {
                 reasons.add("lake: no closed depression with a positive frozen climate runoff budget was found");
             } else {
@@ -428,13 +441,14 @@ public final class SeededV4WetAssembler {
     private static Optional<LakeWaterModel> selectClosedCatchment(MetreRegionalEnvironment common,
                                                                    StagedMetrePatch dry,
                                                                    SpatialMetreMaterialLedger materials,
-                                                                   long seed) {
+                                                                   long seed,boolean closedRegional) {
         common.requireSupport(dry.bounds());
         var b = dry.bounds();
         int n = Math.multiplyExact(b.width(), b.depth());
         double[] bed = new double[n], spill = new double[n], precipitation = new double[n], runoff = new double[n];
         long[] ties = new long[n];
         int[] receiver = new int[n], contributingCells = new int[n];
+        boolean[] edgeContributor = new boolean[n];
         Arrays.fill(spill, Double.POSITIVE_INFINITY);
         Arrays.fill(receiver, -1);
         var queue = new PriorityQueue<FloodNode>(Comparator.comparingDouble(FloodNode::level)
@@ -448,6 +462,7 @@ public final class SeededV4WetAssembler {
             runoff[i] = precipitation[i] * RUNOFF_FRACTION * (1 - .5 * climate.permeability());
             contributingCells[i] = 1;
             if (x == 0 || z == 0 || x == b.width() - 1 || z == b.depth() - 1) {
+                edgeContributor[i] = true;
                 spill[i] = bed[i];
                 queue.add(new FloodNode(i, spill[i]));
             }
@@ -488,6 +503,7 @@ public final class SeededV4WetAssembler {
                 runoff[downstream] += runoff[i];
                 precipitation[downstream] += precipitation[i];
                 contributingCells[downstream] = Math.addExact(contributingCells[downstream], contributingCells[i]);
+                edgeContributor[downstream] |= edgeContributor[i];
             }
         }
         int chosen = -1;
@@ -495,7 +511,8 @@ public final class SeededV4WetAssembler {
         for (int z = 1; z < b.depth() - 1; z++) for (int x = 1; x < b.width() - 1; x++) {
             int i = z * b.width() + x;
             double closedRelief = spill[i] - bed[i];
-            if (receiver[i] >= 0 || closedRelief < 1.5 || contributingCells[i] < 3 || runoff[i] <= 1) continue;
+            if (receiver[i] >= 0 || closedRelief < 1.5 || contributingCells[i] < 3
+                    || runoff[i] <= (closedRegional?0:1) || closedRegional&&edgeContributor[i]) continue;
             double score = runoff[i] * Math.min(closedRelief, 64);
             if (score > bestScore || score == bestScore && (chosen < 0
                     || Long.compareUnsigned(ties[i], ties[chosen]) < 0)) {
@@ -513,12 +530,17 @@ public final class SeededV4WetAssembler {
                 Double.toHexString(RUNOFF_FRACTION), Double.toHexString(spill[chosen]),
                 Double.toHexString(BEDROCK_CONDUCTIVITY_METRES_PER_SECOND),
                 Double.toHexString(EFFECTIVE_SEEPAGE_LENGTH_METRES));
+        if(closedRegional) fingerprint=MetreGenerationEvents.digest(fingerprint,"complete-local-steady-rate-v3");
         String modelId = CLIMATE_MODEL + "/" + fingerprint;
         // The solver balances rates, not accumulated storm volumes. Permeability
         // is a dimensionless field factor in this declared bedrock model.
         double leak = BEDROCK_CONDUCTIVITY_METRES_PER_SECOND
                 * (.5 + common.sample(sx, sz).permeability()) * contributingCells[chosen]
                 / EFFECTIVE_SEEPAGE_LENGTH_METRES;
+        // V3 first solves topology only. Actual local receiving head, wet
+        // floor area/path length and dam permeability are settled afterwards.
+        // This diagnostic is never sufficient to publish a V3 lake.
+        if(closedRegional)leak=0;
         var budget = new StaticBasinSolver.WaterBudget(runoff[chosen] / MODELED_STORM_SECONDS,
                 leak, common.reference().seaLevelY());
         var parent = waterParent(common, dry, "seeded-v4-lake/" + fingerprint, sx, sz, budget, materials);

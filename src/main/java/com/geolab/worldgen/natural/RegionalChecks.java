@@ -11,7 +11,10 @@ public final class RegionalChecks {
     public enum Check { BINDING, COLD_CLIMATE, ALPINE_PARENT, VANILLA_MATERIALS, MATERIAL_SOURCE, RUNOFF_CHANNEL, LAKE_RECHARGE, DAM_CONTROL }
     public record Context(RegionalTerrainValidator.Parent parent,SpatialMetrePlanCompiler.Geometry geometry,
                           RegionalTerrainValidator.Evidence evidence,RegionalParentDrainage drainage,
-                          RegionalLakeControls.Receipt lakeControls,int maximumColumns) {}
+                          RegionalLakeControls.Receipt lakeControls,int maximumColumns,RegionalLakeClosure.Receipt lakeClosure) {
+        public Context(RegionalTerrainValidator.Parent p,SpatialMetrePlanCompiler.Geometry g,RegionalTerrainValidator.Evidence e,
+                RegionalParentDrainage d,RegionalLakeControls.Receipt controls,int n){this(p,g,e,d,controls,n,null);}
+    }
     public record Result(RegionalTerrainValidator.Audit audit,List<Check> executed) {public Result{executed=List.copyOf(executed);}}
     private record Facts(boolean cold,boolean hostMatches,boolean withinAllowance,boolean changed,
                          boolean boundaryChanged,boolean protectedChanged,boolean liquid,boolean drainageNodesMatch) {}
@@ -52,7 +55,7 @@ public final class RegionalChecks {
                     case RUNOFF_CHANNEL->{
                         var flow=g.water().surfaceFlow().orElseThrow();
                         if(c.drainage()==null||!c.drainage().verifies(flow))unknown.add("UPSTREAM_AND_RECEIVER_PARENT_TRANSFER_RECEIPT");
-                        if(!g.water().parents().isEmpty())unknown.add("COMBINED_LAKE_AND_PARENT_FLOW_RECEIPT");
+                        if(!g.water().parents().isEmpty()&&c.lakeClosure()==null)unknown.add("COMBINED_LAKE_AND_PARENT_FLOW_RECEIPT");
                         for(var reach:flow.reaches())if(reach.input()<0||reach.delivered()<0||Math.abs(reach.input()-reach.lost()-reach.delivered())>1e-8*Math.max(1e-12,reach.input()))local.add("FLOW_CONSERVATION");
                     }
                     case LAKE_RECHARGE->lake(c,local,unknown);
@@ -102,12 +105,20 @@ public final class RegionalChecks {
         // Independent topographic accounting is reused from the shared v1
         // auditor on a bare-control clone with the same exact final bed.
         var failures=new ArrayList<String>();var unresolved=new ArrayList<String>();
-        RegionalTerrainValidator.inspectRecharge(c.parent().environment(),g,wet,budget,p,failures,unresolved);
+        if(c.lakeClosure()==null)RegionalTerrainValidator.inspectRecharge(c.parent().environment(),g,wet,budget,p,failures,unresolved);
+        else if(!c.lakeClosure().binds(g)||!c.lakeClosure().matches(budget))failures.add("IMMUTABLE_COMPLETE_RECHARGE_RECEIPT_CONFLICT");
         local.addAll(failures);unknown.addAll(unresolved);
-        double baseline=1e-10*(.5+c.parent().environment().sample(p.seedX(),p.seedZ()).permeability())*budget.contributingCells()/20;
-        var expected=c.lakeControls()==null?new com.geolab.worldgen.v3.StaticBasinSolver.WaterBudget(p.budget().netRecharge(),baseline,c.parent().environment().reference().seaLevelY()):RegionalLakeControls.budget(c.lakeControls(),p.budget().netRecharge(),baseline,c.parent().environment().reference().seaLevelY());
+        double baseline=c.lakeClosure()==null?1e-10*(.5+c.parent().environment().sample(p.seedX(),p.seedZ()).permeability())*budget.contributingCells()/20:c.lakeClosure().floorConductance();
+        double floorHead=c.lakeClosure()==null?c.parent().environment().reference().seaLevelY():c.lakeClosure().floorHead();
+        var expected=c.lakeControls()==null?new com.geolab.worldgen.v3.StaticBasinSolver.WaterBudget(p.budget().netRecharge(),baseline,floorHead):RegionalLakeControls.budget(c.lakeControls(),p.budget().netRecharge(),baseline,floorHead);
         if(Math.abs(p.budget().leakConductance()-expected.leakConductance())>1e-8*Math.max(1e-12,expected.leakConductance())||Math.abs(p.budget().receivingHead()-expected.receivingHead())>1e-8*Math.max(1,Math.abs(expected.receivingHead())))local.add("FINAL_DAM_PERMEABILITY_RECOMPUTE");
-        if(g.water().witness().surfaceOutflow()>0)unknown.add("LAKE_OVERFLOW_RECEIVER_HANDOFF");
+        if(c.lakeClosure()!=null) {
+            if(!c.lakeClosure().binds(g))local.add("STALE_PHYSICAL_LAKE_CLOSURE");
+            else {
+                if(!c.lakeClosure().receiver().equals(RegionalLakeClosure.receiver(g.water()))||Double.compare(baseline,RegionalLakeClosure.floorConductance(g.water(),c.lakeClosure().receiver()))!=0)local.add("PHYSICAL_LAKE_RECEIVER_CONFLICT");
+                if(c.drainage()!=null)c.lakeClosure().requireParent(c.drainage());
+            }
+        } else if(g.water().witness().surfaceOutflow()>0)unknown.add("LAKE_OVERFLOW_RECEIVER_HANDOFF");
     }
     private static boolean contains(StagedMetrePatch.Bounds b,int x,int z){return x>=b.minX()&&z>=b.minZ()&&(long)x<(long)b.minX()+b.width()&&(long)z<(long)b.minZ()+b.depth();}
     private static Result finish(List<String> local,List<String> parent,List<String> unknown,String dam,boolean feature,List<Check> checks) {

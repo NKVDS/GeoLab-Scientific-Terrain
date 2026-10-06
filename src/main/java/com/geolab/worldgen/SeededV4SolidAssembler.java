@@ -76,6 +76,17 @@ public final class SeededV4SolidAssembler {
 
     private static Result assembleSelected(MetreRegionalEnvironment common, StagedMetrePatch dry,
                                   ScientificGenerationOptions options, long seed,SolidModule assigned) {
+        return assembleSelected(common,dry,options,seed,assigned,false);
+    }
+    /** V3 physical-domain ice proposal. Bank scars do not cut the inherited
+     * parent channel; dimensions still come from joint/rock/ice fields. */
+    public static Result assembleRegionalIce(MetreRegionalEnvironment common,StagedMetrePatch dry,
+            ScientificGenerationOptions options,long seed) {
+        if(!options.enabled(ScientificGenerationOptions.Module.ANCIENT_ICE))throw new IllegalArgumentException("Ancient ice disabled");
+        return assembleSelected(common,dry,options,seed,SolidModule.ANCIENT_ICE,true);
+    }
+    private static Result assembleSelected(MetreRegionalEnvironment common,StagedMetrePatch dry,
+            ScientificGenerationOptions options,long seed,SolidModule assigned,boolean bankIce) {
         java.util.Objects.requireNonNull(common);
         java.util.Objects.requireNonNull(dry);
         java.util.Objects.requireNonNull(options);
@@ -129,7 +140,7 @@ public final class SeededV4SolidAssembler {
         Optional<MetreInheritedDepositCompiler.Result> iceResult = Optional.empty();
         if (assigned == SolidModule.ANCIENT_ICE) {
             try {
-                iceResult = Optional.of(compileAncientIce(common, dry, seed));
+                iceResult = Optional.of(compileAncientIce(common, dry, seed,bankIce));
             } catch (IllegalArgumentException | IllegalStateException rejectedIce) {
                 rejected.add("ancient-ice: " + rejectedIce.getMessage());
             }
@@ -289,7 +300,7 @@ public final class SeededV4SolidAssembler {
                            List<MetreDepositProfiles.Section> youngProfile) {}
 
     private static MetreInheritedDepositCompiler.Result compileAncientIce(MetreRegionalEnvironment common,
-                                                                          StagedMetrePatch dry, long seed) {
+                                                                          StagedMetrePatch dry, long seed,boolean bankIce) {
         var b = dry.bounds();
         int columns = Math.toIntExact(area(b));
         var axis = findIceAxis(common, dry, seed).orElseThrow(() -> new IllegalStateException("NO_MEASURED_DOWNHILL_ICE_AXIS"));
@@ -311,7 +322,9 @@ public final class SeededV4SolidAssembler {
 
         int axisLength = Math.abs(axis.endX() - axis.startX()) + Math.abs(axis.endZ() - axis.startZ());
         int sourceOffset = Math.max(4, Math.min(48, axisLength / 3));
+        if(bankIce)sourceOffset=Math.max(4,axisLength/2);
         int sx = axis.startX() + axis.dx() * sourceOffset, sz = axis.startZ() + axis.dz() * sourceOffset;
+        if(bankIce){sx-=axis.dz()*9;sz+=axis.dx()*9;}
         double joint = common.sample(sx, sz).jointDensity();
         double resistance = common.sample(sx, sz).rockResistance();
         double cutDepth = Math.min(6.0, (2.0 + Math.min(2.0, axis.fall() * .04) + 1.8 * joint)

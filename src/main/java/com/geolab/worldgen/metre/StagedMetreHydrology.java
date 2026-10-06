@@ -203,6 +203,24 @@ public final class StagedMetreHydrology {
         return new StagedMetreHydrology(dry,components,materials,tops,w,materialTrace,flow);
     }
     public java.util.Optional<MetreSurfaceFlowCompiler.Result> surfaceFlow(){return java.util.Optional.ofNullable(surfaceFlow);}
+    /** V3 disjoint parent streams beside a locally owned off-channel lake.
+     * Lake rates remain lake rates; stream throughput has its own receipts. */
+    public StagedMetreHydrology withParentFlow(MetreSurfaceFlowCompiler.Result flow) {
+        if(surfaceFlow!=null||flow.standing().isPresent()||!flow.dry().witness().patchFingerprint().equals(dry.witness().patchFingerprint())
+                ||flow.reaches().stream().anyMatch(r->r.supply().origin()!=MetreSurfaceFlowCompiler.Origin.PARENT_RUNOFF))
+            throw new IllegalArgumentException("Disjoint exact parent flow required");
+        requireMaterials(flow.materials());var b=dry.bounds();int[] tops=waterFirstAir.clone();long blocks=0;
+        for(int z=b.minZ();z<(long)b.minZ()+b.depth();z++)for(int x=b.minX();x<(long)b.minX()+b.width();x++) {
+            int i=index(b,x,z);var column=flow.visibleColumn(x,z);
+            if(column.isPresent()) {
+                if(tops[i]!=Integer.MIN_VALUE)throw new IllegalArgumentException("Parent stream intersects locally owned lake");
+                tops[i]=column.orElseThrow().firstAirY();
+            }
+            if(tops[i]!=Integer.MIN_VALUE)blocks+=tops[i]-(long)Math.floor(materials.finalSurfaceY(dry,x,z))-1;
+        }
+        var w=new Witness(MetreGenerationEvents.digest("disjoint-parent-lake-v1",witness.fingerprint(),flow.fingerprint()),witness.dryFingerprint(),witness.parentId(),witness.state(),witness.columns(),witness.continuousWaterVolume(),witness.netRecharge(),witness.surfaceOutflow(),witness.groundwaterOutflow(),blocks,witness.scope()+";disjoint_parent_streams_separate_throughput");
+        return new StagedMetreHydrology(dry,components,materials,tops,w,materialTrace,flow,true);
+    }
     /** No dummy lake, invented basin head or lake-storage credit. This route
      * carries audited parent runoff as surface throughput only. */
     public static StagedMetreHydrology flowOnly(MetreSurfaceFlowCompiler.Result flow,boolean visible) {

@@ -16,7 +16,9 @@ public final class RegionalWaterContractsTest {
     }
     private static void profiles() {
         var old=NaturalExtensionRegistry.regionalAlpineOptions(Map.of());var next=NaturalExtensionRegistry.regionalAlpineDefaults();
-        check(old.modelId().equals(ScientificGenerationOptions.REGIONAL_ALPINE_MODEL),"saved V1 preserved");check(next.isRegionalAlpineWater(),"new choice is V2");
+        check(old.modelId().equals(ScientificGenerationOptions.REGIONAL_ALPINE_MODEL),"saved V1 preserved");check(next.isRegionalAlpineLake(),"new choice is V3");
+        var v2=ScientificGenerationOptions.regionalAlpineWater(next.naturalSelections(),next.definitionsFingerprint());
+        check(v2.isRegionalAlpineWater()&&!v2.isRegionalAlpineLake()&&ScientificGenerationOptions.fromProfile(v2.profile()).equals(v2),"saved V2 roundtrip and route preserved");
         check(ScientificGenerationOptions.fromProfile(old.profile()).equals(old)&&ScientificGenerationOptions.fromProfile(next.profile()).equals(next),"both saved profiles roundtrip independently");
         reject(()->new NaturalMetrePlanSource(next),"V2 cannot enter global source");
     }

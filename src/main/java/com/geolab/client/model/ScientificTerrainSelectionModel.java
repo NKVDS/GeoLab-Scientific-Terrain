@@ -47,7 +47,7 @@ public final class ScientificTerrainSelectionModel {
     public void selectNatural() { current = natural; }
     /** Explicit new-world choice; restoring/toggling the old model never migrates it. */
     public void selectRegionalAlpine() {
-        natural = ScientificGenerationOptions.regionalAlpineWater(natural.naturalSelections(), natural.definitionsFingerprint());
+        natural = ScientificGenerationOptions.regionalAlpineLake(natural.naturalSelections(), natural.definitionsFingerprint());
         current = natural;
     }
     public void selectLegacy(int revision) {
@@ -120,7 +120,9 @@ public final class ScientificTerrainSelectionModel {
             if (selection.variantId() != null) variants.put(key, new Id(selection.variantId()));
         });
         String definitions = registry.definitionSignature(enabled, variants);
-        return natural != null && natural.isRegionalAlpineWater()
+        return natural != null && natural.isRegionalAlpineLake()
+                ? ScientificGenerationOptions.regionalAlpineLake(selections,definitions)
+                : natural != null && natural.isRegionalAlpineWater()
                 ? ScientificGenerationOptions.regionalAlpineWater(selections,definitions)
                 : natural != null && natural.isRegionalAlpine() ? ScientificGenerationOptions.regionalAlpine(selections, definitions)
                 : ScientificGenerationOptions.natural(selections, definitions);

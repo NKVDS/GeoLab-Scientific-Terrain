@@ -20,7 +20,7 @@ public final class RegionalAlpinePlanSourceTest {
         // rivers alone (lakes disabled), or every optional module disabled.
         String mode=args.length==0?"":args[0];
         var options=switch(mode) {
-            case "--native" -> defaults;
+            case "--native" -> ScientificGenerationOptions.regionalAlpineWater(defaults.naturalSelections(),defaults.definitionsFingerprint());
             case "--river-only", "--v2-dry" -> {
                 var selected=NaturalExtensionRegistry.options(mode.equals("--river-only")?Map.of("geolab:fluvial",ScientificGenerationOptions.ModuleSelection.defaults()):Map.of());
                 yield ScientificGenerationOptions.regionalAlpineWater(selected.naturalSelections(),selected.definitionsFingerprint());

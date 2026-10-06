@@ -155,6 +155,12 @@ public final class NativeMetreLakeBatchTest {
             check(receipt.complete()&&receipt.addedConductance()>0&&receipt.controls().stream().anyMatch(c->!c.sourceId().isBlank()&&c.kind().name().equals(kind==MetreLakeFloorCompiler.Kind.MORAINE_CONTROL?"MORAINE":"DEBRIS")),"regional dam receipt binds native history, source, porosity and actual sill "+kind);
             var physicalBudget=com.geolab.worldgen.natural.RegionalLakeControls.budget(receipt,20,1e-10,50);
             check(physicalBudget.receivingHead()>50&&physicalBudget.leakConductance()>1e-10,"through-dam leakage uses local toe rather than sea datum");
+            var finalWater=settled.solve(List.of(parent(dry,settled.materials(),"final-physical-control",0,0,
+                    physicalBudget.netRecharge(),physicalBudget.leakConductance(),physicalBudget.receivingHead())),N,4,N*4L);
+            var finalReceipt=com.geolab.worldgen.natural.RegionalLakeControls.observeNativeFloor(finalWater,settled);
+            check(finalReceipt.complete()&&finalReceipt.controls().equals(receipt.controls())&&finalReceipt.addedConductance()==receipt.addedConductance(),"actual dam controls survive final permeability solve "+kind);
+            check(Math.abs(finalWater.witness().netRecharge()-finalWater.witness().surfaceOutflow()-finalWater.witness().groundwaterOutflow())<1e-9,"final dam-water balance "+kind);
+            for(var b:settled.balances().values())check(b.measuredSolid()==b.depositedSolid()+b.exportedSolid(),"complete dam source/deposit/remaining receiver balance "+kind);
             check(!com.geolab.worldgen.natural.RegionalLakeControls.observe(water,null,settled.inventory().sources()).complete(),"funded deposit without typed native history cannot certify dam origin");
             var leaking=settled.solve(List.of(parent(dry,settled.materials(),"permeable-control",0,0,5,1,80)),N,4,N*4L);check(leaking.solution().state()==StaticBasinSolver.State.LEAKING_LAKE&&leaking.witness().surfaceOutflow()==0,"independently supplied permeability counterexample "+kind);
             report.add(kind+" rockSpill="+original.solution().spillLevel()+" depositedSpill="+water.solution().spillLevel()+" control="+observed.controls());

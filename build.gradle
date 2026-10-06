@@ -37,6 +37,7 @@ def naturalContractTests = [
     verifyNaturalTerrainModel: 'com.geolab.worldgen.natural.NaturalTerrainModelTest',
     verifyRegionalTerrainAdmission: 'com.geolab.worldgen.natural.RegionalTerrainValidatorTest',
     verifyRegionalWaterContracts: 'com.geolab.worldgen.natural.RegionalWaterContractsTest',
+    verifyRegionalLakeContracts: 'com.geolab.worldgen.natural.RegionalLakeContractsTest',
     verifyRegionalAlpinePublication: 'com.geolab.worldgen.natural.RegionalAlpinePlanSourceTest',
     verifyRegionalPublicationRouting: 'com.geolab.worldgen.ScientificSpatialPublicationFactoryRoutingTest',
     verifyNaturalTerrainFieldEquivalence: 'com.geolab.worldgen.natural.NaturalTerrainFieldEquivalenceTest',

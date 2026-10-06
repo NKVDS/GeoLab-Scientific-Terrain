@@ -32,8 +32,11 @@ public final class RegionalAlpinePlanSource implements ScientificSpatialPublicat
     public ScientificGenerationOptions options() { return options; }
     public record Diagnostics(ScientificSpatialPublicationFactory.Prepared prepared,
                               Map<String, RegionalTerrainValidator.Audit> selectedAudits,
-                              RegionalTerrainValidator.Composition composition, List<String> withheld) {
-        public Diagnostics { selectedAudits = Map.copyOf(selectedAudits); withheld = List.copyOf(withheld); }
+                              RegionalTerrainValidator.Composition composition, List<String> withheld,
+                              List<RegionalLakeClosure.Receipt> lakeClosures) {
+        public Diagnostics(ScientificSpatialPublicationFactory.Prepared p,Map<String,RegionalTerrainValidator.Audit> a,
+                RegionalTerrainValidator.Composition c,List<String> w){this(p,a,c,w,List.of());}
+        public Diagnostics { selectedAudits = Map.copyOf(selectedAudits); withheld = List.copyOf(withheld);lakeClosures=List.copyOf(lakeClosures); }
     }
     private record Checkpoint(SpatialMetrePlanCompiler.Geometry geometry, RegionalTerrainValidator.Evidence evidence) {}
     @Override public ScientificSpatialPublicationFactory.Prepared prepare(long seed) {
@@ -65,6 +68,7 @@ public final class RegionalAlpinePlanSource implements ScientificSpatialPublicat
         }
     }
     private Diagnostics evaluate(long seed, NaturalMetrePlanSource.RegionKey region) {
+        if(options.isRegionalAlpineLake())return new RegionalLakePlanSource(options).diagnose(seed,region);
         if(options.isRegionalAlpineWater())return new RegionalWaterPlanSource(options).diagnose(seed,region);
         var bounds = NaturalMetrePlanSource.support(region);
         var field = new RegionalAlpineEnvironment(seed);

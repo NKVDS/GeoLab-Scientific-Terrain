@@ -35,8 +35,13 @@ public final class RegionalParentDrainage {
     private final Map<Cell,List<Segment>> index;
     private final String fingerprint;
     private RegionalParentDrainage(long seed,NaturalTerrainField host,InitialDrainageGraph.Result graph,boolean channelsAllowed) {
+        this(seed,host,graph,channelsAllowed,Map.of(),Map.of(),"",null);
+    }
+    private RegionalParentDrainage(long seed,NaturalTerrainField host,InitialDrainageGraph.Result graph,boolean channelsAllowed,
+            Map<NodeKey,Double> withdrawals,Map<NodeKey,Double> returns,String lakeReceipts,RegionalParentDrainage baseline) {
         this.seed=seed;this.host=host;this.graph=graph;this.channelsAllowed=channelsAllowed;graph.requireComplete();
         var output=new TreeMap<String,Transfer>();var spatial=new HashMap<Cell,List<Segment>>();var accounts=new TreeMap<NodeKey,NodeBudget>();
+        var priorTransfers=new HashMap<NodeKey,Transfer>();if(baseline!=null)baseline.transfers().values().forEach(t->priorTransfers.put(t.upstream(),t));
         for(var basin:graph.basins().values()) {
             var q=new TreeMap<NodeKey,Double>();var counts=new TreeMap<NodeKey,Integer>();var ancestry=new TreeMap<NodeKey,String>();
             // Strict descent is a DAG. Accumulate each disjoint parent square
@@ -45,19 +50,29 @@ public final class RegionalParentDrainage {
             var incoming=new HashMap<NodeKey,List<NodeKey>>();
             for(var n:ordered)if(!n.receiver().isSink())incoming.computeIfAbsent(n.receiver().target(),k->new ArrayList<>()).add(n.key());
             for(var n:ordered) {
-                double local=runoff(n.data());double total=local;int count=1;var parents=new TreeMap<NodeKey,String>();
+                double original=runoff(n.data()),debit=withdrawals.getOrDefault(n.key(),0d);
+                if(debit<0||debit>original)throw new IllegalArgumentException("Lake rainfall exceeds frozen parent-cell credit: "+n.key());
+                double local=original-debit;double total=local+returns.getOrDefault(n.key(),0d);int count=1;var parents=new TreeMap<NodeKey,String>();
                 for(var key:incoming.getOrDefault(n.key(),List.of()).stream().sorted().toList()) {
                     total+=q.get(key);count=Math.addExact(count,counts.get(key));parents.put(key,ancestry.get(key));
                 }
+                // A completed surface/ground drain rejoins the same inherited
+                // parent basin. Restore exact original q and ancestry after
+                // the changed interval, including floating-point roundoff.
+                var prior=baseline==null?null:baseline.budgets().get(n.key());
+                double originalTotal=prior==null?0:priorTransfers.containsKey(n.key())?priorTransfers.get(n.key()).upstreamDischarge():prior.localRunoff()+prior.incoming();
+                boolean restored=prior!=null&&Math.abs(total-originalTotal)<=1e-12*Math.max(1e-12,total);
+                if(restored)total=originalTotal;
                 q.put(n.key(),total);counts.put(n.key(),count);
-                ancestry.put(n.key(),NaturalDigests.digest(VERSION,n.key().id(),n.data().toString(),parents.toString()));
+                ancestry.put(n.key(),restored&&priorTransfers.containsKey(n.key())?priorTransfers.get(n.key()).upstreamFingerprint():lakeReceipts.isEmpty()?NaturalDigests.digest(VERSION,n.key().id(),n.data().toString(),parents.toString())
+                        :NaturalDigests.digest(VERSION,n.key().id(),n.data().toString(),parents.toString(),lakeReceipts));
             }
             for(var n:ordered) {
-                double local=runoff(n.data()),total=q.get(n.key());
+                double local=runoff(n.data())-withdrawals.getOrDefault(n.key(),0d),total=q.get(n.key());
                 accounts.put(n.key(),new NodeBudget(n.key(),local,total-local,n.receiver().isSink()?0:total,n.receiver().isSink()?total*3600:0));
                 if(n.receiver().isSink())continue;var to=n.receiver().target();
                 String id="regional/channel/"+n.key().id()+"->"+to.id();
-                var transfer=new Transfer(id,basin.fingerprint(),n.key(),to,runoff(n.data()),q.get(n.key()),q.get(to),counts.get(n.key()),ancestry.get(n.key()));
+                var transfer=new Transfer(id,basin.fingerprint(),n.key(),to,local,q.get(n.key()),q.get(to),counts.get(n.key()),ancestry.get(n.key()));
                 output.put(id,transfer);
                 var down=basin.nodes().get(to);var s=new Segment(transfer,n.key().xMetres(SPACING),n.key().zMetres(SPACING),to.xMetres(SPACING),to.zMetres(SPACING),n.data().surfaceYMetres()-CHANNEL_CUT,down.data().surfaceYMetres()-CHANNEL_CUT);
                 for(int z=cell(Math.min(s.az,s.bz)-RADIUS);z<=cell(Math.max(s.az,s.bz)+RADIUS);z++)
@@ -67,6 +82,31 @@ public final class RegionalParentDrainage {
         transfers=Collections.unmodifiableMap(output);budgets=Collections.unmodifiableMap(accounts);var frozen=new HashMap<Cell,List<Segment>>();
         spatial.forEach((k,v)->frozen.put(k,v.stream().sorted(Comparator.comparing(s->s.transfer.id())).toList()));index=Map.copyOf(frozen);
         fingerprint=NaturalDigests.digest(VERSION,host.fingerprint(),graph.fingerprint(),transfers.toString(),budgets.toString(),"channels-allowed="+channelsAllowed,"cut=2;bank=.7;radius=64;warm-season-offset=15;duration=3600;uncalibrated-parent-input");
+    }
+    /** Refinement of the existing lumped rainfall account. Native closed
+     * catchments own their rain once. Surface spill and the declared local
+     * Darcy drain emerge at the observed lower open-air receiver and rejoin
+     * that downstream parent cell, with separate phase receipts. This is an
+     * open-drain teaching boundary, not a world aquifer/pressure solution. */
+    public RegionalParentDrainage rebudget(List<RegionalLakeClosure.Receipt> receipts) {
+        if(receipts.isEmpty())return this;
+        var withdrawals=new TreeMap<NodeKey,Double>();var returns=new TreeMap<NodeKey,Double>();var cells=new HashSet<Long>();
+        for(var r:receipts.stream().sorted(Comparator.comparing(RegionalLakeClosure.Receipt::fingerprint)).toList()) {
+            r.requireParent(this);
+            for(var rain:r.rain()) {
+                long key=((long)rain.x()<<32)^(rain.z()&0xffffffffL);
+                if(!cells.add(key))throw new IllegalArgumentException("Rainfall column owned by two lakes");
+                var node=new NodeKey(Math.floorDiv(rain.x(),SPACING),Math.floorDiv(rain.z(),SPACING));
+                if(!budgets.containsKey(node))throw new IllegalArgumentException("Lake rain leaves complete parent graph");
+                withdrawals.merge(node,rain.discharge(),Double::sum);
+            }
+            if(r.surfaceDischarge()+r.groundwaterDischarge()>0) {
+                if(!budgets.containsKey(r.surfaceReceiver()))throw new IllegalArgumentException("Lake receiver leaves complete parent graph");
+                returns.merge(r.surfaceReceiver(),r.rain().stream().mapToDouble(RegionalLakeClosure.Rain::discharge).sum(),Double::sum);
+            }
+        }
+        return new RegionalParentDrainage(seed,host,graph,channelsAllowed,withdrawals,returns,
+                receipts.stream().map(RegionalLakeClosure.Receipt::fingerprint).sorted().toList().toString(),this);
     }
     public static RegionalParentDrainage discover(long seed,StagedMetrePatch.Bounds observation) {
         return discover(seed,observation,true);
