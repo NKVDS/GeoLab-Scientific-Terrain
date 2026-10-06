@@ -22,7 +22,7 @@ jobs:
           cache: gradle
       - name: Compile actual Minecraft and NeoForge sources and run regional contracts
         shell: bash
-        run: java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain --no-daemon compileJava compileTestJava verifyGeologicalCrossSection verifyGeologicalStructure verifyIntrusiveSystem verifyGeologicalSectionWrite verifyRegionalGeologicalPublication verifyScientificNativeChunkFill verifyRegionalTerrainAdmission verifyRegionalPublicationRouting verifyRegionalWaterContracts verifyRegionalLakeContracts verifyNativeMetreLakeBatch verifyNativeMetreAncientIceBatch verifyMetreHydrology verifyRegionalAlpineNative verifyRegionalAlpineRiverOnly verifyRegionalAlpineDryV2 jar | tee regional-water-verification.log
+        run: java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain --no-daemon compileJava compileTestJava verifyGeologicalCrossSection verifyGeologicalStructure verifyIntrusiveSystem verifyPaleoVolcanicSection verifyGeologicalSectionWrite verifyRegionalGeologicalPublication verifyScientificNativeChunkFill verifyRegionalTerrainAdmission verifyRegionalPublicationRouting verifyRegionalWaterContracts verifyRegionalLakeContracts verifyNativeMetreLakeBatch verifyNativeMetreAncientIceBatch verifyMetreHydrology verifyRegionalAlpineNative verifyRegionalAlpineRiverOnly verifyRegionalAlpineDryV2 jar | tee regional-water-verification.log
       - name: Retain build and verification evidence
         if: always()
         uses: actions/upload-artifact@v4

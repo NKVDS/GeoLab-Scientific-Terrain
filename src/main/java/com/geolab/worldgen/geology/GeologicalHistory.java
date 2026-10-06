@@ -160,23 +160,31 @@ public final class GeologicalHistory {
             if(order<0||beforeTopY<=afterTopY||removedSolidKgPerM2<=0)throw new IllegalArgumentException("No executed unconformity removal");}
     }
     private final List<Unconformity> unconformities;
+    private final PaleoVolcanicSection volcanism;
     public GeologicalHistory(Parent parent,List<Layer> layers,List<Intrusion> intrusions,double paleoSurfaceY) {
         this(parent,layers,intrusions,paleoSurfaceY,GeologicalFrame.unchanged(),List.of(),List.of());
     }
     public GeologicalHistory(Parent parent,List<Layer> layers,List<Intrusion> intrusions,double paleoSurfaceY,
             GeologicalFrame frame,List<RegionalMetamorphism> metamorphism,List<Unconformity> unconformities) {
+        this(parent,layers,intrusions,paleoSurfaceY,frame,metamorphism,unconformities,null);
+    }
+    public GeologicalHistory(Parent parent,List<Layer> layers,List<Intrusion> intrusions,double paleoSurfaceY,
+            GeologicalFrame frame,List<RegionalMetamorphism> metamorphism,List<Unconformity> unconformities,PaleoVolcanicSection volcanism) {
         this.parent=Objects.requireNonNull(parent);this.layers=List.copyOf(layers);this.intrusions=List.copyOf(intrusions);
         this.frame=Objects.requireNonNull(frame);this.metamorphism=List.copyOf(metamorphism);this.unconformities=List.copyOf(unconformities);
+        this.volcanism=volcanism;
         finite(paleoSurfaceY);this.paleoSurfaceY=paleoSurfaceY;
         this.audit=GeologicalChecks.inspect(this);
         if(!audit.accepted())throw new IllegalArgumentException("Geological history rejected: "+audit.failures());
         String old=digest(VERSION,parent.toString(),this.layers.toString(),this.intrusions.toString(),Double.toString(paleoSurfaceY));
-        fingerprint=frame.changes().isEmpty()&&metamorphism.isEmpty()&&unconformities.isEmpty()?old:
+        String structured=frame.changes().isEmpty()&&metamorphism.isEmpty()&&unconformities.isEmpty()?old:
                 digest("geological-structure-v2",old,frame.fingerprint(),this.metamorphism.toString(),this.unconformities.toString());
+        fingerprint=volcanism==null?structured:digest("geological-ancient-volcanic-v4",structured,volcanism.fingerprint());
     }
     public Parent parent(){return parent;} public List<Layer> layers(){return layers;} public List<Intrusion> intrusions(){return intrusions;}
     public double paleoSurfaceY(){return paleoSurfaceY;} public String fingerprint(){return fingerprint;} public Audit audit(){return audit;}
     public GeologicalFrame frame(){return frame;}public List<RegionalMetamorphism> metamorphism(){return metamorphism;}public List<Unconformity> unconformities(){return unconformities;}
+    public Optional<PaleoVolcanicSection> volcanism(){return Optional.ofNullable(volcanism);}
     public double presentPaleoSurfaceY(double x,double z){return frame.presentY(x,paleoSurfaceY,z,0);}
     public GeologicalMaterial sample(double x,double y,double z) {
         Point present=new Point(x,y,z),country=frame.atEpoch(present,0);
@@ -187,6 +195,7 @@ public final class GeologicalHistory {
             if(d.heatedCountry(country))contacts.add(d);
             country=d.priorCountryPoint(country);
         }
+        if(m==null&&volcanism!=null){m=volcanism.materialAt(country);if(m!=null)originOrder=volcanism.originOrder(m.origin());}
         if(m==null){m=hostAt(country.y);for(var l:layers)if(l.material.origin().equals(m.origin()))originOrder=l.result.lithificationOrder;}
         for(int i=contacts.size()-1;i>=0;i--){var d=contacts.get(i);
             Lithology changed=switch(m.lithology()){case MUDSTONE->Lithology.HORNFELS_PROXY;case SANDSTONE->Lithology.QUARTZITE_PROXY;case CARBONATE_ROCK->Lithology.MARBLE_PROXY;default->null;};
@@ -214,6 +223,7 @@ public final class GeologicalHistory {
         if(minY>topY)throw new IllegalArgumentException("Empty geological column");
         var cuts=new TreeSet<Integer>();cuts.add(minY);cuts.add(Math.addExact(topY,1));
         for(double y:GeologicalRayCompiler.boundaries(this,x+.5,z+.5,minY,topY))cut(cuts,y,minY,topY);
+        if(volcanism!=null)for(double y:volcanism.boundaries(x+.5,z+.5))cut(cuts,frame.presentY(x+.5,y,z+.5,0),minY,topY);
         for(var m:metamorphism){cut(cuts,frame.presentY(x+.5,m.affected().minY(),z+.5,m.order()),minY,topY);cut(cuts,frame.presentY(x+.5,m.affected().maxY(),z+.5,m.order()),minY,topY);}
         var result=new ArrayList<RockInterval>();Integer previous=null;
         for(int next:cuts){if(previous!=null){var m=sample(x+.5,previous+.5,z+.5);
@@ -311,6 +321,17 @@ public final class GeologicalHistory {
         var cooling=new Cooling(type==Lithology.MAFIC_INTRUSIVE_PROXY?1100:950,150,1e-6,3.15576e13,450,
                 kind==IntrusionKind.SPHERICAL_STOCK?"finite-sensible-heat-sphere-fixed-reference-geometry-v1":"finite-sensible-heat-slab-fixed-reference-geometry-v1");
         return new Intrusion(id,box,supply,opening,cooling,age,age+1,rock,kind);
+    }
+    public static GeologicalHistory ancientVolcanic(long seed,long px,long pz) {
+        String id="geology/"+seed+"/paleo-country";
+        var layers=List.of(sedimentLayer(id+"/0",-18000,-1000,Lithology.SANDSTONE,0),
+                sedimentLayer(id+"/1",-1000,PaleoVolcanicSection.COUNTRY_TOP,Lithology.MUDSTONE,2),
+                sedimentLayer(id+"/cover",PaleoVolcanicSection.COUNTRY_TOP,10000,Lithology.SANDSTONE,10));
+        var paleo=PaleoVolcanicSection.execute(seed,px,pz,layers.get(2).material());
+        var parent=new Parent(id+"/parent",EnumSet.of(Background.SEDIMENTARY,Background.ANCIENT_VOLCANIC),false,0,0);
+        var frame=new GeologicalFrame(List.of(new GeologicalFrame.Fold("geology/"+seed+"/late-fold",40,120,2048,0),
+                new GeologicalFrame.Fault("geology/"+seed+"/late-fault",44,1536,96,3,.001)));
+        return new GeologicalHistory(parent,layers,List.of(),10000,frame,List.of(),List.of(),paleo);
     }
     public static String digest(String... strings) {
         try {var d=MessageDigest.getInstance("SHA-256");for(String s:strings){byte[] b=s.getBytes(StandardCharsets.UTF_8);d.update(java.nio.ByteBuffer.allocate(4).putInt(b.length).array());d.update(b);}return HexFormat.of().formatHex(d.digest());}

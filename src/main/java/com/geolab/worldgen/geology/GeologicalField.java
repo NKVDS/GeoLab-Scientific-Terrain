@@ -4,14 +4,14 @@ import java.util.*;
 
 /** Stable absolute geology; bounded province cache is an optimization, never a publishing boundary. */
 public final class GeologicalField {
-    public static final String RECIPE="regional-geological-materials-experiment-v3";
-    public enum Mode { MINIMAL_CROSS_SECTION, SEDIMENTARY_STRUCTURE, METAMORPHIC_STRUCTURE, INTRUSIVE_SYSTEM }
+    public static final String RECIPE="regional-geological-materials-experiment-v4";
+    public enum Mode { MINIMAL_CROSS_SECTION, SEDIMENTARY_STRUCTURE, METAMORPHIC_STRUCTURE, INTRUSIVE_SYSTEM, ANCIENT_VOLCANIC }
     private record Province(long x,long z) {}
     private final long seed;
     private final String fingerprint;
     private final Mode mode;
     private final Map<Province,GeologicalHistory> histories=new LinkedHashMap<>(16,.75f,true);
-    public GeologicalField(long seed){this(seed,Math.floorMod(seed,3)==0?Mode.INTRUSIVE_SYSTEM:(seed&1)==0?Mode.SEDIMENTARY_STRUCTURE:Mode.METAMORPHIC_STRUCTURE);}
+    public GeologicalField(long seed){this(seed,switch(Math.floorMod(seed,4)){case 0->Mode.SEDIMENTARY_STRUCTURE;case 1->Mode.METAMORPHIC_STRUCTURE;case 2->Mode.ANCIENT_VOLCANIC;default->Mode.INTRUSIVE_SYSTEM;});}
     public GeologicalField(long seed,Mode mode){this.seed=seed;this.mode=Objects.requireNonNull(mode);fingerprint=GeologicalHistory.digest(RECIPE,GeologicalHistory.VERSION,Long.toString(seed),mode.name());}
     public long seed(){return seed;} public String fingerprint(){return fingerprint;}
     public GeologicalHistory history(double x,double z) {
@@ -22,6 +22,7 @@ public final class GeologicalField {
             h=switch(mode){case MINIMAL_CROSS_SECTION->GeologicalHistory.crossSection(seed,key.x,key.z);
                 case SEDIMENTARY_STRUCTURE->GeologicalHistory.structured(seed,key.x,key.z,false,false);
                 case INTRUSIVE_SYSTEM->GeologicalHistory.intrusiveSystem(seed,key.x,key.z);
+                case ANCIENT_VOLCANIC->GeologicalHistory.ancientVolcanic(seed,key.x,key.z);
                 case METAMORPHIC_STRUCTURE->GeologicalHistory.structured(seed,key.x,key.z,true);};histories.put(key,h);
             if(histories.size()>128)histories.remove(histories.keySet().iterator().next());return h;}
     }

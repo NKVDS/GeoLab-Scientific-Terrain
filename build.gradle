@@ -36,6 +36,7 @@ def naturalContractTests = [
     verifyGeologicalCrossSection: 'com.geolab.worldgen.geology.GeologicalCrossSectionTest',
     verifyGeologicalStructure: 'com.geolab.worldgen.geology.GeologicalStructureTest',
     verifyIntrusiveSystem: 'com.geolab.worldgen.geology.IntrusiveSystemTest',
+    verifyPaleoVolcanicSection: 'com.geolab.worldgen.geology.PaleoVolcanicSectionTest',
     verifyGeologicalSectionWrite: 'com.geolab.worldgen.GeologicalSectionWriteTest',
     verifyRegionalGeologicalPublication: 'com.geolab.worldgen.geology.RegionalGeologicalPublicationTest',
     verifyNaturalExtensionContract: 'com.geolab.worldgen.extension.NaturalExtensionContractTest',

@@ -6,7 +6,7 @@ import java.util.Objects;
 public record GeologicalMaterial(String unitId, Lithology lithology, String origin,
         Properties properties, Structure structure, String alteration) {
     public enum Proxy {
-        STONE, GRANITE, DIORITE, ANDESITE, BASALT, TUFF, OBSIDIAN, SANDSTONE, CALCITE, DEEPSLATE;
+        STONE, GRANITE, DIORITE, ANDESITE, BASALT, TUFF, OBSIDIAN, SANDSTONE, CALCITE, DEEPSLATE, COBBLESTONE;
         public String blockId() { return "minecraft:" + name().toLowerCase(java.util.Locale.ROOT); }
     }
     public enum Lithology {
@@ -17,7 +17,7 @@ public record GeologicalMaterial(String unitId, Lithology lithology, String orig
         HORNFELS_PROXY(Proxy.STONE, .8, .2, 0), QUARTZITE_PROXY(Proxy.SANDSTONE, .96, .04, 0),
         MARBLE_PROXY(Proxy.CALCITE, 0, 0, 1), SCHIST_PROXY(Proxy.DEEPSLATE, .8, .2, 0),
         GNEISS_PROXY(Proxy.STONE, 1, 0, 0), BASALT(Proxy.BASALT, 1, 0, 0),
-        ANDESITE(Proxy.ANDESITE, 1, 0, 0), RHYOLITE_PROXY(Proxy.STONE, 1, 0, 0),
+        ANDESITE(Proxy.ANDESITE, 1, 0, 0), RHYOLITE_PROXY(Proxy.STONE, 1, 0, 0), BASALT_BRECCIA_PROXY(Proxy.COBBLESTONE,1,0,0),
         VOLCANIC_GLASS(Proxy.OBSIDIAN, 1, 0, 0), CONSOLIDATED_TUFF(Proxy.TUFF, 1, 0, 0);
         private final Proxy proxy;
         private final Composition composition;

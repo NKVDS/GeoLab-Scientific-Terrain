@@ -16,6 +16,7 @@ public final class NativeRockBlockStates {
             case TUFF->Blocks.TUFF.defaultBlockState();case OBSIDIAN->Blocks.OBSIDIAN.defaultBlockState();
             case SANDSTONE->Blocks.SANDSTONE.defaultBlockState();case CALCITE->Blocks.CALCITE.defaultBlockState();
             case DEEPSLATE->Blocks.DEEPSLATE.defaultBlockState();
+            case COBBLESTONE->Blocks.COBBLESTONE.defaultBlockState();
             case BASALT->Blocks.BASALT.defaultBlockState().setValue(RotatedPillarBlock.AXIS,axis(rock));
         };
     }

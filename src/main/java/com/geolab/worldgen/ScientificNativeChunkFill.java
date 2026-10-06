@@ -31,7 +31,7 @@ public final class ScientificNativeChunkFill {
     private static final AtomicBoolean APPLIED_LOGGED = new AtomicBoolean();
 
     enum NoiseMaterial { STONE, WATER, LAVA, AIR, GRANITE, DIORITE, ANDESITE, TUFF, OBSIDIAN,
-        SANDSTONE, CALCITE, DEEPSLATE, BASALT_X, BASALT_Y, BASALT_Z }
+        SANDSTONE, CALCITE, DEEPSLATE, BASALT_X, BASALT_Y, BASALT_Z, COBBLESTONE }
 
     record Capabilities(boolean exactFinalDensity, int minY, int height, int cellWidth, int cellHeight,
                         int seaLevel, boolean stone, boolean water, boolean aquifers,
@@ -175,6 +175,7 @@ public final class ScientificNativeChunkFill {
             case STONE->NoiseMaterial.STONE;case GRANITE->NoiseMaterial.GRANITE;case DIORITE->NoiseMaterial.DIORITE;
             case ANDESITE->NoiseMaterial.ANDESITE;case TUFF->NoiseMaterial.TUFF;case OBSIDIAN->NoiseMaterial.OBSIDIAN;
             case SANDSTONE->NoiseMaterial.SANDSTONE;case CALCITE->NoiseMaterial.CALCITE;case DEEPSLATE->NoiseMaterial.DEEPSLATE;
+            case COBBLESTONE->NoiseMaterial.COBBLESTONE;
             case BASALT->switch(NativeRockBlockStates.axis(rock)){case X->NoiseMaterial.BASALT_X;case Y->NoiseMaterial.BASALT_Y;case Z->NoiseMaterial.BASALT_Z;};
         };
     }
@@ -229,6 +230,7 @@ public final class ScientificNativeChunkFill {
                 case ANDESITE -> Blocks.ANDESITE.defaultBlockState();case TUFF -> Blocks.TUFF.defaultBlockState();
                 case OBSIDIAN -> Blocks.OBSIDIAN.defaultBlockState();case SANDSTONE -> Blocks.SANDSTONE.defaultBlockState();
                 case CALCITE -> Blocks.CALCITE.defaultBlockState();case DEEPSLATE -> Blocks.DEEPSLATE.defaultBlockState();
+                case COBBLESTONE -> Blocks.COBBLESTONE.defaultBlockState();
                 case BASALT_X -> Blocks.BASALT.defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS,net.minecraft.core.Direction.Axis.X);
                 case BASALT_Y -> Blocks.BASALT.defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS,net.minecraft.core.Direction.Axis.Y);
                 case BASALT_Z -> Blocks.BASALT.defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS,net.minecraft.core.Direction.Axis.Z);

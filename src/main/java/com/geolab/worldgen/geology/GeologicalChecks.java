@@ -33,6 +33,16 @@ public final class GeologicalChecks {
                     failures.add("Unconformity has no matching actual removed country interval");
             }
         }
+        if(h.volcanism().isPresent()){
+            checks.add("ancient-volcanic-paleo-emplacement");checks.add("ash-consolidation-and-burial");
+            var paleo=h.volcanism().get();
+            if(!h.parent().allowed().contains(Background.ANCIENT_VOLCANIC))failures.add("Parent prohibits ancient volcanism");
+            // Mixed intrusive/eruptive templates require explicit shared epoch and source routing.
+            if(!h.intrusions().isEmpty()||!h.metamorphism().isEmpty())failures.add("Unsupported mixed paleo-volcanic epochs");
+            if(h.layers().stream().noneMatch(l->l.material().lithology()==GeologicalMaterial.Lithology.MUDSTONE
+                    &&l.topY()==PaleoVolcanicSection.COUNTRY_TOP&&l.result().lithificationOrder()<paleo.surface().order()))failures.add("No matching pre-eruptive lithified country");
+            failures.addAll(paleo.inspect());
+        }
         if(!h.intrusions().isEmpty()){
             checks.add("intrusive-age-composition");checks.add("finite-magma-and-wall-opening");checks.add("cooling-and-conditional-contact");
             if(!h.parent().allowed().contains(Background.INTRUSIVE))failures.add("Parent prohibits intrusion");
