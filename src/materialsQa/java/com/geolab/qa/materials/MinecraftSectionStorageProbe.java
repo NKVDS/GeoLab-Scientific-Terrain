@@ -48,6 +48,6 @@ public final class MinecraftSectionStorageProbe {
         for(int x=0;x<16;x++)for(int z=0;z<16;z++)for(int y=0;y<16;y++)
             check(restored.getBlockState(x,y,z).equals(section.getBlockState(x,y,z)),"Section codec restoration changes actual block state");
         check(section.getBlockState(0,15,15).is(Blocks.GRANITE)||section.getBlockState(0,15,15).is(Blocks.SANDSTONE),"Unexpected contact palette");
-        System.out.println("MC_SECTION_STORAGE_OK checks="+checks+" distinctRocks="+states.size()+" real_section=true codec_restore=true actual_game=false");
+        com.geolab.GeoLab.LOGGER.info("MC_SECTION_STORAGE_OK checks={} distinctRocks={} real_section=true codec_restore=true actual_game=false",checks,states.size());
     }
 }
