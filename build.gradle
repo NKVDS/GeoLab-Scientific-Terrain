@@ -493,17 +493,21 @@ def materialsSectionLog = layout.projectDirectory.file('run-materials-section-ve
 tasks.named('runMaterialsSectionVerification') {
     inputs.file(materialsSectionProduct)
     doFirst {
-        ext.startedAt = System.currentTimeMillis()
+        def prior = materialsSectionLog.asFile
+        if (prior.exists())
+            java.nio.file.Files.move(prior.toPath(), new File(prior.parentFile, prior.name + '.' + System.nanoTime() + '.prior').toPath())
         def jar = materialsSectionProduct.get().asFile
-        ext.productSha = java.security.MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString()
-        jvmArguments.add('-Dgeolab.materialsSectionProductSha256=' + ext.productSha)
+        def productSha = java.security.MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString()
+        jvmArguments.add('-Dgeolab.materialsSectionProductSha256=' + productSha)
     }
     doLast {
         def log = materialsSectionLog.asFile
-        if (!log.isFile() || log.lastModified() < ext.startedAt)
+        if (!log.isFile())
             throw new GradleException('Current Minecraft section probe log is missing')
+        def jar = materialsSectionProduct.get().asFile
+        def productSha = java.security.MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString()
         def text = log.getText('UTF-8')
-        if (!text.contains('MC_SECTION_STORAGE_OK') || !text.contains('GEOLAB_MATERIALS_SECTION_LAUNCH_OK sha256=' + ext.productSha)
+        if (!text.contains('MC_SECTION_STORAGE_OK') || !text.contains('GEOLAB_MATERIALS_SECTION_LAUNCH_OK sha256=' + productSha)
                 || text.contains('GEOLAB_MATERIALS_SECTION_FAILED'))
             throw new GradleException('Actual Minecraft section storage did not pass; inspect ' + log)
     }
