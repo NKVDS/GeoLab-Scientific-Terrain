@@ -160,6 +160,7 @@ public final class MetreDebrisBatchCompiler {
                             int index=(z-b.minZ())*b.width()+x-b.minX();double ground=dry.stagedHeight(x,z);
                             return ground+(owners[index]==owner?additions[index]:0);
                         },request.maximumColumns());
+                deposit=deposit.withSediment(source.measured(),com.geolab.worldgen.geology.SedimentMaterial.Process.COLLUVIAL,-1);
                 deposits.add(deposit);bulk=Math.addExact(bulk,deposit.bulkCubicMetres());solid=Math.addExact(solid,deposit.solidCubicMetres());
                 spent.merge(feed.sourceId(),deposit.solidCubicMetres(),Math::addExact);
                 if(spent.get(feed.sourceId())>source.measured().solidCubicMetres())throw new IllegalArgumentException("Insufficient measured source; no demand-sized replenishment");

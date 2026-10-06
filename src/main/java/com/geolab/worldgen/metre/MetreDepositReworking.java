@@ -109,6 +109,6 @@ var receiverMap=new HashMap<String,Receiver>();for(var receiver:receivers)if(rec
         var trace=MetreGenerationEvents.append(initialTrace,MetreGenerationEvents.Stage.DEPOSIT_REWORKING,evidence);trace=MetreGenerationEvents.append(trace,MetreGenerationEvents.Stage.MATERIAL_SETTLEMENT,finalMaterials.fingerprint());
         return new Result(dry,finalMaterials,receipts,observations,trace);
     }
-    private static SpatialMetreMaterialLedger.DepositDebit sample(StagedMetrePatch dry,SpatialMetreMaterialLedger.DepositDebit original,String id,double porosity,double[] tops,int maximumColumns){var b=dry.bounds();return SpatialMetreMaterialLedger.sampleDeposit(dry,id,original.source(),original.material(),porosity,(x,z)->tops[MetreAncientIceHistory.index(b,new Point(x,z))],maximumColumns);}
+    private static SpatialMetreMaterialLedger.DepositDebit sample(StagedMetrePatch dry,SpatialMetreMaterialLedger.DepositDebit original,String id,double porosity,double[] tops,int maximumColumns){var b=dry.bounds();return SpatialMetreMaterialLedger.sampleDeposit(dry,id,original.source(),original.material(),porosity,(x,z)->tops[MetreAncientIceHistory.index(b,new Point(x,z))],maximumColumns).inheritSediment(original);}
     private static boolean matches(SpatialMetreMaterialLedger ledger,int x,int z,String prefix){var layers=ledger.layersAt(x,z);return !layers.isEmpty()&&layers.get(0).depositId().startsWith(prefix+"/");}
 }

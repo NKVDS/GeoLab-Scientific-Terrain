@@ -21,17 +21,22 @@ import java.util.Map;
  */
 public final class MetreErosionInventory {
     public static final long DEFAULT_MAXIMUM_WORK = 64_000_000;
-    public record Source(String id, StagedMetrePatch patch) {
+    public record Source(String id, StagedMetrePatch patch, com.geolab.worldgen.geology.SourcedRockInventory particles) {
+        public Source(String id,StagedMetrePatch patch){this(id,patch,com.geolab.worldgen.geology.SourcedRockInventory.measure(patch).orElse(null));}
         public Source {
             if (id == null || id.isBlank() || patch == null)
                 throw new IllegalArgumentException("Measured erosion source required");
+            if(particles!=null&&!particles.patchFingerprint().equals(patch.witness().patchFingerprint()))throw new IllegalArgumentException("Foreign geological source evidence");
+            if(particles==null&&patch.lineage().flatMap(l->l.environment().geology()).isPresent())throw new IllegalArgumentException("Cannot drop geological particle source");
         }
         public ExhibitSelection.Resource resource() {
             return new ExhibitSelection.Resource(id + "/" + patch.witness().patchFingerprint(),
                     ExhibitSelection.Unit.SOLID_ROCK_VOLUME);
         }
-        public long solidCubicMetres() { return patch.witness().removedCubicMetres(); }
+        public long solidCubicMetres() { return particles==null?patch.witness().removedCubicMetres():particles.creditedSolidM3(); }
+        public java.util.Optional<com.geolab.worldgen.geology.SourcedRockInventory> geologicalParticles(){return java.util.Optional.ofNullable(particles);}
         public String geometryRelation() { return patch.geometryRelation(); }
+        @Override public String toString(){String old="Source[id="+id+", patch="+patch;return old+(particles==null?"]":", particles="+particles.fingerprint()+"]");}
     }
     private final List<Source> sources;
     private final Map<ExhibitSelection.Resource, Long> supplies;
@@ -83,15 +88,17 @@ public final class MetreErosionInventory {
                 if (low > high) throw new IllegalArgumentException("Erosion column invents material");
                 measured = checkedStockSum(measured, high - low);
             }
-            if (measured != s.solidCubicMetres())
+            if (measured != s.patch.witness().removedCubicMetres())
                 throw new IllegalArgumentException("Erosion witness volume differs from actual removed integer voxels");
-            measuredTotal = checkedStockSum(measuredTotal, measured);
+            long credit=s.solidCubicMetres();
+            if(s.particles!=null&&s.particles.removedVoxels()!=measured)throw new IllegalArgumentException("Geological particle intervals differ from measured cut");
+            measuredTotal = checkedStockSum(measuredTotal, credit);
             for (int j = 0; j < i; j++) {
                 Source prior = sorted.get(j);
                 if (removedVoxelsOverlap(prior.patch, s.patch))
                     throw new IllegalArgumentException("Material source counted twice: " + s.id);
             }
-            credits.put(s.resource(), measured);
+            credits.put(s.resource(), credit);
         }
         if (declaredTotal != measuredTotal) throw new IllegalArgumentException("Measured stock does not reconcile");
         sources = List.copyOf(sorted); supplies = java.util.Collections.unmodifiableMap(credits);

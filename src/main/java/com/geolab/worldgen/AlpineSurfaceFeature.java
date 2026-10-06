@@ -237,6 +237,10 @@ public final class AlpineSurfaceFeature extends Feature<NoneFeatureConfiguration
             case COBBLESTONE -> Blocks.COBBLESTONE.defaultBlockState();
             case ANDESITE -> Blocks.ANDESITE.defaultBlockState();
             case COARSE_DIRT -> Blocks.COARSE_DIRT.defaultBlockState();
+            case SAND -> Blocks.SAND.defaultBlockState();case GRAVEL -> Blocks.GRAVEL.defaultBlockState();
+            case STONE -> Blocks.STONE.defaultBlockState();case GRANITE -> Blocks.GRANITE.defaultBlockState();case DIORITE -> Blocks.DIORITE.defaultBlockState();
+            case BASALT -> Blocks.BASALT.defaultBlockState();case TUFF -> Blocks.TUFF.defaultBlockState();case SANDSTONE -> Blocks.SANDSTONE.defaultBlockState();
+            case CALCITE -> Blocks.CALCITE.defaultBlockState();case DEEPSLATE -> Blocks.DEEPSLATE.defaultBlockState();case OBSIDIAN -> Blocks.OBSIDIAN.defaultBlockState();
         };
     }
 

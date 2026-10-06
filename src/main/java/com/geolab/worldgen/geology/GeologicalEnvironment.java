@@ -9,8 +9,12 @@ import java.util.*;
 public final class GeologicalEnvironment implements MetreRegionalEnvironment.ContinuousFields {
     private final RegionalAlpineEnvironment parent;
     private final GeologicalField geology;
-    public GeologicalEnvironment(long seed,RegionalParentDrainage drainage){parent=new RegionalAlpineEnvironment(seed,drainage);geology=new GeologicalField(seed);}
-    public GeologicalEnvironment(long seed,RegionalParentDrainage drainage,GeologicalField.Mode mode){parent=new RegionalAlpineEnvironment(seed,drainage);geology=new GeologicalField(seed,mode);}
+    public GeologicalEnvironment(long seed,RegionalParentDrainage drainage){this(seed,drainage,GeologicalField.modeForSeed(seed));}
+    public GeologicalEnvironment(long seed,RegionalParentDrainage drainage,GeologicalField.Mode mode){
+        parent=new RegionalAlpineEnvironment(seed,drainage);
+        geology=new GeologicalField(seed,mode,(x,z)->{var c=parent.at(x,z);return new GeologicalField.ExposureClimate(c.groundAltitudeMetres()-1024,
+                c.temperatureAtSeaLevelC()-c.lapseCPerMetre()*c.groundAltitudeMetres(),c.precipitationMetresPerSecond());},parent.fingerprint());
+    }
     public String fingerprint(){return GeologicalHistory.digest("geological-alpine-environment-v1",parent.fingerprint(),geology.fingerprint());}
     @Override public Optional<GeologicalField> geology(){return Optional.of(geology);}
     @Override public MetreRegionalEnvironment.Control at(double x,double z) {

@@ -137,6 +137,8 @@ public final class MetreLakeFloorCompiler {
             if(!occupied)continue;
             var debit=SpatialMetreMaterialLedger.sampleDeposit(dry,body.id(),sources.get(body.sourceId()).resource(),body.material(),body.porosity(),
                     (x,z)->owner[index(bounds,x,z)]==slot?finalTop[index(bounds,x,z)]:dry.stagedHeight(x,z),maximumColumns);
+            debit=debit.withSediment(sources.get(body.sourceId()),body.kind()==Kind.MORAINE_CONTROL?
+                    com.geolab.worldgen.geology.SedimentMaterial.Process.GLACIAL:com.geolab.worldgen.geology.SedimentMaterial.Process.LAKE_FLOOR,-1);
             if(body.inflow().isPresent()&&debit.solidCubicMetres()>body.inflow().orElseThrow().solidFluxPerModelStep()*body.inflow().orElseThrow().modelSteps())throw new IllegalArgumentException("Inlet sediment exceeds independently declared model-step flux");
             debits.add(debit);settlements.add(new Settlement(body.id(),body.kind(),body.sourceId(),debit.bulkCubicMetres(),debit.solidCubicMetres(),routes.get(k),body.historyEvidence()));
         }

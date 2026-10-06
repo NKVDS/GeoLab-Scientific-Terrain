@@ -45,7 +45,9 @@ public final class SpatialMetreMaterialLedger {
     /** Explicit stable vanilla block proxies; no falling-block or random lithology substitution. */
     public enum DepositMaterial {
         CLAY("minecraft:clay"), COBBLESTONE("minecraft:cobblestone"),
-        ANDESITE("minecraft:andesite"), COARSE_DIRT("minecraft:coarse_dirt");
+        ANDESITE("minecraft:andesite"), COARSE_DIRT("minecraft:coarse_dirt"), SAND("minecraft:sand"),GRAVEL("minecraft:gravel"),
+        STONE("minecraft:stone"),GRANITE("minecraft:granite"),DIORITE("minecraft:diorite"),BASALT("minecraft:basalt"),
+        TUFF("minecraft:tuff"),SANDSTONE("minecraft:sandstone"),CALCITE("minecraft:calcite"),DEEPSLATE("minecraft:deepslate"),OBSIDIAN("minecraft:obsidian");
         private final String blockId;
         DepositMaterial(String blockId) { this.blockId = blockId; }
         public String blockId() { return blockId; }
@@ -53,13 +55,17 @@ public final class SpatialMetreMaterialLedger {
 
     /** Frozen inclusive deposited block interval, including source and geometry provenance. */
     public record DepositLayer(int minY, int maxY, DepositMaterial material,
-                               ExhibitSelection.Resource source, String depositId, String geometryRelation) {
+                               ExhibitSelection.Resource source, String depositId, String geometryRelation,
+                               com.geolab.worldgen.geology.SedimentMaterial sediment) {
+        public DepositLayer(int minY,int maxY,DepositMaterial material,ExhibitSelection.Resource source,String depositId,String geometryRelation){this(minY,maxY,material,source,depositId,geometryRelation,null);}
         public DepositLayer {
             if (minY > maxY || material == null || source == null
                     || source.unit() != ExhibitSelection.Unit.SOLID_ROCK_VOLUME)
                 throw new IllegalArgumentException("Invalid frozen deposit interval");
             text(depositId, "deposit identity"); text(geometryRelation, "deposit geometry relation");
+            if(sediment!=null&&sediment.proxy()!=material)throw new IllegalArgumentException("Deposit proxy contradicts physical evidence");
         }
+        @Override public String toString(){String old="DepositLayer[minY="+minY+", maxY="+maxY+", material="+material+", source="+source+", depositId="+depositId+", geometryRelation="+geometryRelation;return old+(sediment==null?"]":", sediment="+sediment.fingerprint()+"]");}
     }
 
     /** A measured deposit, never a requested amount or a newly invented source credit. */
@@ -74,6 +80,7 @@ public final class SpatialMetreMaterialLedger {
         private final double[] surfaces;
         private final int[] baseTops;
         private final BitSet occupied;
+        private final Map<Integer,com.geolab.worldgen.geology.SedimentMaterial> sediment;
 
         private DepositDebit(String id, StagedMetrePatch dry, ExhibitSelection.Resource source,
                              long bulk, double porosity, double maxSurfaceY, DepositMaterial material,
@@ -86,6 +93,7 @@ public final class SpatialMetreMaterialLedger {
             this.surfaces = surfaces.clone(); this.baseTops = baseTops.clone();
             this.occupied = (BitSet) occupied.clone();
             this.geometryRelation = "geolab:staged-metre-deposit/" + geometryFingerprint;
+            this.sediment=Map.of();
         }
         private DepositDebit(DepositDebit original, StagedMetrePatch dry) {
             this.id = original.id; this.support = dry.bounds(); this.substrate = dry;
@@ -95,6 +103,52 @@ public final class SpatialMetreMaterialLedger {
             this.maxSurfaceY = original.maxSurfaceY; this.material = original.material;
             this.surfaces = original.surfaces; this.baseTops = original.baseTops;
             this.occupied = original.occupied; this.geometryRelation = original.geometryRelation;
+            this.sediment=original.sediment;
+        }
+        private DepositDebit(DepositDebit original,Map<Integer,com.geolab.worldgen.geology.SedimentMaterial> sediment){
+            this.id=original.id;this.support=original.support;this.substrate=original.substrate;this.dryFingerprint=original.dryFingerprint;
+            this.source=original.source;this.bulkCubicMetres=original.bulkCubicMetres;this.solidCubicMetres=original.solidCubicMetres;
+            this.voidFraction=original.voidFraction;this.maxSurfaceY=original.maxSurfaceY;this.surfaces=original.surfaces;this.baseTops=original.baseTops;this.occupied=original.occupied;
+            this.sediment=java.util.Collections.unmodifiableMap(new TreeMap<>(sediment));this.material=sediment.values().iterator().next().proxy();
+            this.geometryRelation="geolab:staged-metre-deposit/"+digest(original.geometryRelation,this.sediment.entrySet().stream().map(e->e.getKey()+"/"+e.getValue().fingerprint()).toList().toString());
+        }
+        public DepositDebit withSediment(MetreErosionInventory.Source measured,com.geolab.worldgen.geology.SedimentMaterial.Process process,int selectedGrain){
+            if(measured.geologicalParticles().isEmpty())return this;
+            if(!source.equals(measured.resource())||!sediment.isEmpty())throw new IllegalArgumentException("Foreign/repeated deposit source evidence");
+            var common=substrate.lineage().orElseThrow().environment();var evidence=new TreeMap<Integer,com.geolab.worldgen.geology.SedimentMaterial>();
+            for(int i=occupied.nextSetBit(0);i>=0;i=occupied.nextSetBit(i+1)){int x=support.minX()+i%support.width(),z=support.minZ()+i/support.width();
+                evidence.put(i,com.geolab.worldgen.geology.SedimentMaterial.derive(measured,process,selectedGrain,voidFraction,common.sample(x,z).temperatureC(),x,z));}
+            return new DepositDebit(this,evidence);
+        }
+        public Map<Integer,com.geolab.worldgen.geology.SedimentMaterial> sedimentEvidence(){return sediment;}
+        /** Carry actual source and grain fractions through retention/packing, recomputing the
+         * porosity-dependent teaching conductivity. Removed portions are settled separately. */
+        public DepositDebit inheritSediment(DepositDebit original){
+            if(original.sediment.isEmpty())return this;
+            if(!source.equals(original.source)||!support.equals(original.support))throw new IllegalArgumentException("Reworking needs original source/support");
+            var evidence=new TreeMap<Integer,com.geolab.worldgen.geology.SedimentMaterial>();
+            for(int i=occupied.nextSetBit(0);i>=0;i=occupied.nextSetBit(i+1)){
+                var old=original.sediment.get(i);if(old==null)throw new IllegalArgumentException("Reworking creates unevidenced grains");
+                double ratio=old.porosity()==0?1:Math.pow(voidFraction/old.porosity(),3)*Math.pow((1-old.porosity())/(1-voidFraction),2);
+                evidence.put(i,new com.geolab.worldgen.geology.SedimentMaterial(old.source(),old.process(),old.grains(),old.proxy(),old.semantic(),old.clastUnitId(),voidFraction,
+                        old.conductivityMPerS()*ratio,old.temperatureC(),old.poreIceFraction(),old.calibration()+"/repacked"));
+            }
+            return new DepositDebit(this,evidence);
+        }
+        public double[] grainDebit(){double[] result=new double[4];if(sediment.isEmpty())return result;
+            double total=bulkCubicMetres*(1-voidFraction),reserve=solidCubicMetres-total;
+            for(var e:sediment.entrySet()){int i=e.getKey();double solid=((int)Math.floor(surfaces[i])-baseTops[i])*(1-voidFraction);
+                for(int grain=0;grain<4;grain++)result[grain]+=(solid+reserve*solid/total)*e.getValue().grains().fraction(grain);}
+            return result;
+        }
+        public Map<String,double[]> componentGrainDebit(){var result=new TreeMap<String,double[]>();if(sediment.isEmpty())return result;
+            double total=bulkCubicMetres*(1-voidFraction),rounding=solidCubicMetres/total;
+            for(var e:sediment.entrySet()){int i=e.getKey();var physical=e.getValue();double solid=((int)Math.floor(surfaces[i])-baseTops[i])*(1-voidFraction)*rounding;
+                for(var member:physical.source().components()){
+                    double fraction=physical.clastUnitId().isEmpty()?member.solidM3()/physical.source().solidM3():member.rock().unitId().equals(physical.clastUnitId())?1:0;
+                    if(fraction==0)continue;double[] grain=result.computeIfAbsent(member.rock().unitId(),k->new double[4]);for(int n=0;n<4;n++)grain[n]+=solid*fraction*physical.grains().fraction(n);
+                }
+            }return result;
         }
         public String id() { return id; }
         public ExhibitSelection.Resource source() { return source; }
@@ -111,8 +165,9 @@ public final class SpatialMetreMaterialLedger {
             return Math.toIntExact(dz * support.width() + dx);
         }
         private DepositLayer layer(int index) {
+            var physical=sediment.get(index);
             return new DepositLayer(Math.addExact(baseTops[index], 1), (int) Math.floor(surfaces[index]),
-                    material, source, id, geometryRelation);
+                    physical==null?material:physical.proxy(), source, id, geometryRelation,physical);
         }
     }
 
@@ -205,6 +260,8 @@ public final class SpatialMetreMaterialLedger {
                                       List<Entry> entries, List<DepositDebit> deposits, StagedMetrePatch dry) {
         this.support = Objects.requireNonNull(support, "support");
         this.geology=dry==null?null:dry.lineage().flatMap(l->l.environment().geology()).orElse(null);
+        if(geology!=null&&deposits.stream().anyMatch(d->d.sediment.isEmpty()))throw new IllegalArgumentException("Geological deposits require source/grain/physical evidence before settlement");
+        com.geolab.worldgen.geology.SedimentMaterial.verify(deposits);
         text(dryFingerprint, "dry geometry fingerprint");
         if (entries == null || entries.isEmpty())
             throw new IllegalArgumentException("Missing bounded material witness entries");

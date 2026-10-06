@@ -4,15 +4,25 @@ import java.util.*;
 
 /** Stable absolute geology; bounded province cache is an optimization, never a publishing boundary. */
 public final class GeologicalField {
-    public static final String RECIPE="regional-geological-materials-experiment-v4";
+    public static final String RECIPE="regional-geological-materials-experiment-v5";
     public enum Mode { MINIMAL_CROSS_SECTION, SEDIMENTARY_STRUCTURE, METAMORPHIC_STRUCTURE, INTRUSIVE_SYSTEM, ANCIENT_VOLCANIC }
     private record Province(long x,long z) {}
     private final long seed;
     private final String fingerprint;
     private final Mode mode;
+    public record ExposureClimate(double exposedGroundY,double meanTemperatureC,double precipitationMPerS) {}
+    @FunctionalInterface public interface WeatheringFields {ExposureClimate at(double x,double z);}
+    private final WeatheringFields weathering;
     private final Map<Province,GeologicalHistory> histories=new LinkedHashMap<>(16,.75f,true);
-    public GeologicalField(long seed){this(seed,switch(Math.floorMod(seed,4)){case 0->Mode.SEDIMENTARY_STRUCTURE;case 1->Mode.METAMORPHIC_STRUCTURE;case 2->Mode.ANCIENT_VOLCANIC;default->Mode.INTRUSIVE_SYSTEM;});}
-    public GeologicalField(long seed,Mode mode){this.seed=seed;this.mode=Objects.requireNonNull(mode);fingerprint=GeologicalHistory.digest(RECIPE,GeologicalHistory.VERSION,Long.toString(seed),mode.name());}
+    public static Mode modeForSeed(long seed){return switch(Math.floorMod(seed,4)){case 0->Mode.SEDIMENTARY_STRUCTURE;case 1->Mode.METAMORPHIC_STRUCTURE;case 2->Mode.ANCIENT_VOLCANIC;default->Mode.INTRUSIVE_SYSTEM;};}
+    public GeologicalField(long seed){this(seed,modeForSeed(seed));}
+    public GeologicalField(long seed,Mode mode){this(seed,mode,null,"");}
+    public GeologicalField(long seed,Mode mode,WeatheringFields weathering,String weatheringFingerprint){
+        this.seed=seed;this.mode=Objects.requireNonNull(mode);this.weathering=weathering;
+        String base=GeologicalHistory.digest(RECIPE,GeologicalHistory.VERSION,Long.toString(seed),mode.name());
+        if(weathering!=null)GeologicalMaterial.text(weatheringFingerprint);
+        fingerprint=weathering==null?base:GeologicalHistory.digest(base,SurfaceWeathering.VERSION,weatheringFingerprint);
+    }
     public long seed(){return seed;} public String fingerprint(){return fingerprint;}
     public GeologicalHistory history(double x,double z) {
         if(!Double.isFinite(x)||!Double.isFinite(z)||Math.abs(x)>30_000_000||Math.abs(z)>30_000_000)
@@ -26,8 +36,22 @@ public final class GeologicalField {
                 case METAMORPHIC_STRUCTURE->GeologicalHistory.structured(seed,key.x,key.z,true);};histories.put(key,h);
             if(histories.size()>128)histories.remove(histories.keySet().iterator().next());return h;}
     }
-    public GeologicalMaterial sample(double x,double y,double z){return history(x,z).sample(x,y,z);}
-    public List<GeologicalHistory.RockInterval> column(int x,int z,int minY,int topY){return history(x+.5,z+.5).column(x,z,minY,topY);}
+    public GeologicalMaterial sample(double x,double y,double z){return weather(history(x,z).sample(x,y,z),x,y,z);}
+    private GeologicalMaterial weather(GeologicalMaterial rock,double x,double y,double z){
+        if(weathering==null)return rock;var climate=weathering.at(x,z);int top=(int)Math.floor(climate.exposedGroundY());
+        if(y<top||y>=top+1d)return rock;
+        return SurfaceWeathering.apply(rock,SurfaceWeathering.observe(climate.meanTemperatureC(),climate.precipitationMPerS(),rock));
+    }
+    public List<GeologicalHistory.RockInterval> column(int x,int z,int minY,int topY){
+        var original=history(x+.5,z+.5).column(x,z,minY,topY);if(weathering==null)return original;
+        int weatherTop=(int)Math.floor(weathering.at(x+.5,z+.5).exposedGroundY());if(weatherTop<minY||weatherTop>topY)return original;
+        var result=new ArrayList<GeologicalHistory.RockInterval>();for(var span:original){
+            if(weatherTop<span.minY()||weatherTop>span.maxY()){result.add(span);continue;}
+            if(span.minY()<weatherTop)result.add(new GeologicalHistory.RockInterval(span.minY(),weatherTop-1,span.material()));
+            result.add(new GeologicalHistory.RockInterval(weatherTop,weatherTop,weather(span.material(),x+.5,weatherTop+.5,z+.5)));
+            if(weatherTop<span.maxY())result.add(new GeologicalHistory.RockInterval(weatherTop+1,span.maxY(),span.material()));
+        }return List.copyOf(result);
+    }
     /** Present exposed/buried snapshot is a clip of the same executed ancient history. */
     public void requireExposure(double x,double surfaceY,double z) {
         var h=history(x,z);if(surfaceY>=h.presentPaleoSurfaceY(x,z))throw new IllegalArgumentException("Present ground exceeds inherited denudation envelope");

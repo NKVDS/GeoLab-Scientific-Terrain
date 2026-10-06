@@ -62,7 +62,7 @@ public final class MetreInheritedDepositCompiler {
             }
             if(columns==0)throw new IllegalArgumentException("Body below metre resolution; no forced specimen");long solid=0;
             for(int grain=0;grain<4;grain++){final int selected=grain;boolean any=false;for(int g:grains)if(g==grain){any=true;break;}if(!any)continue;var material=grain==0?SpatialMetreMaterialLedger.DepositMaterial.CLAY:grain==1?SpatialMetreMaterialLedger.DepositMaterial.COARSE_DIRT:grain==2?SpatialMetreMaterialLedger.DepositMaterial.COBBLESTONE:source.proposal().lithology();
-                var debit=SpatialMetreMaterialLedger.sampleDeposit(dry,body.id()+"/fabric/"+grain,source.measured().resource(),material,body.porosity(),(x,z)->{int i=MetreAncientIceHistory.index(b,new Point(x,z));return grains[i]==selected?tops[i]:dry.stagedHeight(x,z);},maximumColumns);debits.add(debit);solid=Math.addExact(solid,debit.solidCubicMetres());}
+                var debit=SpatialMetreMaterialLedger.sampleDeposit(dry,body.id()+"/fabric/"+grain,source.measured().resource(),material,body.porosity(),(x,z)->{int i=MetreAncientIceHistory.index(b,new Point(x,z));return grains[i]==selected?tops[i]:dry.stagedHeight(x,z);},maximumColumns);debit=debit.withSediment(source.measured(),com.geolab.worldgen.geology.SedimentMaterial.Process.GLACIAL,grain);debits.add(debit);solid=Math.addExact(solid,debit.solidCubicMetres());}
             boolean erratic=body.kind()==Kind.ERRATIC&&routes.stream().allMatch(r->r.points().size()>1);if(body.kind()==Kind.ERRATIC&&!erratic)throw new IllegalArgumentException("Erratic has no ice transport displacement");
             settlements.add(new Settlement(body.id(),body.kind(),body.epochId(),columns,solid,min,max,routes,erratic));
         }

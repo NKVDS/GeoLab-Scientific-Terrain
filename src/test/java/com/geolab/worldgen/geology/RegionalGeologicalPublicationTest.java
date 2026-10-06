@@ -16,7 +16,8 @@ public final class RegionalGeologicalPublicationTest {
         long seed=73;var source=new RegionalAlpinePlanSource(options);var p=source.prepare(seed);
         var compiled=p.frozen().compile(p.candidates());require(compiled.result().status()==ExhibitSelection.Status.FEASIBLE_FOR_POOL,"scoped geological route admitted");
         var nativeColumns=NativeMetreColumnSource.bind(compiled.world(),compiled.contract(),compiled.provider(),compiled.bindings());
-        var field=new GeologicalField(seed);long sampled=0;var kinds=new HashSet<GeologicalMaterial.Lithology>();
+        // Reconstruct the independent executed field including its pre-local exposure-year climate.
+        var field=new GeologicalEnvironment(seed,null).geology().orElseThrow();long sampled=0;var kinds=new HashSet<GeologicalMaterial.Lithology>();
         for(var g:p.candidates()){
             var b=g.dry().bounds();
             for(int z=b.minZ();z<b.minZ()+b.depth();z+=31)for(int x=b.minX();x<b.minX()+b.width();x+=31){
@@ -31,7 +32,7 @@ public final class RegionalGeologicalPublicationTest {
         require(kinds.size()>=2,"multiple sourced rock units");
         var exposure=field.exposure(100,100,2000);
         require(!exposure.inheritedExportKg().isEmpty()&&exposure.receiver().contains("not-spendable"),"actual pre/post removed units are inherited exports, not duplicate transport supply");
-        require(field.sample(-.5,0,-.5).equals(new GeologicalField(seed).sample(-.5,0,-.5)),"negative province identities deterministic");
+        require(field.sample(-.5,0,-.5).equals(new GeologicalEnvironment(seed,null).geology().orElseThrow().sample(-.5,0,-.5)),"negative province identities deterministic");
         System.out.println("REGIONAL_GEOLOGICAL_PUBLICATION_OK plans="+p.candidates().size()+" columns="+sampled+" lithologies="+kinds+" runtime=false");
     }
     private static void require(boolean yes,String message){if(!yes)throw new AssertionError(message);}

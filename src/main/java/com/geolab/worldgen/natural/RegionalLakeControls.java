@@ -88,7 +88,8 @@ public final class RegionalLakeControls {
         return new com.geolab.worldgen.v3.StaticBasinSolver.WaterBudget(recharge,total,head);
     }
     public static double conductivity(SpatialMetreMaterialLedger.DepositMaterial material) {
-        return switch(material){case CLAY->1e-10;case COBBLESTONE->1e-4;case ANDESITE->1e-5;case COARSE_DIRT->1e-6;};
+        return switch(material){case CLAY->1e-10;case COBBLESTONE->1e-4;case ANDESITE->1e-5;case COARSE_DIRT->1e-6;
+            default->throw new IllegalArgumentException("Scientific sediment needs physical conductivity, not a vanilla block lookup");};
     }
     private RegionalLakeControls(){}
 }
