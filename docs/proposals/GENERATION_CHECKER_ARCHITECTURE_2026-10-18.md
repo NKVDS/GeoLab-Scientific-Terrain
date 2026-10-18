@@ -5,6 +5,8 @@
 目标仓库：`NKVDS/GeoLab-Scientific-Terrain`  
 审阅基线：`codex/79-groups-first-batch-20261005`，`cdf913e08f42b8aa841bd3359c93c112d1e5c3d5`。
 
+> **版本更正：用户已明确仓库不是最新实现。**本文所有具体类名、代码机制和调用关系只描述2026-10-06历史快照，不构成对当前本地架构的诊断，也不是要求迁回历史结构。最新架构以用户描述及本地实际代码为准，实施前重新核对。方法论与成本分析见[补充文档](GENERATION_METHOD_AND_COST_MODEL_2026-10-18.md)。
+
 ## 1. 要解决的实际问题
 
 用户反馈：代理在目标模式持续执行数十小时，反复完成迁移、探针和合同验证，却仍表示“未达科学标准，无法交付”；若现在打包，实际生成能力没有改善。新发现的前置越来越多。
@@ -33,7 +35,7 @@
 
 这里的“当前”仅指本次可见远端。实施前必须重新读取实际工作分支、未提交改动、最新交接及目标模型；有更新时先重新核对映射，不覆盖其他代理的工作。远端树未发现 `AGENTS.md`；实施环境若存在适用指令，仍须先读。
 
-### 2.2 已有机制，应该复用
+### 2.2 历史快照已有机制，最新版本需重新核对
 
 - `RegionalAlpinePlanSource` 已区分区域模型与旧全球模型，并分派水路、湖泊、科学材质模型；已有不可变准备结果和通过检查的阶段状态。
 - `RegionalChecks.required(Context)` 已按主题和实际候选选择 `BINDING / COLD_CLIMATE / ALPINE_PARENT / VANILLA_MATERIALS / MATERIAL_SOURCE / SEASONAL_COVER / RUNOFF_CHANNEL / LAKE_RECHARGE / DAM_CONTROL`。这里没有全球历史或世界比例检查。
