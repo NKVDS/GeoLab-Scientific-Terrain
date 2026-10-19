@@ -1,0 +1,182 @@
+count_or_value	key
+1503	00005s | GeoLab physical domain | regional_planning
+1451	00010s | GeoLab physical domain | regional_planning
+1356	00015s | GeoLab physical domain | regional_planning
+651	00000s | GeoLab physical domain | regional_planning
+358	00020s | GeoLab regional preparation | regional_planning
+345	00020s | GeoLab physical domain | regional_planning
+296	00015s | GeoLab regional preparation | regional_planning
+291	00010s | GeoLab regional preparation | regional_planning
+74	00005s | GeoLab regional preparation | regional_planning
+59	00000s | GeoLab regional preparation | regional_planning
+39	00025s | GeoLab regional preparation | regional_planning
+35	00010s | GeoLab snapshot preparation | geolab_other
+28	00000s | GeoLab snapshot preparation | geolab_other
+15	00010s | GeoLab regional preparation | geolab_other
+14	00000s | Server thread | minecraft_other
+14	00000s | Worker-Main-11 | storage
+13	00000s | Server thread | storage
+13	00000s | Worker-Main-18 | material_FEATURES
+13	00000s | Worker-Main-25 | storage
+11	00010s | Server thread | minecraft_other
+10	00000s | Worker-Main-21 | storage
+10	00000s | Worker-Main-29 | native_NOISE
+10	00000s | Worker-Main-8 | storage
+9	00000s | GeoLab snapshot preparation | regional_planning
+9	00000s | IO-Worker-6 | storage
+9	00000s | Worker-Main-15 | storage
+9	00000s | Worker-Main-18 | scheduling_other
+9	00000s | Worker-Main-20 | native_NOISE
+9	00000s | Worker-Main-20 | storage
+8	00000s | IO-Worker-5 | storage
+8	00000s | Worker-Main-27 | storage
+7	00000s | Worker-Main-14 | storage
+7	00000s | Worker-Main-23 | storage
+7	00000s | Worker-Main-5 | native_NOISE
+7	00000s | Worker-Main-5 | storage
+7	00000s | Worker-Main-7 | storage
+7	00000s | Worker-Main-9 | storage
+7	00015s | Server thread | minecraft_other
+6	00000s | Worker-Main-16 | storage
+6	00000s | Worker-Main-19 | storage
+6	00000s | Worker-Main-24 | storage
+6	00000s | Worker-Main-3 | storage
+6	00005s | Server thread | minecraft_other
+6	00020s | GeoLab regional preparation | geolab_other
+6	00020s | Server thread | minecraft_other
+6	00025s | GeoLab regional preparation | geolab_other
+5	00000s | Worker-Main-1 | storage
+5	00000s | Worker-Main-10 | storage
+5	00000s | Worker-Main-13 | storage
+5	00000s | Worker-Main-29 | storage
+5	00000s | Worker-Main-31 | native_NOISE
+4	00000s | Worker-Main-15 | scheduling_other
+4	00000s | Worker-Main-18 | storage
+4	00000s | Worker-Main-22 | storage
+4	00000s | Worker-Main-28 | storage
+4	00000s | Worker-Main-31 | storage
+4	00000s | Worker-Main-4 | storage
+4	00000s | Worker-Main-5 | scheduling_other
+4	00000s | Worker-Main-6 | scheduling_other
+4	00010s | GeoLab snapshot preparation | regional_planning
+4	00010s | Worker-Main-16 | native_NOISE
+4	00010s | Worker-Main-20 | material_FEATURES
+4	00010s | Worker-Main-29 | scheduling_other
+4	00010s | Worker-Main-3 | native_NOISE
+3	00000s | IO-Worker-9 | storage
+3	00000s | Worker-Main-16 | scheduling_other
+3	00000s | Worker-Main-21 | scheduling_other
+3	00000s | Worker-Main-26 | storage
+3	00000s | Worker-Main-29 | scheduling_other
+3	00000s | Worker-Main-30 | storage
+3	00010s | Worker-Main-17 | material_FEATURES
+3	00010s | Worker-Main-18 | native_NOISE
+3	00010s | Worker-Main-21 | native_NOISE
+3	00010s | Worker-Main-5 | engine_LIGHT
+3	00020s | GeoLab snapshot preparation | regional_planning
+3	00020s | Worker-Main-16 | engine_LIGHT
+2	00000s | GeoLab snapshot preparation | snapshot_sampling
+2	00000s | Server thread | engine_LIGHT
+2	00000s | Worker-Main-12 | scheduling_other
+2	00000s | Worker-Main-15 | material_FEATURES
+2	00000s | Worker-Main-2 | storage
+2	00000s | Worker-Main-20 | scheduling_other
+2	00000s | Worker-Main-25 | scheduling_other
+2	00000s | Worker-Main-29 | engine_LIGHT
+2	00000s | Worker-Main-3 | minecraft_other
+2	00000s | Worker-Main-3 | scheduling_other
+2	00000s | Worker-Main-31 | material_FEATURES
+2	00000s | Worker-Main-31 | scheduling_other
+2	00000s | Worker-Main-6 | storage
+2	00000s | Worker-Main-9 | scheduling_other
+2	00010s | Worker-Main-15 | scheduling_other
+2	00010s | Worker-Main-18 | scheduling_other
+2	00010s | Worker-Main-21 | engine_LIGHT
+2	00010s | Worker-Main-29 | material_FEATURES
+2	00010s | Worker-Main-3 | engine_LIGHT
+2	00010s | Worker-Main-5 | native_NOISE
+2	00010s | Worker-Main-8 | native_NOISE
+2	00010s | config-file-watcher-0-0 | scheduling_other
+2	00015s | config-file-watcher-0-0 | runtime_other
+2	00020s | Worker-Main-16 | scheduling_other
+2	00020s | Worker-Main-28 | scheduling_other
+2	00020s | Worker-Main-29 | native_NOISE
+2	00020s | Worker-Main-4 | native_NOISE
+2	00025s | Worker-Main-18 | scheduling_other
+2	00025s | Worker-Main-8 | native_NOISE
+1	00000s | IO-Worker-5 | runtime_other
+1	00000s | Server thread | geolab_other
+1	00000s | Worker-Main-1 | minecraft_other
+1	00000s | Worker-Main-1 | runtime_other
+1	00000s | Worker-Main-1 | scheduling_other
+1	00000s | Worker-Main-11 | minecraft_other
+1	00000s | Worker-Main-13 | minecraft_other
+1	00000s | Worker-Main-14 | scheduling_other
+1	00000s | Worker-Main-15 | engine_LIGHT
+1	00000s | Worker-Main-16 | engine_LIGHT
+1	00000s | Worker-Main-17 | native_NOISE
+1	00000s | Worker-Main-17 | scheduling_other
+1	00000s | Worker-Main-18 | engine_LIGHT
+1	00000s | Worker-Main-2 | native_NOISE
+1	00000s | Worker-Main-2 | scheduling_other
+1	00000s | Worker-Main-21 | engine_LIGHT
+1	00000s | Worker-Main-21 | native_NOISE
+1	00000s | Worker-Main-21 | runtime_other
+1	00000s | Worker-Main-22 | scheduling_other
+1	00000s | Worker-Main-23 | scheduling_other
+1	00000s | Worker-Main-24 | engine_LIGHT
+1	00000s | Worker-Main-24 | scheduling_other
+1	00000s | Worker-Main-26 | scheduling_other
+1	00000s | Worker-Main-29 | material_FEATURES
+1	00000s | Worker-Main-3 | engine_LIGHT
+1	00000s | Worker-Main-3 | material_FEATURES
+1	00000s | Worker-Main-30 | native_NOISE
+1	00000s | Worker-Main-30 | scheduling_other
+1	00000s | Worker-Main-4 | scheduling_other
+1	00000s | Worker-Main-5 | engine_LIGHT
+1	00000s | Worker-Main-5 | material_FEATURES
+1	00000s | Worker-Main-5 | minecraft_other
+1	00000s | Worker-Main-7 | minecraft_other
+1	00000s | Worker-Main-8 | minecraft_other
+1	00005s | Netty NIO IO #0 | runtime_other
+1	00005s | Server thread | geolab_other
+1	00010s | DedicatedLanServerPinger #1 | runtime_other
+1	00010s | GeoLab snapshot preparation | snapshot_sampling
+1	00010s | Netty NIO IO #0 | runtime_other
+1	00010s | Server thread | scheduling_other
+1	00010s | Server thread | storage
+1	00010s | Worker-Main-15 | engine_LIGHT
+1	00010s | Worker-Main-15 | native_NOISE
+1	00010s | Worker-Main-16 | engine_LIGHT
+1	00010s | Worker-Main-17 | scheduling_other
+1	00010s | Worker-Main-18 | engine_LIGHT
+1	00010s | Worker-Main-21 | scheduling_other
+1	00010s | Worker-Main-3 | scheduling_other
+1	00010s | Worker-Main-31 | native_NOISE
+1	00010s | Worker-Main-5 | material_FEATURES
+1	00010s | Worker-Main-8 | engine_LIGHT
+1	00010s | Worker-Main-8 | scheduling_other
+1	00015s | DedicatedLanServerPinger #1 | runtime_other
+1	00015s | GeoLab-throughput-evidence | geolab_other
+1	00015s | Server thread | storage
+1	00015s | config-file-watcher-0-0 | scheduling_other
+1	00020s | GeoLab snapshot preparation | geolab_other
+1	00020s | Server thread | scheduling_other
+1	00020s | Worker-Main-16 | native_NOISE
+1	00020s | Worker-Main-17 | material_FEATURES
+1	00020s | Worker-Main-4 | engine_LIGHT
+1	00020s | Worker-Main-4 | material_FEATURES
+1	00020s | Worker-Main-4 | scheduling_other
+1	00020s | Worker-Main-8 | scheduling_other
+1	00025s | GeoLab snapshot preparation | geolab_other
+1	00025s | GeoLab snapshot preparation | regional_planning
+1	00025s | Worker-Main-15 | material_FEATURES
+1	00025s | Worker-Main-15 | native_NOISE
+1	00025s | Worker-Main-15 | scheduling_other
+1	00025s | Worker-Main-16 | native_NOISE
+1	00025s | Worker-Main-17 | native_NOISE
+1	00025s | Worker-Main-18 | native_NOISE
+1	00025s | Worker-Main-24 | engine_LIGHT
+1	00025s | Worker-Main-28 | scheduling_other
+1	00025s | Worker-Main-31 | scheduling_other
+1	00025s | Worker-Main-4 | native_NOISE

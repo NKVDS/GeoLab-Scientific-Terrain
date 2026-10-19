@@ -26,6 +26,10 @@ public final class SeededV4PlanSource implements ScientificSpatialPublicationFac
         if (this.options.revision() != 4) throw new IllegalArgumentException("Seeded V4 source requires revision 4");
     }
     public ScientificGenerationOptions options() { return options; }
+    @Override public boolean routesSavedProfiles() { return true; }
+    @Override public java.util.Optional<ScientificGenerationBridge.RegionalPlanSource> regionalSource() {
+        return java.util.Optional.of(this::prepare);
+    }
     public static boolean contains(int x, int z) { return x >= SUPPORT.minX() && z >= SUPPORT.minZ()
             && x < SUPPORT.minX() + SUPPORT.width() && z < SUPPORT.minZ() + SUPPORT.depth(); }
     public record RegionKey(int x, int z) {}

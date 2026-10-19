@@ -1,6 +1,6 @@
 package com.geolab.worldgen;
 
-/** Process-local opt-in only; never persisted into a world or generation profile. */
+/** A saved world choice takes precedence; the old process switch is QA/backward compatibility only. */
 final class ScientificNativeFillExperiment {
     static final String PROPERTY = "geolab.experimentalNativeFill";
 
@@ -8,6 +8,10 @@ final class ScientificNativeFillExperiment {
 
     static boolean enabled() {
         return parseEnabled(System.getProperty(PROPERTY));
+    }
+
+    static boolean enabled(java.util.Optional<Boolean> worldChoice) {
+        return worldChoice.orElseGet(ScientificNativeFillExperiment::enabled);
     }
 
     static boolean parseEnabled(String value) {

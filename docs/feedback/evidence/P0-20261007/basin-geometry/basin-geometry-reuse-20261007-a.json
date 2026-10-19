@@ -1,0 +1,236 @@
+{
+  "recorded_at": "2026-10-07T13:17:58.887353400+08:00",
+  "checks": 11565,
+  "acceptance": false,
+  "scope": "exact static basin geometry/budget only; not planning, chunks, fluid ticks or client",
+  "fixtures": [
+    {
+      "size": 5,
+      "shape": 0,
+      "retained_geometry_array_bytes": 300,
+      "eight_fresh_solves_ms": [
+        0.7613,
+        0.5627,
+        0.4818,
+        0.4592
+      ],
+      "one_geometry_eight_budgets_ms": [
+        0.2888,
+        0.2781,
+        0.2169,
+        0.1771
+      ],
+      "fresh_geometry_preparations": 8,
+      "reused_geometry_preparations": 1
+    },
+    {
+      "size": 5,
+      "shape": 1,
+      "retained_geometry_array_bytes": 300,
+      "eight_fresh_solves_ms": [
+        0.4991,
+        0.4307,
+        0.5279,
+        0.3376
+      ],
+      "one_geometry_eight_budgets_ms": [
+        0.1787,
+        0.1896,
+        0.1674,
+        0.2093
+      ],
+      "fresh_geometry_preparations": 8,
+      "reused_geometry_preparations": 1
+    },
+    {
+      "size": 5,
+      "shape": 2,
+      "retained_geometry_array_bytes": 300,
+      "eight_fresh_solves_ms": [
+        0.2807,
+        0.2697,
+        0.9185,
+        0.2139
+      ],
+      "one_geometry_eight_budgets_ms": [
+        0.0744,
+        0.0801,
+        0.1266,
+        0.0475
+      ],
+      "fresh_geometry_preparations": 8,
+      "reused_geometry_preparations": 1
+    },
+    {
+      "size": 5,
+      "shape": 3,
+      "retained_geometry_array_bytes": 300,
+      "eight_fresh_solves_ms": [
+        0.257,
+        0.1516,
+        0.1456,
+        0.1568
+      ],
+      "one_geometry_eight_budgets_ms": [
+        0.0788,
+        0.0729,
+        0.0667,
+        0.0954
+      ],
+      "fresh_geometry_preparations": 8,
+      "reused_geometry_preparations": 1
+    },
+    {
+      "size": 17,
+      "shape": 0,
+      "retained_geometry_array_bytes": 3468,
+      "eight_fresh_solves_ms": [
+        1.1549,
+        1.0794,
+        1.0617,
+        1.229
+      ],
+      "one_geometry_eight_budgets_ms": [
+        0.3885,
+        0.4315,
+        0.395,
+        0.3937
+      ],
+      "fresh_geometry_preparations": 8,
+      "reused_geometry_preparations": 1
+    },
+    {
+      "size": 17,
+      "shape": 1,
+      "retained_geometry_array_bytes": 3468,
+      "eight_fresh_solves_ms": [
+        0.9775,
+        0.4911,
+        0.6383,
+        0.471
+      ],
+      "one_geometry_eight_budgets_ms": [
+        0.5027,
+        0.2969,
+        0.1989,
+        0.1954
+      ],
+      "fresh_geometry_preparations": 8,
+      "reused_geometry_preparations": 1
+    },
+    {
+      "size": 17,
+      "shape": 2,
+      "retained_geometry_array_bytes": 3468,
+      "eight_fresh_solves_ms": [
+        0.703,
+        0.5629,
+        0.5649,
+        0.5751
+      ],
+      "one_geometry_eight_budgets_ms": [
+        0.1559,
+        0.2293,
+        0.1441,
+        0.1396
+      ],
+      "fresh_geometry_preparations": 8,
+      "reused_geometry_preparations": 1
+    },
+    {
+      "size": 17,
+      "shape": 3,
+      "retained_geometry_array_bytes": 3468,
+      "eight_fresh_solves_ms": [
+        0.5721,
+        0.7784,
+        0.5288,
+        0.6216
+      ],
+      "one_geometry_eight_budgets_ms": [
+        0.3226,
+        0.2942,
+        0.2247,
+        0.2611
+      ],
+      "fresh_geometry_preparations": 8,
+      "reused_geometry_preparations": 1
+    },
+    {
+      "size": 65,
+      "shape": 0,
+      "retained_geometry_array_bytes": 50700,
+      "eight_fresh_solves_ms": [
+        10.472,
+        9.4632,
+        9.2989,
+        9.5998
+      ],
+      "one_geometry_eight_budgets_ms": [
+        4.0171,
+        3.5085,
+        2.1747,
+        2.015
+      ],
+      "fresh_geometry_preparations": 8,
+      "reused_geometry_preparations": 1
+    },
+    {
+      "size": 65,
+      "shape": 1,
+      "retained_geometry_array_bytes": 50700,
+      "eight_fresh_solves_ms": [
+        5.0151,
+        5.9903,
+        6.3261,
+        5.0269
+      ],
+      "one_geometry_eight_budgets_ms": [
+        1.3621,
+        1.3108,
+        1.2996,
+        1.1781
+      ],
+      "fresh_geometry_preparations": 8,
+      "reused_geometry_preparations": 1
+    },
+    {
+      "size": 65,
+      "shape": 2,
+      "retained_geometry_array_bytes": 50700,
+      "eight_fresh_solves_ms": [
+        4.8361,
+        4.1594,
+        5.6662,
+        4.4491
+      ],
+      "one_geometry_eight_budgets_ms": [
+        0.6412,
+        0.6467,
+        0.9769,
+        0.9562
+      ],
+      "fresh_geometry_preparations": 8,
+      "reused_geometry_preparations": 1
+    },
+    {
+      "size": 65,
+      "shape": 3,
+      "retained_geometry_array_bytes": 50700,
+      "eight_fresh_solves_ms": [
+        5.4537,
+        6.1861,
+        5.8213,
+        5.9223
+      ],
+      "one_geometry_eight_budgets_ms": [
+        1.5489,
+        1.6124,
+        1.4064,
+        1.492
+      ],
+      "fresh_geometry_preparations": 8,
+      "reused_geometry_preparations": 1
+    }
+  ]
+}

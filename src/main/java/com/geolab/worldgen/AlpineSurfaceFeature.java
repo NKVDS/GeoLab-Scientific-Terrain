@@ -32,7 +32,7 @@ public final class AlpineSurfaceFeature extends Feature<NoneFeatureConfiguration
             // preset bootstrap. A marker alone never creates a publication.
             ScientificGenerationBridge bridge = density.requireScientificPublication();
             bridge.requireWorld(level);
-            return placeNativeMaterials(level, context.origin(), bridge);
+            return placeNativeMaterials(level, context.origin(), bridge, DedicatedRockBlockStates.enabled(density.profile()));
         }
         int minX = Math.floorDiv(context.origin().getX(), 16) * 16;
         int minZ = Math.floorDiv(context.origin().getZ(), 16) * 16;
@@ -114,43 +114,52 @@ public final class AlpineSurfaceFeature extends Feature<NoneFeatureConfiguration
 
     /** Revision 4 never enters legacy material, fracture-water or ice paths. */
     private static boolean placeNativeMaterials(WorldGenLevel level, BlockPos origin,
-                                                    ScientificGenerationBridge bridge) {
+                                                    ScientificGenerationBridge bridge, boolean dedicated) {
         int minX = Math.floorDiv(origin.getX(), 16) * 16;
         int minZ = Math.floorDiv(origin.getZ(), 16) * 16;
-        var snapshot = bridge.chunkSnapshot(Math.floorDiv(minX, 16), Math.floorDiv(minZ, 16));
+        var snapshot = ScientificAsyncNoisePreparation.materialSnapshot(bridge,
+                level.getChunk(Math.floorDiv(minX, 16), Math.floorDiv(minZ, 16)));
         snapshot.requireHeightfield();
+        var columns = new com.geolab.worldgen.metre.NativeMetreColumnSource.Column[256];
+        boolean[] geologyExact = new boolean[256];
         // Validate complete chunk support before making any material writes.
         for (int dz = 0; dz < 16; dz++) for (int dx = 0; dx < 16; dx++) {
             if (snapshot.isVoid(dx, dz)) continue;
             var column = snapshot.column(dx, dz);
+            columns[dz * 16 + dx] = column;
             if (column.solidTopY() < level.getMinY() || column.solidTopY() > level.getMaxY()
                     || (column.waterFirstAirY().isPresent()
                         && (long) column.waterFirstAirY().getAsInt() > (long) level.getMaxY() + 1))
                 throw new IllegalStateException("Approved native column exceeds the generation envelope");
-            validateNativeDeposits(level, minX + dx, minZ + dz, column);
-            validateNativeGeology(level,minX+dx,minZ+dz,column);
+            validateNativeDeposits(level, minX + dx, minZ + dz, column, dedicated);
+            geologyExact[dz * 16 + dx] = validateNativeGeology(level,minX+dx,minZ+dz,column, dedicated);
             com.geolab.worldgen.metre.NativeSnowBlockWriter.validate(column,snowAccess(level,minX+dx,minZ+dz));
         }
         int highest = Math.min(level.getMaxY(), snapshot.highestOccupiedY());
         for (int sectionMin = level.getMinY(); sectionMin <= highest; sectionMin += 16) {
             final int low = sectionMin, high = Math.min(sectionMin + 15, level.getMaxY());
+            var work = new java.util.BitSet(256);
+            for (int i = 0; i < columns.length; i++)
+                if (columns[i] != null && NativeMaterialSectionWork.needed(columns[i], geologyExact[i], low, high, level.getMinY()))
+                    work.set(i);
+            if (work.isEmpty()) continue;
             bridge.requireWorld(level);
             // The callback, including each actual setBlock, is bounded by one section.
             bridge.withChunkWriteLease(snapshot, () -> {
                 BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-                for (int dz = 0; dz < 16; dz++) for (int dx = 0; dx < 16; dx++) {
-                    if (snapshot.isVoid(dx, dz)) continue;
+                for (int i = work.nextSetBit(0); i >= 0; i = work.nextSetBit(i + 1)) {
+                    int dx = i % 16, dz = i / 16;
                     int x = minX + dx, z = minZ + dz;
-                    var column = snapshot.column(dx, dz);
+                    var column = columns[i];
                     for (int y = Math.max(low, level.getMinY());
                             y <= Math.min(high, Math.min(column.substrateTopY(), level.getMinY() + 2)); y++) {
                         pos.set(x, y, z);
                         level.setBlock(pos, Blocks.BEDROCK.defaultBlockState(), 2);
                     }
-                    realizeNativeDeposits(level, x, z, column, low, high, () -> {});
-                    realizeNativeGeology(level,x,z,column,low,high);
+                    realizeNativeDeposits(level, x, z, column, low, high, () -> {}, dedicated);
+                    if (!geologyExact[i]) realizeNativeGeology(level,x,z,column,low,high, dedicated);
                     com.geolab.worldgen.metre.NativeSnowBlockWriter.write(column,low,high,snowAccess(level,x,z),()->{});
-                    realizeNativeStandingWater(level, x, z, column, low, high, () -> {});
+                    realizeNativeStandingWater(level, x, z, column, low, high, () -> {}, dedicated);
                 }
             });
         }
@@ -172,23 +181,45 @@ public final class AlpineSurfaceFeature extends Feature<NoneFeatureConfiguration
         };
     }
 
-    private static void validateNativeGeology(WorldGenLevel level,int x,int z,
+    private static boolean validateNativeGeology(WorldGenLevel level,int x,int z,
             com.geolab.worldgen.metre.NativeMetreColumnSource.Column column) {
+        return validateNativeGeology(level, x, z, column, false);
+    }
+    private static boolean validateNativeGeology(WorldGenLevel level,int x,int z,
+            com.geolab.worldgen.metre.NativeMetreColumnSource.Column column, boolean dedicated) {
         var pos=new BlockPos.MutableBlockPos();
+        var chunk = level.getChunk(Math.floorDiv(x, 16), Math.floorDiv(z, 16));
+        int localX = x & 15, localZ = z & 15;
+        boolean exact = true;
         for(var interval:column.rocks()){
-            var expected=NativeRockBlockStates.state(interval.material());
-            for(int y=Math.max(interval.minY(),level.getMinY()+3);y<=interval.maxY();y++){
-                pos.set(x,y,z);var actual=level.getBlockState(pos);
-                if(!actual.equals(expected)&&!actual.is(Blocks.STONE))throw new IllegalStateException("Approved geological interval conflicts with an edit at "+pos);
+            var expected=DedicatedRockBlockStates.state(interval.material(), dedicated);
+            int low = Math.max(interval.minY(), level.getMinY() + 3);
+            for (int y = low; y <= interval.maxY();) {
+                var section = chunk.getSection(chunk.getSectionIndex(y));
+                int end = Math.min(interval.maxY(), (y & ~15) + 15);
+                if (section.getStates().bitsPerEntry() == 0) {
+                    // ZeroBitStorage independently proves every actual voxel has this state.
+                    var actual = section.getBlockState(0, 0, 0);
+                    if (!actual.equals(expected) && !actual.is(Blocks.STONE))
+                        throw new IllegalStateException("Approved geological interval conflicts with an edit at " + pos.set(x,y,z));
+                    if (!actual.equals(expected)) exact = false;
+                } else for (int at = y; at <= end; at++) {
+                    var actual = section.getBlockState(localX, at & 15, localZ);
+                    if (!actual.equals(expected) && !actual.is(Blocks.STONE))
+                        throw new IllegalStateException("Approved geological interval conflicts with an edit at " + pos.set(x,at,z));
+                    if (!actual.equals(expected)) exact = false;
+                }
+                y = end + 1;
             }
         }
+        return exact;
     }
     /** Vanilla NOISE may leave its exact STONE placeholder. No other natural block is replaceable. */
     private static void realizeNativeGeology(WorldGenLevel level,int x,int z,
-            com.geolab.worldgen.metre.NativeMetreColumnSource.Column column,int low,int high) {
+            com.geolab.worldgen.metre.NativeMetreColumnSource.Column column,int low,int high, boolean dedicated) {
         var pos=new BlockPos.MutableBlockPos();
         for(var interval:column.rocks()){
-            var expected=NativeRockBlockStates.state(interval.material());
+            var expected=DedicatedRockBlockStates.state(interval.material(), dedicated);
             for(int y=Math.max(Math.max(interval.minY(),low),level.getMinY()+3);y<=Math.min(interval.maxY(),high);y++){
                 pos.set(x,y,z);var actual=level.getBlockState(pos);if(actual.equals(expected))continue;
                 if(!actual.is(Blocks.STONE)||!level.setBlock(pos,expected,2))throw new IllegalStateException("Approved geological write conflicts or failed at "+pos);
@@ -198,13 +229,13 @@ public final class AlpineSurfaceFeature extends Feature<NoneFeatureConfiguration
 
     /** Every frozen deposit voxel must already be positive-density generated stone or its exact material. */
     private static void validateNativeDeposits(WorldGenLevel level, int x, int z,
-            com.geolab.worldgen.metre.NativeMetreColumnSource.Column column) {
+            com.geolab.worldgen.metre.NativeMetreColumnSource.Column column, boolean dedicated) {
         if (column.deposits().isEmpty()) return;
         if (column.substrateTopY() < level.getMinY() || column.solidTopY() > level.getMaxY())
             throw new IllegalStateException("Approved deposit exceeds the generation envelope");
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (var layer : column.deposits()) {
-            BlockState expected = nativeDepositState(layer.material());
+            BlockState expected = DedicatedRockBlockStates.depositState(layer, dedicated);
             for (int y = layer.minY(); y <= layer.maxY(); y++) {
                 pos.set(x, y, z);
                 BlockState actual = level.getBlockState(pos);
@@ -228,9 +259,15 @@ public final class AlpineSurfaceFeature extends Feature<NoneFeatureConfiguration
     private static void realizeNativeDeposits(WorldGenLevel level, int x, int z,
             com.geolab.worldgen.metre.NativeMetreColumnSource.Column column, int minY, int maxY,
             Runnable authorization) {
+        realizeNativeDeposits(level, x, z, column, minY, maxY, authorization, false);
+    }
+
+    private static void realizeNativeDeposits(WorldGenLevel level, int x, int z,
+            com.geolab.worldgen.metre.NativeMetreColumnSource.Column column, int minY, int maxY,
+            Runnable authorization, boolean dedicated) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (var layer : column.deposits()) {
-            BlockState expected = nativeDepositState(layer.material());
+            BlockState expected = DedicatedRockBlockStates.depositState(layer, dedicated);
             for (int y = Math.max(minY, layer.minY()); y <= Math.min(maxY, layer.maxY()); y++) {
                 pos.set(x, y, z);
                 BlockState actual = level.getBlockState(pos);
@@ -274,6 +311,12 @@ public final class AlpineSurfaceFeature extends Feature<NoneFeatureConfiguration
     private static void realizeNativeStandingWater(WorldGenLevel level, int x, int z,
             com.geolab.worldgen.metre.NativeMetreColumnSource.Column column, int minY, int maxY,
             Runnable authorization) {
+        realizeNativeStandingWater(level, x, z, column, minY, maxY, authorization, false);
+    }
+
+    private static void realizeNativeStandingWater(WorldGenLevel level, int x, int z,
+            com.geolab.worldgen.metre.NativeMetreColumnSource.Column column, int minY, int maxY,
+            Runnable authorization, boolean dedicated) {
         if (column.waterFirstAirY().isEmpty()) return;
         int first = Math.max(minY, column.solidTopY() + 1);
         int last = Math.min(maxY, column.waterFirstAirY().getAsInt() - 1);
@@ -285,8 +328,8 @@ public final class AlpineSurfaceFeature extends Feature<NoneFeatureConfiguration
         pos.set(x, column.solidTopY(), z);
         BlockState substrate = level.getBlockState(pos);
         BlockState depositedBed = column.deposits().isEmpty() ? null
-                : nativeDepositState(column.deposits().getLast().material());
-        BlockState geologicalBed=column.rocks().isEmpty()?Blocks.STONE.defaultBlockState():NativeRockBlockStates.state(column.rockAt(column.substrateTopY()));
+                : DedicatedRockBlockStates.depositState(column.deposits().getLast(), dedicated);
+        BlockState geologicalBed=column.rocks().isEmpty()?Blocks.STONE.defaultBlockState():DedicatedRockBlockStates.state(column.rockAt(column.substrateTopY()), dedicated);
         if (!substrate.equals(geologicalBed) && !substrate.is(Blocks.BEDROCK)
                 && (depositedBed == null || !substrate.equals(depositedBed)))
             throw new IllegalStateException("Approved standing water has no realized native substrate at " + pos);

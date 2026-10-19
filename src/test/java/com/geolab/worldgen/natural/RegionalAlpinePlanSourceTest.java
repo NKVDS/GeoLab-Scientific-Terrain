@@ -29,12 +29,27 @@ public final class RegionalAlpinePlanSourceTest {
         };
         var source = new RegionalAlpinePlanSource(options);
         var diagnostics = source.diagnose(seed,new NaturalMetrePlanSource.RegionKey(0,0));
+        var report = java.util.Objects.requireNonNull(diagnostics.planningReport());
+        require(report.recipe().activation().state(com.geolab.worldgen.contract.PlanningLayer.L7)
+                == com.geolab.worldgen.contract.LayerAvailability.UNAVAILABLE, "regional graph makes no full-world claim");
+        require(report.route().equals("regional-legacy-staged"), "legacy regional route uses the migrated staged executor");
+        require(report.trace().stream().noneMatch(t -> t.kind() == com.geolab.worldgen.contract.PlanningWorkGraph.TraceKind.COMPONENT
+                && t.id().equals("regional-plan")), "legacy route has no opaque regional-plan component");
+        require(report.counts().activatedNodes() == 8 + options.enabled().size(), "only selected control facts plus required staged parents executed");
+        require(report.counts().executedNodes() == report.counts().activatedNodes(), "admitted required regional work executes once");
+        require(report.counts().checkedGates() == 4, "all required preflight and exact gates still execute");
         require(source.prepare(seed) == diagnostics.prepared(), "repeat preparation reuses the exact immutable regional snapshot");
         require(diagnostics.selectedAudits().size() == 10, "complete regional plan denominator");
         require(diagnostics.selectedAudits().values().stream().allMatch(RegionalTerrainValidator.Audit::accepted), "every selected plan admitted");
         var prepared = diagnostics.prepared(); var compiled = prepared.frozen().compile(prepared.candidates());
+        require(prepared.contractRecipe().equals(report.recipe()), "resolved declaration travels with actual preparation");
         require(compiled.result().status() == ExhibitSelection.Status.FEASIBLE_FOR_POOL, "regional route can publish without global history");
         require(compiled.result().targetStatus() != ExhibitSelection.TargetStatus.TARGET_REACHED, "no invented rare feature to meet quota");
+        var contract = com.geolab.worldgen.ApprovedTerrainContract.fromRegionalCompilation(report.recipe(), prepared.frozen(),
+                compiled, compiled.provider().plan().approvalFingerprint());
+        require(contract.materializable(), "generic frozen shard is built from the actual approved compilation");
+        require(contract.candidate().orElseThrow().facts().facts().values().stream().allMatch(fact -> fact.layer().number() <= 5),
+                "scoped receipt references do not fabricate global layer evidence");
         var nativeColumns = com.geolab.worldgen.metre.NativeMetreColumnSource.bind(compiled.world(),
                 compiled.contract(), compiled.provider(), compiled.bindings());
         for (var candidate : prepared.candidates()) {
@@ -42,7 +57,7 @@ public final class RegionalAlpinePlanSourceTest {
             require(nativeColumns.column(x,z).solidTopY() == (int)Math.floor(candidate.materials().finalSurfaceY(candidate.dry(),x,z)), "approved native column matches exact final geometry");
         }
         System.out.println("RegionalAlpinePlanSourceTest plans="+diagnostics.composition().plans()+" composition="+diagnostics.composition()
-                +" selection="+compiled.result().status()+" target="+compiled.result().targetStatus()+" global_history_required=false gameplay=false");
+                +" selection="+compiled.result().status()+" target="+compiled.result().targetStatus()+" activation="+report.counts()+" global_history_required=false gameplay=false");
         if (args.length > 0) {
             int changed = 0;long wet=0;
             for (var candidate : prepared.candidates()) {

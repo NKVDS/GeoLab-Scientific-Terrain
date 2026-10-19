@@ -1,0 +1,20 @@
+license="All Rights Reserved"
+[[mods]]
+modId="geolab_fresh_world_qa"
+version="1"
+displayName="GeoLab isolated fresh-world QA - NOT FOR DISTRIBUTION"
+description='''Observes actual Main.createNewWorldData. Exits before chunk generation.'''
+[[mixins]]
+config="geolab-fresh-world-qa.mixins.json"
+[[dependencies.geolab_fresh_world_qa]]
+modId="geolab"
+type="required"
+versionRange="[0,)"
+ordering="AFTER"
+side="SERVER"
+[[dependencies.geolab_fresh_world_qa]]
+modId="minecraft"
+type="required"
+versionRange="[26.2]"
+ordering="NONE"
+side="SERVER"

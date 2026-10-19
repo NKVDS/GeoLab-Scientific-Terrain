@@ -109,6 +109,8 @@ public final class SparseProcessChronology {
     }
 
     static Checkpoint afterLandscape(Mesh mesh, SparseLandscapeEvolution.Plan plan, SparseLandscapeEvolution.Result result) {
+        if (result.geologicalRockModel().isPresent())
+            throw new IllegalArgumentException("Geological rock/provenance is not supported by the legacy continuation checkpoint");
         result.requireComplete(); result.requireContext(mesh.context());
         requireBinding(mesh, result.meshFingerprint(), plan.fingerprint(), result.planFingerprint());
         var previous = result.previousCheckpoint(); var nodes = new ArrayList<NodeInventory>();

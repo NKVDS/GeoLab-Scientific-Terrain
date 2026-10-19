@@ -26,13 +26,30 @@ public final class TallClientClassRuntimeProbe {
             String sha256 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(artifact)));
             String[] classes = {
                 "net.minecraft.client.gui.screens.worldselection.CreateWorldScreen",
+                "com.geolab.client.ScientificTerrainPresetScreen",
+                "com.geolab.client.ScientificTerrainSettingsScreen",
+                "com.geolab.client.ScientificWorldPreparationScreen",
+                "com.geolab.client.ScientificClientFrameTelemetry",
+                "com.geolab.client.model.ClientFrameWindow",
                 "net.minecraft.client.multiplayer.ClientLevel",
+                "net.minecraft.client.multiplayer.ClientPacketListener",
                 "net.minecraft.client.multiplayer.prediction.BlockStatePredictionHandler",
                 "net.minecraft.client.renderer.extract.LevelExtractor",
                 "net.minecraft.client.renderer.ViewArea",
                 "net.minecraft.client.RotatingSectionStorage"
             };
             for (String name : classes) Class.forName(name, false, GeoLab.class.getClassLoader()).getDeclaredMethods();
+            boolean lightDataHook = java.util.Arrays.stream(net.minecraft.client.multiplayer.ClientPacketListener.class.getDeclaredMethods())
+                    .anyMatch(method -> method.getName().contains("geolab$compactDecodedFullLight")
+                            && method.getReturnType() == net.minecraft.world.level.chunk.DataLayer.class);
+            if (!lightDataHook) throw new IllegalStateException("Client light decode mixin not applied");
+            GeoLab.LOGGER.info("GEOLAB_CLIENT_LIGHT_DATA_TRANSFORM_OK scope=packaged_client_distribution listener_interception=true actual_world=false live_flight=false");
+            Class.forName("com.geolab.client.ScientificClientStallWatchdog", false,
+                    GeoLab.class.getClassLoader()).getDeclaredMethods();
+            GeoLab.LOGGER.info("GEOLAB_CLIENT_STALL_WATCHDOG_CLASS_OK background_started=false live_stall=unverified");
+            if (!com.geolab.mixin.ScientificClientLightQueueAccessor.class.isAssignableFrom(
+                    net.minecraft.client.multiplayer.ClientLevel.class))
+                throw new IllegalStateException("Client light queue accessor mixin not applied");
             BlockStatePredictionHandler prediction = new BlockStatePredictionHandler();
             if (!(prediction instanceof ScientificPredictionAccess)) throw new IllegalStateException("Prediction mixin not applied");
             if (prediction.updateKnownServerState(new BlockPos(17, 4096, -31), Blocks.STONE.defaultBlockState()))
@@ -45,6 +62,11 @@ public final class TallClientClassRuntimeProbe {
             if (prediction.isPredicting()) throw new IllegalStateException("Ordinary prediction close failed");
             var positionState = TallClientPositionStateRuntimeProbe.run();
             var sections = TallClientSectionStorageRuntimeProbe.run();
+            var lightDrain = ScientificClientLightDrainRuntimeProbe.run();
+            ScientificClientLightPayloadRuntimeProbe.run();
+            GeoLab.LOGGER.info("GEOLAB_CLIENT_LIGHT_ENQUEUE_PROBE_OK native_action_identity=true scientific_input_depth_peak=true ordinary_gate=true failed_enqueue_unchanged=true scope=transformed_native_queue_fixture live_world=false");
+            GeoLab.LOGGER.info("GEOLAB_CLIENT_LIGHT_DRAIN_PROBE_OK assertions={} fifo_tail_actions={} native_large_drain={} budget_ms=2 safety_actions=128 scope=transformed_native_poll_queue_fixture live_world=false frame_recovery=unverified",
+                    lightDrain.assertions(), lightDrain.fifoActions(), lightDrain.nativeLargeDrain());
             GeoLab.LOGGER.info("GEOLAB_TALL_CLIENT_POSITION_STATE_PROBE_OK assertions={} prediction_entries={} destruction_entries={} scope=real_native_classes_high_y_fixture allocated_fields_not_live_client_world=unconstructed gpu=unverified frame_time=unverified",
                     positionState.assertions(), positionState.predictionEntries(), positionState.destructionEntries());
             GeoLab.LOGGER.info("GEOLAB_TALL_CLIENT_SECTIONS_PROBE_OK assertions={} tall_entries={} ordinary_entries={} scope=native_storage_inert_render_values gpu=unverified frame_time=unverified",

@@ -161,6 +161,7 @@ public final class GeologicalHistory {
     }
     private final List<Unconformity> unconformities;
     private final PaleoVolcanicSection volcanism;
+    private final GeologicalPropertyQuery propertyQuery;
     public GeologicalHistory(Parent parent,List<Layer> layers,List<Intrusion> intrusions,double paleoSurfaceY) {
         this(parent,layers,intrusions,paleoSurfaceY,GeologicalFrame.unchanged(),List.of(),List.of());
     }
@@ -180,12 +181,16 @@ public final class GeologicalHistory {
         String structured=frame.changes().isEmpty()&&metamorphism.isEmpty()&&unconformities.isEmpty()?old:
                 digest("geological-structure-v2",old,frame.fingerprint(),this.metamorphism.toString(),this.unconformities.toString());
         fingerprint=volcanism==null?structured:digest("geological-ancient-volcanic-v4",structured,volcanism.fingerprint());
+        propertyQuery=new GeologicalPropertyQuery(this);
     }
     public Parent parent(){return parent;} public List<Layer> layers(){return layers;} public List<Intrusion> intrusions(){return intrusions;}
     public double paleoSurfaceY(){return paleoSurfaceY;} public String fingerprint(){return fingerprint;} public Audit audit(){return audit;}
     public GeologicalFrame frame(){return frame;}public List<RegionalMetamorphism> metamorphism(){return metamorphism;}public List<Unconformity> unconformities(){return unconformities;}
     public Optional<PaleoVolcanicSection> volcanism(){return Optional.ofNullable(volcanism);}
     public double presentPaleoSurfaceY(double x,double z){return frame.presentY(x,paleoSurfaceY,z,0);}
+    /** Numeric consumer only; never a material identity, orientation or placement certificate. */
+    public record PropertySample(Properties properties,double connectedApertureMetres) { }
+    public PropertySample projectedProperties(double x,double y,double z){return propertyQuery.sample(x,y,z);}
     public GeologicalMaterial sample(double x,double y,double z) {
         Point present=new Point(x,y,z),country=frame.atEpoch(present,0);
         GeologicalMaterial m=null;int originOrder=0;var contacts=new ArrayList<Intrusion>();
@@ -220,7 +225,7 @@ public final class GeologicalHistory {
         }
         return m;
     }
-    private GeologicalMaterial hostAt(double y) {
+    GeologicalMaterial hostAt(double y) {
         for(int i=layers.size()-1;i>=0;i--){var layer=layers.get(i);double top=layer.topY;
             for(var u:unconformities)if(u.erodedUnit.equals(layer.id))top=Math.min(top,u.afterTopY);
             if(y>=layer.baseY&&y<top)return layer.material;}

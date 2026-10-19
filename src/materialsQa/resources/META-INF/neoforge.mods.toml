@@ -10,6 +10,8 @@ type="required"
 versionRange="[0,)"
 ordering="AFTER"
 side="SERVER"
+[[mixins]]
+config="geolab-materials-qa.mixins.json"
 [[dependencies.geolab_materials_qa]]
 modId="minecraft"
 type="required"

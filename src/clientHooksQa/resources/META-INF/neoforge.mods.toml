@@ -1,0 +1,8 @@
+license="All Rights Reserved"
+[[mods]]
+modId="geolab_client_hooks_qa"
+version="1"
+displayName="GeoLab isolated client hook QA - NOT FOR DISTRIBUTION"
+description='''Native listener RETURN-hook regression fixture. No game world.'''
+[[mixins]]
+config="geolab-client-hooks-qa.mixins.json"

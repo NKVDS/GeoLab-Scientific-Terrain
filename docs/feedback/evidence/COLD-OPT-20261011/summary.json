@@ -1,0 +1,257 @@
+{
+    "scope":  "Fixed 128-target cold server diagnostic; historical controls plus same-JAR final on/off controls, non-randomized; no client/flight acceptance. Canonical snapshots precede stop; light is sampled.",
+    "trials":  [
+                   {
+                       "run":  "perf-cold-20261011-a",
+                       "product_sha256":  "ab4229955847fcf07cbbaae7c03453815edf8c15bc72a888d4c81c95bed9a480",
+                       "integer_memo":  null,
+                       "elapsed_ms":  54070.0079,
+                       "ready_per_second":  2.367301300135375,
+                       "fresh":  128,
+                       "ready":  128,
+                       "saved_payload_verified":  true,
+                       "failure":  null
+                   },
+                   {
+                       "run":  "perf-cold-20261011-b",
+                       "product_sha256":  "ab4229955847fcf07cbbaae7c03453815edf8c15bc72a888d4c81c95bed9a480",
+                       "integer_memo":  null,
+                       "elapsed_ms":  52815.0939,
+                       "ready_per_second":  2.4235496057690433,
+                       "fresh":  128,
+                       "ready":  128,
+                       "saved_payload_verified":  true,
+                       "failure":  null
+                   },
+                   {
+                       "run":  "perf-cold-memo-20261011-a",
+                       "product_sha256":  "ab4229955847fcf07cbbaae7c03453815edf8c15bc72a888d4c81c95bed9a480",
+                       "integer_memo":  true,
+                       "elapsed_ms":  40460.8863,
+                       "ready_per_second":  3.1635490891359934,
+                       "fresh":  128,
+                       "ready":  128,
+                       "saved_payload_verified":  true,
+                       "failure":  null
+                   },
+                   {
+                       "run":  "perf-cold-memo-20261011-b",
+                       "product_sha256":  "ab4229955847fcf07cbbaae7c03453815edf8c15bc72a888d4c81c95bed9a480",
+                       "integer_memo":  true,
+                       "elapsed_ms":  39319.1955,
+                       "ready_per_second":  3.255407400184472,
+                       "fresh":  128,
+                       "ready":  128,
+                       "saved_payload_verified":  true,
+                       "failure":  null
+                   },
+                   {
+                       "run":  "perf-cold-parent4-20261011-a",
+                       "product_sha256":  "39ac3a568651357ea6cb5e8c28e646a7baaab19d505a4c44dbf92125c41393ad",
+                       "integer_memo":  false,
+                       "elapsed_ms":  51564.1568,
+                       "ready_per_second":  2.4823444800323005,
+                       "fresh":  128,
+                       "ready":  128,
+                       "saved_payload_verified":  true,
+                       "failure":  null
+                   },
+                   {
+                       "run":  "perf-cold-climate-20261011-a",
+                       "product_sha256":  "c7570c12a523c6755cf7dbe9fe15bd58c45c692e2984e58a405ddc6c849fe82a",
+                       "integer_memo":  true,
+                       "elapsed_ms":  23813.1051,
+                       "ready_per_second":  5.375191494871452,
+                       "fresh":  128,
+                       "ready":  128,
+                       "saved_payload_verified":  true,
+                       "failure":  null
+                   },
+                   {
+                       "run":  "perf-cold-climate-20261011-b",
+                       "product_sha256":  "c7570c12a523c6755cf7dbe9fe15bd58c45c692e2984e58a405ddc6c849fe82a",
+                       "integer_memo":  true,
+                       "elapsed_ms":  24035.6914,
+                       "ready_per_second":  5.325413688744565,
+                       "fresh":  128,
+                       "ready":  128,
+                       "saved_payload_verified":  true,
+                       "failure":  null
+                   },
+                   {
+                       "run":  "perf-cold-default-20261011-a",
+                       "product_sha256":  "0b060241228c9812fbb76cd45ce64717c416426f76a685290d16bd690a58e3dc",
+                       "integer_memo":  true,
+                       "elapsed_ms":  23209.4607,
+                       "ready_per_second":  5.51499242720448,
+                       "fresh":  128,
+                       "ready":  128,
+                       "saved_payload_verified":  true,
+                       "failure":  null
+                   },
+                   {
+                       "run":  "perf-cold-default-20261011-b",
+                       "product_sha256":  "0b060241228c9812fbb76cd45ce64717c416426f76a685290d16bd690a58e3dc",
+                       "integer_memo":  true,
+                       "elapsed_ms":  29612.675,
+                       "ready_per_second":  4.322473400326043,
+                       "fresh":  128,
+                       "ready":  128,
+                       "saved_payload_verified":  true,
+                       "failure":  null
+                   },
+                   {
+                       "run":  "perf-cold-final-off-20261011-a",
+                       "product_sha256":  "0b060241228c9812fbb76cd45ce64717c416426f76a685290d16bd690a58e3dc",
+                       "integer_memo":  false,
+                       "elapsed_ms":  51213.7609,
+                       "ready_per_second":  2.4993282615961916,
+                       "fresh":  128,
+                       "ready":  128,
+                       "saved_payload_verified":  true,
+                       "failure":  null
+                   }
+               ],
+    "comparisons":  [
+                        {
+                            "baseline":  "perf-cold-20261011-b",
+                            "trial":  "perf-cold-parent4-20261011-a",
+                            "compared":  128,
+                            "key_differences":  [
+
+                                                ],
+                            "semantic_differences":  [
+
+                                                     ],
+                            "canonical_block_height_differences":  [
+
+                                                                   ],
+                            "sampled_light_differences":  [
+
+                                                          ]
+                        },
+                        {
+                            "baseline":  "perf-cold-20261011-b",
+                            "trial":  "perf-cold-climate-20261011-a",
+                            "compared":  128,
+                            "key_differences":  [
+
+                                                ],
+                            "semantic_differences":  [
+
+                                                     ],
+                            "canonical_block_height_differences":  [
+
+                                                                   ],
+                            "sampled_light_differences":  [
+
+                                                          ]
+                        },
+                        {
+                            "baseline":  "perf-cold-20261011-b",
+                            "trial":  "perf-cold-climate-20261011-b",
+                            "compared":  128,
+                            "key_differences":  [
+
+                                                ],
+                            "semantic_differences":  [
+
+                                                     ],
+                            "canonical_block_height_differences":  [
+
+                                                                   ],
+                            "sampled_light_differences":  [
+
+                                                          ]
+                        },
+                        {
+                            "baseline":  "perf-cold-20261011-b",
+                            "trial":  "perf-cold-default-20261011-a",
+                            "compared":  128,
+                            "key_differences":  [
+
+                                                ],
+                            "semantic_differences":  [
+
+                                                     ],
+                            "canonical_block_height_differences":  [
+
+                                                                   ],
+                            "sampled_light_differences":  [
+
+                                                          ]
+                        },
+                        {
+                            "baseline":  "perf-cold-20261011-b",
+                            "trial":  "perf-cold-default-20261011-b",
+                            "compared":  128,
+                            "key_differences":  [
+
+                                                ],
+                            "semantic_differences":  [
+
+                                                     ],
+                            "canonical_block_height_differences":  [
+
+                                                                   ],
+                            "sampled_light_differences":  [
+
+                                                          ]
+                        },
+                        {
+                            "baseline":  "perf-cold-20261011-b",
+                            "trial":  "perf-cold-final-off-20261011-a",
+                            "compared":  128,
+                            "key_differences":  [
+
+                                                ],
+                            "semantic_differences":  [
+
+                                                     ],
+                            "canonical_block_height_differences":  [
+
+                                                                   ],
+                            "sampled_light_differences":  [
+
+                                                          ]
+                        }
+                    ],
+    "groups":  [
+                   {
+                       "pattern":  "perf-cold-20261011-*",
+                       "repetitions":  2,
+                       "mean_elapsed_ms":  53442.5509,
+                       "pooled_ready_per_second":  2.3950952535837882
+                   },
+                   {
+                       "pattern":  "perf-cold-memo-20261011-*",
+                       "repetitions":  2,
+                       "mean_elapsed_ms":  39890.0409,
+                       "pooled_ready_per_second":  3.208820976666384
+                   },
+                   {
+                       "pattern":  "perf-cold-parent4-20261011-*",
+                       "repetitions":  1,
+                       "mean_elapsed_ms":  51564.1568,
+                       "pooled_ready_per_second":  2.4823444800323005
+                   },
+                   {
+                       "pattern":  "perf-cold-climate-20261011-*",
+                       "repetitions":  2,
+                       "mean_elapsed_ms":  23924.39825,
+                       "pooled_ready_per_second":  5.3501868119086344
+                   },
+                   {
+                       "pattern":  "perf-cold-default-20261011-*",
+                       "repetitions":  2,
+                       "mean_elapsed_ms":  26411.06785,
+                       "pooled_ready_per_second":  4.8464530373011785
+                   },
+                   {
+                       "pattern":  "perf-cold-final-off-20261011-*",
+                       "repetitions":  1,
+                       "mean_elapsed_ms":  51213.7609,
+                       "pooled_ready_per_second":  2.4993282615961916
+                   }
+               ]
+}

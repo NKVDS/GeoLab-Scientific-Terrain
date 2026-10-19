@@ -1,0 +1,28 @@
+{
+  "SourceFiles": 871,
+  "Drift": 0,
+  "VerifyTasks": 95,
+  "BroadSha256": "d5d2cd7bacdab6cfa9a277e01cd4049d0f5f237b9c929dfcdd7aa2637b4fbab0",
+  "HistoricalJarSha256": "9712a2e95d3c1a4980f57542f8c133593ff341da8b67e3edcf9f7fb2d3937020",
+  "Result": [
+    "BUILD SUCCESSFUL in 6m 59s",
+    "109 actionable tasks: 105 executed, 4 up-to-date"
+  ],
+  "Costs": [
+    {
+      "Route": "CAPABILITY_FEEDBACK_ARCHIVE_REBUILD_COST retry=false",
+      "MedianMilliseconds": 9.2009,
+      "MedianThreadAllocatedBytes": 9997864.0
+    },
+    {
+      "Route": "CAPABILITY_FEEDBACK_ARCHIVE_REBUILD_COST retry=true",
+      "MedianMilliseconds": 13.36625,
+      "MedianThreadAllocatedBytes": 19304112.0
+    },
+    {
+      "Route": "JOINT_ARCHIVE_REBUILD_COST",
+      "MedianMilliseconds": 182.3728,
+      "MedianThreadAllocatedBytes": 197010896.0
+    }
+  ]
+}

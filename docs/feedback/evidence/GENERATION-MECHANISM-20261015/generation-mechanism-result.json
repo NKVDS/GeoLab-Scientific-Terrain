@@ -1,0 +1,203 @@
+{
+  "scope": "native classes with allocated fields; no world, network, renderer or timing acceptance",
+  "product_sha256": "40d0bc52e6ec666e4267bd2c1fc2e568be7e12e7df9f2afe9291b81e5dbcf916",
+  "generation_full_dependencies": [
+    {
+      "full_accumulated_radius": 11,
+      "one_target_square_positions": 529,
+      "status": "minecraft:empty",
+      "target16x8_union_square_positions": 1140
+    },
+    {
+      "full_accumulated_radius": 11,
+      "one_target_square_positions": 529,
+      "status": "minecraft:structure_starts",
+      "target16x8_union_square_positions": 1140
+    },
+    {
+      "full_accumulated_radius": 3,
+      "one_target_square_positions": 49,
+      "status": "minecraft:structure_references",
+      "target16x8_union_square_positions": 308
+    },
+    {
+      "full_accumulated_radius": 3,
+      "one_target_square_positions": 49,
+      "status": "minecraft:biomes",
+      "target16x8_union_square_positions": 308
+    },
+    {
+      "full_accumulated_radius": 2,
+      "one_target_square_positions": 25,
+      "status": "minecraft:noise",
+      "target16x8_union_square_positions": 240
+    },
+    {
+      "full_accumulated_radius": 2,
+      "one_target_square_positions": 25,
+      "status": "minecraft:surface",
+      "target16x8_union_square_positions": 240
+    },
+    {
+      "full_accumulated_radius": 2,
+      "one_target_square_positions": 25,
+      "status": "minecraft:carvers",
+      "target16x8_union_square_positions": 240
+    },
+    {
+      "full_accumulated_radius": 1,
+      "one_target_square_positions": 9,
+      "status": "minecraft:features",
+      "target16x8_union_square_positions": 180
+    },
+    {
+      "full_accumulated_radius": 1,
+      "one_target_square_positions": 9,
+      "status": "minecraft:initialize_light",
+      "target16x8_union_square_positions": 180
+    },
+    {
+      "full_accumulated_radius": 0,
+      "one_target_square_positions": 1,
+      "status": "minecraft:light",
+      "target16x8_union_square_positions": 128
+    },
+    {
+      "full_accumulated_radius": 0,
+      "one_target_square_positions": 1,
+      "status": "minecraft:spawn",
+      "target16x8_union_square_positions": 128
+    },
+    {
+      "full_accumulated_radius": 0,
+      "one_target_square_positions": 1,
+      "status": "minecraft:full",
+      "target16x8_union_square_positions": 128
+    }
+  ],
+  "loading_full_dependencies": [
+    {
+      "full_accumulated_radius": 1,
+      "one_target_square_positions": 9,
+      "status": "minecraft:empty",
+      "target16x8_union_square_positions": 180
+    },
+    {
+      "full_accumulated_radius": 1,
+      "one_target_square_positions": 9,
+      "status": "minecraft:structure_starts",
+      "target16x8_union_square_positions": 180
+    },
+    {
+      "full_accumulated_radius": 1,
+      "one_target_square_positions": 9,
+      "status": "minecraft:structure_references",
+      "target16x8_union_square_positions": 180
+    },
+    {
+      "full_accumulated_radius": 1,
+      "one_target_square_positions": 9,
+      "status": "minecraft:biomes",
+      "target16x8_union_square_positions": 180
+    },
+    {
+      "full_accumulated_radius": 1,
+      "one_target_square_positions": 9,
+      "status": "minecraft:noise",
+      "target16x8_union_square_positions": 180
+    },
+    {
+      "full_accumulated_radius": 1,
+      "one_target_square_positions": 9,
+      "status": "minecraft:surface",
+      "target16x8_union_square_positions": 180
+    },
+    {
+      "full_accumulated_radius": 1,
+      "one_target_square_positions": 9,
+      "status": "minecraft:carvers",
+      "target16x8_union_square_positions": 180
+    },
+    {
+      "full_accumulated_radius": 1,
+      "one_target_square_positions": 9,
+      "status": "minecraft:features",
+      "target16x8_union_square_positions": 180
+    },
+    {
+      "full_accumulated_radius": 1,
+      "one_target_square_positions": 9,
+      "status": "minecraft:initialize_light",
+      "target16x8_union_square_positions": 180
+    },
+    {
+      "full_accumulated_radius": 0,
+      "one_target_square_positions": 1,
+      "status": "minecraft:light",
+      "target16x8_union_square_positions": 128
+    },
+    {
+      "full_accumulated_radius": 0,
+      "one_target_square_positions": 1,
+      "status": "minecraft:spawn",
+      "target16x8_union_square_positions": 128
+    },
+    {
+      "full_accumulated_radius": 0,
+      "one_target_square_positions": 1,
+      "status": "minecraft:full",
+      "target16x8_union_square_positions": 128
+    }
+  ],
+  "native_memory_ready256_quota9_collected": 256,
+  "native_network_ready256_quota9_collected": 9,
+  "qa_only_bounded_suffix_prototype": [
+    {
+      "collection_rounds": 256,
+      "blocked_still_pending": 7,
+      "quota": 1,
+      "largest_batch": 1,
+      "emitted_unique": 256
+    },
+    {
+      "collection_rounds": 29,
+      "blocked_still_pending": 7,
+      "quota": 9,
+      "largest_batch": 9,
+      "emitted_unique": 256
+    },
+    {
+      "collection_rounds": 20,
+      "blocked_still_pending": 7,
+      "quota": 13,
+      "largest_batch": 13,
+      "emitted_unique": 256
+    },
+    {
+      "collection_rounds": 4,
+      "blocked_still_pending": 7,
+      "quota": 64,
+      "largest_batch": 64,
+      "emitted_unique": 256
+    }
+  ],
+  "qa_only_swept_region_frontier": {
+    "largest_frontier": 8,
+    "scope": "conservative square envelope, shadow only; no extra planning admitted, no cache/CPU increase",
+    "example_sampled_square_regions_outside_current_and_hint": "[RegionKey[x\u003d1, z\u003d1], RegionKey[x\u003d0, z\u003d1]]",
+    "example_center_ray": "[RegionKey[x\u003d1, z\u003d0]]",
+    "trajectories": 125,
+    "example_regions_outside_current_and_hint": 4,
+    "example_swept_regions": "[Need[region\u003dRegionKey[x\u003d0, z\u003d-1], deadlineSeconds\u003d0.0], Need[region\u003dRegionKey[x\u003d0, z\u003d0], deadlineSeconds\u003d0.0], Need[region\u003dRegionKey[x\u003d0, z\u003d1], deadlineSeconds\u003d0.0], Need[region\u003dRegionKey[x\u003d1, z\u003d-1], deadlineSeconds\u003d14.805970149253731], Need[region\u003dRegionKey[x\u003d1, z\u003d0], deadlineSeconds\u003d14.805970149253731], Need[region\u003dRegionKey[x\u003d1, z\u003d1], deadlineSeconds\u003d14.805970149253731]]",
+    "assertions": 150258
+  },
+  "workload": {
+    "diagonal_continuum_new_chunks_per_second": 192.46562700421342,
+    "speed_blocks_per_second": 33.5,
+    "square_envelope_chunks": 4225,
+    "view_radius": 32,
+    "axis_new_chunks_per_second": 136.09375,
+    "meaning": "conservative square-window continuum frontier; not exact native tracking shape or a benchmark"
+  },
+  "assertions": 84992
+}

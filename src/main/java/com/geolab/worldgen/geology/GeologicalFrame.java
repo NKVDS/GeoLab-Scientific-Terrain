@@ -13,7 +13,8 @@ public final class GeologicalFrame {
     public record Fold(String id,int order,double amplitudeMetres,double wavelengthMetres,double strikeRadians) implements Change {
         public Fold { GeologicalMaterial.text(id);GeologicalMaterial.finite(amplitudeMetres,wavelengthMetres,strikeRadians);
             if(order<0||amplitudeMetres<0||wavelengthMetres<4||amplitudeMetres/wavelengthMetres>.3)throw new IllegalArgumentException("Unsupported fold kinematics"); }
-        public double offset(Point p){return amplitudeMetres*Math.sin(2*Math.PI*(p.x()*Math.cos(strikeRadians)+p.z()*Math.sin(strikeRadians))/wavelengthMetres);}
+        public double offset(Point p){return offset(p.x(),p.z());}
+        private double offset(double x,double z){return amplitudeMetres*Math.sin(2*Math.PI*(x*Math.cos(strikeRadians)+z*Math.sin(strikeRadians))/wavelengthMetres);}
         public Point forward(Point p){return new Point(p.x(),p.y()+offset(p),p.z());}
         public Point inverse(Point p){return new Point(p.x(),p.y()-offset(p),p.z());}
         public GeologicalMaterial.Structure normal(GeologicalMaterial.Structure n,Point p){
@@ -44,5 +45,19 @@ public final class GeologicalFrame {
     public GeologicalMaterial.Structure normalUntil(GeologicalMaterial.Structure n,Point historic,int order,int endOrder){Point p=historic;
         for(var c:changes)if(c.order()>order&&c.order()<=endOrder){n=c.normal(n,p);p=c.forward(p);}return n;}
     public double presentY(double x,double historicY,double z,int order){return present(new Point(x,historicY,z),order).y();}
+    /** Exact Y projection: these changes leave X/Z invariant. Full present() is
+     * retained for point consumers and as an independent ordered-transform oracle. */
+    public double projectedPresentY(double x,double historicY,double z,int order){
+        if(!Double.isFinite(x)||!Double.isFinite(historicY)||!Double.isFinite(z))
+            throw new IllegalArgumentException("Nonfinite geology");
+        double y=historicY;
+        for(var change:changes)if(change.order()>order){
+            if(change instanceof Fold fold)y=y+fold.offset(x,z);
+            else if(change instanceof Fault fault)y=y+(x>=fault.planeX()?fault.throwMetres():0);
+            else return presentY(x,historicY,z,order);
+            if(!Double.isFinite(y))throw new IllegalArgumentException("Nonfinite geology");
+        }
+        return y;
+    }
     public String fingerprint(){return GeologicalHistory.digest("shared-geological-frame-v1",changes.toString());}
 }

@@ -16,6 +16,10 @@ import com.geolab.worldgen.metre.MetreGenerationEvents;
 import com.geolab.worldgen.metre.ChunkColumnSnapshot;
 import com.geolab.worldgen.metre.ObservationIndex;
 import com.geolab.worldgen.performance.ByteBudgetSingleFlightCache;
+import com.geolab.worldgen.performance.RegionalPreparationExecutor;
+import com.geolab.worldgen.performance.PlanningCancellation;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import com.geolab.worldgen.v3.NearestLandformSearch;
 import java.util.function.BooleanSupplier;
 import java.util.List;
@@ -44,16 +48,45 @@ public final class ScientificGenerationBridge {
     private final ObservationIndex observationIndex;
     private MetreGenerationEvents.Lineage events;
     private volatile MetreGenerationEvents.Lineage publicationEvents;
+    private com.geolab.worldgen.contract.FrozenTerrainPlan frozenTerrainPlan;
+    void bindFrozenTerrainPlan(com.geolab.worldgen.contract.FrozenTerrainPlan plan) {
+        if (frozenTerrainPlan != null) throw new IllegalStateException("Terrain contract already bound");
+        java.util.Objects.requireNonNull(plan).requireMaterializableCandidate();
+        requireSeed(plan.recipe().seed());
+        frozenTerrainPlan = plan;
+    }
+    public java.util.Optional<com.geolab.worldgen.contract.FrozenTerrainPlan> frozenTerrainPlan() {
+        requireCurrentApproval();
+        return java.util.Optional.ofNullable(frozenTerrainPlan);
+    }
     @FunctionalInterface
     public interface RegionalPlanSource {
         ScientificSpatialPublicationFactory.Prepared prepare(long seed, SeededV4PlanSource.RegionKey region);
     }
     private volatile RegionalPlanSource seededSource;
+    public enum RegionPlanState { READY, PENDING }
+    public static final class RegionalPlanPendingException extends IllegalStateException {
+        private final SeededV4PlanSource.RegionKey region;
+        private RegionalPlanPendingException(SeededV4PlanSource.RegionKey region) {
+            super("Scientific regional plan PENDING at " + region + "; request asynchronous preparation before chunk consumption");
+            this.region = region;
+        }
+        public SeededV4PlanSource.RegionKey region() { return region; }
+    }
     private record RegionCacheKey(ScientificGenerationBridge owner, String recipe, String approval,
                                  SeededV4PlanSource.RegionKey region) {}
     public static final long REGION_CACHE_BYTES = 768L * 1024 * 1024;
+    private record SnapshotKey(ScientificGenerationBridge root, ScientificGenerationBridge owner, int x, int z) {}
+    private static final com.geolab.worldgen.performance.SnapshotPreparationExecutor<SnapshotKey, ChunkColumnSnapshot>
+            SNAPSHOTS = new com.geolab.worldgen.performance.SnapshotPreparationExecutor<>(2, 8192);
     private final ByteBudgetSingleFlightCache<RegionCacheKey, ScientificGenerationBridge> regions =
             new ByteBudgetSingleFlightCache<>(REGION_CACHE_BYTES, 16, true, ScientificGenerationBridge::retainedBytesEstimate);
+    private static final class NoiseSnapshotScope {
+        final List<ChunkColumnSnapshot> snapshots;
+        ChunkColumnSnapshot current;
+        NoiseSnapshotScope(List<ChunkColumnSnapshot> snapshots) { this.snapshots = snapshots; }
+    }
+    private final ThreadLocal<NoiseSnapshotScope> noiseSnapshots = new ThreadLocal<>();
 
     void bindSeededRegions(SeededV4PlanSource source) {
         bindRegions(java.util.Objects.requireNonNull(source)::prepare);
@@ -182,13 +215,125 @@ public final class ScientificGenerationBridge {
 
     public ChunkColumnSnapshot chunkSnapshot(int chunkX, int chunkZ) {
         requireCurrentApproval();
+        var pinned = noiseSnapshots.get();
+        if (pinned != null) {
+            var current = pinned.current;
+            if (current != null && current.chunkX() == chunkX && current.chunkZ() == chunkZ) {
+                current.requireLive();
+                return current;
+            }
+            for (var snapshot : pinned.snapshots) {
+                if (snapshot.contains(Math.toIntExact((long) chunkX * 16), Math.toIntExact((long) chunkZ * 16))) {
+                    snapshot.requireWorldOwner(this);
+                    snapshot.requireLive();
+                    pinned.current = snapshot;
+                    return snapshot;
+                }
+            }
+            throw new IllegalStateException("Scientific NOISE queried outside its prepared snapshot halo");
+        }
         int x = Math.toIntExact((long) chunkX * 16), z = Math.toIntExact((long) chunkZ * 16);
         ScientificGenerationBridge owner = seededSource != null && !SeededV4PlanSource.contains(x, z)
-                ? region(SeededV4PlanSource.regionAt(x, z)) : this;
+                ? readyRegion(SeededV4PlanSource.regionAt(x, z)).orElseThrow(() ->
+                        new RegionalPlanPendingException(SeededV4PlanSource.regionAt(x, z))) : this;
+        return snapshotFrom(owner, chunkX, chunkZ);
+    }
+
+    /** Observes approved regional availability without scheduling or joining a flight. */
+    public RegionPlanState regionPlanState(SeededV4PlanSource.RegionKey region) {
+        return readyRegion(region).isPresent() ? RegionPlanState.READY : RegionPlanState.PENDING;
+    }
+
+    private java.util.Optional<ScientificGenerationBridge> readyRegion(SeededV4PlanSource.RegionKey region) {
+        java.util.Objects.requireNonNull(region, "regional plan key");
+        requireCurrentApproval();
+        if (seededSource == null || region.equals(new SeededV4PlanSource.RegionKey(0, 0)))
+            return java.util.Optional.of(this);
+        long generation = regions.generation();
+        var key = new RegionCacheKey(this, world.fingerprint(), approval, region);
+        var ready = regions.getIfReady(key, generation);
+        requireCurrentApproval();
+        ready.ifPresent(owner -> {
+            try { owner.requireCurrentApproval(); }
+            catch (IllegalStateException revoked) { regions.invalidate(key); throw revoked; }
+        });
+        return ready;
+    }
+
+    private ChunkColumnSnapshot snapshotFrom(ScientificGenerationBridge owner, int chunkX, int chunkZ) {
+        requireCurrentApproval();
         var snapshot = owner.publication.chunkSnapshotForWorld(chunkX, chunkZ, this,
                 this::requireCurrentApproval, publication::withWriteLease);
         requireCurrentApproval();
         return snapshot;
+    }
+
+    public CompletableFuture<ChunkColumnSnapshot> chunkSnapshotAsync(int chunkX, int chunkZ) {
+        requireCurrentApproval();
+        int x = Math.toIntExact((long) chunkX * 16), z = Math.toIntExact((long) chunkZ * 16);
+        if (seededSource == null || SeededV4PlanSource.contains(x, z))
+            return scheduleSnapshot(this, chunkX, chunkZ);
+        return regionAsync(SeededV4PlanSource.regionAt(x, z))
+                .thenCompose(owner -> scheduleSnapshot(owner, chunkX, chunkZ));
+    }
+
+    private CompletableFuture<ChunkColumnSnapshot> scheduleSnapshot(ScientificGenerationBridge owner, int chunkX, int chunkZ) {
+        return SNAPSHOTS.submit(new SnapshotKey(this, owner, chunkX, chunkZ),
+                () -> snapshotFrom(owner, chunkX, chunkZ));
+    }
+
+    public static com.geolab.worldgen.performance.SnapshotPreparationExecutor.Metrics snapshotMetrics() {
+        return SNAPSHOTS.metrics();
+    }
+
+    private CompletableFuture<ScientificGenerationBridge> regionAsync(SeededV4PlanSource.RegionKey region) {
+        requireCurrentApproval();
+        if (seededSource == null || region.equals(new SeededV4PlanSource.RegionKey(0, 0)))
+            return CompletableFuture.completedFuture(this);
+        long generation = regions.generation();
+        var key = new RegionCacheKey(this, world.fingerprint(), approval, region);
+        return regions.getAsync(key, generation, () -> PlanningCancellation.run(
+                () -> regions.generation() != generation, () -> prepareRegion(region)), RegionalPreparationExecutor.executor())
+                .thenApply(owner -> {
+                    requireCurrentApproval();
+                    try { owner.requireCurrentApproval(); }
+                    catch (IllegalStateException revoked) { regions.invalidate(key); throw revoked; }
+                    return owner;
+                });
+    }
+
+    /** Request evidence on the planning executor; consumers observe READY independently. */
+    public CompletableFuture<Void> requestRegionAsync(SeededV4PlanSource.RegionKey region) {
+        java.util.Objects.requireNonNull(region, "regional plan key");
+        return regionAsync(region).thenAccept(ignored -> requireCurrentApproval());
+    }
+
+    /** A trajectory hint prepares full regional evidence, never chunks or world writes. */
+    public CompletableFuture<Void> prefetchRegion(SeededV4PlanSource.RegionKey region) {
+        return requestRegionAsync(region);
+    }
+
+    /** Pinned 26.2 interpolation/flat-cache samples include the positive X/Z corner. */
+    public CompletableFuture<List<ChunkColumnSnapshot>> prepareNoiseSnapshots(int chunkX, int chunkZ) {
+        var futures = new java.util.ArrayList<CompletableFuture<ChunkColumnSnapshot>>(4);
+        for (int z = 0; z <= 1; z++) for (int x = 0; x <= 1; x++)
+            futures.add(chunkSnapshotAsync(Math.addExact(chunkX, x), Math.addExact(chunkZ, z)));
+        return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new))
+                .thenApply(ignored -> {
+                    requireCurrentApproval();
+                    return futures.stream().map(CompletableFuture::join).toList();
+                });
+    }
+
+    public <T> T withNoiseSnapshots(List<ChunkColumnSnapshot> snapshots, Supplier<T> work) {
+        requireCurrentApproval();
+        if (noiseSnapshots.get() != null) throw new IllegalStateException("Nested scientific NOISE scope");
+        var selected = List.copyOf(snapshots);
+        if (selected.size() != 4) throw new IllegalArgumentException("Scientific NOISE needs four halo snapshots");
+        for (var snapshot : selected) { snapshot.requireWorldOwner(this); snapshot.requireLive(); }
+        noiseSnapshots.set(new NoiseSnapshotScope(selected));
+        try { return work.get(); }
+        finally { noiseSnapshots.remove(); }
     }
 
     /** Wrap the actual writes, normally one section; never use this as a pre-write check. */
@@ -207,25 +352,12 @@ public final class ScientificGenerationBridge {
     }
 
     /** Each cache entry owns its finite approval; the saved anchor never authorizes its columns. */
-    private ScientificGenerationBridge region(SeededV4PlanSource.RegionKey key) {
+    private ScientificGenerationBridge regionForSearch(SeededV4PlanSource.RegionKey key) {
         long generation = regions.generation();
         requireCurrentApproval();
         if (key.equals(new SeededV4PlanSource.RegionKey(0, 0))) return this;
         var cacheKey = new RegionCacheKey(this, world.fingerprint(), approval, key);
-        ScientificGenerationBridge ready = regions.get(cacheKey, generation, () -> {
-          try {
-            long seed = world.selectionRecipe().seed();
-            var plan = seededSource.prepare(seed, key);
-            var local = ScientificPlanningLifecycle.planning(plan.frozen().world().fingerprint(),
-                    ScientificPlanningBootstrap.pendingApproval(plan.frozen().world()));
-            var child = ScientificPublicationBootstrap.preparePublication(seed, identity, local,
-                    plan.frozen(), plan.candidates(), plan.observations(), plan.peakRidges());
-            requireCurrentApproval();
-            return child;
-        } catch (RuntimeException rejected) {
-            throw new IllegalStateException("Seeded V4 region blocked at " + key, rejected);
-          }
-        });
+        ScientificGenerationBridge ready = regions.get(cacheKey, generation, () -> prepareRegion(key));
         requireCurrentApproval();
         try { ready.requireCurrentApproval(); }
         catch (IllegalStateException revokedChild) {
@@ -233,6 +365,21 @@ public final class ScientificGenerationBridge {
             throw revokedChild;
         }
         return ready;
+    }
+
+    private ScientificGenerationBridge prepareRegion(SeededV4PlanSource.RegionKey key) {
+          try {
+            long seed = world.selectionRecipe().seed();
+            var plan = seededSource.prepare(seed, key);
+            var local = ScientificPlanningLifecycle.planning(plan.frozen().world().fingerprint(),
+                    ScientificPlanningBootstrap.pendingApproval(plan.frozen().world()));
+            var child = ScientificPublicationBootstrap.preparePublication(seed, identity, local,
+                    plan.frozen(), plan.candidates(), plan.observations(), plan.peakRidges(), plan.contractRecipe());
+            requireCurrentApproval();
+            return child;
+        } catch (RuntimeException rejected) {
+            throw new IllegalStateException("Seeded V4 region blocked at " + key, rejected);
+          }
     }
 
     public NearestLandformSearch.Result search(NearestLandformSearch.Query query, BooleanSupplier cancelled) {
@@ -252,7 +399,7 @@ public final class ScientificGenerationBridge {
                 if (cancelled.getAsBoolean())
                     return new NearestLandformSearch.Result(NearestLandformSearch.Status.CANCELLED,
                             java.util.Optional.empty(), Double.NaN, directories.size());
-                var child = region(new SeededV4PlanSource.RegionKey(rx, rz));
+                var child = regionForSearch(new SeededV4PlanSource.RegionKey(rx, rz));
                 var directory = child.catalogue();
                 directory.requireApproval(child.approval);
                 directory.requireSearchLabel(query.label());
@@ -313,6 +460,7 @@ public final class ScientificGenerationBridge {
     }
     public boolean observationIndexPrepared() { return observationIndex != null && observationIndex.isPrepared(); }
     public long cachedRegionBytes() { return regions.retainedBytes(); }
+    public ByteBudgetSingleFlightCache.Metrics regionCacheMetrics() { return regions.metrics(); }
     private long retainedBytesEstimate() {
         // Reserve bounded observation capacity before the directory is built, so
         // its later materialization cannot silently exceed the region cache weight.

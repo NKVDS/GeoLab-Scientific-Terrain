@@ -1,0 +1,16 @@
+{
+  "scope": "recent_saved_chunks_not_live_heap_or_packet_queue",
+  "sampled": 16,
+  "errors": 0,
+  "ranges": {
+    "sections": {"min": 512, "max": 512, "mean": 512.0},
+    "sky_layers": {"min": 3, "max": 4, "mean": 3.4375},
+    "block_layers": {"min": 0, "max": 0, "mean": 0.0},
+    "sky_bytes": {"min": 6144, "max": 8192, "mean": 7040.0},
+    "block_bytes": {"min": 0, "max": 0, "mean": 0.0},
+    "uniform_sky_layers": {"min": 1, "max": 2, "mean": 1.875},
+    "full_sky_layers": {"min": 1, "max": 2, "mean": 1.875},
+    "zero_sky_layers": {"min": 0, "max": 0, "mean": 0.0},
+    "mixed_sky_layers": {"min": 1, "max": 2, "mean": 1.5625}
+  }
+}

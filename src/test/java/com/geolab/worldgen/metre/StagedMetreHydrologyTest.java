@@ -23,6 +23,7 @@ public final class StagedMetreHydrologyTest {
         var wet = StagedMetreHydrology.compile(dry, parent, 81);
         var repeat = StagedMetreHydrology.compile(dry, parent, 81);
         check(wet.witness().equals(repeat.witness()), "frozen inputs replay exactly");
+        budgetSeries(dry, parent);
         check(wet.solution().state() == StaticBasinSolver.State.OVERFLOW_LAKE, "final bed supports overflow lake");
         near(wet.solution().waterLevel(), 3008.8, "lake head follows the final natural sill, not old low-Y water");
         near(wet.witness().surfaceOutflow() + wet.witness().groundwaterOutflow(), 12, "parent recharge conserved");
@@ -162,6 +163,56 @@ public final class StagedMetreHydrologyTest {
                 + "\nnot_proven=production_replacement,actual_chunks,fluid_ticks,regional_3:2,large_basins,player_walk,release\n");
         System.out.println("METRE_HYDROLOGY_OK assertions=" + assertions + " staged_water_blocks=" + counted
                 + " callback_columns=" + result.columns() + " fingerprint=" + wet.witness().fingerprint());
+    }
+
+    private static void budgetSeries(StagedMetrePatch dry, StagedMetreHydrology.Parent original) {
+        var series = StagedMetreHydrology.budgetSeries(dry, null, 81);
+        for (int i = 0; i < 8; i++) {
+            var p = parent(dry, i == 0 ? 0 : 12, i % 3, 2990 + i * 2);
+            var fresh = StagedMetreHydrology.compile(dry, p, 81);
+            var reused = series.compile(p);
+            check(fresh.witness().equals(reused.witness()) && fresh.geometryRelation().equals(reused.geometryRelation()), "Budget reuse keeps exact witness identity");
+            check(fresh.solution().outletPath().equals(reused.solution().outletPath())
+                    && fresh.solution().waterCells().equals(reused.solution().waterCells()), "Budget reuse keeps canonical topology");
+            for (int z = 0; z < 9; z++) for (int x = 0; x < 9; x++)
+                check(fresh.stagedColumn(X + x, Z + z).equals(reused.stagedColumn(X + x, Z + z)), "Budget reuse keeps every column");
+        }
+        check(series.geometryPreparations() == 1 && series.retainedArrayBytes() == 81L * 20, "Only one exact grid/search retained");
+        var source = new MetreErosionInventory.Source("budget-series-source", dry);
+        var deposit = SpatialMetreMaterialLedger.sampleDeposit(dry, "budget-series-clay", source.resource(),
+                SpatialMetreMaterialLedger.DepositMaterial.CLAY, 0,
+                (x, z) -> dry.stagedHeight(x, z) + (x == X + 4 && z == Z + 4 ? 1 : 0), 81);
+        var materials = SpatialMetreMaterialLedger.forPatch(dry,
+                List.of(new SpatialMetreMaterialLedger.Entry("substrate", "fixture", 81, 81)), List.of(deposit));
+        var deposited = StagedMetreHydrology.budgetSeries(dry, materials, 81);
+        for (int i = 0; i < 3; i++) {
+            var p = parent(dry, 12, i, 3000);
+            var fresh = StagedMetreHydrology.compile(dry, materials, p, 81);
+            var reused = deposited.compile(p);
+            check(fresh.witness().equals(reused.witness()) && fresh.geometryRelation().equals(reused.geometryRelation()),
+                    "Deposited final-bed identity differs on reuse");
+            for (int z = 0; z < 9; z++) for (int x = 0; x < 9; x++)
+                check(fresh.stagedColumn(X + x, Z + z).equals(reused.stagedColumn(X + x, Z + z)), "Deposited water column differs");
+        }
+        check(deposited.geometryPreparations() == 1, "Deposited bed searched once");
+        check(deposited.compile(original).stagedColumn(X + 4, Z + 4).solidTopY()
+                == (int)Math.floor(materials.finalSurfaceY(dry, X + 4, Z + 4)), "Reuse used old bare-bed top");
+        var exhausted = StagedMetreHydrology.budgetSeries(dry, materials, 80);
+        fails(StagedMetreHydrology.Failure.SEARCH_EXHAUSTED_UNKNOWN, () -> exhausted.compile(original), "Reuse cannot expand work budget");
+        var missing = new StagedMetreHydrology.Parent(original.id(), original.conditionsFingerprint(), original.dryFingerprint(),
+                original.seedX(), original.seedZ(), List.of(), original.budget());
+        fails(StagedMetreHydrology.Failure.UNRESOLVED_BOUNDARY, () -> series.compile(missing), "Reuse rechecks changed outlet approval");
+        var changed = new StagedMetreHydrology.Parent(original.id(), original.conditionsFingerprint(), original.dryFingerprint(),
+                original.seedX() - 1, original.seedZ(), original.outlets(), original.budget());
+        fails(StagedMetreHydrology.Failure.INVALID_PARENT, () -> series.compile(changed), "Changed seed cannot reuse geometry");
+        var other = parent(patch(true), 12, 0, 2990);
+        fails(StagedMetreHydrology.Failure.SUBSTRATE_MISMATCH, () -> series.compile(other), "Changed bed cannot reuse geometry");
+        try {
+            com.geolab.worldgen.performance.PlanningCancellation.run(() -> true, () -> series.compile(original));
+            throw new AssertionError("Cancelled series reused geometry");
+        } catch (com.geolab.worldgen.performance.PlanningCancellation.Cancelled expected) {
+            check(true, "Cancellation also blocks cache hit");
+        }
     }
 
     private static StagedMetreHydrology.Parent parent(StagedMetrePatch dry, double recharge, double leakage, double head) {

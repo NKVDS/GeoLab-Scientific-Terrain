@@ -159,6 +159,33 @@ public final class StaticBasinSolver {
     private record Visit(int index, double cost) {}
     private record Escape(double level, double[] cost, int[] parent, int outlet, int work) {}
 
+    /** Exact immutable geometry, not outlet approval, water balance or world write authority. */
+    public static final class PreparedGeometry {
+        private final Grid grid;
+        private final int seedCell;
+        private final Escape escape;
+        private final List<Cell> path;
+
+        private PreparedGeometry(Grid grid, int seedCell) {
+            this.grid = grid;
+            this.seedCell = seedCell;
+            escape = escape(grid, seedCell);
+            path = List.copyOf(path(grid, seedCell, escape));
+        }
+
+        public Result solve(BitSet approvedOutlets, WaterBudget budget) {
+            return solvePrepared(this, checkedOutlets(grid, approvedOutlets), budget);
+        }
+
+        public long retainedArrayBytes() { return (long) grid.size() * (Double.BYTES + Integer.BYTES); }
+    }
+
+    public static PreparedGeometry prepareGeometry(Grid grid, int seedCell) {
+        grid.check(seedCell);
+        if (grid.boundary(seedCell)) throw new IllegalArgumentException("Seed must be interior");
+        return new PreparedGeometry(grid, seedCell);
+    }
+
     private StaticBasinSolver() {}
 
     /** No bed, bank, water head or supply is altered to make a shallow lake fit
@@ -194,13 +221,23 @@ public final class StaticBasinSolver {
     public static Result solve(Grid grid, int seedCell, BitSet approvedOutlets, WaterBudget budget) {
         grid.check(seedCell);
         if (grid.boundary(seedCell)) throw new IllegalArgumentException("Seed must be interior");
+        BitSet approved = checkedOutlets(grid, approvedOutlets);
+        return solvePrepared(prepareGeometry(grid, seedCell), approved, budget);
+    }
+
+    private static BitSet checkedOutlets(Grid grid, BitSet approvedOutlets) {
         BitSet approved = (BitSet) approvedOutlets.clone();
         for (int i = approved.nextSetBit(0); i >= 0; i = approved.nextSetBit(i + 1))
             if (i >= grid.size() || !grid.boundary(i))
                 throw new IllegalArgumentException("Approved outlet is not a boundary cell");
+        return approved;
+    }
 
-        Escape escape = escape(grid, seedCell);
-        List<Cell> path = path(grid, seedCell, escape);
+    private static Result solvePrepared(PreparedGeometry geometry, BitSet approved, WaterBudget budget) {
+        Grid grid = geometry.grid;
+        int seedCell = geometry.seedCell;
+        Escape escape = geometry.escape;
+        List<Cell> path = geometry.path;
         for (int i = 0; i < grid.size(); i++) {
             if (grid.boundary(i) && escape.cost[i] <= escape.level && !approved.get(i))
                 return empty(State.UNRESOLVED_BOUNDARY, escape, seedCell, 0, 0, path);

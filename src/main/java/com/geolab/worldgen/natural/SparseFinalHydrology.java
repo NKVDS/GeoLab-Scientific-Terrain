@@ -1,5 +1,6 @@
 package com.geolab.worldgen.natural;
 
+import com.geolab.worldgen.performance.PlanningCancellation;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -92,12 +93,29 @@ public final class SparseFinalHydrology {
     }
     public record Export(String portId, double cubicMetres, double downstreamDatumYMetres,
                          String supportEvidence, String parentFingerprint) {}
+    /** Actual exterior edge reached by finite stock. A gap is a request for
+     * missing support, never an outlet, wall or partially approved lake. */
+    public record BoundaryGap(String a, String b, double activationHeadMetres, String evidence) {
+        public BoundaryGap {
+            text(a); text(b); text(evidence); finite(activationHeadMetres);
+            if (a.equals(b)) throw new IllegalArgumentException("Repeated gap vertex");
+            if (a.compareTo(b) > 0) { String swap = a; a = b; b = swap; }
+        }
+    }
     public record Ledger(double retainedFiniteVolumeInputCubicMetres, double newReceiptInputCubicMetres,
                          double continuousTriangleStorageCubicMetres, double finalExportCubicMetres,
                          double residualCubicMetres) {}
     public record WaterColumn(double xMetres, double zMetres, double bedYMetres,
                               Optional<String> lakeId, Optional<Double> surfaceYMetres) {
         public double depthMetres() { return surfaceYMetres.map(h -> Math.max(0, h - bedYMetres)).orElse(0.0); }
+    }
+    /** Local observation, not a new source account. Full-cube containment uses
+     * a conservative ORIGINAL triangle maximum, not a mean bed or centre ray. */
+    public record WaterFootprint(int x, int z, String resultFingerprint, String finalGeometryFingerprint,
+                                 Map<String, Double> waterByLakeCubicMetres, Optional<String> uniformLakeId,
+                                 double maximumSurfaceBoundMetres, Optional<Double> uniformHeadMetres) {
+        public WaterFootprint { waterByLakeCubicMetres = Collections.unmodifiableMap(new TreeMap<>(waterByLakeCubicMetres)); }
+        public double waterCubicMetres() { double sum = 0; for (double v : waterByLakeCubicMetres.values()) sum += v; return sum; }
     }
 
     /** Observation-only views share this parent result and its one water ledger. */
@@ -125,23 +143,26 @@ public final class SparseFinalHydrology {
         private final List<Lake> lakes;
         private final List<WetTriangle> triangles;
         private final List<Export> exports;
+        private final List<BoundaryGap> boundaryGaps;
         private final Ledger ledger;
         private final SparseHistoryReconstruction.FrozenField field;
         private final Map<String, WetTriangle> wetByTriangle;
         private Result(Status status, UnknownReason reason, String detail, String parentFingerprint,
                        SparseHistoryReconstruction.FrozenField field, Work work, List<Lake> lakes,
-                       List<WetTriangle> triangles, List<Export> exports, Ledger ledger, String inputs) {
+                       List<WetTriangle> triangles, List<Export> exports, Ledger ledger, String inputs,
+                       List<BoundaryGap> boundaryGaps) {
             this.status = status; this.reason = reason; this.detail = detail; this.parentFingerprint = parentFingerprint;
             this.field = field; geometryFingerprint = field == null ? "" : field.fingerprint();
             workConsumed = work.used; this.lakes = List.copyOf(lakes); this.triangles = List.copyOf(triangles);
             this.exports = List.copyOf(exports); this.ledger = ledger;
+            this.boundaryGaps = List.copyOf(boundaryGaps);
             var wet = new TreeMap<String, WetTriangle>();
             for (var t : triangles) if (wet.putIfAbsent(t.triangleId(), t) != null)
                 throw new IllegalStateException("Overlapping positive-volume lake polygons");
             wetByTriangle = Collections.unmodifiableMap(wet);
             fingerprint = NaturalDigests.digest(VERSION, parentFingerprint, geometryFingerprint, inputs,
                     status.name(), reason.name(), detail, this.lakes.toString(), this.triangles.toString(),
-                    this.exports.toString(), String.valueOf(ledger), Long.toString(workConsumed));
+                    this.exports.toString(), String.valueOf(ledger), Long.toString(workConsumed), this.boundaryGaps.toString());
         }
         public Status status() { return status; }
         public UnknownReason reason() { return reason; }
@@ -150,6 +171,7 @@ public final class SparseFinalHydrology {
         public String finalGeometryFingerprint() { return geometryFingerprint; }
         public String fingerprint() { return fingerprint; }
         public long workConsumed() { return workConsumed; }
+        public List<BoundaryGap> boundaryGaps() { return boundaryGaps; }
         public List<Lake> lakes() { requireComplete(); return lakes; }
         public List<WetTriangle> wetTriangles() { requireComplete(); return triangles; }
         public List<Export> exports() { requireComplete(); return exports; }
@@ -159,7 +181,8 @@ public final class SparseFinalHydrology {
         public boolean nativeBlockQuantizationPerformed() { return false; }
         public String modelLimits() {
             return "Exact PL sublevel topology and triangle storage; quasi-static surface equilibration only; "
-                    + "no infiltration, evaporation, transient hydraulics, stream discharge or native block quantization";
+                    + "no infiltration, evaporation, transient hydraulics, stream discharge or native block quantization; "
+                    + "finite declared inventory only, not proof of absent exterior hydraulic inputs";
         }
         public void requireComplete() {
             if (status != Status.COMPLETE) throw new IllegalStateException("UNKNOWN final water: " + reason + ": " + detail);
@@ -170,6 +193,54 @@ public final class SparseFinalHydrology {
             boolean submerged = wet != null && bed.surfaceYMetres() < wet.surfaceYMetres();
             return new WaterColumn(x, z, bed.surfaceYMetres(), submerged ? Optional.of(wet.lakeId()) : Optional.empty(),
                     submerged ? Optional.of(wet.surfaceYMetres()) : Optional.empty());
+        }
+        public WaterFootprint footprint(int x, int z, java.util.function.LongConsumer consumer) {
+            requireComplete(); Objects.requireNonNull(consumer);
+            var patches = field.surfaceFootprint(x, z, consumer);
+            var volumes = new TreeMap<String, Double>(); String uniform = null; Double head = null;
+            boolean allSameLake = true; double maximumBed = Double.NEGATIVE_INFINITY;
+            for (var patch : patches) {
+                PlanningCancellation.checkpoint(); consumer.accept(1L + patch.polygon().size());
+                maximumBed = Math.max(maximumBed, patch.sourceTriangleMaximumSurfaceYMetres());
+                var wet = wetByTriangle.get(patch.triangleId());
+                if (wet == null) { allSameLake = false; continue; }
+                if (uniform == null) { uniform = wet.lakeId(); head = wet.surfaceYMetres(); }
+                else if (!uniform.equals(wet.lakeId()) || Double.compare(head, wet.surfaceYMetres()) != 0) allSameLake = false;
+                var polygon = new ArrayList<Point>();
+                for (var p : patch.polygon()) polygon.add(new Point(p.xMetres(), p.zMetres(), p.surfaceYMetres()));
+                double volume = polygonVolume(clip(polygon, wet.surfaceYMetres()), wet.surfaceYMetres());
+                if (volume > 0) volumes.merge(wet.lakeId(), volume, Double::sum);
+            }
+            consumer.accept(volumes.size() + 1L); finite(maximumBed);
+            return new WaterFootprint(x, z, fingerprint, geometryFingerprint, volumes,
+                    allSameLake ? Optional.ofNullable(uniform) : Optional.empty(), maximumBed,
+                    allSameLake ? Optional.ofNullable(head) : Optional.empty());
+        }
+        List<SparseFinalPhaseColumnPlan.SourcePatch> phasePatches(int x, int z, java.util.function.LongConsumer work,
+                                                                 java.util.function.IntConsumer admitCandidate) {
+            requireComplete();
+            var patches = field.surfaceFootprint(x, z, work, admitCandidate);
+            var result = new ArrayList<SparseFinalPhaseColumnPlan.SourcePatch>(patches.size());
+            for (var patch : patches) {
+                PlanningCancellation.checkpoint(); work.accept(1);
+                var wet = wetByTriangle.get(patch.triangleId());
+                result.add(new SparseFinalPhaseColumnPlan.SourcePatch(patch,
+                        wet == null ? Optional.empty() : Optional.of(new SparseFinalPhaseColumnPlan.LakeHead(wet.lakeId(), wet.surfaceYMetres()))));
+            }
+            work.accept(result.size()); return List.copyOf(result);
+        }
+        List<SparseCertifiedPhaseColumnPlan.SourceTriangle> originalPhaseTriangles(int x, int z,
+                java.util.function.LongConsumer work, java.util.function.IntConsumer admitCandidate) {
+            requireComplete();
+            var originals=field.originalSurfaceTriangles(x,z,work,admitCandidate);
+            var result=new ArrayList<SparseCertifiedPhaseColumnPlan.SourceTriangle>(originals.size());
+            for(var triangle:originals) {
+                PlanningCancellation.checkpoint(); work.accept(1);
+                var wet=wetByTriangle.get(triangle.id());
+                result.add(new SparseCertifiedPhaseColumnPlan.SourceTriangle(triangle,wet==null?Optional.empty()
+                        :Optional.of(new SparseCertifiedPhaseColumnPlan.LakeHead(wet.lakeId(),wet.surfaceYMetres()))));
+            }
+            work.accept(result.size()); return List.copyOf(result);
         }
     }
 
@@ -191,13 +262,56 @@ public final class SparseFinalHydrology {
                                     SparseLandscapeEvolution.Plan plan, SparseLandscapeEvolution.Result execution,
                                     SparseHistoryReconstruction.Frozen reconstruction, List<WaterReceipt> receipts,
                                     List<BoundarySupport> boundary, Limits limits) {
+        return solveBoundInternal(parentFingerprint, mesh, plan, execution, reconstruction, receipts, boundary, limits, true);
+    }
+    /** Conditional equilibration of one actual fixed-bed component inventory.
+     * No exterior receipts, head walls or exporting ports are synthesized.
+     * COMPLETE closes only this finite input on its exact bed, not the world's
+     * exterior hydraulic inflow, coupled basins or evolving geomorphic history. */
+    public static Result solveFixedBedInventory(com.geolab.worldgen.causal.CausalFixedBedRunoffHistory.Inventory history,
+                                                Limits limits) {
+        Objects.requireNonNull(history); Objects.requireNonNull(limits);
+        var geometry = history.geometry(); var field = geometry.field(); var work = new Work(limits.maximumWork());
+        String inputs = NaturalDigests.digest("fixed-dual-inventory/no-exterior-hydraulic-authority-v1", history.fingerprint(), limits.toString());
+        try {
+            work.consume(1);
+            long n = geometry.vertices().size(), t = geometry.pieces().size();
+            if (n > limits.maximumNodes() || t > limits.maximumTriangles())
+                throw halt(UnknownReason.WORK_EXHAUSTED, "Full-dual final geometry exceeds node/triangle admission");
+            work.consume(n + t + history.retainedByGeometryVertex().size());
+            var solver = new Solver(history, limits, work);
+            return solver.run(inputs);
+        } catch (Halt halted) {
+            return unknown(history.fingerprint(), field, work, halted.reason, halted.getMessage(), inputs, halted.gaps);
+        } catch (ArithmeticException | IllegalArgumentException | IllegalStateException invalid) {
+            return unknown(history.fingerprint(), field, work, UnknownReason.NONFINITE_OR_UNBALANCED, invalid.getMessage(), inputs);
+        }
+    }
+    static Result solveBoundPolygonReference(String parentFingerprint, SparseLandscapeEvolution.Mesh mesh,
+                                             SparseLandscapeEvolution.Plan plan, SparseLandscapeEvolution.Result execution,
+                                             SparseHistoryReconstruction.Frozen reconstruction, List<WaterReceipt> receipts,
+                                             List<BoundarySupport> boundary, Limits limits) {
+        return solveBoundInternal(parentFingerprint, mesh, plan, execution, reconstruction, receipts, boundary, limits, false);
+    }
+    private static Result solveBoundInternal(String parentFingerprint, SparseLandscapeEvolution.Mesh mesh,
+                                             SparseLandscapeEvolution.Plan plan, SparseLandscapeEvolution.Result execution,
+                                             SparseHistoryReconstruction.Frozen reconstruction, List<WaterReceipt> receipts,
+                                             List<BoundarySupport> boundary, Limits limits, boolean scalarVolume) {
         text(parentFingerprint); Objects.requireNonNull(mesh); Objects.requireNonNull(plan); Objects.requireNonNull(execution);
-        Objects.requireNonNull(limits); receipts = List.copyOf(receipts); boundary = List.copyOf(boundary);
+        Objects.requireNonNull(limits); Objects.requireNonNull(receipts); Objects.requireNonNull(boundary);
         var work = new Work(limits.maximumWork());
         var field = reconstruction == null ? null : reconstruction.finalField();
         String inputs = plan.fingerprint();
         try {
             work.consume(1);
+            // Refuse unaffordable ownership before copying or serializing any external inventory.
+            long inputWork = (long) mesh.nodes().size() + mesh.ports().size()
+                    + (reconstruction == null ? 0 : reconstruction.triangles().size())
+                    + receipts.size() + boundary.size();
+            work.requireAvailable(inputWork);
+            if (mesh.nodes().size() > limits.maximumNodes()
+                    || reconstruction != null && reconstruction.triangles().size() > limits.maximumTriangles())
+                throw halt(UnknownReason.WORK_EXHAUSTED, "Sparse geometry exceeds fixed final-hydrology limits");
             if (execution.status() != SparseLandscapeEvolution.Status.COMPLETE || reconstruction == null
                     || !mesh.completeExteriorSupport() || mesh.ports().stream().anyMatch(p -> p.mode() == SparseLandscapeEvolution.BoundaryMode.UNKNOWN))
                 throw halt(UnknownReason.INCOMPLETE_PARENT, "Final hydrology requires a COMPLETE supported physical history");
@@ -208,17 +322,15 @@ public final class SparseFinalHydrology {
                     execution.fingerprint(), reconstruction.triangles().toString(), reconstruction.initial().fingerprint(), field.fingerprint());
             if (!frozenBinding.equals(reconstruction.fingerprint()))
                 throw halt(UnknownReason.FOREIGN_EVIDENCE, "Reconstruction does not bind this exact executed history");
-            if (mesh.nodes().size() > limits.maximumNodes() || reconstruction.triangles().size() > limits.maximumTriangles())
-                throw halt(UnknownReason.WORK_EXHAUSTED, "Sparse geometry exceeds fixed final-hydrology limits");
-            work.consume((long) mesh.nodes().size() + mesh.ports().size() + reconstruction.triangles().size()
-                    + receipts.size() + boundary.size());
+            work.consume(inputWork);
+            receipts = List.copyOf(receipts); boundary = List.copyOf(boundary);
             receipts = receipts.stream().sorted(Comparator.comparing(WaterReceipt::id)).toList();
             boundary = boundary.stream().sorted(Comparator.comparing(BoundarySupport::a).thenComparing(BoundarySupport::b)).toList();
             inputs = NaturalDigests.digest(plan.fingerprint(), execution.fingerprint(), receipts.toString(), boundary.toString(), limits.toString());
-            var solver = new Solver(parentFingerprint, mesh, execution, reconstruction, receipts, boundary, limits, work);
+            var solver = new Solver(parentFingerprint, mesh, execution, reconstruction, receipts, boundary, limits, work, scalarVolume);
             return solver.run(inputs);
         } catch (Halt halted) {
-            return unknown(parentFingerprint, field, work, halted.reason, halted.getMessage(), inputs);
+            return unknown(parentFingerprint, field, work, halted.reason, halted.getMessage(), inputs, halted.gaps);
         } catch (ArithmeticException | IllegalArgumentException | IllegalStateException invalid) {
             return unknown(parentFingerprint, field, work, UnknownReason.NONFINITE_OR_UNBALANCED, invalid.getMessage(), inputs);
         }
@@ -233,7 +345,7 @@ public final class SparseFinalHydrology {
         final int a, b, c;
         TerrainTriangle(String id, int a, int b, int c) { this.id = id; this.a = a; this.b = b; this.c = c; }
     }
-    private record Terminal(double head, String portId, String evidence, boolean unknown) {}
+    private record Terminal(double head, String portId, String evidence, boolean unknown, BoundaryGap gap) {}
     private static final class Basin {
         final int ordinal;
         final Focus focus;
@@ -251,6 +363,7 @@ public final class SparseFinalHydrology {
         }
     }
     private record Pool(Basin basin, double head, double volume, double nextSpill) {}
+    private record InvertedHead(double head, double localResidualLimit) { }
     private record State(List<Pool> pools, List<Terminal> drains, double overflow) {
         State { pools = List.copyOf(pools); drains = List.copyOf(drains); }
         double stored() { double sum = 0; for (Pool p : pools) sum += p.volume; return sum; }
@@ -260,31 +373,49 @@ public final class SparseFinalHydrology {
         long used;
         Work(long limit) { this.limit = limit; }
         void consume(long count) {
-            if (count < 0 || count > limit - used) throw halt(UnknownReason.WORK_EXHAUSTED, "Fixed solve/topology/hypsometry/export allowance exhausted");
+            PlanningCancellation.checkpoint();
+            requireAvailable(count);
             used += count;
+        }
+        void requireAvailable(long count) {
+            if (count < 0 || count > limit - used) throw halt(UnknownReason.WORK_EXHAUSTED, "Fixed solve/topology/hypsometry/export allowance exhausted");
         }
     }
     private static final class Halt extends RuntimeException {
         private static final long serialVersionUID = 1L;
         final UnknownReason reason;
-        Halt(UnknownReason reason, String detail) { super(detail); this.reason = reason; }
+        final List<BoundaryGap> gaps;
+        Halt(UnknownReason reason, String detail) { this(reason, detail, List.of()); }
+        Halt(UnknownReason reason, String detail, List<BoundaryGap> gaps) {
+            super(detail); this.reason = reason; this.gaps = List.copyOf(gaps);
+        }
     }
     private static Halt halt(UnknownReason reason, String detail) { return new Halt(reason, detail); }
     private static Result unknown(String parent, SparseHistoryReconstruction.FrozenField field, Work work,
                                   UnknownReason reason, String detail, String inputs) {
-        return new Result(Status.UNKNOWN, reason, detail, parent, field, work, List.of(), List.of(), List.of(), null, inputs);
+        return unknown(parent, field, work, reason, detail, inputs, List.of());
+    }
+    private static Result unknown(String parent, SparseHistoryReconstruction.FrozenField field, Work work,
+                                  UnknownReason reason, String detail, String inputs, List<BoundaryGap> gaps) {
+        return new Result(Status.UNKNOWN, reason, detail, parent, field, work, List.of(), List.of(), List.of(), null, inputs, gaps);
     }
 
+    private record BedVertex(String id, double xMetres, double zMetres, double surfaceYMetres,
+                             double retainedRunoffCubicMetres) implements SparseLandscapeEvolution.FinalBedVertex { }
     private static final class Solver {
         final String parent;
-        final SparseLandscapeEvolution.Mesh mesh;
         final SparseLandscapeEvolution.Result execution;
-        final SparseHistoryReconstruction.Frozen frozen;
+        final SparseHistoryReconstruction.FrozenField field;
+        final List<SparseHistoryReconstruction.Triangle> sourceTriangles;
+        final List<SparseLandscapeEvolution.BoundaryPort> boundaryPorts;
+        final double expectedRetainedInput;
         final Limits limits;
         final Work work;
         final List<WaterReceipt> receipts;
         final List<BoundarySupport> boundary;
-        final List<SparseLandscapeEvolution.NodeState> vertices;
+        final boolean scalarVolume;
+        final String completionDetail;
+        final List<? extends SparseLandscapeEvolution.FinalBedVertex> vertices;
         final Map<String, Integer> vertexIndex = new TreeMap<>();
         final List<TerrainTriangle> triangles = new ArrayList<>();
         final Map<EdgeKey, List<Integer>> edgeTriangles = new TreeMap<>();
@@ -297,10 +428,26 @@ public final class SparseFinalHydrology {
         double retainedInput, receiptInput, tolerance;
         Solver(String parent, SparseLandscapeEvolution.Mesh mesh, SparseLandscapeEvolution.Result execution,
                SparseHistoryReconstruction.Frozen frozen, List<WaterReceipt> receipts, List<BoundarySupport> boundary,
-               Limits limits, Work work) {
-            this.parent = parent; this.mesh = mesh; this.execution = execution; this.frozen = frozen;
+               Limits limits, Work work, boolean scalarVolume) {
+            this.parent = parent; this.execution = execution; field = frozen.finalField();
+            sourceTriangles = frozen.triangles(); boundaryPorts = mesh.ports();
+            expectedRetainedInput = execution.waterBalance().retainedRunoffCubicMetres();
             this.receipts = receipts; this.boundary = boundary; this.limits = limits; this.work = work;
+            this.scalarVolume = scalarVolume;
+            completionDetail = "Finite standing-water solve; no native/world approval";
             vertices = execution.nodes().stream().sorted(Comparator.comparing(SparseLandscapeEvolution.NodeState::id)).toList();
+        }
+        Solver(com.geolab.worldgen.causal.CausalFixedBedRunoffHistory.Inventory history, Limits limits, Work work) {
+            parent = history.fingerprint(); execution = null; field = history.geometry().field();
+            sourceTriangles = history.geometry().pieces().stream().map(t -> new SparseHistoryReconstruction.Triangle(
+                    t.id(), t.a().id(), t.b().id(), t.c().id())).toList();
+            boundaryPorts = List.of(); receipts = List.of(); boundary = List.of();
+            expectedRetainedInput = history.ledger().retainedRunoffCubicMetres();
+            this.limits = limits; this.work = work; scalarVolume = true;
+            completionDetail = "Conditional fixed-bed inventory equilibrium; exterior hydraulic inflow NOT closed; no native/world approval";
+            vertices = history.geometry().vertices().values().stream().map(v -> new BedVertex(v.key().id(),
+                    v.xMetres(), v.zMetres(), v.bedYMetres(), history.retainedByGeometryVertex().getOrDefault(v.key().id(), 0.0)))
+                    .sorted(Comparator.comparing(BedVertex::id)).toList();
         }
         Result run(String inputs) {
             geometry();
@@ -344,14 +491,14 @@ public final class SparseFinalHydrology {
             finite(stored, out, residual);
             if (Math.abs(residual) > limits.relativeVolumeTolerance() * Math.max(1, retainedInput + receiptInput))
                 throw halt(UnknownReason.NONFINITE_OR_UNBALANCED, "Clipped continuous water storage/export does not close the finite input inventory: " + residual);
-            return new Result(Status.COMPLETE, UnknownReason.NONE, "Finite standing-water solve; no native/world approval", parent,
-                    frozen.finalField(), work, lakes, wet, exports, new Ledger(retainedInput, receiptInput, stored, out, residual), inputs);
+            return new Result(Status.COMPLETE, UnknownReason.NONE, completionDetail, parent,
+                    field, work, lakes, wet, exports, new Ledger(retainedInput, receiptInput, stored, out, residual), inputs, List.of());
         }
 
         private void geometry() {
             work.consume((long) vertices.size() * logWork(vertices.size()));
             for (int i = 0; i < vertices.size(); i++) { vertexIndex.put(vertices.get(i).id(), i); neighbours.add(new ArrayList<>()); }
-            for (var t : frozen.triangles()) {
+            for (var t : sourceTriangles) {
                 work.consume(4); int a = index(t.a()), b = index(t.b()), c = index(t.c());
                 int ti = triangles.size(); triangles.add(new TerrainTriangle(t.id(), a, b, c));
                 for (EdgeKey edge : List.of(new EdgeKey(a, b), new EdgeKey(b, c), new EdgeKey(c, a)))
@@ -363,7 +510,7 @@ public final class SparseFinalHydrology {
                     throw halt(UnknownReason.FOREIGN_EVIDENCE, "Nonmanifold final triangulation");
                 neighbours.get(e.a).add(e.b); neighbours.get(e.b).add(e.a);
             }
-            mesh.ports().forEach(p -> ports.put(p.id(), p));
+            boundaryPorts.forEach(p -> ports.put(p.id(), p));
         }
         private int index(String id) {
             Integer i = vertexIndex.get(id);
@@ -431,11 +578,12 @@ public final class SparseFinalHydrology {
                 if (v.retainedRunoffCubicMetres() < 0) throw halt(UnknownReason.NONFINITE_OR_UNBALANCED, "Negative retained stock");
                 retainedInput += v.retainedRunoffCubicMetres(); credit(i, v.retainedRunoffCubicMetres());
             }
-            if (!near(retainedInput, execution.waterBalance().retainedRunoffCubicMetres(), 1e-8))
+            if (!near(retainedInput, expectedRetainedInput, 1e-8))
                 throw halt(UnknownReason.FOREIGN_EVIDENCE, "Node retained stock differs from executed water ledger");
             var consumedHistory = new TreeSet<String>();
-            consumedHistory.add(parent); consumedHistory.add(execution.fingerprint()); consumedHistory.add(execution.sourceFingerprint());
-            var previous = execution.previousCheckpoint();
+            consumedHistory.add(parent);
+            if (execution != null) { consumedHistory.add(execution.fingerprint()); consumedHistory.add(execution.sourceFingerprint()); }
+            var previous = execution == null ? null : execution.previousCheckpoint();
             if (previous != null) {
                 consumedHistory.add(previous.fingerprint());
                 for (var stage : previous.stages()) {
@@ -445,7 +593,7 @@ public final class SparseFinalHydrology {
             var ids = new TreeSet<String>(); var accounts = new TreeSet<String>();
             for (WaterReceipt receipt : receipts) {
                 work.consume(1);
-                if (!receipt.parentFingerprint().equals(parent) || !receipt.finalGeometryFingerprint().equals(frozen.finalField().fingerprint()))
+                if (!receipt.parentFingerprint().equals(parent) || !receipt.finalGeometryFingerprint().equals(field.fingerprint()))
                     throw halt(UnknownReason.FOREIGN_EVIDENCE, "Water receipt belongs to another parent/final geometry");
                 if (!ids.add(receipt.id()) || !accounts.add(receipt.sourceAccountId())
                         || consumedHistory.contains(receipt.sourceExecutionFingerprint())
@@ -469,7 +617,7 @@ public final class SparseFinalHydrology {
             var supplied = new TreeMap<EdgeKey, BoundarySupport>();
             for (BoundarySupport support : boundary) {
                 work.consume(1);
-                if (!support.parentFingerprint().equals(parent) || !support.finalGeometryFingerprint().equals(frozen.finalField().fingerprint()))
+                if (!support.parentFingerprint().equals(parent) || !support.finalGeometryFingerprint().equals(field.fingerprint()))
                     throw halt(UnknownReason.FOREIGN_EVIDENCE, "Final boundary support belongs to another bed/parent");
                 var edge = new EdgeKey(index(support.a()), index(support.b()));
                 if (!edgeTriangles.containsKey(edge) || edgeTriangles.get(edge).size() != 1 || supplied.putIfAbsent(edge, support) != null)
@@ -480,15 +628,18 @@ public final class SparseFinalHydrology {
                 work.consume(1); var edge = entry.getKey(); int low = heightOrder().compare(edge.a, edge.b) <= 0 ? edge.a : edge.b;
                 double bed = vertices.get(low).surfaceYMetres(); var support = supplied.get(edge);
                 Terminal terminal;
-                if (support == null) terminal = new Terminal(bed, "", "Unwitnessed exterior triangle edge", true);
+                String a = vertices.get(edge.a).id(), b = vertices.get(edge.b).id();
+                if (support == null) terminal = new Terminal(bed, "", "Unwitnessed exterior triangle edge", true,
+                        new BoundaryGap(a, b, bed, "Unwitnessed exterior triangle edge"));
                 else if (support.kind() == BoundaryKind.CONTAINED_THROUGH_HEAD)
-                    terminal = new Terminal(Math.max(bed, support.containedThroughHeadMetres()), "", support.evidence(), true);
+                    terminal = new Terminal(Math.max(bed, support.containedThroughHeadMetres()), "", support.evidence(), true,
+                            new BoundaryGap(a, b, Math.max(bed, support.containedThroughHeadMetres()), support.evidence()));
                 else {
                     var port = ports.get(support.portId());
                     if (port == null || port.mode() != SparseLandscapeEvolution.BoundaryMode.SUPPORTED || !port.allowWaterExport())
                         throw halt(UnknownReason.FOREIGN_EVIDENCE, "No real supported exporting port for final exterior edge");
                     proveExteriorPort(edge, triangles.get(entry.getValue().get(0)), port);
-                    terminal = new Terminal(Math.max(bed, port.externalSurfaceYMetres()), port.id(), support.evidence(), false);
+                    terminal = new Terminal(Math.max(bed, port.externalSurfaceYMetres()), port.id(), support.evidence(), false, null);
                 }
                 Basin basin = owner[low];
                 while (basin.parent != null && basin.parent.birth <= terminal.head) { work.consume(1); basin = basin.parent; }
@@ -563,8 +714,12 @@ public final class SparseFinalHydrology {
             if (stock > capacity + tolerance) {
                 var pool = new Pool(basin, capHead, capacity, capHead);
                 if (exit != null) {
-                    for (Terminal terminal : firstExits) if (terminal.unknown)
-                        throw halt(UnknownReason.BOUNDARY_UNKNOWN, "Finite water reaches unclosed final exterior: " + terminal.evidence);
+                    var gaps = new ArrayList<BoundaryGap>();
+                    for (Terminal terminal : firstExits) {
+                        work.consume(1); if (terminal.unknown) gaps.add(terminal.gap);
+                    }
+                    if (!gaps.isEmpty()) throw new Halt(UnknownReason.BOUNDARY_UNKNOWN,
+                            "Finite water reaches unclosed final exterior", gaps);
                     if (distinctPorts(firstExits).size() != 1)
                         throw halt(UnknownReason.ROUTING_AMBIGUOUS, "Finite water reaches simultaneous supported outlets without a unique receiver");
                     export(exit, stock - capacity); return new State(List.of(pool), List.of(exit), 0);
@@ -573,12 +728,15 @@ public final class SparseFinalHydrology {
                     throw halt(UnknownReason.BOUNDARY_UNKNOWN, "Finite water cannot be closed within the declared head envelope");
                 return new State(List.of(pool), List.of(), stock - capacity);
             }
-            double head;
+            double head, residualLimit = tolerance;
             if (stock <= 0) head = basin.birth;
             else if (Math.abs(capacity - stock) <= tolerance) head = capHead;
-            else head = invert(basin, stock, basin.birth, capHead);
+            else {
+                var inverted = invert(basin, stock, basin.birth, capHead);
+                head = inverted.head(); residualLimit = inverted.localResidualLimit();
+            }
             double actual = volume(basin, head);
-            if (Math.abs(actual - stock) > tolerance)
+            if (Math.abs(actual - stock) > residualLimit)
                 throw halt(UnknownReason.HEAD_UNRESOLVED, "Finite-water triangle hypsometry failed its fixed residual tolerance");
             return new State(List.of(new Pool(basin, head, actual, capHead)), List.of(), 0);
         }
@@ -588,18 +746,42 @@ public final class SparseFinalHydrology {
                 throw halt(UnknownReason.FOREIGN_EVIDENCE, "Uncertified final inventory export");
             exported.merge(outlet.portId, amount, Double::sum); exportEvidence.put(outlet.portId, outlet.evidence);
         }
-        private double invert(Basin basin, double stock, double low, double high) {
+        private InvertedHead invert(Basin basin, double stock, double low, double high) {
+            double lastHead = Double.NaN, lastVolume = Double.NaN;
             for (int i = 0; i < limits.maximumHeadIterations(); i++) {
                 work.consume(1); double middle = low + (high - low) * .5; double v = volume(basin, middle);
-                if (Math.abs(v - stock) <= tolerance) return middle;
+                lastHead = middle; lastVolume = v;
+                if (Math.abs(v - stock) <= tolerance) return new InvertedHead(middle, tolerance);
+                if (middle == low || middle == high) {
+                    double other = middle == low ? high : low, otherVolume = volume(basin, other);
+                    double selected = Math.abs(v - stock) <= Math.abs(otherVolume - stock) ? middle : other;
+                    double selectedVolume = selected == middle ? v : otherVolume;
+                    // No representable intermediate head remains. The local
+                    // iteration target may be overallocated across empty tree
+                    // nodes. Accept rounding only within the ORIGINAL global
+                    // scientific residual; run() still checks their full sum.
+                    double globalLimit = limits.relativeVolumeTolerance() * Math.max(1, retainedInput + receiptInput);
+                    if (Math.abs(selectedVolume - stock) <= globalLimit)
+                        return new InvertedHead(selected, globalLimit);
+                    throw halt(UnknownReason.HEAD_UNRESOLVED, "No representable head satisfies finite-volume tolerance; low=" + low
+                            + " high=" + high + " stock=" + stock + " nearest_volume=" + selectedVolume
+                            + " local_tolerance=" + tolerance + " global_tolerance=" + globalLimit);
+                }
                 if (v < stock) low = middle; else high = middle;
-                if (middle == low && middle == high) break;
             }
-            throw halt(UnknownReason.HEAD_UNRESOLVED, "Fixed hypsometry inversion iteration allowance exhausted");
+            throw halt(UnknownReason.HEAD_UNRESOLVED, "Fixed hypsometry inversion iteration allowance exhausted; stock=" + stock
+                    + " tolerance=" + tolerance + " low=" + low + " high=" + high + " last_head=" + lastHead + " last_volume=" + lastVolume);
         }
         private double volume(Basin basin, double head) {
             double total = 0;
-            for (int t : basin.triangles) { work.consume(1); total += polygonVolume(clipped(triangles.get(t), head), head); }
+            for (int t : basin.triangles) {
+                work.consume(1);
+                var triangle = triangles.get(t);
+                if (!scalarVolume) { total += polygonVolume(clipped(triangle, head), head); continue; }
+                var a = vertices.get(triangle.a); var b = vertices.get(triangle.b); var c = vertices.get(triangle.c);
+                total += triangleWaterVolumeScalar(a.xMetres(), a.zMetres(), a.surfaceYMetres(),
+                        b.xMetres(), b.zMetres(), b.surfaceYMetres(), c.xMetres(), c.zMetres(), c.surfaceYMetres(), head);
+            }
             finite(total); return total;
         }
         private List<Point> clipped(TerrainTriangle t, double head) {
@@ -615,6 +797,67 @@ public final class SparseFinalHydrology {
         if (!(cross(a.xMetres(), a.zMetres(), b.xMetres(), b.zMetres(), c.xMetres(), c.zMetres()) > 0))
             throw new IllegalArgumentException("Water triangle must have positive counter-clockwise area");
         return polygonVolume(clip(List.of(a, b, c), headMetres), headMetres);
+    }
+
+    /** Same C->A->B->C clip order and polygon-fan additions as the reference.
+     * Only repeated volume probes use this; published shoreline polygons still
+     * use clip(), and no geometry cache or scratch escapes the solver. */
+    static double triangleWaterVolumeScalar(double ax, double az, double ay,
+                                             double bx, double bz, double by,
+                                             double cx, double cz, double cy, double head) {
+        finitePoint(ax, az, ay); finitePoint(bx, bz, by); finitePoint(cx, cz, cy);
+        if (!Double.isFinite(head)) throw new IllegalArgumentException("Nonfinite final water quantity");
+        boolean aw = ay < head, bw = by < head, cw = cy < head;
+        int mask = (aw ? 1 : 0) | (bw ? 2 : 0) | (cw ? 4 : 0);
+        double cax = 0, caz = 0, abx = 0, abz = 0, bcx = 0, bcz = 0;
+        if (cw != aw) {
+            double fraction = (head - cy) / (ay - cy);
+            cax = cx + fraction * (ax - cx); caz = cz + fraction * (az - cz);
+            finitePoint(cax, caz, head);
+        }
+        if (aw != bw) {
+            double fraction = (head - ay) / (by - ay);
+            abx = ax + fraction * (bx - ax); abz = az + fraction * (bz - az);
+            finitePoint(abx, abz, head);
+        }
+        if (bw != cw) {
+            double fraction = (head - by) / (cy - by);
+            bcx = bx + fraction * (cx - bx); bcz = bz + fraction * (cz - bz);
+            finitePoint(bcx, bcz, head);
+        }
+        double volume = 0;
+        switch (mask) {
+            case 0 -> { }
+            case 1 -> volume += fanVolume(cax, caz, head, ax, az, ay, abx, abz, head, head);
+            case 2 -> volume += fanVolume(abx, abz, head, bx, bz, by, bcx, bcz, head, head);
+            case 4 -> volume += fanVolume(cax, caz, head, bcx, bcz, head, cx, cz, cy, head);
+            case 3 -> {
+                volume += fanVolume(cax, caz, head, ax, az, ay, bx, bz, by, head);
+                volume += fanVolume(cax, caz, head, bx, bz, by, bcx, bcz, head, head);
+            }
+            case 5 -> {
+                volume += fanVolume(ax, az, ay, abx, abz, head, bcx, bcz, head, head);
+                volume += fanVolume(ax, az, ay, bcx, bcz, head, cx, cz, cy, head);
+            }
+            case 6 -> {
+                volume += fanVolume(cax, caz, head, abx, abz, head, bx, bz, by, head);
+                volume += fanVolume(cax, caz, head, bx, bz, by, cx, cz, cy, head);
+            }
+            case 7 -> volume += fanVolume(ax, az, ay, bx, bz, by, cx, cz, cy, head);
+            default -> throw new AssertionError(mask);
+        }
+        if (!Double.isFinite(volume)) throw new IllegalArgumentException("Nonfinite final water quantity");
+        return volume;
+    }
+    private static double fanVolume(double ax, double az, double ay,
+                                    double bx, double bz, double by,
+                                    double cx, double cz, double cy, double head) {
+        double area2 = Math.abs(cross(ax, az, bx, bz, cx, cz));
+        return area2 / 6 * ((head - ay) + (head - by) + (head - cy));
+    }
+    private static void finitePoint(double x, double z, double y) {
+        if (!Double.isFinite(x) || !Double.isFinite(z) || !Double.isFinite(y))
+            throw new IllegalArgumentException("Nonfinite final water quantity");
     }
     private static List<Point> clip(List<Point> polygon, double head) {
         var out = new ArrayList<Point>(); Point previous = polygon.get(polygon.size() - 1); boolean previousWet = previous.bedYMetres() < head;

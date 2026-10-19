@@ -28,6 +28,9 @@ import java.util.TreeMap;
  */
 public final class SpatialMetreMaterialLedger {
     public static final String VERSION = "spatial-metre-material-witness-v3";
+    private static final boolean BINDING_FINGERPRINT = Boolean.parseBoolean(
+            System.getProperty("geolab.planningMaterialBindingFingerprint", "false"));
+    public static boolean bindingFingerprintEnabled() { return BINDING_FINGERPRINT; }
 
     /** One material class observed in a bounded patch. */
     public record Entry(String materialId, String evidenceId, long columns, long solidVolume) {
@@ -397,6 +400,7 @@ public final class SpatialMetreMaterialLedger {
         return dry != null && support.equals(dry.bounds())
                 && dryFingerprint.equals(dry.witness().patchFingerprint())
                 && java.util.Objects.equals(geology==null?null:geology.fingerprint(),
+                    BINDING_FINGERPRINT ? dry.geologicalFingerprint() :
                     dry.lineage().flatMap(l->l.environment().geology()).map(com.geolab.worldgen.geology.GeologicalField::fingerprint).orElse(null));
     }
 

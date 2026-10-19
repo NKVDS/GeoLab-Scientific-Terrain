@@ -21,17 +21,41 @@ public final class SurfaceWeathering {
     }return counts;}
     public static Receipt observe(double meanC,double precipitationMPerS,GeologicalMaterial rock){
         GeologicalMaterial.finite(meanC,precipitationMPerS);if(precipitationMPerS<0)throw new IllegalArgumentException("Negative weathering input");
+        return observed(meanC,precipitationMPerS,rock.properties(),rock.structure().connectedApertureMetres());
+    }
+    static Receipt observe(double meanC,double precipitationMPerS,GeologicalMaterial.Properties properties,double aperture){
+        GeologicalMaterial.finite(meanC,precipitationMPerS);if(precipitationMPerS<0)throw new IllegalArgumentException("Negative weathering input");
+        return observed(meanC,precipitationMPerS,properties,aperture);
+    }
+    private static Receipt observed(double meanC,double precipitationMPerS,GeologicalMaterial.Properties properties,double aperture){
         int index=(int)Math.round((meanC+50)*4),cycles=index<0||index>=CYCLES.length?0:CYCLES[index];
         double incoming=precipitationMPerS*SECONDS;
-        double wet=rock.properties().jointDensity()>0&&rock.structure().connectedApertureMetres()>0?
-                Math.min(incoming,rock.structure().connectedApertureMetres()*rock.properties().jointDensity()):0;
+        double wet=properties.jointDensity()>0&&aperture>0?
+                Math.min(incoming,aperture*properties.jointDensity()):0;
         return new Receipt(cycles,incoming,wet,incoming,"exposure-year[-2y,-1y)/quarter-day/0.25C-bin/annual8C-diurnal4C/uncalibrated");
     }
     public static GeologicalMaterial apply(GeologicalMaterial rock,Receipt result){
         if(!result.effective())return rock;
-        var p=rock.properties();double weakening=Math.min(.25,result.freezeThawCycles*.002);
+        return new GeologicalMaterial(rock.unitId()+"/exposure-weathered",rock.lithology(),rock.origin(),
+                properties(rock,result),rock.structure(),rock.alteration()+"/"+VERSION+"/"+result);
+    }
+    /** Identical validated properties; carries no material identity or placement authority. */
+    static GeologicalMaterial.Properties properties(GeologicalMaterial rock,Receipt result){
+        return properties(rock.properties(),result);
+    }
+    static GeologicalMaterial.Properties properties(GeologicalMaterial.Properties p,Receipt result){
+        if(!result.effective())return p;
+        double weakening=Math.min(.25,result.freezeThawCycles*.002);
         // Change connectivity/strength within existing subgrid joints, not total pore volume or rock mass.
-        var properties=new GeologicalMaterial.Properties(p.grainDensityKgM3(),p.porosity(),Math.min(.01,p.conductivityMPerS()*(1+5*weakening)),p.resistance()*(1-weakening),p.jointDensity(),p.calibration()+"/"+VERSION);
-        return new GeologicalMaterial(rock.unitId()+"/exposure-weathered",rock.lithology(),rock.origin(),properties,rock.structure(),rock.alteration()+"/"+VERSION+"/"+result);
+        return new GeologicalMaterial.Properties(p.grainDensityKgM3(),p.porosity(),conductivityMPerS(p,result),p.resistance()*(1-weakening),p.jointDensity(),p.calibration()+"/"+VERSION);
+    }
+    /** Same numerical transform without constructing material identity/receipt strings. */
+    public static double conductivityMPerS(GeologicalMaterial rock,Receipt result){
+        return conductivityMPerS(rock.properties(),result);
+    }
+    static double conductivityMPerS(GeologicalMaterial.Properties properties,Receipt result){
+        if(!result.effective())return properties.conductivityMPerS();
+        double weakening=Math.min(.25,result.freezeThawCycles()*.002);
+        return Math.min(.01,properties.conductivityMPerS()*(1+5*weakening));
     }
 }

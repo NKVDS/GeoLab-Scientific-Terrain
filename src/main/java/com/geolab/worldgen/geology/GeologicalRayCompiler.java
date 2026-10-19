@@ -8,20 +8,39 @@ import java.util.*;
 final class GeologicalRayCompiler {
     private record Ray(double low,double high,double x,double z,double offset,boolean sealed) {}
     static Set<Double> boundaries(GeologicalHistory h,double x,double z,int minY,int topY){
-        var result=new TreeSet<Double>();double low=minY,high=(double)topY+1;
-        var start=h.frame().atEpoch(new Point(x,low,z),0);
+        return boundaries(h,x,z,minY,(double)topY+1,Integer.MAX_VALUE, ignored -> {});
+    }
+    static Set<Double> boundaries(GeologicalHistory h,double x,double z,double low,double high,int maximumCuts,
+                                  java.util.function.LongConsumer work){
+        return boundaries(h.layers(),h.intrusions(),h.frame(),h.unconformities(),x,z,low,high,maximumCuts,work);
+    }
+    static Set<Double> boundaries(GeologicalContinuousProfile.Source h,double x,double z,double low,double high,int maximumCuts,
+                                  java.util.function.LongConsumer work){
+        return boundaries(h.layers(),h.intrusions(),h.frame(),List.of(),x,z,low,high,maximumCuts,work);
+    }
+    private static Set<Double> boundaries(List<Layer> layers,List<Intrusion> intrusions,GeologicalFrame frame,
+                                         List<Unconformity> unconformities,double x,double z,double low,double high,int maximumCuts,
+                                         java.util.function.LongConsumer work){
+        var result=new TreeSet<Double>();
+        work.accept(1L+frame.changes().size());
+        var start=frame.atEpoch(new Point(x,low,z),0);
         List<Ray> rays=List.of(new Ray(low,high,start.x(),start.z(),start.y()-low,false));
-        for(int i=h.intrusions().size()-1;i>=0;i--){var d=h.intrusions().get(i);var next=new ArrayList<Ray>();
-            for(var ray:rays){if(ray.sealed){next.add(ray);continue;}var cuts=new TreeSet<Double>();cuts.add(ray.low);cuts.add(ray.high);
+        for(int i=intrusions.size()-1;i>=0;i--){var d=intrusions.get(i);var next=new ArrayList<Ray>();
+            for(var ray:rays){com.geolab.worldgen.performance.PlanningCancellation.checkpoint();
+                work.accept(1);
+                if(ray.sealed){next.add(ray);if(next.size()>maximumCuts)throw new GeologicalContinuousProfile.IntervalLimitExceeded("Geological ray exceeds fixed cut allowance");continue;}var cuts=new TreeSet<Double>();cuts.add(ray.low);cuts.add(ray.high);
                 for(double value:d.rayCuts(ray.x,ray.z)){double world=value-ray.offset;if(world>ray.low&&world<ray.high)cuts.add(world);}
-                Double previous=null;for(double end:cuts){result.add(end);if(previous!=null){double mid=(previous+end)/2;
+                Double previous=null;for(double end:cuts){work.accept(1);result.add(end);if(previous!=null){double mid=(previous+end)/2;
                     var p=new Point(ray.x,mid+ray.offset,ray.z);boolean sealed=d.contains(p);var before=sealed?p:d.priorCountryPoint(p);
-                    next.add(new Ray(previous,end,before.x(),before.z(),ray.offset+before.y()-p.y(),sealed));}previous=end;}
+                    next.add(new Ray(previous,end,before.x(),before.z(),ray.offset+before.y()-p.y(),sealed));}previous=end;
+                    if(result.size()>maximumCuts||next.size()>maximumCuts)throw new GeologicalContinuousProfile.IntervalLimitExceeded("Geological ray exceeds fixed cut allowance");}
             }rays=next;
         }
-        for(var ray:rays)if(!ray.sealed){for(var layer:h.layers()){
+        for(var ray:rays)if(!ray.sealed){for(var layer:layers){
+            work.accept(1);
             add(result,layer.baseY()-ray.offset,ray);add(result,layer.topY()-ray.offset,ray);}
-            for(var u:h.unconformities())add(result,u.afterTopY()-ray.offset,ray);
+            for(var u:unconformities)add(result,u.afterTopY()-ray.offset,ray);
+            if(result.size()>maximumCuts)throw new GeologicalContinuousProfile.IntervalLimitExceeded("Geological ray exceeds fixed cut allowance");
         }
         return result;
     }

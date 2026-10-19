@@ -43,8 +43,20 @@ public final class ScientificSkyLightPipeline {
 
     /** Maintains the source column and the horizontal source boundary for one chunk. */
     public void sources(net.minecraft.world.level.ChunkPos pos) {
+        sources(pos, false);
+    }
+
+    /** Engine entry point: even an absent center retains the original enable side effect. */
+    public void enableAndSources(net.minecraft.world.level.ChunkPos pos) {
+        sources(pos, true);
+    }
+
+    private void sources(net.minecraft.world.level.ChunkPos pos, boolean enableWhenMissing) {
         LightChunk center = source.getChunkForLighting(pos.x(), pos.z());
-        if (center == null) return;
+        if (center == null) {
+            if (enableWhenMissing) enable(pos, true);
+            return;
+        }
         enable(pos, true);
         /*
          * This is intentionally the native SkyLightEngine source pass, but
@@ -60,6 +72,22 @@ public final class ScientificSkyLightPipeline {
         ChunkSkyLightSources southSources = skySources(pos.x(), pos.z() + 1);
         ChunkSkyLightSources westSources = skySources(pos.x() - 1, pos.z());
         ChunkSkyLightSources eastSources = skySources(pos.x() + 1, pos.z());
+        // Capture each center column and each outer boundary exactly once.
+        int[] heights = new int[256];
+        int[] northEdge = new int[16], southEdge = new int[16];
+        int[] westEdge = new int[16], eastEdge = new int[16];
+        int highest = Integer.MIN_VALUE;
+        for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+            int height = sources.getLowestSourceY(x, z);
+            heights[z * 16 + x] = height;
+            highest = Math.max(highest, height);
+        }
+        for (int i = 0; i < 16; i++) {
+            northEdge[i] = northSources.getLowestSourceY(i, 15);
+            southEdge[i] = southSources.getLowestSourceY(i, 0);
+            westEdge[i] = westSources.getLowestSourceY(15, i);
+            eastEdge[i] = eastSources.getLowestSourceY(0, i);
+        }
         int topSectionY = storage.geolab$topSectionY(
                 nodes.node(new BlockPos(pos.getMinBlockX(), TallWorldSpec.MIN_Y, pos.getMinBlockZ())));
         int bottomSectionY = storage.geolab$bottomSectionY();
@@ -72,43 +100,58 @@ public final class ScientificSkyLightPipeline {
             if (!storage.geolab$storesSky(nodes.node(new BlockPos(sectionMinX, sectionMinY, sectionMinZ))))
                 continue;
             int sectionMaxY = sectionMinY + 15;
+            boolean filled = highest <= sectionMinY && storage.geolab$fillSkySourceSection(
+                    net.minecraft.core.SectionPos.asLong(pos.x(), sectionY, pos.z()));
             boolean sourcesBelow = false;
             for (int localZ = 0; localZ < 16; localZ++) {
                 for (int localX = 0; localX < 16; localX++) {
-                    int lowest = sources.getLowestSourceY(localX, localZ);
+                    int index = localZ * 16 + localX;
+                    int lowest = heights[index];
                     if (lowest > sectionMaxY) continue;
                     TallBlockLightNodes.Node sectionNode = nodes.node(
                             new BlockPos(sectionMinX + localX, sectionMinY, sectionMinZ + localZ));
                     if (!storage.geolab$storesSky(sectionNode)) continue;
                     int northLowest = localZ == 0
-                            ? northSources.getLowestSourceY(localX, 15)
-                            : sources.getLowestSourceY(localX, localZ - 1);
+                            ? northEdge[localX] : heights[index - 16];
                     int southLowest = localZ == 15
-                            ? southSources.getLowestSourceY(localX, 0)
-                            : sources.getLowestSourceY(localX, localZ + 1);
+                            ? southEdge[localX] : heights[index + 16];
                     int westLowest = localX == 0
-                            ? westSources.getLowestSourceY(15, localZ)
-                            : sources.getLowestSourceY(localX - 1, localZ);
+                            ? westEdge[localZ] : heights[index - 1];
                     int eastLowest = localX == 15
-                            ? eastSources.getLowestSourceY(0, localZ)
-                            : sources.getLowestSourceY(localX + 1, localZ);
-                    for (int y = sectionMaxY; y >= Math.max(sectionMinY, lowest); y--) {
+                            ? eastEdge[localZ] : heights[index + 1];
+                    int sourceMinY = Math.max(sectionMinY, lowest);
+                    // Partial layers keep the original exact voxel write fallback.
+                    if (!filled) for (int y = sectionMaxY; y >= sourceMinY; y--) {
                         TallBlockLightNodes.Node node = nodes.node(
                                 new BlockPos(sectionMinX + localX, y, sectionMinZ + localZ));
                         if (!storage.geolab$storesSky(node)) continue;
                         storage.geolab$setSky(node, 15);
-                        if (y == lowest || y < northLowest || y < southLowest
-                                || y < westLowest || y < eastLowest) {
-                            nodes.increase(node, LightEngine.QueueEntry.increaseSkySourceInDirections(
-                                    y == lowest, y < northLowest, y < southLowest,
-                                    y < westLowest, y < eastLowest));
-                        }
+                    }
+                    int neighborLowest = Math.max(Math.max(northLowest, southLowest),
+                            Math.max(westLowest, eastLowest));
+                    for (int y = firstSourceEventY(sectionMinY, sectionMaxY, lowest, neighborLowest);
+                            y >= sourceMinY; y--) {
+                        TallBlockLightNodes.Node node = nodes.node(
+                                new BlockPos(sectionMinX + localX, y, sectionMinZ + localZ));
+                        if (!filled && !storage.geolab$storesSky(node)) continue;
+                        nodes.increase(node, LightEngine.QueueEntry.increaseSkySourceInDirections(
+                                y == lowest, y < northLowest, y < southLowest,
+                                y < westLowest, y < eastLowest));
                     }
                     if (lowest < sectionMinY) sourcesBelow = true;
                 }
             }
             if (!sourcesBelow) break;
         }
+    }
+
+    // Events are the horizontal ingress interval plus its optional source bottom.
+    // Guard before subtracting: NEGATIVE_INFINITY - 1 would wrap to MAX_VALUE.
+    static int firstSourceEventY(int sectionMinY, int sectionMaxY, int lowest, int neighborLowest) {
+        int sourceMinY = Math.max(sectionMinY, lowest);
+        if (sourceMinY > sectionMaxY) return Integer.MIN_VALUE;
+        if (neighborLowest > sourceMinY) return Math.min(sectionMaxY, neighborLowest - 1);
+        return sourceMinY == lowest ? lowest : Integer.MIN_VALUE;
     }
 
     private ChunkSkyLightSources skySources(int chunkX, int chunkZ) {

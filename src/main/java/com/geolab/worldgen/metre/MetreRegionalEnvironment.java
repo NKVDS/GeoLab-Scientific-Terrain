@@ -43,9 +43,15 @@ public final class MetreRegionalEnvironment {
                           double temperatureAtSeaLevelC,double lapseCPerMetre,double precipitationMetresPerSecond,
                           double snowSupply,double windAxis) {
         public Control {
-            finite(groundAltitudeMetres,rockResistance,jointDensity,jointStrike,permeability,lateralContrast,ancientIce,
-                    temperatureAtSeaLevelC,lapseCPerMetre,precipitationMetresPerSecond,snowSupply,windAxis);
-            for(double v:new double[]{rockResistance,jointDensity,permeability,ancientIce,snowSupply})if(v<0||v>1)throw new IllegalArgumentException("Common field ratio outside [0,1]");
+            // This per-column constructor must not allocate arrays just to validate scalars.
+            if(!Double.isFinite(groundAltitudeMetres)||!Double.isFinite(rockResistance)||!Double.isFinite(jointDensity)
+                    ||!Double.isFinite(jointStrike)||!Double.isFinite(permeability)||!Double.isFinite(lateralContrast)
+                    ||!Double.isFinite(ancientIce)||!Double.isFinite(temperatureAtSeaLevelC)||!Double.isFinite(lapseCPerMetre)
+                    ||!Double.isFinite(precipitationMetresPerSecond)||!Double.isFinite(snowSupply)||!Double.isFinite(windAxis))
+                throw new IllegalArgumentException("Nonfinite regional field");
+            if(rockResistance<0||rockResistance>1||jointDensity<0||jointDensity>1||permeability<0||permeability>1
+                    ||ancientIce<0||ancientIce>1||snowSupply<0||snowSupply>1)
+                throw new IllegalArgumentException("Common field ratio outside [0,1]");
             if(Math.abs(lateralContrast)>.4||lapseCPerMetre<0||precipitationMetresPerSecond<0)throw new IllegalArgumentException("Invalid common material/climate proxy");
         }
     }
@@ -61,6 +67,7 @@ public final class MetreRegionalEnvironment {
     private final MetreGenerationEvents.Lineage root;
     @FunctionalInterface public interface ContinuousFields {
         Control at(double x,double z);
+        default double groundAltitude(double x,double z){return at(x,z).groundAltitudeMetres();}
         /** Climate-only queries may avoid replaying geological material. */
         default Control climateAt(double x,double z){return at(x,z);}
         default java.util.Optional<com.geolab.worldgen.geology.GeologicalField> geology(){return java.util.Optional.empty();}
@@ -104,8 +111,20 @@ public final class MetreRegionalEnvironment {
     /** Envelope limits differ from search bands; lowland valleys remain legal. */
     public MetreValleyNetwork.Settings valleySettings(){return new MetreValleyNetwork.Settings(reference.world().naturalMinY(),reference.world().naturalMaxY(),.10,100,512,500000);}
     public Sample sample(double x,double z){
+        com.geolab.worldgen.performance.PlanningCancellation.checkpoint();
         finite(x,z);if(x<grid.minX()||x>grid.maxX()||z<grid.minZ()||z>grid.maxZ())throw new IllegalArgumentException("Outside complete common regional support; no extrapolation");
+        return PlanningIntegerFieldMemo.sample(this,x,z);
+    }
+    boolean supportsIntegerPlanningMemo(){
+        return continuousFields==null||continuousFields instanceof com.geolab.worldgen.geology.GeologicalEnvironment
+                ||continuousFields instanceof com.geolab.worldgen.natural.RegionalAlpineEnvironment;
+    }
+    boolean supportsExposedPermeabilityMemo(){
+        return continuousFields instanceof com.geolab.worldgen.geology.GeologicalEnvironment;
+    }
+    Sample sampleUncached(double x,double z){
         if(continuousFields!=null){var c=java.util.Objects.requireNonNull(continuousFields.at(x,z));double y=reference.worldY(c.groundAltitudeMetres());requireNatural(y);
+            if(continuousFields instanceof com.geolab.worldgen.geology.GeologicalEnvironment)PlanningIntegerFieldMemo.rememberControl(this,x,z,c);
             return new Sample(y,c.rockResistance(),c.jointDensity(),c.jointStrike(),c.permeability(),c.lateralContrast(),c.ancientIce(),
                     c.temperatureAtSeaLevelC()-c.lapseCPerMetre()*c.groundAltitudeMetres(),c.precipitationMetresPerSecond(),c.snowSupply(),c.windAxis());}
         double u=(x-grid.minX())/grid.stepMetres(),v=(z-grid.minZ())/grid.stepMetres();
@@ -117,23 +136,45 @@ public final class MetreRegionalEnvironment {
                 sum(c,w,Control::permeability),sum(c,w,Control::lateralContrast),sum(c,w,Control::ancientIce),temperature,
                 sum(c,w,Control::precipitationMetresPerSecond),sum(c,w,Control::snowSupply),angle(c,w,Control::windAxis));
     }
-    public double height(double x,double z){return sample(x,z).groundY();}
+    public double height(double x,double z){
+        com.geolab.worldgen.performance.PlanningCancellation.checkpoint();
+        finite(x,z);if(x<grid.minX()||x>grid.maxX()||z<grid.minZ()||z>grid.maxZ())throw new IllegalArgumentException("Outside complete common regional support; no extrapolation");
+        return PlanningIntegerFieldMemo.height(this,x,z);
+    }
+    double projectedHeightUncached(double x,double z){
+        if(continuousFields instanceof com.geolab.worldgen.geology.GeologicalEnvironment
+                ||continuousFields instanceof com.geolab.worldgen.natural.RegionalAlpineEnvironment){
+            double y=reference.worldY(continuousFields.groundAltitude(x,z));requireNatural(y);return y;
+        }
+        return sampleUncached(x,z).groundY();
+    }
     /** Re-read exposed rock after a local cut, keeping inherited relief separate. */
     public Sample sampleAtHeight(double x,double y,double z){return sampleAtHeight(x,y,z,false);}
     public Sample sampleBeforeExposureAtHeight(double x,double y,double z){return sampleAtHeight(x,y,z,true);}
+    /** Known immutable geology only; preserve the original inherited/support checks. */
+    public double permeabilityAtHeight(double x,double y,double z){
+        if(!(continuousFields instanceof com.geolab.worldgen.geology.GeologicalEnvironment))
+            return sampleAtHeight(x,y,z).permeability();
+        sample(x,z);
+        return Math.min(1,geology.conductivityMPerS(x+.5,Math.floor(y)+.5,z+.5)/1e-7);
+    }
     private Sample sampleAtHeight(double x,double y,double z,boolean beforeExposure){
         var inherited=sample(x,z);if(geology==null)return inherited;
-        var rock=beforeExposure?geology.sampleBeforeExposure(x+.5,Math.floor(y)+.5,z+.5):geology.sample(x+.5,Math.floor(y)+.5,z+.5);var p=rock.properties();
-        double lapse=continuousFields==null?.006:continuousFields.at(x,z).lapseCPerMetre();
+        var p=com.geolab.worldgen.geology.GeologicalField.propertyProgramEnabled()?
+                beforeExposure?geology.propertiesBeforeExposure(x+.5,Math.floor(y)+.5,z+.5):geology.properties(x+.5,Math.floor(y)+.5,z+.5):
+                (beforeExposure?geology.sampleBeforeExposure(x+.5,Math.floor(y)+.5,z+.5):geology.sample(x+.5,Math.floor(y)+.5,z+.5)).properties();
+        double lapse=continuousFields==null?.006:
+                continuousFields instanceof com.geolab.worldgen.geology.GeologicalEnvironment?PlanningIntegerFieldMemo.climate(this,x,z).lapse():continuousFields.at(x,z).lapseCPerMetre();
         return new Sample(y,p.resistance(),p.jointDensity(),inherited.jointStrike(),Math.min(1,p.conductivityMPerS()/1e-7),0,inherited.ancientIce(),
                 inherited.temperatureC()+lapse*(inherited.groundY()-y),inherited.precipitationMetresPerSecond(),inherited.snowSupply(),inherited.windAxis());
     }
     public record Climate(double temperatureC,double precipitationMetresPerSecond,double snowSupply) {}
+    Control climateControlUncached(double x,double z){return continuousFields.climateAt(x,z);}
     public Climate climateAtHeight(double x,double y,double z){
         finite(x,y,z);
         if(x<grid.minX()||z<grid.minZ()||x>grid.maxX()||z>grid.maxZ())throw new IllegalArgumentException("Outside frozen climate support");
-        if(continuousFields!=null){var c=continuousFields.climateAt(x,z);
-            return new Climate(c.temperatureAtSeaLevelC()-c.lapseCPerMetre()*reference.altitude(y),c.precipitationMetresPerSecond(),c.snowSupply());}
+        if(continuousFields!=null){var c=PlanningIntegerFieldMemo.climate(this,x,z);
+            return new Climate(c.seaTemperature()-c.lapse()*reference.altitude(y),c.precipitation(),c.snow());}
         var s=sample(x,z);return new Climate(s.temperatureC()+.006*(s.groundY()-y),s.precipitationMetresPerSecond(),s.snowSupply());
     }
     public MetreCatchmentCompiler.Conditions conditions(double x,double z){var s=sample(x,z);return new MetreCatchmentCompiler.Conditions(s.rockResistance(),s.ancientIce(),s.lateralContrast());}

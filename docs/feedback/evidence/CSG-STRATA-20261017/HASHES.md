@@ -1,0 +1,43 @@
+# SHA256 Manifest
+
+Final v2 source epoch. Paths relative to repository root. No source mutation
+during its broad regression; documentation changes are not compiled inputs.
+
+```text
+06e526519aafd60174427461f92ba1d83310d56d1966171488e43bfc4d3f7703  build.gradle
+9dc993f6eb94a1a8b6e2c3f1fae62ff63b1e6d337a5e026d09c86c79063a9aa2  src/main/java/com/geolab/worldgen/natural/SparseSedimentStratigraphy.java
+530a975da86a0a5cb34930c84bd3898c2137fc7d93a368d312054a5d2d375ac8  src/main/java/com/geolab/worldgen/causal/CausalRockEvolutionCompiler.java
+296c6a54b465c5a0cde4a1ba0b567b1227cd39e0baa1ccb93235096e2e18aa6e  src/main/java/com/geolab/worldgen/causal/CausalRockComponentCompiler.java
+79d3d2de1ac41c90df575325ea1714ab97d99cd3a5e623f41eb57207d389416d  src/main/java/com/geolab/worldgen/causal/CausalRockManifestArchive.java
+b00db41c9920d96a2457543eec26a61dd4fff8923641f6c7a2bcca1532405756  src/test/java/com/geolab/worldgen/natural/SparseSedimentStratigraphyTest.java
+f687651661daf3e6d2aaa31f2bcf826c7cfef2838f92e549bc33a9e43194a974  src/test/java/com/geolab/worldgen/causal/CausalStratifiedEvolutionTest.java
+7aa0b7b7ceec1afbd2bee6cb217c4a7992e30584c29bfafcf51fde37ce100ce8  src/test/java/com/geolab/worldgen/causal/CausalStratifiedComponentTest.java
+069f158a6d40d1f847b60ab5e7e54bd85945ff212df925cf73e37ef484e96e9c  src/test/java/com/geolab/worldgen/causal/CausalStratifiedManifestArchiveTest.java
+```
+
+Copied terminal logs, paths relative to this evidence directory; original
+`build/` copies hash-compared. Historical failures are deliberately retained.
+
+```text
+88411e4a8e4161e1e63d6c5aa9f7b15d9102a95d23629f09faca9cd7af01c1d5  sediment-stratigraphy-archive-canonical-20261017.log
+a87c95dedfb2684e1bce48d1a264ea00d10c8771e6855ff942d15d1522d9c0ec  sediment-stratigraphy-archive-first-20261017.log
+e2e979ad17e7d44758b20d7a960b98728509ea8a40506f7450718180e7c9d06b  sediment-stratigraphy-causal-first-20261017.log
+7f44d627981133c508513a17e6ecc862ad66ac1166e1059dcc78a554c704ab81  sediment-stratigraphy-causal-oracle-20261017.log
+e7b3c1ec38128b62f0dfd3482efe67183569fe57424a76d475950ea450109e63  sediment-stratigraphy-coeval-20261017.log
+87cde0931333e7c9a72b48d86b5f4b825e52d77f71511dddbd47f77c64f432bd  sediment-stratigraphy-decimal-20261017.log
+338d6149a169a9248131f5ed48170565d33437e443470ea55ac14b10f68058f0  sediment-stratigraphy-decimal-layers-20261017.log
+e8bef4e7b6d0e059cf3c42b027e97b805431e43f6d2a1bda1ef525e6f1e73f75  sediment-stratigraphy-first-20261017.log
+83fd02108e8492cae2f75b57c4d85b9bf198f0e526c3a85c61fe57d6d0308527  sediment-stratigraphy-native-final-20261017.log
+e25e5d2c5ccce94fdf7a982d64a3f398f98bc2e77bf93841305ea23ba9276fec  sediment-stratigraphy-shared-first-20261017.log
+2d3af10d6ec9a2084c4639d11845e5ee6559bf6f4befdd23d652660d6e44f31f  sediment-stratigraphy-shared-native-final-20261017.log
+```
+
+## Final Internal Product
+
+```text
+1e47cacedcea454dc7e3cefd177bbf27a3fded6f5efdb39b8fba10507d6ea74c  build/libs/geolab-0.3.8-playtest.10.jar
+2ecf08cd95ec45cde4c6725713abc1c15c35c9a2489f8cce8e35debd8b73bf29  build/qa-harness/geolab-materials-qa-1.jar
+```
+
+The product hash equals the native FML launch marker from the final broad log;
+the QA harness remains a separate artifact and is not bundled.

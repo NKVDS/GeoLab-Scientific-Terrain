@@ -41,6 +41,7 @@ public final class StagedMetrePatch {
     private final double[] hostHeights;
     private final Witness witness;
     private final MetreGenerationEvents.Lineage lineage;
+    private final String geologicalFingerprint;
 
     private StagedMetrePatch(Bounds bounds, double[] heights, double[] hostHeights, Witness witness) {
         this(bounds, heights, hostHeights, witness, null);
@@ -48,7 +49,11 @@ public final class StagedMetrePatch {
     private StagedMetrePatch(Bounds bounds, double[] heights, double[] hostHeights, Witness witness, MetreGenerationEvents.Lineage lineage) {
         this.bounds = bounds; this.heights = heights; this.hostHeights = hostHeights; this.witness = witness;
         this.lineage = lineage;
+        this.geologicalFingerprint = lineage == null ? null : lineage.environment().geology()
+                .map(com.geolab.worldgen.geology.GeologicalField::fingerprint).orElse(null);
     }
+    // The environment captures its final geological source before a patch is frozen.
+    String geologicalFingerprint() { return geologicalFingerprint; }
     public java.util.Optional<MetreGenerationEvents.Lineage> lineage() { return java.util.Optional.ofNullable(lineage); }
     /** Rebind immutable arrays without resampling or changing physical heights. */
     StagedMetrePatch withLineage(MetreGenerationEvents.Lineage lineage) {

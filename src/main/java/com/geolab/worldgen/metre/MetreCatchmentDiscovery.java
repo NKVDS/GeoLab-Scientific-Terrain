@@ -205,7 +205,10 @@ public final class MetreCatchmentDiscovery {
                     for (int x = tileX; x < Math.min(w, tileX + sampleTileSide); x++) {
                         int i = z * w + x; budget.use(); Point p = point(search, i);
                         try { samples[i] = Objects.requireNonNull(host.sample(p.x, p.z)); }
-                        catch (RuntimeException e) { throw fail(Failure.INVALID_SAMPLE, "at " + p + ": " + e.getMessage()); }
+                        catch (RuntimeException e) {
+                            com.geolab.worldgen.performance.PlanningCancellation.rethrowIfCancelled(e);
+                            throw fail(Failure.INVALID_SAMPLE, "at " + p + ": " + e.getMessage());
+                        }
                     }
         int[] route = new int[n]; Arrays.fill(route, SINK);
         for (int i = 0; i < n; i++) {

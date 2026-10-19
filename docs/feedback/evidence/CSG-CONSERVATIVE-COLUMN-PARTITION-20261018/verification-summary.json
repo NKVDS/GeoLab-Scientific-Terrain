@@ -1,0 +1,159 @@
+{
+  "SourceFiles": 880,
+  "SourceScope": "main/test Java,JSON,properties,TOML and three root build configs; QA source sets and binary assets excluded",
+  "Drift": 0,
+  "SourceChangesFromPreviousEpoch": [
+    "build.gradle",
+    "src\\main\\java\\com\\geolab\\worldgen\\causal\\CausalConservativeColumnPartition.java",
+    "src\\main\\java\\com\\geolab\\worldgen\\causal\\CausalJointCapabilityCompiler.java",
+    "src\\main\\java\\com\\geolab\\worldgen\\natural\\SparseConservativeSourcePartition.java",
+    "src\\test\\java\\com\\geolab\\worldgen\\causal\\CausalConservativeColumnPartitionTest.java",
+    "src\\test\\java\\com\\geolab\\worldgen\\causal\\CausalJointIntactRockArchiveTest.java",
+    "src\\test\\java\\com\\geolab\\worldgen\\natural\\SparseBasinPhaseFootprintTest.java"
+  ],
+  "VerifyTasks": 101,
+  "NewPartitionChecks": 11086,
+  "PoolChecks": 444,
+  "ArchiveChecks": 12018,
+  "CrossJvmChecks": [
+    {
+      "Mode": "write",
+      "Checks": 17
+    },
+    {
+      "Mode": "read",
+      "Checks": 19
+    }
+  ],
+  "OriginalRefusalPreserved": true,
+  "BoundedDiagnosticComplete": true,
+  "BroadSha256": "caedc7b25a8669f3b2395cfcee4691551e621ca14d1b34948d945a079b094932",
+  "HistoricalJarSha256": "9712a2e95d3c1a4980f57542f8c133593ff341da8b67e3edcf9f7fb2d3937020",
+  "Format10Goldens": [
+    {
+      "Path": "pre-format10.retry-0.gcrm",
+      "Sha256": "045bba379574982a54b9dab374421310a079ecff417907266388baf12305528c"
+    },
+    {
+      "Path": "pre-format10.retry-1.gcrm",
+      "Sha256": "d151cb292f9f3f87ae04a91eb614fdc81269f81e30ae8205e8ec844a8c8cb5e8"
+    },
+    {
+      "Path": "pre-format10.retry-16.gcrm",
+      "Sha256": "adc0be54468b27e86e01339af47297d8a10472649160742edb22313b60713be9"
+    }
+  ],
+  "Result": [
+    "BUILD SUCCESSFUL in 7m 4s",
+    "116 actionable tasks: 113 executed, 3 up-to-date"
+  ],
+  "Costs": [
+    {
+      "Route": "CONSERVATIVE_COLUMN_PARTITION_COST",
+      "MedianMilliseconds": 26.63725,
+      "MedianThreadAllocatedBytes": 18063708.0,
+      "Nanoseconds": [
+        26187600.0,
+        26187000.0,
+        26625300.0,
+        26112700.0,
+        26649200.0,
+        26743800.0,
+        26914700.0,
+        28825900.0
+      ],
+      "ThreadAllocatedBytes": [
+        18078592.0,
+        18078656.0,
+        18077520.0,
+        18064056.0,
+        18063360.0,
+        18063360.0,
+        18063360.0,
+        18063360.0
+      ]
+    },
+    {
+      "Route": "INTACT_ROCK_ARCHIVE_REBUILD_COST retry=false",
+      "MedianMilliseconds": 7.6831,
+      "MedianThreadAllocatedBytes": 9920080.0,
+      "Nanoseconds": [
+        7207900.0,
+        7278600.0,
+        8406400.0,
+        7724200.0,
+        7642000.0,
+        7579100.0,
+        7990500.0,
+        7757500.0
+      ],
+      "ThreadAllocatedBytes": [
+        9923024.0,
+        9923088.0,
+        9923024.0,
+        9920080.0,
+        9920080.0,
+        9920080.0,
+        9920080.0,
+        9920080.0
+      ]
+    },
+    {
+      "Route": "INTACT_ROCK_ARCHIVE_REBUILD_COST retry=true",
+      "MedianMilliseconds": 13.28375,
+      "MedianThreadAllocatedBytes": 19124720.0,
+      "Nanoseconds": [
+        13204000.0,
+        15701900.0,
+        13363500.0,
+        14646000.0,
+        13074600.0,
+        12607300.0,
+        15364500.0,
+        11538900.0
+      ],
+      "ThreadAllocatedBytes": [
+        19124720.0,
+        19126256.0,
+        19124720.0,
+        19124720.0,
+        19124784.0,
+        19095272.0,
+        19095272.0,
+        19095272.0
+      ]
+    },
+    {
+      "Route": "JOINT_ARCHIVE_REBUILD_COST",
+      "MedianMilliseconds": 183.21335,
+      "MedianThreadAllocatedBytes": 196155408.0,
+      "Nanoseconds": [
+        182830000.0,
+        181960700.0,
+        186145300.0,
+        191583600.0,
+        183596700.0,
+        193873700.0,
+        177581100.0,
+        176894600.0
+      ],
+      "ThreadAllocatedBytes": [
+        196176000.0,
+        196158504.0,
+        196158472.0,
+        196158648.0,
+        196152344.0,
+        196147112.0,
+        196147048.0,
+        196146632.0
+      ]
+    }
+  ],
+  "Scope": "Disjoint continuous stock-roof source and correlated pool window only; no global spend/native/natural/world/client/retained-heap acceptance",
+  "Migration": "M0-M7 PARTIAL; goal ACTIVE",
+  "CompleteVisibleChunksPerSecond": "UNMEASURED",
+  "DiagnosticLines": [
+    "CONSERVATIVE_SOURCE_REFUSAL_LOCALIZED bounded=false phase=source-moments group=125 event=83 source=NONE positive_groups=0 groups=541 reason=RATIONAL_BITS_EXHAUSTED work=898575 original_reason=RATIONAL_BITS_EXHAUSTED original_work=898756 bits=8192 same_original_contacts=true production=false",
+    "CONSERVATIVE_BOUNDED_SOURCE_PROBE reason=NONE work=2654591 original_policy=true native=false"
+  ]
+}

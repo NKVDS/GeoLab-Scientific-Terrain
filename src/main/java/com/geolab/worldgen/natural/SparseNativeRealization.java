@@ -168,6 +168,8 @@ public final class SparseNativeRealization {
     }
     private static Result build(NaturalSparseParentPlan.Result parent, MaterialSource properties, Limits limits) {
         var evolution = parent.evolution(); var frozen = parent.reconstruction();
+        if (evolution != null && evolution.geologicalRockModel().isPresent())
+            throw new Unknown(Reason.MATERIAL_UNSUPPORTED, "Layered geological solid/mass provenance requires its own native quantizer; dense-rock credit is forbidden");
         if (evolution == null || frozen == null || evolution.status() != SparseLandscapeEvolution.Status.COMPLETE
                 || evolution.history().size() != parent.plan().epochs().size()
                 || evolution.history().stream().anyMatch(epoch -> !epoch.complete()))

@@ -1,0 +1,133 @@
+{
+  "scope": "Same-JAR OFF/ON/ON/OFF cold128; same worker/queue/heap/memo budgets. Saved payload verified, canonical pre-stop snapshots and sampled light; no client flight acceptance. Owner stage sums overlap, not critical path.",
+  "trials": [
+    {
+      "run": "perf-parallel-rivers-off-20261011-a",
+      "parallel_parent_rivers_enabled": false,
+      "product_sha256": "451392d4f89bc91987649d55566b7550f4a089c7c4744b2317f8faae2b8b1b31",
+      "elapsed_ms": 18064.5417,
+      "ready_per_second": 7.085704255646851,
+      "tick_p95_ms": 1.7866,
+      "saved_payload_verified": true,
+      "semantic_differences": 0,
+      "canonical_differences": 0,
+      "sampled_light_differences": 0,
+      "saved_world_identity_unchanged": true,
+      "saved_planning_identity_unchanged": true,
+      "overlapping_owner_parent_river_stage": [
+        {
+          "stage": "parent-river-compile",
+          "count": 3.0,
+          "exclusive_cpu_s": 7.546875,
+          "exclusive_cpu_fraction": 0.14448100508525277,
+          "maximum_queue_s": 0.0
+        }
+      ],
+      "overlapping_owner_parent_river_transfer": []
+    },
+    {
+      "run": "perf-parallel-rivers-on-20261011-a",
+      "parallel_parent_rivers_enabled": true,
+      "product_sha256": "451392d4f89bc91987649d55566b7550f4a089c7c4744b2317f8faae2b8b1b31",
+      "elapsed_ms": 17861.4392,
+      "ready_per_second": 7.166275828433803,
+      "tick_p95_ms": 2.0864,
+      "saved_payload_verified": true,
+      "semantic_differences": 0,
+      "canonical_differences": 0,
+      "sampled_light_differences": 0,
+      "saved_world_identity_unchanged": true,
+      "saved_planning_identity_unchanged": true,
+      "overlapping_owner_parent_river_stage": [
+        {
+          "stage": "parent-river-compile",
+          "count": 3.0,
+          "exclusive_cpu_s": 0.046875,
+          "exclusive_cpu_fraction": 0.0008372871895060006,
+          "maximum_queue_s": 0.0
+        }
+      ],
+      "overlapping_owner_parent_river_transfer": [
+        {
+          "stage": "parent-river-transfer",
+          "count": 422.0,
+          "exclusive_cpu_s": 8.140625,
+          "exclusive_cpu_fraction": 0.14540887524420876,
+          "maximum_queue_s": 0.0
+        }
+      ]
+    },
+    {
+      "run": "perf-parallel-rivers-on-20261011-b",
+      "parallel_parent_rivers_enabled": true,
+      "product_sha256": "451392d4f89bc91987649d55566b7550f4a089c7c4744b2317f8faae2b8b1b31",
+      "elapsed_ms": 20161.3614,
+      "ready_per_second": 6.348777617765435,
+      "tick_p95_ms": 1.7508,
+      "saved_payload_verified": true,
+      "semantic_differences": 0,
+      "canonical_differences": 0,
+      "sampled_light_differences": 0,
+      "saved_world_identity_unchanged": true,
+      "saved_planning_identity_unchanged": true,
+      "overlapping_owner_parent_river_stage": [
+        {
+          "stage": "parent-river-compile",
+          "count": 3.0,
+          "exclusive_cpu_s": 0.046875,
+          "exclusive_cpu_fraction": 0.0007216742843396681,
+          "maximum_queue_s": 0.0
+        }
+      ],
+      "overlapping_owner_parent_river_transfer": [
+        {
+          "stage": "parent-river-transfer",
+          "count": 422.0,
+          "exclusive_cpu_s": 9.25,
+          "exclusive_cpu_fraction": 0.1424103921096945,
+          "maximum_queue_s": 0.0
+        }
+      ]
+    },
+    {
+      "run": "perf-parallel-rivers-off-20261011-b",
+      "parallel_parent_rivers_enabled": false,
+      "product_sha256": "451392d4f89bc91987649d55566b7550f4a089c7c4744b2317f8faae2b8b1b31",
+      "elapsed_ms": 23760.9981,
+      "ready_per_second": 5.386979093273022,
+      "tick_p95_ms": 2.4366,
+      "saved_payload_verified": true,
+      "semantic_differences": 0,
+      "canonical_differences": 0,
+      "sampled_light_differences": 0,
+      "saved_world_identity_unchanged": true,
+      "saved_planning_identity_unchanged": true,
+      "overlapping_owner_parent_river_stage": [
+        {
+          "stage": "parent-river-compile",
+          "count": 3.0,
+          "exclusive_cpu_s": 9.484375,
+          "exclusive_cpu_fraction": 0.12235436403950817,
+          "maximum_queue_s": 0.0
+        }
+      ],
+      "overlapping_owner_parent_river_transfer": []
+    }
+  ],
+  "groups": [
+    {
+      "enabled": false,
+      "trials": 2,
+      "mean_elapsed_ms": 20912.7699,
+      "pooled_ready_per_second": 6.120662189277949
+    },
+    {
+      "enabled": true,
+      "trials": 2,
+      "mean_elapsed_ms": 19011.4003,
+      "pooled_ready_per_second": 6.732802317565214
+    }
+  ],
+  "elapsed_reduction_fraction": 0.09091907045751979,
+  "throughput_multiplier": 1.1000120753861566
+}

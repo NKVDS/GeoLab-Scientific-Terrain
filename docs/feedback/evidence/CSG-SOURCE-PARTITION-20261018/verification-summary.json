@@ -1,0 +1,23 @@
+{
+  "sourcePaths": 965,
+  "sourceHashAndPathDrift": 0,
+  "historicalArtifacts": 4,
+  "historicalArtifactDrift": 0,
+  "registeredVerifiers": 105,
+  "executedVerifiers": 105,
+  "verifierSetDrift": 0,
+  "broadExit": 0,
+  "broadDuration": "7m23s",
+  "nativeExit": 0,
+  "nativeDuration": "1m22s",
+  "geologicalPartitionChecks": 1116819,
+  "selectedPartitionChecks": 91,
+  "selectedNativeChecks": 168050,
+  "product": "build/libs/geolab-0.3.8-csg-partition-20261018.jar",
+  "productSha256": "f3a0ae687561cb03f1c4d7981b455e3d8bf33642ec8cb42227c07688dca3895d",
+  "broadSha256": "6e73235933f31e240f3757186453d181d1f8d026970f02ec19780154502f14fa",
+  "nativeSha256": "3aadd5813bf50aae2394301dea5f35ab098354fdd0d3daf68821fa4f44deaf60",
+  "migrationComplete": false,
+  "installedPackageChanged": false,
+  "completeVisibleChunksPerSecond": "UNMEASURED"
+}

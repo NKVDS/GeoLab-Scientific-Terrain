@@ -1,0 +1,1528 @@
+{
+  "scope": "Whole-owner spans, separated by overlap with target interval; durations are not clipped. Inclusive wall/CPU overlap; exclusive CPU subtracts only direct children on the same thread. Row cap checked. Clock alignment has millisecond precision. No client/flight evidence.",
+  "run": "perf-geology-controls-off-20261011-a",
+  "product_sha256": "d7e7d512b511922bd332bb4d627d4fd937037cc5caa8e000f23fcf4a5f1b7dcb",
+  "elapsed_ms": 18361.6517,
+  "target_ready_per_second": 6.97105043115484,
+  "fresh": 128,
+  "ready": 128,
+  "semantic_differences": 0,
+  "canonical_differences": 0,
+  "sampled_light_differences": 0,
+  "owners": [
+    {
+      "owner": 1,
+      "seed": "73",
+      "region_x": 0,
+      "region_z": 0,
+      "source_identity": "1467698894",
+      "overlaps_target_interval": false,
+      "duration_s": 7.7007257,
+      "owner_cpu_s": 2.8125,
+      "spans": 160,
+      "last_candidate_end_s": 5.1288481,
+      "tail_after_last_candidate_s": 2.5732465,
+      "domain_candidates": [
+        {
+          "domain": "512,-512",
+          "thread": 156,
+          "start_ns": 284613300,
+          "end_ns": 2795957200,
+          "wall_ns": 2511343900,
+          "cpu_ns": 2390625000,
+          "queue_ns": 313600
+        },
+        {
+          "domain": "0,-512",
+          "thread": 155,
+          "start_ns": 284603700,
+          "end_ns": 2984522600,
+          "wall_ns": 2699918900,
+          "cpu_ns": 2531250000,
+          "queue_ns": 360600
+        },
+        {
+          "domain": "-512,-512",
+          "thread": 154,
+          "start_ns": 284552500,
+          "end_ns": 3105991600,
+          "wall_ns": 2821439100,
+          "cpu_ns": 2671875000,
+          "queue_ns": 376600
+        },
+        {
+          "domain": "-1024,-512",
+          "thread": 153,
+          "start_ns": 284555400,
+          "end_ns": 3144149800,
+          "wall_ns": 2859594400,
+          "cpu_ns": 2656250000,
+          "queue_ns": 1997600
+        },
+        {
+          "domain": "0,0",
+          "thread": 154,
+          "start_ns": 3106026100,
+          "end_ns": 4676484500,
+          "wall_ns": 1570458400,
+          "cpu_ns": 1484375000,
+          "queue_ns": 2821669100
+        },
+        {
+          "domain": "512,0",
+          "thread": 153,
+          "start_ns": 3144218100,
+          "end_ns": 4743507000,
+          "wall_ns": 1599288900,
+          "cpu_ns": 1531250000,
+          "queue_ns": 2859858600
+        },
+        {
+          "domain": "-1024,0",
+          "thread": 156,
+          "start_ns": 2796035000,
+          "end_ns": 4983980000,
+          "wall_ns": 2187945000,
+          "cpu_ns": 2078125000,
+          "queue_ns": 2511700600
+        },
+        {
+          "domain": "-512,0",
+          "thread": 155,
+          "start_ns": 2984555300,
+          "end_ns": 5128848100,
+          "wall_ns": 2144292800,
+          "cpu_ns": 2062500000,
+          "queue_ns": 2700201100
+        }
+      ],
+      "stages": [
+        {
+          "stage": "solid-assemble",
+          "count": 8,
+          "summed_inclusive_wall_s": 4.6936987,
+          "summed_inclusive_cpu_s": 4.4375,
+          "summed_exclusive_cpu_s": 4.4375,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-material-climate-grid",
+          "count": 10,
+          "summed_inclusive_wall_s": 4.2332025,
+          "summed_inclusive_cpu_s": 4.0,
+          "summed_exclusive_cpu_s": 4.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "host-patch",
+          "count": 8,
+          "summed_inclusive_wall_s": 4.2054579,
+          "summed_inclusive_cpu_s": 3.984375,
+          "summed_exclusive_cpu_s": 3.984375,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "parent-river-compile",
+          "count": 1,
+          "summed_inclusive_wall_s": 2.5634977,
+          "summed_inclusive_cpu_s": 2.53125,
+          "summed_exclusive_cpu_s": 2.53125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "mountain-assemble",
+          "count": 8,
+          "summed_inclusive_wall_s": 1.4494539,
+          "summed_inclusive_cpu_s": 1.4375,
+          "summed_exclusive_cpu_s": 1.4375,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "scientific-checks",
+          "count": 26,
+          "summed_inclusive_wall_s": 1.2710116,
+          "summed_inclusive_cpu_s": 1.203125,
+          "summed_exclusive_cpu_s": 1.203125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-priority-flood",
+          "count": 10,
+          "summed_inclusive_wall_s": 0.8147527,
+          "summed_inclusive_cpu_s": 0.734375,
+          "summed_exclusive_cpu_s": 0.734375,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "alternative-ice-assemble",
+          "count": 2,
+          "summed_inclusive_wall_s": 0.7296947,
+          "summed_inclusive_cpu_s": 0.671875,
+          "summed_exclusive_cpu_s": 0.671875,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "domain-candidate",
+          "count": 8,
+          "summed_inclusive_wall_s": 18.3942814,
+          "summed_inclusive_cpu_s": 17.40625,
+          "summed_exclusive_cpu_s": 0.34375,
+          "maximum_queue_s": 2.8598586
+        },
+        {
+          "stage": "catchment-sort",
+          "count": 10,
+          "summed_inclusive_wall_s": 0.3597292,
+          "summed_inclusive_cpu_s": 0.328125,
+          "summed_exclusive_cpu_s": 0.328125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "common-geology",
+          "count": 1,
+          "summed_inclusive_wall_s": 0.1475637,
+          "summed_inclusive_cpu_s": 0.125,
+          "summed_exclusive_cpu_s": 0.125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-receivers",
+          "count": 10,
+          "summed_inclusive_wall_s": 0.090935,
+          "summed_inclusive_cpu_s": 0.125,
+          "summed_exclusive_cpu_s": 0.125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "parent-drainage",
+          "count": 1,
+          "summed_inclusive_wall_s": 0.1128226,
+          "summed_inclusive_cpu_s": 0.09375,
+          "summed_exclusive_cpu_s": 0.09375,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-accumulation",
+          "count": 10,
+          "summed_inclusive_wall_s": 0.0966325,
+          "summed_inclusive_cpu_s": 0.078125,
+          "summed_exclusive_cpu_s": 0.078125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "lake-catchment-survey",
+          "count": 10,
+          "summed_inclusive_wall_s": 5.6472984,
+          "summed_inclusive_cpu_s": 5.328125,
+          "summed_exclusive_cpu_s": 0.0625,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "regional-owner",
+          "count": 1,
+          "summed_inclusive_wall_s": 7.7007257,
+          "summed_inclusive_cpu_s": 2.8125,
+          "summed_exclusive_cpu_s": 0.046875,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "ordered-domain-wait",
+          "count": 8,
+          "summed_inclusive_wall_s": 4.8440952,
+          "summed_inclusive_cpu_s": 0.015625,
+          "summed_exclusive_cpu_s": 0.015625,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "final-domain",
+          "count": 8,
+          "summed_inclusive_wall_s": 0.0006076,
+          "summed_inclusive_cpu_s": 0.0,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "final-rebudget",
+          "count": 1,
+          "summed_inclusive_wall_s": 3.3E-05,
+          "summed_inclusive_cpu_s": 0.0,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "lake-assemble",
+          "count": 10,
+          "summed_inclusive_wall_s": 5.6610378,
+          "summed_inclusive_cpu_s": 5.328125,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "ordered-lake-settlement",
+          "count": 8,
+          "summed_inclusive_wall_s": 9.25E-05,
+          "summed_inclusive_cpu_s": 0.0,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "regional-freeze",
+          "count": 1,
+          "summed_inclusive_wall_s": 0.0030019,
+          "summed_inclusive_cpu_s": 0.0,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        }
+      ]
+    },
+    {
+      "owner": 2,
+      "seed": "73",
+      "region_x": -1,
+      "region_z": 0,
+      "source_identity": "1467698894",
+      "overlaps_target_interval": false,
+      "duration_s": 7.9210496,
+      "owner_cpu_s": 2.578125,
+      "spans": 186,
+      "last_candidate_end_s": 5.441206,
+      "tail_after_last_candidate_s": 2.4798839,
+      "domain_candidates": [
+        {
+          "domain": "-1536,-512",
+          "thread": 155,
+          "start_ns": 76966100,
+          "end_ns": 2059640200,
+          "wall_ns": 1982674100,
+          "cpu_ns": 1796875000,
+          "queue_ns": 150300
+        },
+        {
+          "domain": "-2048,-512",
+          "thread": 156,
+          "start_ns": 76924400,
+          "end_ns": 2781755400,
+          "wall_ns": 2704831000,
+          "cpu_ns": 2515625000,
+          "queue_ns": 111900
+        },
+        {
+          "domain": "-2560,-512",
+          "thread": 153,
+          "start_ns": 76912200,
+          "end_ns": 2860361000,
+          "wall_ns": 2783448800,
+          "cpu_ns": 2593750000,
+          "queue_ns": 101200
+        },
+        {
+          "domain": "-3072,-512",
+          "thread": 154,
+          "start_ns": 76865700,
+          "end_ns": 2891178000,
+          "wall_ns": 2814312300,
+          "cpu_ns": 2593750000,
+          "queue_ns": 98100
+        },
+        {
+          "domain": "-1536,0",
+          "thread": 154,
+          "start_ns": 2891252400,
+          "end_ns": 4578076300,
+          "wall_ns": 1686823900,
+          "cpu_ns": 1531250000,
+          "queue_ns": 2814431100
+        },
+        {
+          "domain": "-3072,0",
+          "thread": 155,
+          "start_ns": 2059713300,
+          "end_ns": 4844455400,
+          "wall_ns": 2784742100,
+          "cpu_ns": 2562500000,
+          "queue_ns": 1982896700
+        },
+        {
+          "domain": "-2560,0",
+          "thread": 156,
+          "start_ns": 2781864600,
+          "end_ns": 4908463800,
+          "wall_ns": 2126599200,
+          "cpu_ns": 1937500000,
+          "queue_ns": 2705046300
+        },
+        {
+          "domain": "-2048,0",
+          "thread": 153,
+          "start_ns": 2860769600,
+          "end_ns": 5441206000,
+          "wall_ns": 2580436400,
+          "cpu_ns": 2359375000,
+          "queue_ns": 2783946200
+        }
+      ],
+      "stages": [
+        {
+          "stage": "catchment-material-climate-grid",
+          "count": 12,
+          "summed_inclusive_wall_s": 5.9392942,
+          "summed_inclusive_cpu_s": 5.59375,
+          "summed_exclusive_cpu_s": 5.59375,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "host-patch",
+          "count": 8,
+          "summed_inclusive_wall_s": 4.3518093,
+          "summed_inclusive_cpu_s": 3.859375,
+          "summed_exclusive_cpu_s": 3.859375,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "parent-river-compile",
+          "count": 1,
+          "summed_inclusive_wall_s": 2.4785892,
+          "summed_inclusive_cpu_s": 2.46875,
+          "summed_exclusive_cpu_s": 2.46875,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "solid-assemble",
+          "count": 8,
+          "summed_inclusive_wall_s": 2.0407342,
+          "summed_inclusive_cpu_s": 1.875,
+          "summed_exclusive_cpu_s": 1.875,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "alternative-ice-assemble",
+          "count": 4,
+          "summed_inclusive_wall_s": 1.4365594,
+          "summed_inclusive_cpu_s": 1.296875,
+          "summed_exclusive_cpu_s": 1.296875,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "scientific-checks",
+          "count": 32,
+          "summed_inclusive_wall_s": 1.3655708,
+          "summed_inclusive_cpu_s": 1.25,
+          "summed_exclusive_cpu_s": 1.25,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "lake-assemble",
+          "count": 12,
+          "summed_inclusive_wall_s": 8.5022129,
+          "summed_inclusive_cpu_s": 8.0,
+          "summed_exclusive_cpu_s": 1.1875,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-priority-flood",
+          "count": 12,
+          "summed_inclusive_wall_s": 0.8705845,
+          "summed_inclusive_cpu_s": 0.78125,
+          "summed_exclusive_cpu_s": 0.78125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "mountain-assemble",
+          "count": 8,
+          "summed_inclusive_wall_s": 0.7046215,
+          "summed_inclusive_cpu_s": 0.671875,
+          "summed_exclusive_cpu_s": 0.671875,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "domain-candidate",
+          "count": 8,
+          "summed_inclusive_wall_s": 19.4638678,
+          "summed_inclusive_cpu_s": 17.890625,
+          "summed_exclusive_cpu_s": 0.515625,
+          "maximum_queue_s": 2.8144311
+        },
+        {
+          "stage": "lake-fixed-point",
+          "count": 4,
+          "summed_inclusive_wall_s": 0.4473188,
+          "summed_inclusive_cpu_s": 0.421875,
+          "summed_exclusive_cpu_s": 0.421875,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-sort",
+          "count": 12,
+          "summed_inclusive_wall_s": 0.3021088,
+          "summed_inclusive_cpu_s": 0.28125,
+          "summed_exclusive_cpu_s": 0.28125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-accumulation",
+          "count": 12,
+          "summed_inclusive_wall_s": 0.0652045,
+          "summed_inclusive_cpu_s": 0.09375,
+          "summed_exclusive_cpu_s": 0.09375,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "common-geology",
+          "count": 1,
+          "summed_inclusive_wall_s": 0.0404495,
+          "summed_inclusive_cpu_s": 0.046875,
+          "summed_exclusive_cpu_s": 0.046875,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "lake-catchment-survey",
+          "count": 12,
+          "summed_inclusive_wall_s": 7.2580456,
+          "summed_inclusive_cpu_s": 6.8125,
+          "summed_exclusive_cpu_s": 0.03125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-receivers",
+          "count": 12,
+          "summed_inclusive_wall_s": 0.0449684,
+          "summed_inclusive_cpu_s": 0.03125,
+          "summed_exclusive_cpu_s": 0.03125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "ordered-domain-wait",
+          "count": 8,
+          "summed_inclusive_wall_s": 5.3642053,
+          "summed_inclusive_cpu_s": 0.03125,
+          "summed_exclusive_cpu_s": 0.03125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "parent-drainage",
+          "count": 1,
+          "summed_inclusive_wall_s": 0.0350298,
+          "summed_inclusive_cpu_s": 0.03125,
+          "summed_exclusive_cpu_s": 0.03125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "final-domain",
+          "count": 8,
+          "summed_inclusive_wall_s": 7.02E-05,
+          "summed_inclusive_cpu_s": 0.0,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "ordered-lake-settlement",
+          "count": 8,
+          "summed_inclusive_wall_s": 5.08E-05,
+          "summed_inclusive_cpu_s": 0.0,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "regional-freeze",
+          "count": 1,
+          "summed_inclusive_wall_s": 0.0004386,
+          "summed_inclusive_cpu_s": 0.0,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "regional-owner",
+          "count": 1,
+          "summed_inclusive_wall_s": 7.9210496,
+          "summed_inclusive_cpu_s": 2.578125,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "final-rebudget",
+          "count": 1,
+          "summed_inclusive_wall_s": 3.5E-06,
+          "summed_inclusive_cpu_s": 0.0,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        }
+      ]
+    },
+    {
+      "owner": 3,
+      "seed": "73",
+      "region_x": 0,
+      "region_z": 1,
+      "source_identity": "1467698894",
+      "overlaps_target_interval": true,
+      "duration_s": 7.568296,
+      "owner_cpu_s": 2.796875,
+      "spans": 175,
+      "last_candidate_end_s": 4.7235835,
+      "tail_after_last_candidate_s": 2.8448042,
+      "domain_candidates": [
+        {
+          "domain": "0,512",
+          "thread": 156,
+          "start_ns": 218209900,
+          "end_ns": 2068250300,
+          "wall_ns": 1850040400,
+          "cpu_ns": 1703125000,
+          "queue_ns": 296600
+        },
+        {
+          "domain": "-512,512",
+          "thread": 155,
+          "start_ns": 218181400,
+          "end_ns": 2154848400,
+          "wall_ns": 1936667000,
+          "cpu_ns": 1781250000,
+          "queue_ns": 271800
+        },
+        {
+          "domain": "512,512",
+          "thread": 153,
+          "start_ns": 218261700,
+          "end_ns": 2684021800,
+          "wall_ns": 2465760100,
+          "cpu_ns": 2265625000,
+          "queue_ns": 346000
+        },
+        {
+          "domain": "-1024,512",
+          "thread": 154,
+          "start_ns": 218162900,
+          "end_ns": 2740750100,
+          "wall_ns": 2522587200,
+          "cpu_ns": 2328125000,
+          "queue_ns": 320900
+        },
+        {
+          "domain": "512,1024",
+          "thread": 154,
+          "start_ns": 2740778100,
+          "end_ns": 4288457300,
+          "wall_ns": 1547679200,
+          "cpu_ns": 1406250000,
+          "queue_ns": 2522857500
+        },
+        {
+          "domain": "-512,1024",
+          "thread": 155,
+          "start_ns": 2154866100,
+          "end_ns": 4389050000,
+          "wall_ns": 2234183900,
+          "cpu_ns": 2031250000,
+          "queue_ns": 1936947500
+        },
+        {
+          "domain": "-1024,1024",
+          "thread": 156,
+          "start_ns": 2068293100,
+          "end_ns": 4692664100,
+          "wall_ns": 2624371000,
+          "cpu_ns": 2390625000,
+          "queue_ns": 1850373400
+        },
+        {
+          "domain": "0,1024",
+          "thread": 153,
+          "start_ns": 2684056800,
+          "end_ns": 4723583500,
+          "wall_ns": 2039526700,
+          "cpu_ns": 1875000000,
+          "queue_ns": 2466136700
+        }
+      ],
+      "stages": [
+        {
+          "stage": "catchment-material-climate-grid",
+          "count": 11,
+          "summed_inclusive_wall_s": 5.2073803,
+          "summed_inclusive_cpu_s": 4.875,
+          "summed_exclusive_cpu_s": 4.875,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "host-patch",
+          "count": 8,
+          "summed_inclusive_wall_s": 4.9071045,
+          "summed_inclusive_cpu_s": 4.453125,
+          "summed_exclusive_cpu_s": 4.453125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "parent-river-compile",
+          "count": 1,
+          "summed_inclusive_wall_s": 2.8435549,
+          "summed_inclusive_cpu_s": 2.59375,
+          "summed_exclusive_cpu_s": 2.59375,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "solid-assemble",
+          "count": 8,
+          "summed_inclusive_wall_s": 1.7394925,
+          "summed_inclusive_cpu_s": 1.53125,
+          "summed_exclusive_cpu_s": 1.53125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "scientific-checks",
+          "count": 30,
+          "summed_inclusive_wall_s": 1.0294093,
+          "summed_inclusive_cpu_s": 0.9375,
+          "summed_exclusive_cpu_s": 0.9375,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "alternative-ice-assemble",
+          "count": 3,
+          "summed_inclusive_wall_s": 1.0663867,
+          "summed_inclusive_cpu_s": 0.890625,
+          "summed_exclusive_cpu_s": 0.890625,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "lake-assemble",
+          "count": 11,
+          "summed_inclusive_wall_s": 7.11009,
+          "summed_inclusive_cpu_s": 6.71875,
+          "summed_exclusive_cpu_s": 0.765625,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-priority-flood",
+          "count": 11,
+          "summed_inclusive_wall_s": 0.7672968,
+          "summed_inclusive_cpu_s": 0.71875,
+          "summed_exclusive_cpu_s": 0.71875,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "mountain-assemble",
+          "count": 8,
+          "summed_inclusive_wall_s": 0.5844845,
+          "summed_inclusive_cpu_s": 0.515625,
+          "summed_exclusive_cpu_s": 0.515625,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "domain-candidate",
+          "count": 8,
+          "summed_inclusive_wall_s": 17.2208155,
+          "summed_inclusive_cpu_s": 15.78125,
+          "summed_exclusive_cpu_s": 0.40625,
+          "maximum_queue_s": 2.5228575
+        },
+        {
+          "stage": "lake-fixed-point",
+          "count": 3,
+          "summed_inclusive_wall_s": 0.3295922,
+          "summed_inclusive_cpu_s": 0.328125,
+          "summed_exclusive_cpu_s": 0.328125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-sort",
+          "count": 11,
+          "summed_inclusive_wall_s": 0.2400204,
+          "summed_inclusive_cpu_s": 0.21875,
+          "summed_exclusive_cpu_s": 0.21875,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "common-geology",
+          "count": 1,
+          "summed_inclusive_wall_s": 0.1513209,
+          "summed_inclusive_cpu_s": 0.09375,
+          "summed_exclusive_cpu_s": 0.09375,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-receivers",
+          "count": 11,
+          "summed_inclusive_wall_s": 0.0420145,
+          "summed_inclusive_cpu_s": 0.078125,
+          "summed_exclusive_cpu_s": 0.078125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "parent-drainage",
+          "count": 1,
+          "summed_inclusive_wall_s": 0.064072,
+          "summed_inclusive_cpu_s": 0.0625,
+          "summed_exclusive_cpu_s": 0.0625,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "lake-catchment-survey",
+          "count": 11,
+          "summed_inclusive_wall_s": 6.3341268,
+          "summed_inclusive_cpu_s": 5.953125,
+          "summed_exclusive_cpu_s": 0.03125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "ordered-domain-wait",
+          "count": 8,
+          "summed_inclusive_wall_s": 4.505488,
+          "summed_inclusive_cpu_s": 0.03125,
+          "summed_exclusive_cpu_s": 0.03125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-accumulation",
+          "count": 11,
+          "summed_inclusive_wall_s": 0.0531459,
+          "summed_inclusive_cpu_s": 0.03125,
+          "summed_exclusive_cpu_s": 0.03125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "regional-freeze",
+          "count": 1,
+          "summed_inclusive_wall_s": 0.0004253,
+          "summed_inclusive_cpu_s": 0.015625,
+          "summed_exclusive_cpu_s": 0.015625,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "final-rebudget",
+          "count": 1,
+          "summed_inclusive_wall_s": 6.3E-06,
+          "summed_inclusive_cpu_s": 0.0,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "ordered-lake-settlement",
+          "count": 8,
+          "summed_inclusive_wall_s": 7.11E-05,
+          "summed_inclusive_cpu_s": 0.0,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "regional-owner",
+          "count": 1,
+          "summed_inclusive_wall_s": 7.568296,
+          "summed_inclusive_cpu_s": 2.796875,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "final-domain",
+          "count": 8,
+          "summed_inclusive_wall_s": 8.91E-05,
+          "summed_inclusive_cpu_s": 0.0,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        }
+      ]
+    },
+    {
+      "owner": 4,
+      "seed": "73",
+      "region_x": 1,
+      "region_z": 0,
+      "source_identity": "1467698894",
+      "overlaps_target_interval": true,
+      "duration_s": 12.3562927,
+      "owner_cpu_s": 2.765625,
+      "spans": 182,
+      "last_candidate_end_s": 9.4119383,
+      "tail_after_last_candidate_s": 2.9443946,
+      "domain_candidates": [
+        {
+          "domain": "1536,-512",
+          "thread": 155,
+          "start_ns": 4386688000,
+          "end_ns": 5994023200,
+          "wall_ns": 1607335200,
+          "cpu_ns": 1453125000,
+          "queue_ns": 4169077300
+        },
+        {
+          "domain": "2048,-512",
+          "thread": 156,
+          "start_ns": 4690330700,
+          "end_ns": 6388921300,
+          "wall_ns": 1698590600,
+          "cpu_ns": 1562500000,
+          "queue_ns": 4472718000
+        },
+        {
+          "domain": "1024,-512",
+          "thread": 154,
+          "start_ns": 4286119700,
+          "end_ns": 7040584400,
+          "wall_ns": 2754464700,
+          "cpu_ns": 2546875000,
+          "queue_ns": 4068516200
+        },
+        {
+          "domain": "2560,-512",
+          "thread": 153,
+          "start_ns": 4721236000,
+          "end_ns": 7640700300,
+          "wall_ns": 2919464300,
+          "cpu_ns": 2671875000,
+          "queue_ns": 4503622700
+        },
+        {
+          "domain": "1024,0",
+          "thread": 155,
+          "start_ns": 5994062700,
+          "end_ns": 8337515500,
+          "wall_ns": 2343452800,
+          "cpu_ns": 2171875000,
+          "queue_ns": 5776447900
+        },
+        {
+          "domain": "2048,0",
+          "thread": 154,
+          "start_ns": 7040742900,
+          "end_ns": 8625088200,
+          "wall_ns": 1584345300,
+          "cpu_ns": 1437500000,
+          "queue_ns": 6823125800
+        },
+        {
+          "domain": "1536,0",
+          "thread": 156,
+          "start_ns": 6388959100,
+          "end_ns": 8787169300,
+          "wall_ns": 2398210200,
+          "cpu_ns": 2234375000,
+          "queue_ns": 6171339900
+        },
+        {
+          "domain": "2560,0",
+          "thread": 153,
+          "start_ns": 7640752600,
+          "end_ns": 9411938300,
+          "wall_ns": 1771185700,
+          "cpu_ns": 1656250000,
+          "queue_ns": 7423134300
+        }
+      ],
+      "stages": [
+        {
+          "stage": "catchment-material-climate-grid",
+          "count": 12,
+          "summed_inclusive_wall_s": 5.8441985,
+          "summed_inclusive_cpu_s": 5.390625,
+          "summed_exclusive_cpu_s": 5.390625,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "host-patch",
+          "count": 8,
+          "summed_inclusive_wall_s": 4.1875161,
+          "summed_inclusive_cpu_s": 3.890625,
+          "summed_exclusive_cpu_s": 3.890625,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "parent-river-compile",
+          "count": 1,
+          "summed_inclusive_wall_s": 2.9437324,
+          "summed_inclusive_cpu_s": 2.546875,
+          "summed_exclusive_cpu_s": 2.546875,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "solid-assemble",
+          "count": 8,
+          "summed_inclusive_wall_s": 1.8209155,
+          "summed_inclusive_cpu_s": 1.640625,
+          "summed_exclusive_cpu_s": 1.640625,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "alternative-ice-assemble",
+          "count": 4,
+          "summed_inclusive_wall_s": 1.2895901,
+          "summed_inclusive_cpu_s": 1.1875,
+          "summed_exclusive_cpu_s": 1.1875,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "scientific-checks",
+          "count": 30,
+          "summed_inclusive_wall_s": 0.9623356,
+          "summed_inclusive_cpu_s": 0.84375,
+          "summed_exclusive_cpu_s": 0.84375,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-priority-flood",
+          "count": 12,
+          "summed_inclusive_wall_s": 0.8864747,
+          "summed_inclusive_cpu_s": 0.8125,
+          "summed_exclusive_cpu_s": 0.8125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "mountain-assemble",
+          "count": 8,
+          "summed_inclusive_wall_s": 0.5730014,
+          "summed_inclusive_cpu_s": 0.5625,
+          "summed_exclusive_cpu_s": 0.5625,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "lake-assemble",
+          "count": 12,
+          "summed_inclusive_wall_s": 7.7458356,
+          "summed_inclusive_cpu_s": 7.125,
+          "summed_exclusive_cpu_s": 0.53125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-sort",
+          "count": 12,
+          "summed_inclusive_wall_s": 0.2962353,
+          "summed_inclusive_cpu_s": 0.296875,
+          "summed_exclusive_cpu_s": 0.296875,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "lake-fixed-point",
+          "count": 2,
+          "summed_inclusive_wall_s": 0.2615823,
+          "summed_inclusive_cpu_s": 0.265625,
+          "summed_exclusive_cpu_s": 0.265625,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "domain-candidate",
+          "count": 8,
+          "summed_inclusive_wall_s": 17.0770488,
+          "summed_inclusive_cpu_s": 15.734375,
+          "summed_exclusive_cpu_s": 0.21875,
+          "maximum_queue_s": 7.4231343
+        },
+        {
+          "stage": "ordered-domain-wait",
+          "count": 8,
+          "summed_inclusive_wall_s": 9.1940703,
+          "summed_inclusive_cpu_s": 0.078125,
+          "summed_exclusive_cpu_s": 0.078125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "parent-drainage",
+          "count": 1,
+          "summed_inclusive_wall_s": 0.0677997,
+          "summed_inclusive_cpu_s": 0.078125,
+          "summed_exclusive_cpu_s": 0.078125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "common-geology",
+          "count": 1,
+          "summed_inclusive_wall_s": 0.1487735,
+          "summed_inclusive_cpu_s": 0.0625,
+          "summed_exclusive_cpu_s": 0.0625,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-accumulation",
+          "count": 12,
+          "summed_inclusive_wall_s": 0.0650891,
+          "summed_inclusive_cpu_s": 0.046875,
+          "summed_exclusive_cpu_s": 0.046875,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "lake-catchment-survey",
+          "count": 12,
+          "summed_inclusive_wall_s": 7.1625208,
+          "summed_inclusive_cpu_s": 6.59375,
+          "summed_exclusive_cpu_s": 0.03125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-receivers",
+          "count": 12,
+          "summed_inclusive_wall_s": 0.0426589,
+          "summed_inclusive_cpu_s": 0.015625,
+          "summed_exclusive_cpu_s": 0.015625,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "final-domain",
+          "count": 8,
+          "summed_inclusive_wall_s": 7.5E-05,
+          "summed_inclusive_cpu_s": 0.0,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "ordered-lake-settlement",
+          "count": 8,
+          "summed_inclusive_wall_s": 5.63E-05,
+          "summed_inclusive_cpu_s": 0.0,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "regional-freeze",
+          "count": 1,
+          "summed_inclusive_wall_s": 0.0001948,
+          "summed_inclusive_cpu_s": 0.0,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "regional-owner",
+          "count": 1,
+          "summed_inclusive_wall_s": 12.3562927,
+          "summed_inclusive_cpu_s": 2.765625,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "final-rebudget",
+          "count": 1,
+          "summed_inclusive_wall_s": 2.6E-06,
+          "summed_inclusive_cpu_s": 0.0,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        }
+      ]
+    },
+    {
+      "owner": 5,
+      "seed": "73",
+      "region_x": 1,
+      "region_z": 1,
+      "source_identity": "1467698894",
+      "overlaps_target_interval": true,
+      "duration_s": 8.1702777,
+      "owner_cpu_s": 2.6875,
+      "spans": 169,
+      "last_candidate_end_s": 5.5801715,
+      "tail_after_last_candidate_s": 2.5901305,
+      "domain_candidates": [
+        {
+          "domain": "1024,512",
+          "thread": 155,
+          "start_ns": 673859900,
+          "end_ns": 2125287500,
+          "wall_ns": 1451427600,
+          "cpu_ns": 1328125000,
+          "queue_ns": 565696900
+        },
+        {
+          "domain": "1536,512",
+          "thread": 154,
+          "start_ns": 961551600,
+          "end_ns": 2559607800,
+          "wall_ns": 1598056200,
+          "cpu_ns": 1468750000,
+          "queue_ns": 853366600
+        },
+        {
+          "domain": "2560,512",
+          "thread": 153,
+          "start_ns": 1748231800,
+          "end_ns": 3419725100,
+          "wall_ns": 1671493300,
+          "cpu_ns": 1500000000,
+          "queue_ns": 1640051900
+        },
+        {
+          "domain": "2048,512",
+          "thread": 156,
+          "start_ns": 1123473400,
+          "end_ns": 3590456500,
+          "wall_ns": 2466983100,
+          "cpu_ns": 2250000000,
+          "queue_ns": 1015289500
+        },
+        {
+          "domain": "1536,1024",
+          "thread": 154,
+          "start_ns": 2559673600,
+          "end_ns": 4173700000,
+          "wall_ns": 1614026400,
+          "cpu_ns": 1453125000,
+          "queue_ns": 2451485300
+        },
+        {
+          "domain": "1024,1024",
+          "thread": 155,
+          "start_ns": 2125375300,
+          "end_ns": 4386362100,
+          "wall_ns": 2260986800,
+          "cpu_ns": 2046875000,
+          "queue_ns": 2017190700
+        },
+        {
+          "domain": "2560,1024",
+          "thread": 156,
+          "start_ns": 3590489000,
+          "end_ns": 5085408700,
+          "wall_ns": 1494919700,
+          "cpu_ns": 1343750000,
+          "queue_ns": 3482302400
+        },
+        {
+          "domain": "2048,1024",
+          "thread": 153,
+          "start_ns": 3419771600,
+          "end_ns": 5580171500,
+          "wall_ns": 2160399900,
+          "cpu_ns": 1953125000,
+          "queue_ns": 3311585600
+        }
+      ],
+      "stages": [
+        {
+          "stage": "catchment-material-climate-grid",
+          "count": 11,
+          "summed_inclusive_wall_s": 5.14635,
+          "summed_inclusive_cpu_s": 4.625,
+          "summed_exclusive_cpu_s": 4.625,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "host-patch",
+          "count": 8,
+          "summed_inclusive_wall_s": 4.052663,
+          "summed_inclusive_cpu_s": 3.703125,
+          "summed_exclusive_cpu_s": 3.703125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "parent-river-compile",
+          "count": 1,
+          "summed_inclusive_wall_s": 2.589453,
+          "summed_inclusive_cpu_s": 2.53125,
+          "summed_exclusive_cpu_s": 2.53125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "solid-assemble",
+          "count": 8,
+          "summed_inclusive_wall_s": 1.9360814,
+          "summed_inclusive_cpu_s": 1.828125,
+          "summed_exclusive_cpu_s": 1.828125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "alternative-ice-assemble",
+          "count": 3,
+          "summed_inclusive_wall_s": 0.9003269,
+          "summed_inclusive_cpu_s": 0.84375,
+          "summed_exclusive_cpu_s": 0.84375,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-priority-flood",
+          "count": 11,
+          "summed_inclusive_wall_s": 0.805755,
+          "summed_inclusive_cpu_s": 0.734375,
+          "summed_exclusive_cpu_s": 0.734375,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "scientific-checks",
+          "count": 27,
+          "summed_inclusive_wall_s": 0.7651666,
+          "summed_inclusive_cpu_s": 0.578125,
+          "summed_exclusive_cpu_s": 0.578125,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "mountain-assemble",
+          "count": 8,
+          "summed_inclusive_wall_s": 0.5072774,
+          "summed_inclusive_cpu_s": 0.515625,
+          "summed_exclusive_cpu_s": 0.515625,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-sort",
+          "count": 11,
+          "summed_inclusive_wall_s": 0.2512082,
+          "summed_inclusive_cpu_s": 0.25,
+          "summed_exclusive_cpu_s": 0.25,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "domain-candidate",
+          "count": 8,
+          "summed_inclusive_wall_s": 14.718293,
+          "summed_inclusive_cpu_s": 13.34375,
+          "summed_exclusive_cpu_s": 0.140625,
+          "maximum_queue_s": 3.4823024
+        },
+        {
+          "stage": "common-geology",
+          "count": 1,
+          "summed_inclusive_wall_s": 0.0881909,
+          "summed_inclusive_cpu_s": 0.09375,
+          "summed_exclusive_cpu_s": 0.09375,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-receivers",
+          "count": 11,
+          "summed_inclusive_wall_s": 0.0382394,
+          "summed_inclusive_cpu_s": 0.0625,
+          "summed_exclusive_cpu_s": 0.0625,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "ordered-domain-wait",
+          "count": 8,
+          "summed_inclusive_wall_s": 5.4717706,
+          "summed_inclusive_cpu_s": 0.046875,
+          "summed_exclusive_cpu_s": 0.046875,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "catchment-accumulation",
+          "count": 11,
+          "summed_inclusive_wall_s": 0.091121,
+          "summed_inclusive_cpu_s": 0.046875,
+          "summed_exclusive_cpu_s": 0.046875,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "parent-drainage",
+          "count": 1,
+          "summed_inclusive_wall_s": 0.01885,
+          "summed_inclusive_cpu_s": 0.015625,
+          "summed_exclusive_cpu_s": 0.015625,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "lake-catchment-survey",
+          "count": 11,
+          "summed_inclusive_wall_s": 6.4051327,
+          "summed_inclusive_cpu_s": 5.734375,
+          "summed_exclusive_cpu_s": 0.015625,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "final-rebudget",
+          "count": 1,
+          "summed_inclusive_wall_s": 2E-06,
+          "summed_inclusive_cpu_s": 0.0,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "final-domain",
+          "count": 8,
+          "summed_inclusive_wall_s": 5.42E-05,
+          "summed_inclusive_cpu_s": 0.0,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "ordered-lake-settlement",
+          "count": 8,
+          "summed_inclusive_wall_s": 3.47E-05,
+          "summed_inclusive_cpu_s": 0.0,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "regional-freeze",
+          "count": 1,
+          "summed_inclusive_wall_s": 0.0002133,
+          "summed_inclusive_cpu_s": 0.0,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "regional-owner",
+          "count": 1,
+          "summed_inclusive_wall_s": 8.1702777,
+          "summed_inclusive_cpu_s": 2.6875,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        },
+        {
+          "stage": "lake-assemble",
+          "count": 11,
+          "summed_inclusive_wall_s": 6.4083285,
+          "summed_inclusive_cpu_s": 5.734375,
+          "summed_exclusive_cpu_s": 0.0,
+          "maximum_queue_s": 0.0
+        }
+      ]
+    }
+  ],
+  "target_overlapping_owners_exclusive_cpu_s": 53.109375,
+  "target_overlapping_owners_stage_totals": [
+    {
+      "stage": "catchment-material-climate-grid",
+      "count": 34.0,
+      "exclusive_cpu_s": 14.890625,
+      "exclusive_cpu_fraction": 0.28037658134745513,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "host-patch",
+      "count": 24.0,
+      "exclusive_cpu_s": 12.046875,
+      "exclusive_cpu_fraction": 0.22683142100617829,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "parent-river-compile",
+      "count": 3.0,
+      "exclusive_cpu_s": 7.671875,
+      "exclusive_cpu_fraction": 0.14445425125036776,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "solid-assemble",
+      "count": 24.0,
+      "exclusive_cpu_s": 5.0,
+      "exclusive_cpu_fraction": 0.09414533686378347,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "alternative-ice-assemble",
+      "count": 10.0,
+      "exclusive_cpu_s": 2.921875,
+      "exclusive_cpu_fraction": 0.05501618122977346,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "scientific-checks",
+      "count": 87.0,
+      "exclusive_cpu_s": 2.359375,
+      "exclusive_cpu_fraction": 0.04442483083259782,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "catchment-priority-flood",
+      "count": 34.0,
+      "exclusive_cpu_s": 2.265625,
+      "exclusive_cpu_fraction": 0.04265960576640188,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "mountain-assemble",
+      "count": 24.0,
+      "exclusive_cpu_s": 1.59375,
+      "exclusive_cpu_fraction": 0.03000882612533098,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "lake-assemble",
+      "count": 34.0,
+      "exclusive_cpu_s": 1.296875,
+      "exclusive_cpu_fraction": 0.024418946749043838,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "catchment-sort",
+      "count": 34.0,
+      "exclusive_cpu_s": 0.765625,
+      "exclusive_cpu_fraction": 0.014416004707266844,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "domain-candidate",
+      "count": 24.0,
+      "exclusive_cpu_s": 0.765625,
+      "exclusive_cpu_fraction": 0.014416004707266844,
+      "maximum_queue_s": 7.4231343
+    },
+    {
+      "stage": "lake-fixed-point",
+      "count": 5.0,
+      "exclusive_cpu_s": 0.59375,
+      "exclusive_cpu_fraction": 0.011179758752574287,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "common-geology",
+      "count": 3.0,
+      "exclusive_cpu_s": 0.25,
+      "exclusive_cpu_fraction": 0.004707266843189173,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "catchment-receivers",
+      "count": 34.0,
+      "exclusive_cpu_s": 0.15625,
+      "exclusive_cpu_fraction": 0.0029420417769932335,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "ordered-domain-wait",
+      "count": 24.0,
+      "exclusive_cpu_s": 0.15625,
+      "exclusive_cpu_fraction": 0.0029420417769932335,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "parent-drainage",
+      "count": 3.0,
+      "exclusive_cpu_s": 0.15625,
+      "exclusive_cpu_fraction": 0.0029420417769932335,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "catchment-accumulation",
+      "count": 34.0,
+      "exclusive_cpu_s": 0.125,
+      "exclusive_cpu_fraction": 0.0023536334215945864,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "lake-catchment-survey",
+      "count": 34.0,
+      "exclusive_cpu_s": 0.078125,
+      "exclusive_cpu_fraction": 0.0014710208884966167,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "regional-freeze",
+      "count": 3.0,
+      "exclusive_cpu_s": 0.015625,
+      "exclusive_cpu_fraction": 0.0002942041776993233,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "final-domain",
+      "count": 24.0,
+      "exclusive_cpu_s": 0.0,
+      "exclusive_cpu_fraction": 0.0,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "ordered-lake-settlement",
+      "count": 24.0,
+      "exclusive_cpu_s": 0.0,
+      "exclusive_cpu_fraction": 0.0,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "regional-owner",
+      "count": 3.0,
+      "exclusive_cpu_s": 0.0,
+      "exclusive_cpu_fraction": 0.0,
+      "maximum_queue_s": 0.0
+    },
+    {
+      "stage": "final-rebudget",
+      "count": 3.0,
+      "exclusive_cpu_s": 0.0,
+      "exclusive_cpu_fraction": 0.0,
+      "maximum_queue_s": 0.0
+    }
+  ],
+  "jfr": null
+}

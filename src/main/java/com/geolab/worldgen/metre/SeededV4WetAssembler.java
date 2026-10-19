@@ -29,11 +29,12 @@ public final class SeededV4WetAssembler {
     private static final double EFFECTIVE_SEEPAGE_LENGTH_METRES = 20;
     private static final String CLIMATE_MODEL = "seeded-coordinate-steady-runoff-bedrock-v2";
     private static final int[][] D8 = {{-1,-1},{0,-1},{1,-1},{-1,0},{1,0},{-1,1},{0,1},{1,1}};
+    private static final int[][] D4 = {{-1,0},{1,0},{0,-1},{0,1}};
 
     private SeededV4WetAssembler() {}
 
     private record FloodNode(int index, double level) {}
-    private record LakeWaterModel(StagedMetreHydrology.Parent parent, WaterBudgetEvidence evidence) {}
+    record LakeWaterModel(StagedMetreHydrology.Parent parent, WaterBudgetEvidence evidence) {}
     private record FlowAttempt(Optional<MetreSurfaceFlowCompiler.Result> flow, String rejection) {}
 
     public record WaterBudgetEvidence(String modelId, String fingerprint, Point sink,
@@ -440,7 +441,71 @@ public final class SeededV4WetAssembler {
                                                                    StagedMetrePatch dry,
                                                                    SpatialMetreMaterialLedger materials,
                                                                    long seed,boolean closedRegional) {
+        return com.geolab.worldgen.performance.RegionalPlanningTrace.call("lake-catchment-survey",
+                () -> selectClosedCatchmentUntraced(common,dry,materials,seed,closedRegional));
+    }
+    private static Optional<LakeWaterModel> selectClosedCatchmentUntraced(MetreRegionalEnvironment common,
+            StagedMetrePatch dry,SpatialMetreMaterialLedger materials,long seed,boolean closedRegional) {
+        return selectClosedCatchmentUntraced(common,dry,materials,seed,closedRegional,
+                lakeTopologyPrefilterEnabled());
+    }
+    public static boolean lakeTopologyPrefilterEnabled() {
+        return Boolean.parseBoolean(System.getProperty("geolab.lakeTopologyPrefilter","false"));
+    }
+    public static boolean compiledCatchmentTopologyEnabled() {
+        return Boolean.parseBoolean(System.getProperty("geolab.compiledCatchmentTopology", "true"));
+    }
+    static Optional<LakeWaterModel> selectClosedCatchmentUntraced(MetreRegionalEnvironment common,
+            StagedMetrePatch dry,SpatialMetreMaterialLedger materials,long seed,boolean closedRegional,
+            boolean topologyPrefilter) {
+        return compiledCatchmentTopologyEnabled()
+                ? selectCompiledCatchment(common,dry,materials,seed,closedRegional,topologyPrefilter)
+                : selectLegacyCatchment(common,dry,materials,seed,closedRegional,topologyPrefilter);
+    }
+    static Optional<LakeWaterModel> selectCompiledCatchment(MetreRegionalEnvironment common,
+            StagedMetrePatch dry,SpatialMetreMaterialLedger materials,long seed,boolean closedRegional,
+            boolean topologyPrefilter) {
         common.requireSupport(dry.bounds());
+        boolean deferred=topologyPrefilter&&common.supportsExposedPermeabilityMemo()
+                &&dry.lineage().orElseThrow().environment()==common&&materials.geology().isPresent()
+                &&materials.deposits().stream().allMatch(deposit->!deposit.sedimentEvidence().isEmpty());
+        var b=dry.bounds();
+        var geometry=com.geolab.worldgen.performance.RegionalPlanningTrace.call("catchment-compiled-topology",
+                ()->MetreCatchmentTopology.survey(b,seed,(x,z)->materials.finalSurfaceY(dry,x,z),
+                        com.geolab.worldgen.v3.StaticBasinSolver.MAX_NATIVE_CELLS));
+        if(deferred&&!geometry.hasPotentialSink(1.5))return Optional.empty();
+        var topology=com.geolab.worldgen.performance.RegionalPlanningTrace.call("catchment-compiled-order",geometry::compileRoutingOrder);
+        var support=deferred?topology.forcingSupport(1.5,3,closedRegional):null;
+        if(support!=null&&support.candidateSinks()==0)return Optional.empty();
+        var forcing=com.geolab.worldgen.performance.RegionalPlanningTrace.call("catchment-compiled-forcing",()->
+                topology.accumulate((x,z)->common.sample(x,z).precipitationMetresPerSecond()*MODELED_STORM_SECONDS,
+                        (x,z)-> {
+                            if(materials.geology().isPresent())return com.geolab.worldgen.geology.MaterialRunoff.discharge(dry,materials,x,z)*MODELED_STORM_SECONDS;
+                            var climate=common.sample(x,z);
+                            return climate.precipitationMetresPerSecond()*MODELED_STORM_SECONDS*RUNOFF_FRACTION*(1-.5*climate.permeability());
+                        },support));
+        int chosen=-1;double bestScore=Double.NEGATIVE_INFINITY;
+        for(int z=1;z<b.depth()-1;z++)for(int x=1;x<b.width()-1;x++) {
+            int i=z*b.width()+x;double relief=topology.escape(i)-topology.bed(i);
+            if(topology.receiver(i)>=0||relief<1.5||forcing.contributors(i)<3
+                    ||forcing.runoff(i)<=(closedRegional?0:1)||closedRegional&&forcing.touchesBoundary(i))continue;
+            double score=forcing.runoff(i)*Math.min(relief,64);
+            if(score>bestScore||score==bestScore&&(chosen<0||Long.compareUnsigned(topology.tie(i),topology.tie(chosen))<0)) {
+                chosen=i;bestScore=score;
+            }
+        }
+        if(chosen<0)return Optional.empty();
+        return Optional.of(lakeModel(common,dry,materials,seed,closedRegional,
+                new Point(b.minX()+chosen%b.width(),b.minZ()+chosen/b.width()),forcing.contributors(chosen),
+                forcing.precipitation(chosen),forcing.runoff(chosen),topology.escape(chosen),topology.bed(chosen)));
+    }
+    static Optional<LakeWaterModel> selectLegacyCatchment(MetreRegionalEnvironment common,
+            StagedMetrePatch dry,SpatialMetreMaterialLedger materials,long seed,boolean closedRegional,
+            boolean topologyPrefilter) {
+        common.requireSupport(dry.bounds());
+        boolean deferred=topologyPrefilter&&common.supportsExposedPermeabilityMemo()
+                &&dry.lineage().orElseThrow().environment()==common&&materials.geology().isPresent()
+                &&materials.deposits().stream().allMatch(deposit->!deposit.sedimentEvidence().isEmpty());
         var b = dry.bounds();
         int n = Math.multiplyExact(b.width(), b.depth());
         double[] bed = new double[n], spill = new double[n], precipitation = new double[n], runoff = new double[n];
@@ -451,14 +516,18 @@ public final class SeededV4WetAssembler {
         Arrays.fill(receiver, -1);
         var queue = new PriorityQueue<FloodNode>(Comparator.comparingDouble(FloodNode::level)
                 .thenComparingInt(FloodNode::index));
+        try(var trace=com.geolab.worldgen.performance.RegionalPlanningTrace.begin(deferred
+                ?"catchment-final-bed-grid":"catchment-material-climate-grid")) {
         for (int z = 0; z < b.depth(); z++) for (int x = 0; x < b.width(); x++) {
             int i = z * b.width() + x, ax = b.minX() + x, az = b.minZ() + z;
             bed[i] = materials.finalSurfaceY(dry, ax, az);
             ties[i] = coordinateTie(seed, ax, az);
-            var climate = common.sample(ax, az);
-            precipitation[i] = climate.precipitationMetresPerSecond() * MODELED_STORM_SECONDS;
-            runoff[i] = materials.geology().isEmpty()?precipitation[i] * RUNOFF_FRACTION * (1 - .5 * climate.permeability()):
-                    com.geolab.worldgen.geology.MaterialRunoff.discharge(dry,materials,ax,az)*MODELED_STORM_SECONDS;
+            if(!deferred) {
+                var climate = common.sample(ax, az);
+                precipitation[i] = climate.precipitationMetresPerSecond() * MODELED_STORM_SECONDS;
+                runoff[i] = materials.geology().isEmpty()?precipitation[i] * RUNOFF_FRACTION * (1 - .5 * climate.permeability()):
+                        com.geolab.worldgen.geology.MaterialRunoff.discharge(dry,materials,ax,az)*MODELED_STORM_SECONDS;
+            }
             contributingCells[i] = 1;
             if (x == 0 || z == 0 || x == b.width() - 1 || z == b.depth() - 1) {
                 edgeContributor[i] = true;
@@ -466,14 +535,18 @@ public final class SeededV4WetAssembler {
                 queue.add(new FloodNode(i, spill[i]));
             }
         }
+        }
         boolean[] settled = new boolean[n];
+        int floodVisits=0;
+        try(var trace=com.geolab.worldgen.performance.RegionalPlanningTrace.begin("catchment-priority-flood")) {
         while (!queue.isEmpty()) {
+            if((floodVisits++&1023)==0)com.geolab.worldgen.performance.PlanningCancellation.checkpoint();
             var node = queue.remove();
             int i = node.index();
             if (settled[i] || Double.compare(node.level(), spill[i]) != 0) continue;
             settled[i] = true;
             int x = i % b.width(), z = i / b.width();
-            for (int[] d : new int[][]{{-1,0},{1,0},{0,-1},{0,1}}) {
+            for (int[] d : D4) {
                 int nx = x + d[0], nz = z + d[1];
                 if (nx < 0 || nz < 0 || nx >= b.width() || nz >= b.depth()) continue;
                 int j = nz * b.width() + nx;
@@ -484,8 +557,8 @@ public final class SeededV4WetAssembler {
                 }
             }
         }
-        Integer[] order = new Integer[n];
-        Arrays.setAll(order, i -> i);
+        }
+        try(var trace=com.geolab.worldgen.performance.RegionalPlanningTrace.begin("catchment-receivers")) {
         for (int z = 0; z < b.depth(); z++) for (int x = 0; x < b.width(); x++) {
             int i = z * b.width() + x;
             for (int[] d : D8) {
@@ -495,7 +568,34 @@ public final class SeededV4WetAssembler {
                 if (lower(bed, ties, j, i) && (receiver[i] < 0 || lower(bed, ties, j, receiver[i]))) receiver[i] = j;
             }
         }
+        }
+        if(deferred) {
+            // Necessary geometry predicate only; surviving candidates still execute
+            // the complete original forcing, accumulation and admission path.
+            boolean possible=false;
+            for(int z=1;z<b.depth()-1&&!possible;z++)for(int x=1;x<b.width()-1;x++) {
+                int i=z*b.width()+x;
+                if(receiver[i]<0&&!(spill[i]-bed[i]<1.5)){possible=true;break;}
+            }
+            if(!possible) {
+                com.geolab.worldgen.performance.PlanningCancellation.checkpoint();
+                return Optional.empty();
+            }
+            try(var trace=com.geolab.worldgen.performance.RegionalPlanningTrace.begin("catchment-material-climate-grid")) {
+                for(int z=0;z<b.depth();z++)for(int x=0;x<b.width();x++) {
+                    int i=z*b.width()+x,ax=b.minX()+x,az=b.minZ()+z;
+                    var climate=common.sample(ax,az);
+                    precipitation[i]=climate.precipitationMetresPerSecond()*MODELED_STORM_SECONDS;
+                    runoff[i]=com.geolab.worldgen.geology.MaterialRunoff.discharge(dry,materials,ax,az)*MODELED_STORM_SECONDS;
+                }
+            }
+        }
+        Integer[] order = new Integer[n];
+        Arrays.setAll(order, i -> i);
+        try(var trace=com.geolab.worldgen.performance.RegionalPlanningTrace.begin("catchment-sort")) {
         Arrays.sort(order, (a, c) -> compareDescending(bed, ties, a, c));
+        }
+        try(var trace=com.geolab.worldgen.performance.RegionalPlanningTrace.begin("catchment-accumulation")) {
         for (int i : order) {
             int downstream = receiver[i];
             if (downstream >= 0) {
@@ -504,6 +604,7 @@ public final class SeededV4WetAssembler {
                 contributingCells[downstream] = Math.addExact(contributingCells[downstream], contributingCells[i]);
                 edgeContributor[downstream] |= edgeContributor[i];
             }
+        }
         }
         int chosen = -1;
         double bestScore = Double.NEGATIVE_INFINITY;
@@ -522,11 +623,19 @@ public final class SeededV4WetAssembler {
         if (chosen < 0) return Optional.empty();
         int sx = b.minX() + chosen % b.width(), sz = b.minZ() + chosen / b.width();
         Point sink = new Point(sx, sz);
+        return Optional.of(lakeModel(common,dry,materials,seed,closedRegional,sink,contributingCells[chosen],
+                precipitation[chosen],runoff[chosen],spill[chosen],bed[chosen]));
+    }
+
+    private static LakeWaterModel lakeModel(MetreRegionalEnvironment common,StagedMetrePatch dry,
+            SpatialMetreMaterialLedger materials,long seed,boolean closedRegional,Point sink,
+            int contributingCells,double precipitation,double runoff,double spill,double bed) {
+        var b=dry.bounds();int sx=sink.x(),sz=sink.z();
         String fingerprint = MetreGenerationEvents.digest(CLIMATE_MODEL, Long.toString(seed),
                 common.fingerprint(), dry.witness().patchFingerprint(), b.toString(), sink.toString(),
-                Integer.toString(contributingCells[chosen]), Double.toHexString(precipitation[chosen]),
-                Double.toHexString(runoff[chosen]), Double.toHexString(MODELED_STORM_SECONDS),
-                Double.toHexString(RUNOFF_FRACTION), Double.toHexString(spill[chosen]),
+                Integer.toString(contributingCells), Double.toHexString(precipitation),
+                Double.toHexString(runoff), Double.toHexString(MODELED_STORM_SECONDS),
+                Double.toHexString(RUNOFF_FRACTION), Double.toHexString(spill),
                 Double.toHexString(BEDROCK_CONDUCTIVITY_METRES_PER_SECOND),
                 Double.toHexString(EFFECTIVE_SEEPAGE_LENGTH_METRES));
         if(closedRegional) fingerprint=MetreGenerationEvents.digest(fingerprint,"complete-local-steady-rate-v3");
@@ -534,19 +643,18 @@ public final class SeededV4WetAssembler {
         // The solver balances rates, not accumulated storm volumes. Permeability
         // is a dimensionless field factor in this declared bedrock model.
         double leak = BEDROCK_CONDUCTIVITY_METRES_PER_SECOND
-                * (.5 + common.sample(sx, sz).permeability()) * contributingCells[chosen]
+                * (.5 + common.sample(sx, sz).permeability()) * contributingCells
                 / EFFECTIVE_SEEPAGE_LENGTH_METRES;
         // V3 first solves topology only. Actual local receiving head, wet
         // floor area/path length and dam permeability are settled afterwards.
         // This diagnostic is never sufficient to publish a V3 lake.
         if(closedRegional)leak=0;
-        var budget = new StaticBasinSolver.WaterBudget(runoff[chosen] / MODELED_STORM_SECONDS,
+        var budget = new StaticBasinSolver.WaterBudget(runoff / MODELED_STORM_SECONDS,
                 leak, common.reference().seaLevelY());
         var parent = waterParent(common, dry, "seeded-v4-lake/" + fingerprint, sx, sz, budget, materials);
-        var evidence = new WaterBudgetEvidence(modelId, fingerprint, sink, contributingCells[chosen],
-                contributingCells[chosen], MODELED_STORM_SECONDS, precipitation[chosen], runoff[chosen],
-                spill[chosen], spill[chosen] - bed[chosen]);
-        return Optional.of(new LakeWaterModel(parent, evidence));
+        var evidence = new WaterBudgetEvidence(modelId, fingerprint, sink, contributingCells,
+                contributingCells, MODELED_STORM_SECONDS, precipitation, runoff, spill, spill - bed);
+        return new LakeWaterModel(parent, evidence);
     }
 
     private static boolean lower(double[] bed, long[] ties, int a, int b) {

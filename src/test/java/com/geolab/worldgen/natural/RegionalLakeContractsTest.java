@@ -14,6 +14,16 @@ public final class RegionalLakeContractsTest {
         var options=NaturalExtensionRegistry.regionalAlpineDefaults();check(options.isRegionalAlpineLake(),"new worlds choose V3");
         check(ScientificGenerationOptions.fromProfile(options.profile()).equals(options),"V3 saved profile roundtrip");
         var source=new RegionalAlpinePlanSource(options);var d=source.diagnose(seed,region);
+        var report=Objects.requireNonNull(d.planningReport(),"staged regional planning report");
+        check(report.staged()&&report.route().equals("regional-lake-materials-staged"),"V3 uses the typed staged route");
+        check(report.trace().stream().noneMatch(t->t.kind()==com.geolab.worldgen.contract.PlanningWorkGraph.TraceKind.COMPONENT
+                &&t.id().equals("regional-plan")),"staged route has no opaque regional-plan component");
+        for(var id:List.of(RegionalRecipeCompiler.HISTORY,RegionalRecipeCompiler.SETTLED,
+                RegionalRecipeCompiler.PARENT_WATER,RegionalRecipeCompiler.FINAL_DOMAINS,RegionalRecipeCompiler.FROZEN))
+            check(report.trace().stream().filter(t->t.kind()==com.geolab.worldgen.contract.PlanningWorkGraph.TraceKind.COMPONENT
+                    &&t.id().equals(id)).count()==1,"staged component executes exactly once: "+id);
+        check(report.counts().activatedNodes()==8+options.enabled().size(),"staged activation includes only selected controls and five products");
+        check(report.counts().executedNodes()==report.counts().activatedNodes(),"staged products execute once after admission");
         check(source.prepare(seed)==d.prepared(),"immutable prepared snapshot reused");
         check(d.selectedAudits().size()==8&&d.selectedAudits().values().stream().allMatch(RegionalTerrainValidator.Audit::accepted),"complete independently admitted physical-domain partition");
         check(!d.lakeClosures().isEmpty(),"real production seed must publish standing lake water");

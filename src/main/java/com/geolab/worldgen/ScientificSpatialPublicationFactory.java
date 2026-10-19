@@ -7,8 +7,6 @@ import com.geolab.worldgen.metre.ApprovedMetreCatalogue;
 import com.geolab.worldgen.metre.SpatialMetrePlanCompiler;
 import com.geolab.worldgen.metre.MetrePeakRidgeCompiler;
 import com.geolab.worldgen.natural.NaturalExtensionRegistry;
-import com.geolab.worldgen.natural.NaturalMetrePlanSource;
-import com.geolab.worldgen.natural.RegionalAlpinePlanSource;
 import java.util.List;
 import java.util.Objects;
 import net.minecraft.server.level.ServerLevel;
@@ -22,7 +20,12 @@ public final class ScientificSpatialPublicationFactory implements ScientificChun
     public record Prepared(SpatialMetrePlanCompiler.Frozen frozen,
                            List<SpatialMetrePlanCompiler.Geometry> candidates,
                            ApprovedMetreCatalogue.Settings observations,
-                           List<MetrePeakRidgeCompiler.Result> peakRidges) {
+                           List<MetrePeakRidgeCompiler.Result> peakRidges,
+                           com.geolab.worldgen.contract.ResolvedRecipe contractRecipe) {
+        public Prepared(SpatialMetrePlanCompiler.Frozen frozen, List<SpatialMetrePlanCompiler.Geometry> candidates,
+                        ApprovedMetreCatalogue.Settings observations, List<MetrePeakRidgeCompiler.Result> peakRidges) {
+            this(frozen, candidates, observations, peakRidges, null);
+        }
         public Prepared(SpatialMetrePlanCompiler.Frozen frozen, List<SpatialMetrePlanCompiler.Geometry> candidates,
                         ApprovedMetreCatalogue.Settings observations) {
             this(frozen, candidates, observations, List.of());
@@ -33,6 +36,8 @@ public final class ScientificSpatialPublicationFactory implements ScientificChun
             Objects.requireNonNull(observations, "bounded final observations");
             candidates = List.copyOf(candidates);
             peakRidges = List.copyOf(peakRidges);
+            if (contractRecipe != null && contractRecipe.seed() != frozen.world().selectionRecipe().seed())
+                throw new IllegalArgumentException("Contract recipe belongs to another seed");
             if (candidates.isEmpty()) throw new IllegalArgumentException("Missing native candidate geometries");
             for(var candidate:candidates)if(candidate.lineage()==null||!candidate.lineage().environment().fingerprint()
                     .equals(frozen.commonEnvironment().orElseThrow().fingerprint()))
@@ -41,14 +46,26 @@ public final class ScientificSpatialPublicationFactory implements ScientificChun
                     && c.dry().witness().patchFingerprint().equals(context.dry().witness().patchFingerprint())))
                 throw new IllegalArgumentException("Peak/ridge process context is absent from the prepared candidate pool");
         }
+        public Prepared withContractRecipe(com.geolab.worldgen.contract.ResolvedRecipe recipe) {
+            return new Prepared(frozen, candidates, observations, peakRidges, Objects.requireNonNull(recipe));
+        }
     }
     @FunctionalInterface public interface PlanSource {
         /** Deterministic preparation from real native parent evidence; must not consume a live level. */
         Prepared prepare(long seed);
+        default boolean routesSavedProfiles() { return false; }
+        default java.util.Optional<ScientificGenerationBridge.RegionalPlanSource> regionalSource() {
+            return java.util.Optional.empty();
+        }
     }
     private final PlanSource source;
+    private final ScientificPlanSourceRegistry registry;
     private final java.util.Map<String, PlanSource> selectedProfiles = new java.util.LinkedHashMap<>(4, .75f, true);
-    public ScientificSpatialPublicationFactory(PlanSource source) { this.source = Objects.requireNonNull(source); }
+    public ScientificSpatialPublicationFactory(PlanSource source) { this(source, ScientificPlanSourceRegistry.builtIns()); }
+    public ScientificSpatialPublicationFactory(PlanSource source, ScientificPlanSourceRegistry registry) {
+        this.source = Objects.requireNonNull(source);
+        this.registry = Objects.requireNonNull(registry);
+    }
 
     @Override public void requireDensityProfile(String profile) {
         ScientificGenerationOptions options = decodeProfile(profile);
@@ -60,24 +77,17 @@ public final class ScientificSpatialPublicationFactory implements ScientificChun
     private synchronized PlanSource resolve(String profile) {
         ScientificGenerationOptions options = decodeProfile(profile);
         requireDensityProfile(profile);
-        if (!(source instanceof SeededV4PlanSource) && !(source instanceof NaturalMetrePlanSource)
-                && !(source instanceof RegionalAlpinePlanSource)) {
+        if (!source.routesSavedProfiles()) {
             if (options.isNatural()) throw new IllegalStateException("This publication source cannot execute the natural model");
             return source;
         }
-        var selected = selectedProfiles.computeIfAbsent(profile, ignored -> options.isRegionalAlpine()
-                ? new RegionalAlpinePlanSource(options) : options.isNatural()
-                ? new NaturalMetrePlanSource(options) : new SeededV4PlanSource(options));
+        var selected = selectedProfiles.computeIfAbsent(profile, ignored -> registry.resolve(options));
         if (selectedProfiles.size() > 4) selectedProfiles.remove(selectedProfiles.keySet().iterator().next());
         return selected;
     }
 
     private static void bindRegions(ScientificGenerationBridge bridge, PlanSource selected) {
-        if (selected instanceof SeededV4PlanSource seeded) bridge.bindSeededRegions(seeded);
-        else if (selected instanceof NaturalMetrePlanSource natural) bridge.bindRegions((seed, region) ->
-                natural.prepare(seed, new NaturalMetrePlanSource.RegionKey(region.x(), region.z())));
-        else if (selected instanceof RegionalAlpinePlanSource alpine) bridge.bindRegions((seed, region) ->
-                alpine.prepare(seed, new NaturalMetrePlanSource.RegionKey(region.x(), region.z())));
+        selected.regionalSource().ifPresent(bridge::bindRegions);
     }
 
     private static ScientificGenerationOptions decodeProfile(String profile) {
@@ -114,7 +124,7 @@ public final class ScientificSpatialPublicationFactory implements ScientificChun
             throw new IllegalStateException("Prepared native recipe belongs to another seed");
         var bridge = ScientificPublicationBootstrap.preparePublication(seed,
                 identity.geolab$tallIdentity().orElseThrow(), before, plan.frozen(), plan.candidates(),
-                plan.observations(), plan.peakRidges());
+                plan.observations(), plan.peakRidges(), plan.contractRecipe());
         bindRegions(bridge, selectedSource);
         if (!before.equals(access.geolab$scientificPlanningLifecycle().orElse(null)))
             throw new IllegalStateException("Planning changed during fresh native compilation");
@@ -135,7 +145,7 @@ public final class ScientificSpatialPublicationFactory implements ScientificChun
         if (plan.frozen().world().selectionRecipe().seed() != level.getSeed())
             throw new IllegalStateException("Prepared native recipe belongs to another seed");
         var bridge = ScientificPublicationBootstrap.compilePublication(level, planning,
-                identity.geolab$tallIdentity().orElseThrow(), plan.frozen(), plan.candidates(), plan.observations(), plan.peakRidges());
+                identity.geolab$tallIdentity().orElseThrow(), plan.frozen(), plan.candidates(), plan.observations(), plan.peakRidges(), plan.contractRecipe());
         bindRegions(bridge, selectedSource);
         return bridge;
     }

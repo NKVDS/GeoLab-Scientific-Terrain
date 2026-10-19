@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "geolab:block/schist",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "geolab:block/schist"
+    },
+    "axis=z": {
+      "model": "geolab:block/schist",
+      "x": 90
+    }
+  }
+}

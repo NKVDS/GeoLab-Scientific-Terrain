@@ -1,0 +1,210 @@
+{
+  "SourceFiles": 882,
+  "SourceScope": "main/test Java,JSON,properties,TOML and three root build configs; QA source sets and binary assets excluded",
+  "Drift": 0,
+  "SourceChangesFromPreviousEpoch": [
+    "build.gradle",
+    "src\\main\\java\\com\\geolab\\worldgen\\causal\\CausalJointCapabilityCompiler.java",
+    "src\\main\\java\\com\\geolab\\worldgen\\natural\\SparseConservativeStockOwnership.java",
+    "src\\test\\java\\com\\geolab\\worldgen\\causal\\CausalConservativeColumnPartitionTest.java",
+    "src\\test\\java\\com\\geolab\\worldgen\\causal\\CausalConservativeStockOwnershipTest.java",
+    "src\\test\\java\\com\\geolab\\worldgen\\causal\\CausalJointIntactRockArchiveTest.java"
+  ],
+  "VerifyTasks": 102,
+  "CheckLines": [
+    "CAUSAL_CONSERVATIVE_COLUMN_PARTITION_OK checks=11086 actual_multiepoch_history=true independent_rational_sums=true current_stock_geometry=true disjoint_window=true same_pool_heads=true aggregate_precision=true native=false global_spend=false water_forcing_sources=false natural_closure=false retained_heap=UNMEASURED complete_visible_chunks_per_second=UNMEASURED",
+    "CAUSAL_CONSERVATIVE_STOCK_OWNERSHIP_OK checks=8165 sources=36 exact_source_catalog=true disjoint_component_session=true retry_idempotent=true stale_release_refused=true atomic_work_cancel=true concurrent_linear=true source_intervals_correlated=true native=false world_registry=false global_spend=false natural_closure=false retained_heap=UNMEASURED complete_visible_chunks_per_second=UNMEASURED",
+    "CAUSAL_JOINT_INTACT_ROCK_ARCHIVE_OK checks=12055 format11=true surface_and_water_and_retry=true actual_source_providers=true partial_source_phase_records=true old_format10_goldens_separate=true natural_closure=false native=false world_reopen=false publication=false complete_visible_chunks_per_second=UNMEASURED",
+    "CAUSAL_JOINT_INTACT_ROCK_ARCHIVE_CROSS_JVM_OK mode=write checks=24 format11=true variants=5 actual_partial_sources=true natural_closure=false native=false world_reopen=false",
+    "CAUSAL_JOINT_INTACT_ROCK_ARCHIVE_CROSS_JVM_OK mode=read checks=26 format11=true variants=5 actual_partial_sources=true natural_closure=false native=false world_reopen=false"
+  ],
+  "BroadSha256": "b2b66d44576ad3c8f170e5186837ea0a06540d51cdd762b748c950e8152094ed",
+  "HistoricalJarSha256": "9712a2e95d3c1a4980f57542f8c133593ff341da8b67e3edcf9f7fb2d3937020",
+  "Artifacts": [
+    {
+      "Path": "build\\libs\\geolab-0.3.8-playtest.10.jar",
+      "Hash": "9712a2e95d3c1a4980f57542f8c133593ff341da8b67e3edcf9f7fb2d3937020"
+    },
+    {
+      "Path": "docs\\feedback\\evidence\\CSG-INTACT-ROCK-ARCHIVE-20261018\\pre-format10.retry-0.gcrm",
+      "Hash": "045bba379574982a54b9dab374421310a079ecff417907266388baf12305528c"
+    },
+    {
+      "Path": "docs\\feedback\\evidence\\CSG-INTACT-ROCK-ARCHIVE-20261018\\pre-format10.retry-1.gcrm",
+      "Hash": "d151cb292f9f3f87ae04a91eb614fdc81269f81e30ae8205e8ec844a8c8cb5e8"
+    },
+    {
+      "Path": "docs\\feedback\\evidence\\CSG-INTACT-ROCK-ARCHIVE-20261018\\pre-format10.retry-16.gcrm",
+      "Hash": "adc0be54468b27e86e01339af47297d8a10472649160742edb22313b60713be9"
+    }
+  ],
+  "Result": [
+    "BUILD SUCCESSFUL in 7m 16s",
+    "117 actionable tasks: 113 executed, 4 up-to-date"
+  ],
+  "Costs": [
+    {
+      "Route": "CONSERVATIVE_COLUMN_PARTITION_COST",
+      "MedianMilliseconds": 26.2558,
+      "MedianThreadAllocatedBytes": 18063716.0,
+      "Nanoseconds": [
+        25335300,
+        25488500,
+        26343000,
+        26168600,
+        26147800,
+        26362700,
+        26716600,
+        29536200
+      ],
+      "ThreadAllocatedBytes": [
+        18078592,
+        18078656,
+        18077504,
+        18064072,
+        18063360,
+        18063360,
+        18063360,
+        18063360
+      ],
+      "Raw": "CONSERVATIVE_COLUMN_PARTITION_COST ns=[25335300, 25488500, 26343000, 26168600, 26147800, 26362700, 26716600, 29536200] thread_bytes=[18078592, 18078656, 18077504, 18064072, 18063360, 18063360, 18063360, 18063360] work=446362 cells=4 parent=1 warmups=4 samples=8 includes_prepare_bind_sources_reconcile=true history_precompiled=true native=false client=false retained_heap=UNMEASURED complete_visible_chunks_per_second=UNMEASURED"
+    },
+    {
+      "Route": "CONSERVATIVE_STOCK_OWNERSHIP_COST mode=0",
+      "MedianMilliseconds": 0.2458,
+      "MedianThreadAllocatedBytes": 310608.0,
+      "Nanoseconds": [
+        296300,
+        270700,
+        252000,
+        260900,
+        228000,
+        218500,
+        237300,
+        239600
+      ],
+      "ThreadAllocatedBytes": [
+        310608,
+        310608,
+        310608,
+        310608,
+        310608,
+        310608,
+        310608,
+        310608
+      ],
+      "Raw": "CONSERVATIVE_STOCK_OWNERSHIP_COST mode=0 ns=[296300, 270700, 252000, 260900, 228000, 218500, 237300, 239600] thread_bytes=[310608, 310608, 310608, 310608, 310608, 310608, 310608, 310608] work=2466 mode0=whole_component_catalog mode1=first_two_cell_claim warmups=4 samples=8 source_program_and_partition_precompiled=true native_client=false retained_heap=UNMEASURED complete_visible_chunks_per_second=UNMEASURED"
+    },
+    {
+      "Route": "CONSERVATIVE_STOCK_OWNERSHIP_COST mode=1",
+      "MedianMilliseconds": 0.213,
+      "MedianThreadAllocatedBytes": 225496.0,
+      "Nanoseconds": [
+        320800,
+        221800,
+        243000,
+        200500,
+        198000,
+        190700,
+        214700,
+        211300
+      ],
+      "ThreadAllocatedBytes": [
+        225496,
+        225496,
+        225496,
+        225496,
+        225496,
+        225496,
+        225496,
+        225496
+      ],
+      "Raw": "CONSERVATIVE_STOCK_OWNERSHIP_COST mode=1 ns=[320800, 221800, 243000, 200500, 198000, 190700, 214700, 211300] thread_bytes=[225496, 225496, 225496, 225496, 225496, 225496, 225496, 225496] work=1570 mode0=whole_component_catalog mode1=first_two_cell_claim warmups=4 samples=8 source_program_and_partition_precompiled=true native_client=false retained_heap=UNMEASURED complete_visible_chunks_per_second=UNMEASURED"
+    },
+    {
+      "Route": "INTACT_ROCK_ARCHIVE_REBUILD_COST retry=false",
+      "MedianMilliseconds": 7.69295,
+      "MedianThreadAllocatedBytes": 9926864.0,
+      "Nanoseconds": [
+        7564300,
+        7655800,
+        8462700,
+        8372500,
+        7689300,
+        7690500,
+        7695400,
+        7933300
+      ],
+      "ThreadAllocatedBytes": [
+        9929808,
+        9929808,
+        9929808,
+        9926864,
+        9926864,
+        9926864,
+        9926864,
+        9926864
+      ],
+      "Raw": "INTACT_ROCK_ARCHIVE_REBUILD_COST retry=false ns=[7564300, 7655800, 8462700, 8372500, 7689300, 7690500, 7695400, 7933300] thread_bytes=[9929808, 9929808, 9929808, 9926864, 9926864, 9926864, 9926864, 9926864] warmups=4 samples=8 saved_inputs_predecoded=true geology_compile=true actual_source_preparation=true query_native_client=false retained_heap=UNMEASURED complete_visible_chunks_per_second=UNMEASURED"
+    },
+    {
+      "Route": "INTACT_ROCK_ARCHIVE_REBUILD_COST retry=true",
+      "MedianMilliseconds": 13.0171,
+      "MedianThreadAllocatedBytes": 19152096.0,
+      "Nanoseconds": [
+        13851600,
+        12888700,
+        12975700,
+        13706200,
+        13058500,
+        12610600,
+        14034300,
+        12897300
+      ],
+      "ThreadAllocatedBytes": [
+        19160224,
+        19161760,
+        19160224,
+        19152064,
+        19152128,
+        19152064,
+        19152064,
+        19152064
+      ],
+      "Raw": "INTACT_ROCK_ARCHIVE_REBUILD_COST retry=true ns=[13851600, 12888700, 12975700, 13706200, 13058500, 12610600, 14034300, 12897300] thread_bytes=[19160224, 19161760, 19160224, 19152064, 19152128, 19152064, 19152064, 19152064] warmups=4 samples=8 saved_inputs_predecoded=true geology_compile=true actual_source_preparation=true query_native_client=false retained_heap=UNMEASURED complete_visible_chunks_per_second=UNMEASURED"
+    },
+    {
+      "Route": "JOINT_ARCHIVE_REBUILD_COST",
+      "MedianMilliseconds": 177.08575,
+      "MedianThreadAllocatedBytes": 196154080.0,
+      "Nanoseconds": [
+        186175600,
+        182752800,
+        178584100,
+        176548300,
+        177187500,
+        175056600,
+        176984000,
+        175905200
+      ],
+      "ThreadAllocatedBytes": [
+        196175920,
+        196157240,
+        196157144,
+        196157320,
+        196151016,
+        196151000,
+        196151000,
+        196151000
+      ],
+      "Raw": "JOINT_ARCHIVE_REBUILD_COST ns=[186175600, 182752800, 178584100, 176548300, 177187500, 175056600, 176984000, 175905200] thread_bytes=[196175920, 196157240, 196157144, 196157320, 196151016, 196151000, 196151000, 196151000] warmups=4 samples=8 saved_inputs_predecoded=true geology_compile=true joint_support_history_stocks_water_snapshots=true footprints_native_client=false retained_heap=UNMEASURED speedup=UNMEASURED complete_visible_chunks_per_second=UNMEASURED"
+    }
+  ],
+  "DiagnosticLines": [
+    "CONSERVATIVE_SOURCE_REFUSAL_LOCALIZED bounded=false phase=source-moments group=125 event=83 source=NONE positive_groups=0 groups=541 reason=RATIONAL_BITS_EXHAUSTED work=898575 original_reason=RATIONAL_BITS_EXHAUSTED original_work=898756 bits=8192 same_original_contacts=true production=false",
+    "CONSERVATIVE_BOUNDED_SOURCE_PROBE reason=NONE work=2654591 original_policy=true native=false"
+  ],
+  "Scope": "Component-local source catalog and disjoint continuous window ownership; no world registry,global debit,native install,natural closure or retained-heap acceptance",
+  "Migration": "M0-M7 PARTIAL; goal ACTIVE",
+  "CompleteVisibleChunksPerSecond": "UNMEASURED"
+}

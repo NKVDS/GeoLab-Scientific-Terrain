@@ -5,6 +5,7 @@ import com.geolab.worldgen.height.ScientificPlanningAccess;
 import com.geolab.worldgen.height.ScientificPlanningBootstrap;
 import com.geolab.worldgen.ScientificChunkMapRuntimeBinder;
 import com.geolab.worldgen.ScientificGenerationOptions;
+import com.geolab.worldgen.ScientificFreshWorldPreparation;
 import com.geolab.worldgen.height.TallWorldProductionAdmission;
 import com.geolab.worldgen.height.TallWorldIdentityAccess;
 import com.geolab.worldgen.height.TallWorldSpec;
@@ -37,13 +38,11 @@ abstract class DedicatedNewWorldIdentityMixin {
         if (overworld == null || !(overworld.generator() instanceof NoiseBasedChunkGenerator generator))
             throw new IllegalStateException("Scientific preset requires its final baked overworld noise generator");
         String profile = ScientificChunkMapRuntimeBinder.profileFor(generator);
-        if (ScientificGenerationOptions.fromProfile(profile).isNatural())
-            throw new IllegalStateException("Natural metre terrain is diagnostics-only; new-world creation is not certified");
+        ScientificGenerationOptions.fromProfile(profile).requireFreshWorldCreation();
         var data = output.cookie().data();
-        ((TallWorldIdentityAccess) data)
-                .geolab$identifyNewScientificWorld(selected, TallWorldProductionAdmission.capabilities());
-        ScientificChunkMapRuntimeBinder.attachFreshPlanning((ScientificPlanningAccess) data,
-                ScientificPlanningBootstrap.requireSeed(output.cookie().genSettings()),
-                profile);
+        long seed = ScientificPlanningBootstrap.requireSeed(output.cookie().genSettings());
+        var capabilities = TallWorldProductionAdmission.capabilities();
+        ScientificFreshWorldPreparation.prepare(seed, profile, capabilities).commit(
+                (TallWorldIdentityAccess) data, (ScientificPlanningAccess) data, seed, profile, capabilities);
     }
 }

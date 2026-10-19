@@ -1,0 +1,28 @@
+{
+  "recorded_at": "2026-10-07T10:29:52.1125872+08:00",
+  "updated_at": "2026-10-07T12:42:37+08:00",
+  "source_version": "0.3.8-playtest.4",
+  "deployed": false,
+  "acceptance": false,
+  "scope": "Isolated real dedicated server, default materials-v2 profile, seed 73, 128 fresh target chunks (8..23,8..15), full engine stages and actual send-ready callback. Not a flight or full view-radius benchmark.",
+  "configuration": {"view_distance": 32, "simulation_distance": 10, "max_heap_gib": 6, "jfr": "profile", "structures": true, "default_modules": true},
+  "baseline_sha256": "696110696fc2a2644e52f957edfe521cc6868660f6b50008f325b5d9f43c4bec",
+  "optimized_sha256": "6cd7a4c99633edda52489fbe7606cf00ba139b88d8b4632d947dc8e5ccfb861a",
+  "overstrict_guard_sha256": "30989216c5e668e3c344188b7f1bc339958a68d073e119f3356c239bc452cc62",
+  "measured_safe_surface_candidate_sha256": "0dcc69430272a3f2e84b98a1e4590870d3195cb43a7ee6548fed5c908fd062f3",
+  "measured_noise_run_native_sha256": "71a0b2feba791572b938337e7f8b1a5901acb570d34d229b4aae90a7c1e9d1ad",
+  "snapshot_status": "Separate historical snapshots and the newer noise-run-native snapshot. See NOISE_SECTION_PLAN_2026-10-07.md; no causal attribution of all timing differences to interval compilation. All are diagnostics, not acceptance or deployment.",
+  "surface_rule_probe_checks": 13,
+  "trials": [
+    {"run": "baseline-20261007-a", "native": false, "surface_noop": false, "elapsed_ms": 41117.912, "target_ready_per_second": 3.1129985394199977, "content_hashes": false},
+    {"run": "baseline-20261007-b", "native": false, "surface_noop": false, "elapsed_ms": 40968.2306, "target_ready_per_second": 3.124372181209115, "content_hashes": true},
+    {"run": "surface-noop-20261007-a", "native": false, "surface_noop": true, "elapsed_ms": 28067.3049, "target_ready_per_second": 4.560466366687027, "content_hashes": true, "baseline_matching_chunks": 128},
+    {"run": "native-full-20261007-a", "native": true, "surface_noop": true, "elapsed_ms": 9267.4537, "target_ready_per_second": 13.811776583248536, "content_hashes": true, "baseline_matching_chunks": 128, "tick_p95_ms": 50.418, "tick_max_ms": 111.8565},
+    {"run": "surface-noop-guarded-20261007-a", "native": false, "surface_noop": false, "guard_fallback": true, "elapsed_ms": 43895.2871, "target_ready_per_second": 2.916030591357039, "content_hashes": true, "baseline_matching_chunks": 128, "surface_mean_ms_includes_wait": 49.17795324675325, "tick_p95_ms": 1.3548, "tick_max_ms": 155.5797},
+    {"run": "surface-noop-safe-20261007-a", "native": false, "surface_noop": true, "actual_neighbor_extension_guard": true, "elapsed_ms": 25816.0696, "target_ready_per_second": 4.95815211158247, "content_hashes": true, "baseline_matching_chunks": 128, "surface_mean_ms_includes_wait": 0.3544623376623377, "tick_p95_ms": 1.8311, "tick_max_ms": 173.1998},
+    {"run": "noise-run-native-20261007-a", "product_sha256": "71a0b2feba791572b938337e7f8b1a5901acb570d34d229b4aae90a7c1e9d1ad", "native": true, "surface_noop": true, "actual_neighbor_extension_guard": true, "elapsed_ms": 7265.6771, "target_ready_per_second": 17.617077973366033, "content_hashes": true, "baseline_matching_chunks": 128, "tick_p95_ms": 49.8434, "tick_max_ms": 132.7384}
+  ],
+  "comparison": "Semantic SHA-256 per target chunk over fixed-height block-state stream (air-only sections collapsed), plus four final heightmaps; not palette serialization order. Native and normal output hashes match all 128 baseline targets.",
+  "unverified": ["sustained throughput", "200-250 complete chunks per second", "33.5 blocks per second flight", "32-radius visible coverage", "client delivery/rendering/frame times", "graphical new-world creation within 60 seconds", "full pipeline at other seeds, negative coordinates, region seams, turns and reopen", "causal interval-compiler speedup on otherwise identical binaries and isolated machine load"],
+  "limitations": ["128-target batch includes 308 NOISE/SURFACE, 240 FEATURES and 180 FULL dependency chunks; do not infer flight throughput directly from this small footprint", "stage future durations include waits and dependencies; totals are not wall-clock elapsed time", "already-in-flight dependency callbacks can finish after the target-ready interval; JFR analysis uses explicit target interval boundaries", "JFR overhead and unrelated machine load were not removed", "server tick statistics have no connected player or graphical client", "native mode was enabled only in the isolated trial and remains off by default"]
+}

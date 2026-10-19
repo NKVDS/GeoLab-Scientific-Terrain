@@ -1,0 +1,89 @@
+{
+    "scope":  "Same-JAR cold128 OFF/ON/ON/OFF; integer/trace ON; exposure/river/runoff OFF. Canonical snapshots precede stop; sampled light; no client/flight acceptance. Summed owner CPU overlaps, not target wait.",
+    "trials":  [
+                   {
+                       "run":  "perf-support-off-20261011-a",
+                       "host_support_pruning_enabled":  false,
+                       "product_sha256":  "f66520905d8ebeda0c2d47af12716eba613e3c369ba029e59d38cde32788bb13",
+                       "elapsed_ms":  25062.8366,
+                       "ready_per_second":  5.107163328830864,
+                       "tick_p95_ms":  1.5163,
+                       "fresh":  128,
+                       "ready":  128,
+                       "saved_payload_verified":  true,
+                       "semantic_differences":  0,
+                       "canonical_differences":  0,
+                       "sampled_light_differences":  0,
+                       "summed_host_cpu_s":  16.984375,
+                       "summed_catchment_cpu_s":  22.75
+                   },
+                   {
+                       "run":  "perf-support-on-20261011-a",
+                       "host_support_pruning_enabled":  true,
+                       "product_sha256":  "f66520905d8ebeda0c2d47af12716eba613e3c369ba029e59d38cde32788bb13",
+                       "elapsed_ms":  22811.5803,
+                       "ready_per_second":  5.611185122496752,
+                       "tick_p95_ms":  1.6865,
+                       "fresh":  128,
+                       "ready":  128,
+                       "saved_payload_verified":  true,
+                       "semantic_differences":  0,
+                       "canonical_differences":  0,
+                       "sampled_light_differences":  0,
+                       "summed_host_cpu_s":  16.734375,
+                       "summed_catchment_cpu_s":  19.4375
+                   },
+                   {
+                       "run":  "perf-support-on-20261011-b",
+                       "host_support_pruning_enabled":  true,
+                       "product_sha256":  "f66520905d8ebeda0c2d47af12716eba613e3c369ba029e59d38cde32788bb13",
+                       "elapsed_ms":  21461.7697,
+                       "ready_per_second":  5.964093445658398,
+                       "tick_p95_ms":  11.6754,
+                       "fresh":  128,
+                       "ready":  128,
+                       "saved_payload_verified":  true,
+                       "semantic_differences":  0,
+                       "canonical_differences":  0,
+                       "sampled_light_differences":  0,
+                       "summed_host_cpu_s":  16.703125,
+                       "summed_catchment_cpu_s":  19.5625
+                   },
+                   {
+                       "run":  "perf-support-off-20261011-b",
+                       "host_support_pruning_enabled":  false,
+                       "product_sha256":  "f66520905d8ebeda0c2d47af12716eba613e3c369ba029e59d38cde32788bb13",
+                       "elapsed_ms":  25659.6052,
+                       "ready_per_second":  4.988385401970254,
+                       "tick_p95_ms":  1.9509,
+                       "fresh":  128,
+                       "ready":  128,
+                       "saved_payload_verified":  true,
+                       "semantic_differences":  0,
+                       "canonical_differences":  0,
+                       "sampled_light_differences":  0,
+                       "summed_host_cpu_s":  18.1875,
+                       "summed_catchment_cpu_s":  23.421875
+                   }
+               ],
+    "groups":  [
+                   {
+                       "host_support_pruning_enabled":  false,
+                       "trials":  2,
+                       "mean_elapsed_ms":  25361.2209,
+                       "pooled_ready_per_second":  5.0470756319148657,
+                       "mean_summed_host_cpu_s":  17.5859375,
+                       "mean_summed_catchment_cpu_s":  23.0859375
+                   },
+                   {
+                       "host_support_pruning_enabled":  true,
+                       "trials":  2,
+                       "mean_elapsed_ms":  22136.675000000003,
+                       "pooled_ready_per_second":  5.7822595308464342,
+                       "mean_summed_host_cpu_s":  16.71875,
+                       "mean_summed_catchment_cpu_s":  19.5
+                   }
+               ],
+    "elapsed_reduction_fraction":  0.12714474246782015,
+    "throughput_multiplier":  1.1456653223666156
+}

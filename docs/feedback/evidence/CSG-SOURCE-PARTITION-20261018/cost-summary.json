@@ -1,0 +1,33 @@
+{
+  "rawNs": [
+    793900,
+    754500,
+    773300,
+    627500,
+    607600,
+    582600,
+    640400,
+    654600
+  ],
+  "rawCumulativeThreadBytes": [
+    789200,
+    789152,
+    789152,
+    789152,
+    789152,
+    789152,
+    789224,
+    786808
+  ],
+  "medianMs": 0.6475,
+  "medianCumulativeThreadBytes": 789152.0,
+  "warmups": 4,
+  "samples": 8,
+  "partitionWork": 4765,
+  "wholeRockCubes": 1,
+  "upstreamHistoryIncluded": false,
+  "nativeIncluded": false,
+  "retainedHeap": "UNMEASURED",
+  "fullVisibleChunksPerSecond": "UNMEASURED",
+  "speedupClaim": false
+}

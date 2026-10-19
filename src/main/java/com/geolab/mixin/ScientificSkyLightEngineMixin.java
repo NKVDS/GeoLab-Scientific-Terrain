@@ -57,8 +57,7 @@ public abstract class ScientificSkyLightEngineMixin implements ScientificSkyLigh
 
     @Override public boolean geolab$propagateScientificSkySources(ChunkPos pos) {
         if (geolab$scientificSky == null) return false;
-        geolab$scientificSky.enable(pos, true);
-        geolab$scientificSky.sources(pos);
+        geolab$scientificSky.enableAndSources(pos);
         return true;
     }
 

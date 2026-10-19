@@ -111,20 +111,34 @@ public final class SparseFinalHydrologyTest {
         var receipt = receipt(f, "finite", "c/0/0", rimVolume + 3);
         var unknown = solve(f, List.of(receipt), List.of());
         unknown(unknown, SparseFinalHydrology.UnknownReason.BOUNDARY_UNKNOWN);
+        check(unknown.boundaryGaps().size() == 4, "all tied first unclosed physical rim edges reported, not an arbitrary one");
+        check(unknown.finalGeometryFingerprint().equals(f.frozen().finalField().fingerprint()), "gap feedback binds the exact refused final geometry");
+        var expectedEdges = new TreeSet<String>();
+        for (var wall : walls(f, 0)) expectedEdges.add(wall.a() + "|" + wall.b());
+        var actualEdges = new TreeSet<String>();
+        for (var gap : unknown.boundaryGaps()) {
+            actualEdges.add(gap.a() + "|" + gap.b()); close(gap.activationHeadMetres(), 4, "missing-edge lower bed endpoint threshold");
+        }
+        check(actualEdges.equals(expectedEdges), "structured gaps are all and only actual exterior triangle edges");
         var exit = outlet(f, "v/0/0", "v/1/0", "port/v/0/0");
-        unknown(solve(f, List.of(receipt), List.of(exit)), SparseFinalHydrology.UnknownReason.BOUNDARY_UNKNOWN);
+        var partiallySupported = solve(f, List.of(receipt), List.of(exit));
+        unknown(partiallySupported, SparseFinalHydrology.UnknownReason.BOUNDARY_UNKNOWN);
+        check(partiallySupported.boundaryGaps().size() == 3, "real supported tied outlet not misreported as missing support");
         var result = solve(f, List.of(receipt), supportedBoundary(f, List.of(exit), 20)); complete(result);
         close(result.lakes().get(0).surfaceYMetres(), 4, "finite export sets head to the actual sill, not volume");
         close(result.ledger().continuousTriangleStorageCubicMetres(), rimVolume, "only actual sill capacity remains");
         close(result.ledger().finalExportCubicMetres(), 3, "only finite surplus is exported");
         check(result.exports().size() == 1 && result.exports().get(0).portId().equals("port/v/0/0"), "export uses a real mesh receiver");
         close(result.exports().get(0).downstreamDatumYMetres(), .5, "actual supported downstream datum retained");
+        check(result.boundaryGaps().isEmpty(), "complete export result has no missing edges");
         check(!result.streamDischargeJustified(), "finite exported cubic metres do not imply final m3/s discharge");
         var wrongEdge = outlet(f, "v/1/0", "v/1/1", "port/v/0/0");
         unknown(solve(f, List.of(receipt), List.of(wrongEdge)), SparseFinalHydrology.UnknownReason.FOREIGN_EVIDENCE);
         var finiteWalls = walls(f, 5);
-        unknown(solve(f, List.of(receipt(f, "too-much", "c/0/0", totalVolume(f, 5) + 1)), finiteWalls),
-                SparseFinalHydrology.UnknownReason.BOUNDARY_UNKNOWN);
+        var exceeded = solve(f, List.of(receipt(f, "too-much", "c/0/0", totalVolume(f, 5) + 1)), finiteWalls);
+        unknown(exceeded, SparseFinalHydrology.UnknownReason.BOUNDARY_UNKNOWN);
+        check(exceeded.boundaryGaps().size() == 4, "finite containment expiry requests all real edges, never infinite walls");
+        for (var gap : exceeded.boundaryGaps()) close(gap.activationHeadMetres(), 5, "expiry threshold not original bed or invented head");
     }
 
     private static void foreignIncompleteAndReplayRejection() {
@@ -287,13 +301,13 @@ public final class SparseFinalHydrologyTest {
         unknown(SparseFinalHydrology.solve(missing, LIMITS), SparseFinalHydrology.UnknownReason.INCOMPLETE_PARENT);
     }
 
-    private record Fixture(String id, SparseLandscapeEvolution.Mesh mesh, SparseLandscapeEvolution.Plan plan,
+    record Fixture(String id, SparseLandscapeEvolution.Mesh mesh, SparseLandscapeEvolution.Plan plan,
                            SparseLandscapeEvolution.Result execution, SparseHistoryReconstruction.Frozen frozen) {}
-    private static Fixture square(int x, int z, double lowRim, double runoffVolume, double solidImport, boolean port) {
+    static Fixture square(int x, int z, double lowRim, double runoffVolume, double solidImport, boolean port) {
         return fixture(x, z, 1, (vx, vz, centre) -> centre ? 0 : vx == 0 && vz == 0 ? lowRim : 4,
                 runoffVolume, solidImport, port);
     }
-    private static Fixture doubleBowl() {
+    static Fixture doubleBowl() {
         return fixture(-4, -2, 2, (vx, vz, centre) -> centre ? 0 : vx == 1 ? 2 : 10, 0, 0, false);
     }
     @FunctionalInterface private interface Heights { double height(int x, int z, boolean centre); }
@@ -348,15 +362,15 @@ public final class SparseFinalHydrologyTest {
         return new SparseLandscapeEvolution.Plan(List.of(new SparseLandscapeEvolution.Epoch("executed", 1, 1,
                 Set.of(SparseLandscapeEvolution.Process.STREAM_EROSION))), new SparseLandscapeEvolution.Limits(2_000, 4_000, 256, 2_000_000, 1, 1e-8, .2, 1e-8));
     }
-    private static SparseFinalHydrology.WaterReceipt receipt(Fixture f, String id, String node, double amount) {
+    static SparseFinalHydrology.WaterReceipt receipt(Fixture f, String id, String node, double amount) {
         return new SparseFinalHydrology.WaterReceipt(id, "external-stock/" + id, f.id(), f.frozen().finalField().fingerprint(),
                 "finite-independent-process/" + id, node, amount, amount, "Prescribed finite new laboratory water inventory");
     }
-    private static SparseFinalHydrology.BoundarySupport outlet(Fixture f, String a, String b, String port) {
+    static SparseFinalHydrology.BoundarySupport outlet(Fixture f, String a, String b, String port) {
         return new SparseFinalHydrology.BoundarySupport(a, b, f.id(), f.frozen().finalField().fingerprint(),
                 SparseFinalHydrology.BoundaryKind.SUPPORTED_OUTLET, 0, port, "Surveyed entire exterior edge aperture to this supported finite receiver");
     }
-    private static List<SparseFinalHydrology.BoundarySupport> walls(Fixture f, double head) {
+    static List<SparseFinalHydrology.BoundarySupport> walls(Fixture f, double head) {
         var edges = new TreeMap<String, List<String>>(); var counts = new TreeMap<String, Integer>();
         for (var t : f.frozen().triangles()) for (var pair : List.of(List.of(t.a(), t.b()), List.of(t.b(), t.c()), List.of(t.c(), t.a()))) {
             var sorted = pair.stream().sorted().toList(); String id = sorted.toString(); counts.merge(id, 1, Integer::sum); edges.put(id, sorted);
@@ -367,7 +381,7 @@ public final class SparseFinalHydrologyTest {
                     SparseFinalHydrology.BoundaryKind.CONTAINED_THROUGH_HEAD, head, "", "Prescribed laboratory containment only through the named finite head"));
         }); return List.copyOf(out);
     }
-    private static List<SparseFinalHydrology.BoundarySupport> supportedBoundary(Fixture f,
+    static List<SparseFinalHydrology.BoundarySupport> supportedBoundary(Fixture f,
             List<SparseFinalHydrology.BoundarySupport> exits, double head) {
         var supports = new ArrayList<>(exits);
         for (var wall : walls(f, head)) if (exits.stream().noneMatch(e -> e.a().equals(wall.a()) && e.b().equals(wall.b())))

@@ -14,7 +14,7 @@ public final class RegionalMaterialsPlanSource {
     }
     public RegionalAlpinePlanSource.Diagnostics diagnose(long seed,NaturalMetrePlanSource.RegionKey region) {
         if(!options.enabled().isEmpty())return new RegionalLakePlanSource(options).diagnose(seed,region);
-        var b=NaturalMetrePlanSource.support(region);var field=new GeologicalEnvironment(seed,null);
+        var b=NaturalMetrePlanSource.support(region);var field=new GeologicalEnvironment(seed,null,options.isTerrainRemediation());
         var common=field.freeze(seed,b,options.modelId()+"/"+options.fingerprint()+"/"+region);
         var parent=new RegionalTerrainValidator.Parent(RegionalTerrainValidator.Topic.COLD_ALPINE_BARE_ROCK,common,512,List.of());
         var geometries=new ArrayList<SpatialMetrePlanCompiler.Geometry>();var slots=new ArrayList<SpatialMetrePlanCompiler.Slot>();

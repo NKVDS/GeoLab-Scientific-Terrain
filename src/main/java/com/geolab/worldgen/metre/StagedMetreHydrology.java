@@ -117,12 +117,60 @@ public final class StagedMetreHydrology {
     public static StagedMetreHydrology compile(StagedMetrePatch dry,SpatialMetreMaterialLedger materials,Parent parent,int maximumColumns) {
         return compileBasins(dry,materials,List.of(parent),maximumColumns,1,maximumColumns);
     }
+
+    /** Candidate-private, single-threaded reuse of an exact final bed during budget closure. */
+    public static final class BudgetSeries {
+        private final StagedMetrePatch dry;
+        private final SpatialMetreMaterialLedger materials;
+        private final int maximumColumns;
+        private StaticBasinSolver.Grid grid;
+        private StaticBasinSolver.PreparedGeometry geometry;
+        private int seed = -1;
+        private int geometryPreparations;
+
+        private BudgetSeries(StagedMetrePatch dry, SpatialMetreMaterialLedger materials, int maximumColumns) {
+            this.dry = java.util.Objects.requireNonNull(dry);
+            this.materials = materials;
+            this.maximumColumns = maximumColumns;
+        }
+
+        public synchronized StagedMetreHydrology compile(Parent parent) {
+            com.geolab.worldgen.performance.PlanningCancellation.checkpoint();
+            var result = compileBasins(dry, materials, List.of(parent), maximumColumns, 1, maximumColumns, this);
+            com.geolab.worldgen.performance.PlanningCancellation.checkpoint();
+            return result;
+        }
+
+        public int geometryPreparations() { return geometryPreparations; }
+        public long retainedArrayBytes() { return grid == null ? 0 : (long) grid.size() * Double.BYTES
+                + (geometry == null ? 0 : geometry.retainedArrayBytes()); }
+
+        private StaticBasinSolver.Result solve(int nextSeed, BitSet approved, StaticBasinSolver.WaterBudget budget) {
+            if (geometry == null) {
+                var prepared = StaticBasinSolver.prepareGeometry(grid, nextSeed);
+                seed = nextSeed;
+                geometry = prepared;
+                geometryPreparations++;
+            } else if (seed != nextSeed) {
+                throw fail(Failure.INVALID_PARENT, "Budget series seed changed; prepare a new exact geometry");
+            }
+            return geometry.solve(approved, budget);
+        }
+    }
+
+    public static BudgetSeries budgetSeries(StagedMetrePatch dry, SpatialMetreMaterialLedger materials, int maximumColumns) {
+        return new BudgetSeries(dry, materials, maximumColumns);
+    }
     /** Independently supplied heads/budgets for disjoint standing-water components.
      * Connected wet support must be supplied once with a shared head/budget;
      * overlapping continuous components are rejected, never counted twice.
      * Internal lobes connected above a saddle are discovered by one solve(). */
     public static StagedMetreHydrology compileBasins(StagedMetrePatch dry,SpatialMetreMaterialLedger materials,
                 List<Parent> input,int maximumColumns,int maximumBasins,long maximumCellVisits) {
+        return compileBasins(dry,materials,input,maximumColumns,maximumBasins,maximumCellVisits,null);
+    }
+    private static StagedMetreHydrology compileBasins(StagedMetrePatch dry,SpatialMetreMaterialLedger materials,
+                List<Parent> input,int maximumColumns,int maximumBasins,long maximumCellVisits,BudgetSeries series) {
         java.util.Objects.requireNonNull(dry);input=List.copyOf(input);
         if(materials!=null&&!materials.binds(dry))throw fail(Failure.SUBSTRATE_MISMATCH,"Final bed materials belong to another dry surface");
         var bounds=dry.bounds();long count=(long)bounds.width()*bounds.depth();
@@ -131,13 +179,17 @@ public final class StagedMetreHydrology {
                 ||maximumCellVisits<1||count>maximumCellVisits/input.size())
             throw fail(Failure.SEARCH_EXHAUSTED_UNKNOWN,"Complete final-bed basin solve exceeds fixed metre/component budget");
         if(bounds.width()<3||bounds.depth()<3)throw fail(Failure.INVALID_PARENT,"Complete basin support needs an interior and boundary");
-        double[] bed=new double[(int)count];
-        for(int z=0;z<bounds.depth();z++)for(int x=0;x<bounds.width();x++){
-            int ax=bounds.minX()+x,az=bounds.minZ()+z;
-            bed[z*bounds.width()+x]=materials==null?dry.stagedHeight(ax,az):materials.finalSurfaceY(dry,ax,az);
-            if(dry.lineage().isPresent())dry.lineage().orElseThrow().environment().requireNatural(bed[z*bounds.width()+x]);
+        StaticBasinSolver.Grid grid = series == null ? null : series.grid;
+        if (grid == null) {
+            double[] bed=new double[(int)count];
+            for(int z=0;z<bounds.depth();z++)for(int x=0;x<bounds.width();x++){
+                int ax=bounds.minX()+x,az=bounds.minZ()+z;
+                bed[z*bounds.width()+x]=materials==null?dry.stagedHeight(ax,az):materials.finalSurfaceY(dry,ax,az);
+                if(dry.lineage().isPresent())dry.lineage().orElseThrow().environment().requireNatural(bed[z*bounds.width()+x]);
+            }
+            grid=new StaticBasinSolver.Grid(bounds.width(),bounds.depth(),bounds.minX(),bounds.minZ(),1,bed,Math.min(maximumColumns,StaticBasinSolver.MAX_NATIVE_CELLS));
+            if (series != null) series.grid = grid;
         }
-        var grid=new StaticBasinSolver.Grid(bounds.width(),bounds.depth(),bounds.minX(),bounds.minZ(),1,bed,Math.min(maximumColumns,StaticBasinSolver.MAX_NATIVE_CELLS));
         var ids=new HashSet<String>();var seeds=new HashSet<Integer>();var wet=new BitSet((int)count);
         var components=new java.util.ArrayList<Component>();int[] firstAir=new int[(int)count];java.util.Arrays.fill(firstAir,Integer.MIN_VALUE);
         double volume=0,recharge=0,surface=0,groundwater=0;long blocks=0;
@@ -154,7 +206,7 @@ public final class StagedMetreHydrology {
                 if(Double.compare(grid.bed(i),outlet.bedY())!=0)throw fail(Failure.SUBSTRATE_MISMATCH,"Outlet differs from final deposited bed");
                 approved.set(i);
             }
-            var solved=StaticBasinSolver.solve(grid,seed,approved,p.budget());
+            var solved=series==null?StaticBasinSolver.solve(grid,seed,approved,p.budget()):series.solve(seed,approved,p.budget());
             if(solved.state()==StaticBasinSolver.State.UNRESOLVED_BOUNDARY)throw fail(Failure.UNRESOLVED_BOUNDARY,"Lowest escape missing or standing water reaches unsampled support");
             if(wet.intersects(solved.waterCells()))throw fail(Failure.INVALID_PARENT,"Connected lake supplied twice; use one head and one independently accounted budget");
             wet.or(solved.waterCells());var quantized=StaticBasinSolver.realizeBlocks(grid,solved);

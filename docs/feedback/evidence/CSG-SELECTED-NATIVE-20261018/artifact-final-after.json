@@ -1,0 +1,18 @@
+[
+  {
+    "Path": "build\\libs\\geolab-0.3.8-playtest.10.jar",
+    "Hash": "9712a2e95d3c1a4980f57542f8c133593ff341da8b67e3edcf9f7fb2d3937020"
+  },
+  {
+    "Path": "docs\\feedback\\evidence\\CSG-INTACT-ROCK-ARCHIVE-20261018\\pre-format10.retry-0.gcrm",
+    "Hash": "045bba379574982a54b9dab374421310a079ecff417907266388baf12305528c"
+  },
+  {
+    "Path": "docs\\feedback\\evidence\\CSG-INTACT-ROCK-ARCHIVE-20261018\\pre-format10.retry-1.gcrm",
+    "Hash": "d151cb292f9f3f87ae04a91eb614fdc81269f81e30ae8205e8ec844a8c8cb5e8"
+  },
+  {
+    "Path": "docs\\feedback\\evidence\\CSG-INTACT-ROCK-ARCHIVE-20261018\\pre-format10.retry-16.gcrm",
+    "Hash": "adc0be54468b27e86e01339af47297d8a10472649160742edb22313b60713be9"
+  }
+]

@@ -69,6 +69,17 @@ public final class NaturalSparseParentPlan {
         NodeData node(NodeKey key);
         BoundaryWitness boundary(BoundaryQuery query);
     }
+    /** Separate constitutive route; legacy Source never silently acquires rock provenance. */
+    public interface GeologicalSource extends Source {
+        NodeData node(NodeKey key, java.util.function.LongConsumer consumeWork);
+        @Override default NodeData node(NodeKey key) { return node(key, ignored -> {}); }
+        SparseRockModel.Profile rockProfile(SparseLandscapeEvolution.Node node, int maximumSegments,
+                                            java.util.function.LongConsumer consumeWork);
+    }
+    /** A producer hit its declared structural ownership/work allowance. */
+    public static final class SourceAllowanceExhausted extends RuntimeException {
+        public SourceAllowanceExhausted(String detail) { super(detail); }
+    }
     public record BoundaryQuery(Identity identity, String sourceFingerprint, String planFingerprint,
                                 NodeKey inside, NodeKey outside, NodeData insideData, NodeData outsideData, int spacingMetres) {
         public BoundaryQuery {
@@ -116,6 +127,8 @@ public final class NaturalSparseParentPlan {
         private final Status status;
         private final UnknownReason reason;
         private final String detail, fingerprint;
+        private final Identity identity;
+        private final String sourceFingerprint;
         private final long workConsumed;
         private final int expansions, spacing;
         private final Domain domain;
@@ -129,6 +142,7 @@ public final class NaturalSparseParentPlan {
                        int spacing, Domain domain, MeshData data, SparseLandscapeEvolution.Plan plan,
                        SparseLandscapeEvolution.Result evolution, SparseHistoryReconstruction.Frozen reconstruction) {
             this.status = status; this.reason = reason; this.detail = detail;
+            this.identity = identity; sourceFingerprint = data == null ? "" : data.sourceFingerprint();
             workConsumed = work; this.expansions = expansions; this.spacing = spacing; this.domain = domain;
             mesh = data == null ? null : data.mesh(); this.plan = plan;
             triangles = data == null ? List.of() : data.triangles();
@@ -142,6 +156,8 @@ public final class NaturalSparseParentPlan {
         public UnknownReason reason() { return reason; }
         public String detail() { return detail; }
         public String fingerprint() { return fingerprint; }
+        public Identity identity() { return identity; }
+        public String sourceFingerprint() { return sourceFingerprint; }
         public long workConsumed() { return workConsumed; }
         public int expansions() { return expansions; }
         public SparseLandscapeEvolution.Mesh mesh() { return mesh; }
@@ -193,7 +209,8 @@ public final class NaturalSparseParentPlan {
         }
     }
     private record MeshData(SparseLandscapeEvolution.Mesh mesh, List<SparseHistoryReconstruction.Triangle> triangles,
-                            Map<String, BoundaryWitness> witnesses, Domain requestedExpansion, List<String> unknown) {}
+                            Map<String, BoundaryWitness> witnesses, Domain requestedExpansion, List<String> unknown,
+                            String sourceFingerprint) {}
     private static final class Work {
         final long limit; long used;
         Work(long limit) { this.limit = limit; }
@@ -202,6 +219,24 @@ public final class NaturalSparseParentPlan {
     private static final class BudgetHalt extends RuntimeException { private static final long serialVersionUID = 1L; }
 
     public static Result compile(Identity identity, List<Window> windows, Source source, SparseLandscapeEvolution.Plan plan, Limits limits) {
+        return compile(identity, windows, source, plan, limits, 0);
+    }
+    public static Result compileGeological(Identity identity, List<Window> windows, GeologicalSource source,
+                                           SparseLandscapeEvolution.Plan plan, Limits limits, int maximumSegments) {
+        if (maximumSegments < 1) throw new IllegalArgumentException("Missing geological segment allowance");
+        return compile(identity, windows, source, plan, limits, maximumSegments);
+    }
+    public static Result compileGeologicalPrimalRouting(Identity identity, List<Window> windows, GeologicalSource source,
+                                           SparseLandscapeEvolution.Plan plan, Limits limits, int maximumSegments) {
+        if (maximumSegments < 1) throw new IllegalArgumentException("Missing geological segment allowance");
+        return compile(identity, windows, source, plan, limits, maximumSegments, true);
+    }
+    private static Result compile(Identity identity, List<Window> windows, Source source,
+                                   SparseLandscapeEvolution.Plan plan, Limits limits, int maximumSegments) {
+        return compile(identity, windows, source, plan, limits, maximumSegments, false);
+    }
+    private static Result compile(Identity identity, List<Window> windows, Source source,
+                                   SparseLandscapeEvolution.Plan plan, Limits limits, int maximumSegments, boolean primalRouting) {
         Objects.requireNonNull(identity); Objects.requireNonNull(source); Objects.requireNonNull(plan); Objects.requireNonNull(limits);
         text(source.fingerprint()); text(source.hostFingerprint());
         if (!identity.hostFingerprint().equals(source.hostFingerprint())) throw new IllegalArgumentException("Source differs from the recipe's frozen host");
@@ -212,7 +247,13 @@ public final class NaturalSparseParentPlan {
             while (true) {
                 if (domain.nodes() > limits.maximumNodes() || domain.nodes() > plan.limits().maximumNodes())
                     return failed(identity, plan, limits, domain, data, work, expansions, UnknownReason.WORK_EXHAUSTED, "Sparse support exceeded its fixed node bound");
-                data = build(identity, source, plan, limits.spacingMetres(), domain, cache, work);
+                if (primalRouting) {
+                    work.consume(1); long nx = domain.maxX() - domain.minX(), nz = domain.maxZ() - domain.minZ();
+                    long edges = Math.addExact(Math.multiplyExact(6, Math.multiplyExact(nx, nz)), Math.addExact(nx, nz));
+                    if (edges > plan.limits().maximumEdges())
+                        return failed(identity, plan, limits, domain, data, work, expansions, UnknownReason.WORK_EXHAUSTED, "Primal routing exceeds combined edge admission before source/mesh allocation");
+                }
+                data = build(identity, source, plan, limits.spacingMetres(), domain, cache, work, primalRouting);
                 if (!data.requestedExpansion().equals(domain)) {
                     if (expansions == limits.maximumExpansions())
                         return failed(identity, plan, limits, domain, data, work, expansions, UnknownReason.EXPANSION_EXHAUSTED, "Unclosed upstream/support requests exceed the fixed expansion allowance");
@@ -221,30 +262,57 @@ public final class NaturalSparseParentPlan {
                 if (!data.unknown().isEmpty()) return failed(identity, plan, limits, domain, data, work, expansions, UnknownReason.BOUNDARY_UNKNOWN, String.join("; ", data.unknown()));
                 break;
             }
-            // Reserve the freeze validator's overlap checks rather than hide
-            // their quadratic expense outside the fixed physical work budget.
+            // Keep legacy accounting/plan identities intact. The distinct
+            // geological route meters actual preparation after evolution;
+            // budget exhaustion never exposes a partially reconstructed field.
             long t = data.triangles().size();
-            long freezeWork = Math.addExact(Math.multiplyExact(t, t - 1) / 2, Math.addExact(Math.multiplyExact(t, 32), Math.multiplyExact(domain.nodes(), 16)));
+            long freezeWork = maximumSegments > 0 ? 0 : Math.addExact(Math.multiplyExact(t, t - 1) / 2,
+                    Math.addExact(Math.multiplyExact(t, 32), Math.multiplyExact(domain.nodes(), 16)));
+            SparseRockModel rock = null;
+            if (maximumSegments > 0) {
+                var profiles = new ArrayList<SparseRockModel.Profile>(); int segments = 0;
+                for (var node : data.mesh().nodes()) {
+                    com.geolab.worldgen.performance.PlanningCancellation.checkpoint();
+                    if (segments == maximumSegments || work.limit - work.used <= freezeWork) throw new BudgetHalt();
+                    work.consume(1);
+                    int allowance = (int) Math.min(maximumSegments - segments, work.limit - work.used - freezeWork);
+                    if (allowance < 1) throw new BudgetHalt();
+                    var profile = ((GeologicalSource) source).rockProfile(node, allowance, count -> {
+                        if (count < 0 || count > work.limit - work.used - freezeWork) throw new BudgetHalt();
+                        work.consume(count);
+                    });
+                    if (profile == null || !profile.nodeId().equals(node.id()))
+                        throw new IllegalArgumentException("Missing/foreign sourced geological node profile");
+                    if (profile.segments().size() > allowance) throw new BudgetHalt();
+                    segments = Math.addExact(segments, profile.segments().size()); work.consume(profile.segments().size());
+                    profiles.add(profile);
+                }
+                work.consume(Math.addExact(segments, profiles.size()));
+                rock = new SparseRockModel(data.mesh(), identity.hostFingerprint(), profiles, maximumSegments);
+            }
             if (freezeWork >= work.limit - work.used) throw new BudgetHalt();
             long available = Math.min(plan.limits().maximumWork(), work.limit - work.used - freezeWork);
             var l = plan.limits();
             var executedPlan = new SparseLandscapeEvolution.Plan(plan.epochs(), new SparseLandscapeEvolution.Limits(l.maximumNodes(),
                     l.maximumEdges(), l.maximumSteps(), available, l.maximumStepYears(), l.minimumStepYears(), l.cflFraction(), l.relativeBalanceTolerance()));
-            var evolution = SparseLandscapeEvolution.evolve(data.mesh(), executedPlan);
+            var evolution = rock == null ? SparseLandscapeEvolution.evolve(data.mesh(), executedPlan)
+                    : SparseLandscapeEvolution.evolveGeological(data.mesh(), executedPlan, rock);
             work.consume(evolution.workConsumed());
             if (evolution.status() != SparseLandscapeEvolution.Status.COMPLETE)
                 return new Result(Status.UNKNOWN, UnknownReason.EVOLUTION_INCOMPLETE, evolution.unknownReason() + ": " + evolution.detail(),
                         identity, work.used, expansions, limits.spacingMetres(), domain, data, executedPlan, evolution, null);
             work.consume(freezeWork);
             try {
-                var reconstructed = SparseHistoryReconstruction.freeze(data.mesh(), executedPlan, evolution, data.triangles());
+                var reconstructed = maximumSegments > 0
+                        ? SparseHistoryReconstruction.freezeBudgeted(data.mesh(), executedPlan, evolution, data.triangles(), work::consume)
+                        : SparseHistoryReconstruction.freeze(data.mesh(), executedPlan, evolution, data.triangles());
                 return new Result(Status.COMPLETE, UnknownReason.NONE, "One certified finite sparse support executed; no continuous drainage, lake or native publication authority",
                         identity, work.used, expansions, limits.spacingMetres(), domain, data, executedPlan, evolution, reconstructed);
             } catch (IllegalArgumentException | IllegalStateException invalid) {
                 return new Result(Status.UNKNOWN, UnknownReason.RECONSTRUCTION_INVALID, invalid.getMessage(), identity, work.used,
                         expansions, limits.spacingMetres(), domain, data, executedPlan, evolution, null);
             }
-        } catch (BudgetHalt exhausted) {
+        } catch (BudgetHalt | SourceAllowanceExhausted exhausted) {
             return failed(identity, plan, limits, domain, data, work, expansions, UnknownReason.WORK_EXHAUSTED, "Fixed source/face/evolution/reconstruction budget exhausted; expansion did not reset it");
         } catch (IllegalArgumentException | IllegalStateException invalid) {
             return failed(identity, plan, limits, domain, data, work, expansions, UnknownReason.INVALID_SOURCE, invalid.getMessage());
@@ -255,9 +323,10 @@ public final class NaturalSparseParentPlan {
         return new Result(Status.UNKNOWN, reason, detail, identity, work.used, expansions, limits.spacingMetres(), domain, data, plan, null, null);
     }
     private static MeshData build(Identity identity, Source source, SparseLandscapeEvolution.Plan plan, int spacing,
-                                  Domain domain, Map<NodeKey, NodeData> cache, Work work) {
+                                  Domain domain, Map<NodeKey, NodeData> cache, Work work, boolean primalRouting) {
         var areas = new TreeMap<NodeKey, Double>(); var triangles = new ArrayList<SparseHistoryReconstruction.Triangle>();
         var edges = new ArrayList<SparseLandscapeEvolution.Edge>();
+        var routing = primalRouting ? new TreeMap<String, SparseLandscapeEvolution.RoutingEdge>() : null;
         double areaShare = (double) spacing * spacing / 12, distance = spacing / Math.sqrt(2);
         for (long z = domain.minZ(); z < domain.maxZ(); z++) for (long x = domain.minX(); x < domain.maxX(); x++) {
             NodeKey[] keys = square(x, z);
@@ -267,6 +336,11 @@ public final class NaturalSparseParentPlan {
                 areas.merge(a, areaShare, Double::sum); areas.merge(b, areaShare, Double::sum); areas.merge(c, areaShare, Double::sum);
                 // Opposite cotangents are both one, so the interior W/L is one.
                 edges.add(new SparseLandscapeEvolution.Edge("internal/" + a.id() + "|" + c.id(), a.id(), c.id(), distance, distance));
+                if (primalRouting) {
+                    work.consume(1); String left = a.id().compareTo(b.id()) < 0 ? a.id() : b.id();
+                    String right = left.equals(a.id()) ? b.id() : a.id(); String id = "primal/" + left + "|" + right;
+                    routing.putIfAbsent(id, new SparseLandscapeEvolution.RoutingEdge(id, left, right, spacing));
+                }
             }
         }
         var nodes = new ArrayList<SparseLandscapeEvolution.Node>(); var boundary = new TreeSet<String>();
@@ -306,13 +380,17 @@ public final class NaturalSparseParentPlan {
         var context = new SparseLandscapeEvolution.Context(parent, identity.hostFingerprint(), plan.fingerprint(), contract, TallWorldSpec.scientificBareRock());
         boolean complete = unknown.isEmpty() && requested.equals(domain);
         String exterior = complete ? NaturalDigests.digest(VERSION, contract, witnesses.toString()) : "";
-        var mesh = new SparseLandscapeEvolution.Mesh(context, nodes, edges, boundary, ports,
-                "Global square-centre barycentric triangles; disjoint area shares; no slot-conditioned nodes", complete, exterior);
-        return new MeshData(mesh, List.copyOf(triangles), Collections.unmodifiableMap(witnesses), requested, List.copyOf(unknown));
+        var mesh = primalRouting
+                ? new SparseLandscapeEvolution.Mesh(context, nodes, edges, boundary, ports,
+                    "Global square-centre barycentric triangles; disjoint area shares; no slot-conditioned nodes", complete, exterior, List.copyOf(routing.values()))
+                : new SparseLandscapeEvolution.Mesh(context, nodes, edges, boundary, ports,
+                    "Global square-centre barycentric triangles; disjoint area shares; no slot-conditioned nodes", complete, exterior);
+        return new MeshData(mesh, List.copyOf(triangles), Collections.unmodifiableMap(witnesses), requested, List.copyOf(unknown), source.fingerprint());
     }
     private static NodeData read(Source source, NodeKey key, Map<NodeKey, NodeData> cache, Work work) {
         var existing = cache.get(key); if (existing != null) return existing;
-        work.consume(1); var value = source.node(key);
+        work.consume(1);
+        var value = source instanceof GeologicalSource geological ? geological.node(key, work::consume) : source.node(key);
         if (value == null) throw new IllegalStateException("Missing producer for global physical node " + key.id());
         cache.put(key, value); return value;
     }

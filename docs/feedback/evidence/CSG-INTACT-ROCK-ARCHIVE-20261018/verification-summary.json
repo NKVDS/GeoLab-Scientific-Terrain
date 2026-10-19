@@ -1,0 +1,58 @@
+{
+  "SourceFiles": 875,
+  "Drift": 0,
+  "SourceChangesFromPreviousEpoch": [
+    "build.gradle",
+    "src\\main\\java\\com\\geolab\\worldgen\\causal\\CausalRockManifestArchive.java",
+    "src\\test\\java\\com\\geolab\\worldgen\\causal\\CausalConservativeJointColumnTest.java",
+    "src\\test\\java\\com\\geolab\\worldgen\\causal\\CausalJointCapabilityFeedbackArchiveTest.java",
+    "src\\test\\java\\com\\geolab\\worldgen\\causal\\CausalJointIntactRockArchiveTest.java"
+  ],
+  "VerifyTasks": 99,
+  "Diagnostic": true,
+  "BroadSha256": "a210155d8d39f47c765c066112e7c3b1e57ae00b34c819b64e6b087e13376d5d",
+  "HistoricalJarSha256": "9712a2e95d3c1a4980f57542f8c133593ff341da8b67e3edcf9f7fb2d3937020",
+  "Result": [
+    "BUILD SUCCESSFUL in 6m 19s",
+    "114 actionable tasks: 110 executed, 4 up-to-date"
+  ],
+  "Costs": [
+    {
+      "Route": "CONSERVATIVE_JOINT_COLUMN_COST",
+      "MedianMilliseconds": 27.5384,
+      "MedianThreadAllocatedBytes": 22121672.0
+    },
+    {
+      "Route": "INTACT_ROCK_ARCHIVE_REBUILD_COST retry=false",
+      "MedianMilliseconds": 7.6641,
+      "MedianThreadAllocatedBytes": 9999880.0
+    },
+    {
+      "Route": "INTACT_ROCK_ARCHIVE_REBUILD_COST retry=true",
+      "MedianMilliseconds": 13.20335,
+      "MedianThreadAllocatedBytes": 19255384.0
+    },
+    {
+      "Route": "JOINT_ARCHIVE_REBUILD_COST",
+      "MedianMilliseconds": 176.28325,
+      "MedianThreadAllocatedBytes": 196427256.0
+    }
+  ],
+  "Format10Goldens": [
+    {
+      "Path": "pre-format10.retry-0.gcrm",
+      "Bytes": 3977,
+      "Sha256": "045bba379574982a54b9dab374421310a079ecff417907266388baf12305528c"
+    },
+    {
+      "Path": "pre-format10.retry-1.gcrm",
+      "Bytes": 3977,
+      "Sha256": "d151cb292f9f3f87ae04a91eb614fdc81269f81e30ae8205e8ec844a8c8cb5e8"
+    },
+    {
+      "Path": "pre-format10.retry-16.gcrm",
+      "Bytes": 3977,
+      "Sha256": "adc0be54468b27e86e01339af47297d8a10472649160742edb22313b60713be9"
+    }
+  ]
+}

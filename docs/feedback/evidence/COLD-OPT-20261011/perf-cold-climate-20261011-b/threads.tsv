@@ -1,0 +1,104 @@
+count_or_value	key
+4946	GeoLab physical domain | regional_planning
+998	GeoLab regional preparation | regional_planning
+46	GeoLab snapshot preparation | geolab_other
+40	Server thread | minecraft_other
+25	GeoLab regional preparation | geolab_other
+24	Server thread | storage
+17	GeoLab snapshot preparation | regional_planning
+16	Worker-Main-25 | storage
+15	Worker-Main-14 | storage
+15	Worker-Main-20 | storage
+15	Worker-Main-4 | storage
+15	Worker-Main-9 | material_FEATURES
+14	Worker-Main-26 | storage
+13	IO-Worker-8 | storage
+13	Worker-Main-17 | storage
+12	IO-Worker-7 | storage
+12	Worker-Main-2 | native_NOISE
+12	Worker-Main-2 | storage
+12	Worker-Main-27 | storage
+10	Worker-Main-17 | scheduling_other
+9	Worker-Main-17 | native_NOISE
+9	Worker-Main-9 | scheduling_other
+8	Worker-Main-6 | native_NOISE
+8	Worker-Main-7 | scheduling_other
+7	Worker-Main-10 | storage
+7	Worker-Main-24 | native_NOISE
+7	Worker-Main-9 | native_NOISE
+6	Worker-Main-11 | native_NOISE
+6	Worker-Main-24 | material_FEATURES
+6	Worker-Main-7 | native_NOISE
+6	Worker-Main-8 | storage
+5	Worker-Main-11 | scheduling_other
+5	Worker-Main-2 | scheduling_other
+5	Worker-Main-5 | native_NOISE
+5	Worker-Main-7 | material_FEATURES
+5	config-file-watcher-0-0 | scheduling_other
+4	Server thread | scheduling_other
+4	Worker-Main-21 | scheduling_other
+4	Worker-Main-24 | scheduling_other
+4	Worker-Main-5 | scheduling_other
+4	Worker-Main-9 | storage
+3	Server thread | geolab_other
+3	Worker-Main-11 | engine_LIGHT
+3	Worker-Main-12 | storage
+3	Worker-Main-16 | scheduling_other
+3	Worker-Main-17 | material_FEATURES
+3	Worker-Main-24 | engine_LIGHT
+3	Worker-Main-31 | native_NOISE
+3	Worker-Main-31 | scheduling_other
+2	Worker-Main-10 | scheduling_other
+2	Worker-Main-12 | scheduling_other
+2	Worker-Main-15 | engine_LIGHT
+2	Worker-Main-15 | scheduling_other
+2	Worker-Main-17 | engine_LIGHT
+2	Worker-Main-19 | scheduling_other
+2	Worker-Main-23 | scheduling_other
+2	Worker-Main-24 | storage
+2	Worker-Main-25 | engine_LIGHT
+2	Worker-Main-25 | material_FEATURES
+2	Worker-Main-25 | scheduling_other
+2	Worker-Main-3 | scheduling_other
+2	Worker-Main-3 | storage
+2	Worker-Main-30 | storage
+2	Worker-Main-31 | engine_LIGHT
+2	Worker-Main-31 | material_FEATURES
+2	Worker-Main-5 | material_FEATURES
+2	Worker-Main-6 | material_FEATURES
+2	Worker-Main-6 | scheduling_other
+2	Worker-Main-7 | engine_LIGHT
+1	DedicatedLanServerPinger #1 | runtime_other
+1	GeoLab snapshot preparation | snapshot_sampling
+1	GeoLab-throughput-evidence | geolab_other
+1	Netty NIO IO #0 | runtime_other
+1	Server thread | engine_LIGHT
+1	Worker-Main-1 | scheduling_other
+1	Worker-Main-10 | engine_LIGHT
+1	Worker-Main-10 | native_NOISE
+1	Worker-Main-11 | material_FEATURES
+1	Worker-Main-14 | scheduling_other
+1	Worker-Main-15 | native_NOISE
+1	Worker-Main-15 | storage
+1	Worker-Main-16 | engine_LIGHT
+1	Worker-Main-16 | material_FEATURES
+1	Worker-Main-16 | native_NOISE
+1	Worker-Main-18 | storage
+1	Worker-Main-19 | storage
+1	Worker-Main-2 | engine_LIGHT
+1	Worker-Main-20 | runtime_other
+1	Worker-Main-21 | native_NOISE
+1	Worker-Main-21 | runtime_other
+1	Worker-Main-21 | storage
+1	Worker-Main-22 | scheduling_other
+1	Worker-Main-22 | storage
+1	Worker-Main-28 | engine_LIGHT
+1	Worker-Main-28 | scheduling_other
+1	Worker-Main-29 | scheduling_other
+1	Worker-Main-29 | storage
+1	Worker-Main-31 | storage
+1	Worker-Main-4 | engine_LIGHT
+1	Worker-Main-4 | scheduling_other
+1	Worker-Main-6 | engine_LIGHT
+1	Worker-Main-7 | storage
+1	Worker-Main-9 | engine_LIGHT

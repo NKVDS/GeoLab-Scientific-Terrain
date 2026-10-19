@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "geolab:block/gneiss",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "geolab:block/gneiss"
+    },
+    "axis=z": {
+      "model": "geolab:block/gneiss",
+      "x": 90
+    }
+  }
+}

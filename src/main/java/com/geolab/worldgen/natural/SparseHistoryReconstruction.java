@@ -13,6 +13,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.LongConsumer;
+import com.geolab.worldgen.performance.PlanningCancellation;
 
 /**
  * Conservative interpolation of an executed sparse history.
@@ -25,6 +27,8 @@ import java.util.TreeSet;
  */
 public final class SparseHistoryReconstruction {
     public static final String VERSION = "sparse-history-reconstruction-v1";
+    public static final String METERED_PREPARATION_VERSION = "sparse-reconstruction-structural-work-v1";
+    private static final LongConsumer UNMETERED = count -> {};
     private static final double EPS = 1e-10;
     private SparseHistoryReconstruction() {}
 
@@ -219,9 +223,13 @@ public final class SparseHistoryReconstruction {
         private final String fingerprint;
         private final TriangleIndex index;
         private FrozenField(List<Triangle> triangles, Map<String, Vertex> vertices, String fingerprint) {
+            this(triangles, vertices, fingerprint, UNMETERED);
+        }
+        private FrozenField(List<Triangle> triangles, Map<String, Vertex> vertices, String fingerprint, LongConsumer work) {
+            work.accept((long) triangles.size() + vertices.size());
             this.triangles = List.copyOf(triangles); this.vertices = Collections.unmodifiableMap(new TreeMap<>(vertices));
             this.fingerprint = fingerprint;
-            this.index = new TriangleIndex(this.triangles, this.vertices);
+            this.index = new TriangleIndex(this.triangles, this.vertices, work);
         }
         public String fingerprint() { return fingerprint; }
         public List<Triangle> triangles() { return triangles; }
@@ -237,6 +245,25 @@ public final class SparseHistoryReconstruction {
             throw new IllegalArgumentException("Coordinate lies outside supplied physical support");
         }
         public Column at(double xMetres, double zMetres) { return sample(xMetres, zMetres); }
+        /** Raw basis of the canonical source triangle. Consumers requiring a
+         * convex mixture must reject negative roundoff weights, not clamp them. */
+        public PointBasis pointBasis(double xMetres, double zMetres, LongConsumer consumer) {
+            return pointBasis(xMetres, zMetres, consumer, count -> { });
+        }
+        public PointBasis pointBasis(double xMetres, double zMetres, LongConsumer consumer,
+                                     java.util.function.IntConsumer admitCandidate) {
+            Objects.requireNonNull(consumer); Objects.requireNonNull(admitCandidate); finite(xMetres, zMetres);
+            LongConsumer work = count -> { PlanningCancellation.checkpoint(); consumer.accept(count); };
+            int[] candidates = {0};
+            int ordinal = index.root.firstContaining(xMetres, zMetres, index.entries.length, work,
+                    () -> admitCandidate.accept(++candidates[0]));
+            if (ordinal == index.entries.length) throw new IllegalArgumentException("Coordinate lacks supplied physical support");
+            work.accept(8); var entry = index.entries[ordinal];
+            var w = barycentric(xMetres, zMetres, entry.a(), entry.b(), entry.c());
+            return new PointBasis(entry.triangle().id(), List.of(new BasisWeight(entry.a().id(), w[0]),
+                    new BasisWeight(entry.b().id(), w[1]), new BasisWeight(entry.c().id(), w[2])),
+                    interpolate(entry.triangle().id(), w, entry.a(), entry.b(), entry.c(), xMetres, zMetres));
+        }
         public Column column(double xMetres, double zMetres) { return sample(xMetres, zMetres); }
         public Optional<Column> sampleIfSupported(double xMetres, double zMetres) {
             try { return Optional.of(sample(xMetres, zMetres)); }
@@ -296,20 +323,138 @@ public final class SparseHistoryReconstruction {
             return new Column(x + .5, z + .5, bed, bulk, solid, porosity, bed + bulk,
                     mobile, water, "footprint/" + String.join("|", used));
         }
+        /** Exact triangle clipping of a complete metre footprint. The source
+         * triangle maximum is a conservative surface bound without trusting
+         * rounded clipping weights to prove a native voxel is above the bed. */
+        public List<SurfacePatch> surfaceFootprint(int x, int z, LongConsumer consumer) {
+            return surfaceFootprint(x, z, consumer, count -> { });
+        }
+        public List<SurfacePatch> surfaceFootprint(int x, int z, LongConsumer consumer, java.util.function.IntConsumer admitCandidate) {
+            Objects.requireNonNull(consumer);
+            LongConsumer work = count -> { PlanningCancellation.checkpoint(); consumer.accept(count); };
+            Box footprint = new Box(x, z, (double) x + 1, (double) z + 1);
+            var candidates = new ArrayList<Integer>();
+            index.root.overlapping(footprint, -1, ordinal -> { work.accept(1); admitCandidate.accept(candidates.size() + 1); candidates.add(ordinal); }, work);
+            work.accept((long) candidates.size() * (1 + (candidates.size() <= 1 ? 0 : 32 - Integer.numberOfLeadingZeros(candidates.size() - 1))));
+            candidates.sort(Integer::compare);
+            var patches = new ArrayList<SurfacePatch>(); double area = 0;
+            for (int ordinal : candidates) {
+                work.accept(32); var entry = index.entries[ordinal];
+                var polygon = clipTriangle(entry, footprint);
+                double[] weights = integratedWeights(polygon, x, z);
+                double covered = weights[0] + weights[1] + weights[2];
+                if (covered == 0) continue;
+                var points = new ArrayList<SurfacePoint>();
+                Vertex a = entry.a(), b = entry.b(), c = entry.c();
+                for (var p : polygon) {
+                    work.accept(3);
+                    double bed = p.wa() * a.bedrock() + p.wb() * b.bedrock() + p.wc() * c.bedrock();
+                    double y = p.wa() * (a.bedrock() + a.bulkThickness())
+                            + p.wb() * (b.bedrock() + b.bulkThickness()) + p.wc() * (c.bedrock() + c.bulkThickness());
+                    finite(bed, y); points.add(new SurfacePoint(p.x(), p.z(), bed, y));
+                }
+                double bound = Math.max(a.bedrock() + a.bulkThickness(),
+                        Math.max(b.bedrock() + b.bulkThickness(), c.bedrock() + c.bulkThickness()));
+                double lowSurface = Math.min(a.bedrock() + a.bulkThickness(),
+                        Math.min(b.bedrock() + b.bulkThickness(), c.bedrock() + c.bulkThickness()));
+                double minBed = Math.min(a.bedrock(), Math.min(b.bedrock(), c.bedrock()));
+                double maxBed = Math.max(a.bedrock(), Math.max(b.bedrock(), c.bedrock()));
+                double solid = weighted(weights, a.solidPerArea(), b.solidPerArea(), c.solidPerArea());
+                area += covered; patches.add(new SurfacePatch(entry.triangle().id(), points, covered, bound,
+                        lowSurface, minBed, maxBed, solid));
+            }
+            if (!Double.isFinite(area) || Math.abs(area - 1) > 1e-9)
+                throw new IllegalArgumentException("Water footprint lacks complete physical support: " + x + "," + z + " area=" + area);
+            work.accept(patches.size()); return List.copyOf(patches);
+        }
         /** Integral of each linear nodal basis over a complete rectangle. */
         public Map<String, Double> integratedNodeAreas(double minX, double minZ, double maxX, double maxZ) {
+            return integrateRectangle(minX, minZ, maxX, maxZ, UNMETERED, count -> { }).nodeAreas();
+        }
+        /** Complete supplied support, not a rectangle or a physical closure.
+         * Admission precedes ownership; callers receive original binary nodes. */
+        List<OriginalTriangle> originalSupportTriangles(LongConsumer consumer,java.util.function.IntConsumer admitCount) {
+            Objects.requireNonNull(consumer);Objects.requireNonNull(admitCount);PlanningCancellation.checkpoint();
+            admitCount.accept(index.entries.length);consumer.accept(1L+index.entries.length);
+            var result=new ArrayList<OriginalTriangle>(index.entries.length);
+            for(var e:index.entries) {
+                PlanningCancellation.checkpoint();consumer.accept(4);
+                result.add(new OriginalTriangle(e.triangle().id(),List.of(new OriginalNode(e.a().id(),e.a().x(),e.a().z()),
+                        new OriginalNode(e.b().id(),e.b().x(),e.b().z()),new OriginalNode(e.c().id(),e.c().x(),e.c().z()))));
+            }
+            consumer.accept(1L+result.size());PlanningCancellation.checkpoint();return List.copyOf(result);
+        }
+        /** Original, unclipped geometry for observers doing their own certified
+         * clipping. Bounding-box candidates are not proof of complete support. */
+        public List<OriginalTriangle> originalRectangleTriangles(double minX, double minZ, double maxX, double maxZ,
+                LongConsumer consumer, java.util.function.IntConsumer admitCandidate) {
+            Objects.requireNonNull(consumer); Objects.requireNonNull(admitCandidate);
+            finite(minX,minZ,maxX,maxZ);
+            if (!(maxX > minX) || !(maxZ > minZ)) throw new IllegalArgumentException("Empty observation rectangle");
+            LongConsumer work=count -> { PlanningCancellation.checkpoint(); consumer.accept(count); };
+            var candidates=new ArrayList<Integer>();
+            index.root.overlapping(new Box(minX,minZ,maxX,maxZ),-1,ordinal -> {
+                work.accept(1);admitCandidate.accept(candidates.size()+1);candidates.add(ordinal);
+            },work);
+            work.accept((long)candidates.size()*(1+(candidates.size()<=1?0:32-Integer.numberOfLeadingZeros(candidates.size()-1))));
+            candidates.sort(Integer::compare);
+            var result=new ArrayList<OriginalTriangle>();
+            for(int ordinal:candidates) {
+                work.accept(4);var e=index.entries[ordinal];
+                result.add(new OriginalTriangle(e.triangle().id(),List.of(new OriginalNode(e.a().id(),e.a().x(),e.a().z()),
+                        new OriginalNode(e.b().id(),e.b().x(),e.b().z()),new OriginalNode(e.c().id(),e.c().x(),e.c().z()))));
+            }
+            return List.copyOf(result);
+        }
+        /** Original binary nodal contacts, BEFORE footprint interpolation.
+         * surfaceY is the executed rounded contact used by final hydrology;
+         * bulkThickness remains separate so that projection loss is observable. */
+        List<OriginalSurfaceTriangle> originalSurfaceTriangles(int x, int z, LongConsumer consumer,
+                java.util.function.IntConsumer admitCandidate) {
+            Objects.requireNonNull(consumer); Objects.requireNonNull(admitCandidate);
+            LongConsumer work = count -> { PlanningCancellation.checkpoint(); consumer.accept(count); };
+            var candidates = new ArrayList<Integer>();
+            index.root.overlapping(new Box(x,z,(double)x+1,(double)z+1),-1,ordinal -> {
+                work.accept(1); admitCandidate.accept(candidates.size()+1); candidates.add(ordinal);
+            },work);
+            work.accept((long)candidates.size()*(1+(candidates.size()<=1?0:32-Integer.numberOfLeadingZeros(candidates.size()-1))));
+            candidates.sort(Integer::compare);
+            var result = new ArrayList<OriginalSurfaceTriangle>();
+            for (int ordinal : candidates) {
+                work.accept(4); var entry = index.entries[ordinal];
+                var nodes = new ArrayList<OriginalSurfaceNode>(3);
+                for (var v : List.of(entry.a(),entry.b(),entry.c())) {
+                    work.accept(1);
+                    nodes.add(new OriginalSurfaceNode(v.id(),v.x(),v.z(),v.bedrock(),v.bulkThickness(),v.bedrock()+v.bulkThickness()));
+                }
+                result.add(new OriginalSurfaceTriangle(entry.triangle().id(),nodes));
+            }
+            work.accept(result.size()); return List.copyOf(result);
+        }
+        /** One indexed traversal supplies exact PL basis areas and sediment
+         * inventory. Candidate admission occurs before retention. */
+        public IntegratedRectangle integrateRectangle(double minX, double minZ, double maxX, double maxZ,
+                                                       LongConsumer consumer, java.util.function.IntConsumer admitCandidate) {
+            Objects.requireNonNull(consumer); Objects.requireNonNull(admitCandidate);
+            LongConsumer work = count -> { PlanningCancellation.checkpoint(); consumer.accept(count); };
             finite(minX, minZ, maxX, maxZ);
             if (!(maxX > minX) || !(maxZ > minZ)) throw new IllegalArgumentException("Empty observation rectangle");
             Box rectangle = new Box(minX, minZ, maxX, maxZ);
             var candidates = new ArrayList<Integer>();
-            index.root.overlapping(rectangle, -1, candidates::add);
+            index.root.overlapping(rectangle, -1, ordinal -> {
+                work.accept(1); admitCandidate.accept(candidates.size() + 1); candidates.add(ordinal);
+            }, work);
+            work.accept((long) candidates.size() * (1 + (candidates.size() <= 1 ? 0 : 32 - Integer.numberOfLeadingZeros(candidates.size() - 1))));
             candidates.sort(Integer::compare);
             var result = new TreeMap<String, Double>();
-            double covered = 0;
+            double covered = 0, solid = 0, bulk = 0;
             for (int ordinal : candidates) {
+                work.accept(35);
                 var entry = index.entries[ordinal];
                 double[] areas = integratedWeights(clipTriangle(entry, rectangle), minX, minZ);
                 covered += areas[0] + areas[1] + areas[2];
+                solid += weighted(areas, entry.a().solidPerArea(), entry.b().solidPerArea(), entry.c().solidPerArea());
+                bulk += weighted(areas, entry.a().bulkThickness(), entry.b().bulkThickness(), entry.c().bulkThickness());
                 if (areas[0] > 0) result.merge(entry.a().id(), areas[0], Double::sum);
                 if (areas[1] > 0) result.merge(entry.b().id(), areas[1], Double::sum);
                 if (areas[2] > 0) result.merge(entry.c().id(), areas[2], Double::sum);
@@ -317,7 +462,8 @@ public final class SparseHistoryReconstruction {
             double requested = (maxX - minX) * (maxZ - minZ);
             if (!Double.isFinite(requested) || Math.abs(covered - requested) > 1e-9 * Math.max(1, requested))
                 throw new IllegalArgumentException("Rectangle lacks complete physical support: area=" + covered + "/" + requested);
-            return Collections.unmodifiableMap(result);
+            work.accept(result.size());
+            return new IntegratedRectangle(covered, solid, bulk, result);
         }
         public double integratedSolidVolumeCubicMetres() { return integrate(Vertex::solidPerArea); }
         public double integratedBulkSedimentVolumeCubicMetres() { return integrate(Vertex::bulkThickness); }
@@ -335,8 +481,54 @@ public final class SparseHistoryReconstruction {
         }
     }
 
+    public record IntegratedRectangle(double coveredAreaSquareMetres, double sedimentSolidCubicMetres,
+                                      double sedimentBulkCubicMetres, Map<String, Double> nodeAreas) {
+        public IntegratedRectangle { nodeAreas = Collections.unmodifiableMap(new TreeMap<>(nodeAreas)); }
+    }
+    public record BasisWeight(String nodeId, double weight) { }
+    public record OriginalNode(String id,double x,double z) { }
+    record OriginalSurfaceNode(String id,double x,double z,double bedY,double bulkThickness,double surfaceY) { }
+    record OriginalSurfaceTriangle(String id,List<OriginalSurfaceNode> nodes) {
+        OriginalSurfaceTriangle { nodes=List.copyOf(nodes); }
+    }
+    public record OriginalTriangle(String id,List<OriginalNode> nodes) {
+        public OriginalTriangle { nodes=List.copyOf(nodes); }
+    }
+    public record PointBasis(String triangleId, List<BasisWeight> weights, Column column) {
+        public PointBasis { weights = List.copyOf(weights); }
+    }
+
+    public record SurfacePoint(double xMetres, double zMetres, double bedrockYMetres, double surfaceYMetres) {
+        public SurfacePoint { finite(xMetres, zMetres, bedrockYMetres, surfaceYMetres); }
+    }
+    public record SurfacePatch(String triangleId, List<SurfacePoint> polygon, double areaSquareMetres,
+                               double sourceTriangleMaximumSurfaceYMetres, double sourceTriangleMinimumSurfaceYMetres,
+                               double sourceTriangleMinimumBedrockYMetres, double sourceTriangleMaximumBedrockYMetres,
+                               double sedimentSolidCubicMetres) {
+        public SurfacePatch { polygon = List.copyOf(polygon); }
+    }
+
     private record Vertex(String id, double x, double z, double bedrock, double bulkThickness,
                           double solidPerArea, double mobilePerArea, double retainedPerArea) {}
+
+    /** Trusted constructive full-dual subdivision, NOT an executed-history
+     * reconstruction. The typed geometry producer proves its own complete
+     * cells/manifold rings; no control-area/cotangent/history gate is relaxed.
+     * This bed field carries zero invented sediment, mobile or water stock. */
+    public static FrozenField fixedDualGeometryField(com.geolab.worldgen.causal.CausalFixedBedGeometry.Geometry geometry,
+                                                     LongConsumer consumer) {
+        Objects.requireNonNull(geometry); Objects.requireNonNull(consumer);
+        LongConsumer work = count -> { PlanningCancellation.checkpoint(); consumer.accept(count); };
+        var vertices = new TreeMap<String, Vertex>();
+        for (var v : geometry.vertices().values()) {
+            work.accept(1); vertices.put(v.key().id(), new Vertex(v.key().id(), v.xMetres(), v.zMetres(), v.bedYMetres(), 0, 0, 0, 0));
+        }
+        var triangles = new ArrayList<Triangle>();
+        for (var t : geometry.pieces()) {
+            work.accept(1); triangles.add(new Triangle(t.id(), t.a().id(), t.b().id(), t.c().id()));
+        }
+        return buildField(triangles, vertices, geometry.fingerprint(), "fixed-full-dual-bed/no-executed-stock", work);
+    }
     private record ClipVertex(double x, double z, double wa, double wb, double wc) {}
     private record EdgeKey(String a, String b) {
         EdgeKey { if (a.compareTo(b) > 0) { String t = a; a = b; b = t; } }
@@ -386,58 +578,87 @@ public final class SparseHistoryReconstruction {
                 this.left = left; this.right = right; this.leaf = leaf;
             }
             int firstContaining(double x, double z, int best) {
+                return firstContaining(x, z, best, UNMETERED);
+            }
+            int firstContaining(double x, double z, int best, LongConsumer work) {
+                return firstContaining(x, z, best, work, () -> { });
+            }
+            int firstContaining(double x, double z, int best, LongConsumer work, Runnable admitCandidate) {
+                work.accept(1);
                 if (minimumOrdinal >= best || !box.contains(x, z)) return best;
                 if (leaf != null) {
                     for (TriangleEntry entry : leaf) {
+                        work.accept(1);
                         if (entry.ordinal() >= best || !entry.box().contains(x, z)) continue;
+                        admitCandidate.run();
                         if (inside(barycentric(x, z, entry.a(), entry.b(), entry.c()))) best = entry.ordinal();
                     }
                     return best;
                 }
                 Branch first = left.minimumOrdinal < right.minimumOrdinal ? left : right;
                 Branch second = first == left ? right : left;
-                return second.firstContaining(x, z, first.firstContaining(x, z, best));
+                return second.firstContaining(x, z, first.firstContaining(x, z, best, work, admitCandidate), work, admitCandidate);
             }
             void overlapping(Box query, int afterOrdinal, java.util.function.IntConsumer visitor) {
+                overlapping(query, afterOrdinal, visitor, UNMETERED);
+            }
+            void overlapping(Box query, int afterOrdinal, java.util.function.IntConsumer visitor, LongConsumer work) {
+                work.accept(1);
                 if (maximumOrdinal <= afterOrdinal || !box.intersects(query)) return;
                 if (leaf != null) {
-                    for (TriangleEntry entry : leaf)
+                    for (TriangleEntry entry : leaf) {
+                        work.accept(1);
                         if (entry.ordinal() > afterOrdinal && entry.box().intersects(query)) visitor.accept(entry.ordinal());
+                    }
                 } else {
-                    left.overlapping(query, afterOrdinal, visitor); right.overlapping(query, afterOrdinal, visitor);
+                    left.overlapping(query, afterOrdinal, visitor, work); right.overlapping(query, afterOrdinal, visitor, work);
                 }
             }
         }
 
         TriangleIndex(List<Triangle> triangles, Map<String, Vertex> vertices) {
+            this(triangles, vertices, UNMETERED);
+        }
+        TriangleIndex(List<Triangle> triangles, Map<String, Vertex> vertices, LongConsumer work) {
+            work.accept(triangles.size());
             entries = new TriangleEntry[triangles.size()];
             for (int i = 0; i < entries.length; i++) {
+                work.accept(1);
                 Triangle triangle = triangles.get(i);
                 Vertex a = vertices.get(triangle.a()), b = vertices.get(triangle.b()), c = vertices.get(triangle.c());
                 entries[i] = new TriangleEntry(i, triangle, a, b, c, Box.of(a, b, c));
             }
-            root = build(new ArrayList<>(List.of(entries)));
+            work.accept(entries.length);
+            root = build(new ArrayList<>(List.of(entries)), work);
         }
         int firstContaining(double x, double z) { return root.firstContaining(x, z, entries.length); }
         void overlappingAfter(int ordinal, java.util.function.IntConsumer visitor) {
             root.overlapping(entries[ordinal].box(), ordinal, visitor);
         }
-        private static Branch build(List<TriangleEntry> input) {
+        void overlappingAfter(int ordinal, java.util.function.IntConsumer visitor, LongConsumer work) {
+            root.overlapping(entries[ordinal].box(), ordinal, visitor, work);
+        }
+        private static Branch build(List<TriangleEntry> input, LongConsumer work) {
+            work.accept(1);
             Box box = input.get(0).box(); int min = Integer.MAX_VALUE, max = -1;
             for (var entry : input) {
+                work.accept(1);
                 box = box.union(entry.box()); min = Math.min(min, entry.ordinal()); max = Math.max(max, entry.ordinal());
             }
             if (input.size() <= LEAF_SIZE) {
-                input.sort(Comparator.comparingInt(TriangleEntry::ordinal));
+                input.sort((a, b) -> { work.accept(1); return Integer.compare(a.ordinal(), b.ordinal()); });
+                work.accept(input.size());
                 return new Branch(box, min, max, null, null, input.toArray(TriangleEntry[]::new));
             }
             boolean splitX = box.maxX() - box.minX() >= box.maxZ() - box.minZ();
-            input.sort(Comparator.<TriangleEntry>comparingDouble(entry -> splitX
+            var ordering = Comparator.<TriangleEntry>comparingDouble(entry -> splitX
                     ? entry.box().minX() / 2 + entry.box().maxX() / 2
-                    : entry.box().minZ() / 2 + entry.box().maxZ() / 2).thenComparingInt(TriangleEntry::ordinal));
+                    : entry.box().minZ() / 2 + entry.box().maxZ() / 2).thenComparingInt(TriangleEntry::ordinal);
+            input.sort((a, b) -> { work.accept(1); return ordering.compare(a, b); });
             int middle = input.size() / 2;
-            Branch left = build(new ArrayList<>(input.subList(0, middle)));
-            Branch right = build(new ArrayList<>(input.subList(middle, input.size())));
+            work.accept(input.size());
+            Branch left = build(new ArrayList<>(input.subList(0, middle)), work);
+            Branch right = build(new ArrayList<>(input.subList(middle, input.size())), work);
             return new Branch(box, min, max, left, right, null);
         }
     }
@@ -446,6 +667,21 @@ public final class SparseHistoryReconstruction {
                                 SparseLandscapeEvolution.Plan plan,
                                 SparseLandscapeEvolution.Result result,
                                 List<Triangle> suppliedTriangles) {
+        return freeze(mesh, plan, result, suppliedTriangles, UNMETERED);
+    }
+
+    /** New-route structural work; no meter is retained by any frozen field.
+     * The original predicates and FP accumulation/ownership order are unchanged.
+     * Counts are visits/comparisons, not FLOPs, wall time or byte reservations. */
+    static Frozen freezeBudgeted(SparseLandscapeEvolution.Mesh mesh, SparseLandscapeEvolution.Plan plan,
+                                 SparseLandscapeEvolution.Result result, List<Triangle> suppliedTriangles, LongConsumer consumer) {
+        Objects.requireNonNull(consumer);
+        LongConsumer work = count -> { PlanningCancellation.checkpoint(); consumer.accept(count); };
+        return freeze(mesh, plan, result, suppliedTriangles, work);
+    }
+
+    private static Frozen freeze(SparseLandscapeEvolution.Mesh mesh, SparseLandscapeEvolution.Plan plan,
+                                  SparseLandscapeEvolution.Result result, List<Triangle> suppliedTriangles, LongConsumer work) {
         Objects.requireNonNull(mesh); Objects.requireNonNull(plan); Objects.requireNonNull(result);
         Objects.requireNonNull(suppliedTriangles);
         result.requireContext(mesh.context());
@@ -453,18 +689,19 @@ public final class SparseHistoryReconstruction {
         if (!plan.fingerprint().equals(result.planFingerprint())) throw new IllegalArgumentException("Result plan fingerprint mismatch");
         if (result.status() != SparseLandscapeEvolution.Status.COMPLETE)
             throw new IllegalStateException("UNKNOWN sparse result cannot become a field: " + result.unknownReason());
-        verifyHistory(mesh, plan, result);
-        var triangles = canonicalTriangles(suppliedTriangles);
+        verifyHistory(mesh, plan, result, work);
+        var triangles = canonicalTriangles(suppliedTriangles, work);
         var vertices = new TreeMap<String, Vertex>();
         var nodes = new TreeMap<String, SparseLandscapeEvolution.Node>();
-        for (var n : mesh.nodes()) nodes.put(n.id(), n);
+        for (var n : mesh.nodes()) { work.accept(1); nodes.put(n.id(), n); }
         var finals = new TreeMap<String, SparseLandscapeEvolution.NodeState>();
-        for (var n : result.nodes()) finals.put(n.id(), n);
+        for (var n : result.nodes()) { work.accept(1); finals.put(n.id(), n); }
         if (finals.size() != nodes.size() || result.initialNodes().size() != nodes.size())
             throw new IllegalArgumentException("Result node set does not exactly match supplied mesh");
         var initials = new TreeMap<String, SparseLandscapeEvolution.NodeState>();
-        for (var n : result.initialNodes()) initials.put(n.id(), n);
+        for (var n : result.initialNodes()) { work.accept(1); initials.put(n.id(), n); }
         for (String id : nodes.keySet()) {
+            work.accept(1);
             var n = nodes.get(id); var f = finals.get(id);
             if (f == null || !same(n.xMetres(), f.xMetres()) || !same(n.zMetres(), f.zMetres())
                     || !same(n.areaSquareMetres(), f.areaSquareMetres()) || !same(n.porosity(), f.porosity()))
@@ -476,18 +713,19 @@ public final class SparseHistoryReconstruction {
                     || !same(n.sedimentBulkThicknessMetres(), initial.sedimentBulkThicknessMetres()))
                 throw new IllegalArgumentException("Result initial state disagrees with supplied mesh for " + id);
         }
-        validateTriangulation(mesh, triangles);
-        for (var n : nodes.values()) vertices.put(n.id(), new Vertex(n.id(), n.xMetres(), n.zMetres(),
+        validateTriangulation(mesh, triangles, work);
+        for (var n : nodes.values()) { work.accept(1); vertices.put(n.id(), new Vertex(n.id(), n.xMetres(), n.zMetres(),
                 n.bedrockYMetres(), n.sedimentBulkThicknessMetres(),
-                n.sedimentSolidCubicMetres() / n.areaSquareMetres(), 0, 0));
-        var initial = buildField(triangles, vertices, mesh.context().fingerprint(), "initial");
+                n.sedimentSolidCubicMetres() / n.areaSquareMetres(), 0, 0)); }
+        var initial = buildField(triangles, vertices, mesh.context().fingerprint(), "initial", work);
         vertices.clear();
-        for (var n : finals.values()) vertices.put(n.id(), new Vertex(n.id(), n.xMetres(), n.zMetres(),
+        for (var n : finals.values()) { work.accept(1); vertices.put(n.id(), new Vertex(n.id(), n.xMetres(), n.zMetres(),
                 n.bedrockYMetres(), n.sedimentBulkThicknessMetres(),
                 n.sedimentSolidCubicMetres() / n.areaSquareMetres(),
                 n.mobileSolidCubicMetres() / n.areaSquareMetres(),
-                n.retainedRunoffCubicMetres() / n.areaSquareMetres()));
-        var end = buildField(triangles, vertices, mesh.context().fingerprint(), "final");
+                n.retainedRunoffCubicMetres() / n.areaSquareMetres())); }
+        var end = buildField(triangles, vertices, mesh.context().fingerprint(), "final", work);
+        work.accept(Math.multiplyExact(4L, triangles.size()));
         double iSolid = initial.integratedSolidVolumeCubicMetres(), fSolid = end.integratedSolidVolumeCubicMetres();
         double iBulk = initial.integratedBulkSedimentVolumeCubicMetres(), fBulk = end.integratedBulkSedimentVolumeCubicMetres();
         if (!close(iSolid, result.solidBalance().initialSedimentCubicMetres())
@@ -501,6 +739,7 @@ public final class SparseHistoryReconstruction {
                 sb.finalSedimentCubicMetres(), sb.mobileStorageCubicMetres(), sb.residualCubicMetres());
         var water = new WaterLedger(wb.rainfallCubicMetres(), wb.nonRunoffCubicMetres(), wb.runoffCubicMetres(),
                 wb.boundaryInflowCubicMetres(), wb.outletExportCubicMetres(), wb.retainedRunoffCubicMetres(), wb.residualCubicMetres());
+        work.accept(triangles.size());
         String fp = NaturalDigests.digest(VERSION, mesh.fingerprint(), plan.fingerprint(), result.fingerprint(),
                 triangles.toString(), initial.fingerprint(), end.fingerprint());
         return new Frozen(fp, initial, end, triangles, iSolid, fSolid, iBulk, fBulk, material, water);
@@ -587,26 +826,34 @@ public final class SparseHistoryReconstruction {
 
     private static FrozenField buildField(List<Triangle> triangles, Map<String, Vertex> vertices,
                                           String contextFingerprint, String phase) {
+        return buildField(triangles, vertices, contextFingerprint, phase, UNMETERED);
+    }
+    private static FrozenField buildField(List<Triangle> triangles, Map<String, Vertex> vertices,
+                                          String contextFingerprint, String phase, LongConsumer work) {
+        work.accept((long) triangles.size() + vertices.size());
         String fp = NaturalDigests.digest(VERSION, contextFingerprint, phase, triangles.toString(), vertices.toString());
-        return new FrozenField(triangles, vertices, fp);
+        return new FrozenField(triangles, vertices, fp, work);
     }
 
     private static void verifyHistory(SparseLandscapeEvolution.Mesh mesh,
                                       SparseLandscapeEvolution.Plan plan,
-                                      SparseLandscapeEvolution.Result result) {
+                                      SparseLandscapeEvolution.Result result, LongConsumer work) {
         var history = result.history();
         if (history.size() != plan.epochs().size()) throw new IllegalArgumentException("Incomplete epoch history");
         List<SparseLandscapeEvolution.NodeState> prior = result.initialNodes();
         for (int i = 0; i < history.size(); i++) {
+            work.accept(1);
             var h = history.get(i);
             if (!h.complete() || !h.epochId().equals(plan.epochs().get(i).id()))
                 throw new IllegalArgumentException("Incomplete or reordered sparse epoch history");
+            work.accept((long) prior.size() + h.before().size() + h.after().size());
             if (!prior.equals(h.before())) throw new IllegalArgumentException("History before-state is not previous after-state");
             if (!h.beforeFingerprint().equals(geometryFingerprint(mesh.context(), h.before()))
                     || !h.afterFingerprint().equals(geometryFingerprint(mesh.context(), h.after())))
                 throw new IllegalArgumentException("Sparse history geometry fingerprint mismatch");
             prior = h.after();
         }
+        work.accept(prior.size());
         if (!prior.equals(result.nodes())) throw new IllegalArgumentException("History final state disagrees with Result");
     }
     private static String geometryFingerprint(SparseLandscapeEvolution.Context context,
@@ -614,16 +861,20 @@ public final class SparseHistoryReconstruction {
         return NaturalDigests.digest(SparseLandscapeEvolution.VERSION, context.fingerprint(), nodes.toString());
     }
 
-    private static List<Triangle> canonicalTriangles(List<Triangle> input) {
+    private static List<Triangle> canonicalTriangles(List<Triangle> input, LongConsumer work) {
         var byId = new TreeMap<String, Triangle>();
-        for (Triangle t : input) if (byId.putIfAbsent(t.id(), t) != null) throw new IllegalArgumentException("Repeated triangle identity");
+        for (Triangle t : input) {
+            work.accept(1);
+            if (byId.putIfAbsent(t.id(), t) != null) throw new IllegalArgumentException("Repeated triangle identity");
+        }
         if (byId.isEmpty()) throw new IllegalArgumentException("Empty supplied triangulation");
+        work.accept(byId.size());
         return List.copyOf(byId.values());
     }
 
-    private static void validateTriangulation(SparseLandscapeEvolution.Mesh mesh, List<Triangle> triangles) {
+    private static void validateTriangulation(SparseLandscapeEvolution.Mesh mesh, List<Triangle> triangles, LongConsumer work) {
         var node = new TreeMap<String, SparseLandscapeEvolution.Node>();
-        for (var n : mesh.nodes()) node.put(n.id(), n);
+        for (var n : mesh.nodes()) { work.accept(1); node.put(n.id(), n); }
         var geom = new ArrayList<TriangleGeom>();
         var edgeTriangles = new HashMap<EdgeKey, List<Integer>>();
         var edgeDirections = new HashMap<EdgeKey, List<String>>();
@@ -631,11 +882,13 @@ public final class SparseHistoryReconstruction {
         double minX = Double.POSITIVE_INFINITY, minZ = Double.POSITIVE_INFINITY;
         double maxX = Double.NEGATIVE_INFINITY, maxZ = Double.NEGATIVE_INFINITY;
         for (var n : node.values()) {
+            work.accept(1);
             minX = Math.min(minX, n.xMetres()); maxX = Math.max(maxX, n.xMetres());
             minZ = Math.min(minZ, n.zMetres()); maxZ = Math.max(maxZ, n.zMetres());
         }
         double scale = Math.max(1, Math.max(maxX - minX, maxZ - minZ));
         for (int i = 0; i < triangles.size(); i++) {
+            work.accept(1);
             Triangle t = triangles.get(i);
             SparseLandscapeEvolution.Node a = requireNode(node, t.a());
             SparseLandscapeEvolution.Node b = requireNode(node, t.b());
@@ -653,6 +906,7 @@ public final class SparseHistoryReconstruction {
         }
         if (incident.size() != node.size()) throw new IllegalArgumentException("Triangulation does not cover every mesh node");
         for (var entry : edgeTriangles.entrySet()) {
+            work.accept(1);
             if (entry.getValue().size() > 2) throw new IllegalArgumentException("Nonmanifold triangulation edge " + entry.getKey());
             if (entry.getValue().size() == 2) {
                 var directions = edgeDirections.get(entry.getKey());
@@ -665,18 +919,20 @@ public final class SparseHistoryReconstruction {
             }
         }
         var positions = new TreeMap<String, Vertex>();
-        node.forEach((id, n) -> positions.put(id, vertex(n)));
-        var index = new TriangleIndex(triangles, positions);
+        node.forEach((id, n) -> { work.accept(1); positions.put(id, vertex(n)); });
+        var index = new TriangleIndex(triangles, positions, work);
         for (int i = 0; i < geom.size(); i++) {
+            work.accept(1);
             int first = i;
-            index.overlappingAfter(i, second -> rejectOverlap(geom.get(first), geom.get(second), node));
+            index.overlappingAfter(i, second -> { work.accept(1); rejectOverlap(geom.get(first), geom.get(second), node); }, work);
         }
         // A connected disk is the only admitted support: this rejects holes and
         // disconnected patches without pretending an observer rectangle closes them.
         var adjacency = new ArrayList<Set<Integer>>();
-        for (int i = 0; i < triangles.size(); i++) adjacency.add(new HashSet<>());
+        for (int i = 0; i < triangles.size(); i++) { work.accept(1); adjacency.add(new HashSet<>()); }
         var boundary = new HashMap<String, Set<String>>();
         for (var e : edgeTriangles.entrySet()) {
+            work.accept(1);
             var ts = e.getValue();
             if (ts.size() == 2) { adjacency.get(ts.get(0)).add(ts.get(1)); adjacency.get(ts.get(1)).add(ts.get(0)); }
             else {
@@ -685,47 +941,71 @@ public final class SparseHistoryReconstruction {
             }
         }
         var seen = new HashSet<Integer>(); var q = new ArrayDeque<Integer>(); seen.add(0); q.add(0);
-        while (!q.isEmpty()) for (int n : adjacency.get(q.remove())) if (seen.add(n)) q.add(n);
+        while (!q.isEmpty()) {
+            work.accept(1);
+            for (int n : adjacency.get(q.remove())) { work.accept(1); if (seen.add(n)) q.add(n); }
+        }
         if (seen.size() != triangles.size()) throw new IllegalArgumentException("Disconnected triangulation");
+        work.accept(boundary.size());
         if (boundary.isEmpty() || boundary.values().stream().anyMatch(s -> s.size() != 2))
             throw new IllegalArgumentException("Boundary is not one-manifold");
         if (!new TreeSet<>(boundary.keySet()).equals(new TreeSet<>(mesh.boundaryNodeIds())))
             throw new IllegalArgumentException("Triangulation exterior support disagrees with mesh boundary nodes");
         var bseen = new HashSet<String>(); var bq = new ArrayDeque<String>(); String first = boundary.keySet().iterator().next(); bseen.add(first); bq.add(first);
-        while (!bq.isEmpty()) for (String n : boundary.get(bq.remove())) if (bseen.add(n)) bq.add(n);
+        while (!bq.isEmpty()) {
+            work.accept(1);
+            for (String n : boundary.get(bq.remove())) { work.accept(1); if (bseen.add(n)) bq.add(n); }
+        }
         if (bseen.size() != boundary.size()) throw new IllegalArgumentException("Triangulation has holes or disconnected exterior rings");
         if (node.size() - edgeTriangles.size() + triangles.size() != 1)
             throw new IllegalArgumentException("Triangulation Euler characteristic is not a disk");
-        validateAreas(mesh, triangles, edgeTriangles, node);
-        validateConductances(mesh, triangles, edgeTriangles, node);
+        validateAreas(mesh, triangles, edgeTriangles, node, work);
+        validateConductances(mesh, triangles, edgeTriangles, node, work);
     }
 
     private static void validateAreas(SparseLandscapeEvolution.Mesh mesh, List<Triangle> triangles,
                                       Map<EdgeKey, List<Integer>> edgeTriangles,
-                                      Map<String, SparseLandscapeEvolution.Node> node) {
+                                      Map<String, SparseLandscapeEvolution.Node> node, LongConsumer work) {
         var area = new HashMap<String, Double>();
         for (Triangle t : triangles) {
+            work.accept(1);
             double a = Math.abs(area2(node.get(t.a()).xMetres(), node.get(t.a()).zMetres(), node.get(t.b()).xMetres(), node.get(t.b()).zMetres(), node.get(t.c()).xMetres(), node.get(t.c()).zMetres())) / 2;
             area.merge(t.a(), a / 3, Double::sum); area.merge(t.b(), a / 3, Double::sum); area.merge(t.c(), a / 3, Double::sum);
         }
-        for (var n : mesh.nodes()) if (!close(n.areaSquareMetres(), area.getOrDefault(n.id(), 0.0)))
+        for (var n : mesh.nodes()) { work.accept(1); if (!close(n.areaSquareMetres(), area.getOrDefault(n.id(), 0.0)))
             throw new IllegalArgumentException("Node control area disagrees with barycentric triangulation: " + n.id());
+        }
     }
 
     private static void validateConductances(SparseLandscapeEvolution.Mesh mesh, List<Triangle> triangles,
                                               Map<EdgeKey, List<Integer>> edgeTriangles,
-                                              Map<String, SparseLandscapeEvolution.Node> node) {
+                                              Map<String, SparseLandscapeEvolution.Node> node, LongConsumer work) {
         var byEdge = new HashMap<EdgeKey, SparseLandscapeEvolution.Edge>();
         for (var e : mesh.edges()) {
+            work.accept(1);
             EdgeKey key = new EdgeKey(e.a(), e.b());
             if (byEdge.putIfAbsent(key, e) != null) throw new IllegalArgumentException("Repeated mesh edge");
             if (!edgeTriangles.containsKey(key) || edgeTriangles.get(key).size() != 2)
                 throw new IllegalArgumentException("Mesh edge is not a triangulation interior edge: " + key);
         }
+        if (!mesh.routingOnlyEdges().isEmpty()) {
+            var routing = new HashSet<>(byEdge.keySet());
+            for (var e : mesh.routingOnlyEdges()) {
+                work.accept(1); var key = new EdgeKey(e.a(), e.b());
+                if (!edgeTriangles.containsKey(key) || !routing.add(key))
+                    throw new IllegalArgumentException("Foreign/repeated primal routing edge: " + key);
+            }
+            for (var key : edgeTriangles.keySet()) {
+                work.accept(1);
+                if (!routing.contains(key)) throw new IllegalArgumentException("Primal routing omits a triangle edge: " + key);
+            }
+        }
         for (var entry : edgeTriangles.entrySet()) {
+            work.accept(1);
             if (entry.getValue().size() != 2) continue;
             double cotSum = 0;
             for (int ti : entry.getValue()) {
+                work.accept(1);
                 Triangle t = triangles.get(ti); String opposite = opposite(t, entry.getKey());
                 var p = node.get(opposite); var u = node.get(entry.getKey().a()); var v = node.get(entry.getKey().b());
                 cotSum += cotangent(p, u, v);

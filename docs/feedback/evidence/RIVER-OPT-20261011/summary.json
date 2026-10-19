@@ -1,0 +1,89 @@
+{
+  "scope": "Same-JAR 128 fresh cold targets; OFF/ON/ON/OFF, trace ON; no client/flight acceptance. Owner totals are overlapping inclusive spans, not target elapsed. Canonical snapshots precede stop; light sampled.",
+  "trials": [
+    {
+      "run": "perf-river-off-20261011-a",
+      "river_enabled": false,
+      "product_sha256": "c337eb80eb580c097fed225cc22fc4c0ab31cf922cc5b39210bf7cef9be7e868",
+      "elapsed_ms": 43476.2806,
+      "ready_per_second": 2.944134094120278,
+      "tick_p95_ms": 1.6223,
+      "fresh": 128,
+      "ready": 128,
+      "saved_payload_verified": true,
+      "semantic_differences": 0,
+      "canonical_differences": 0,
+      "sampled_light_differences": 0,
+      "summed_owner_tail_s": 29.2473754,
+      "summed_river_cpu_s": 27.375
+    },
+    {
+      "run": "perf-river-on-20261011-a",
+      "river_enabled": true,
+      "product_sha256": "c337eb80eb580c097fed225cc22fc4c0ab31cf922cc5b39210bf7cef9be7e868",
+      "elapsed_ms": 28115.6679,
+      "ready_per_second": 4.552621707414605,
+      "tick_p95_ms": 1.4197,
+      "fresh": 128,
+      "ready": 128,
+      "saved_payload_verified": true,
+      "semantic_differences": 0,
+      "canonical_differences": 0,
+      "sampled_light_differences": 0,
+      "summed_owner_tail_s": 12.2247099,
+      "summed_river_cpu_s": 11.71875
+    },
+    {
+      "run": "perf-river-on-20261011-b",
+      "river_enabled": true,
+      "product_sha256": "c337eb80eb580c097fed225cc22fc4c0ab31cf922cc5b39210bf7cef9be7e868",
+      "elapsed_ms": 47165.6302,
+      "ready_per_second": 2.7138405541754005,
+      "tick_p95_ms": 2.2188,
+      "fresh": 128,
+      "ready": 128,
+      "saved_payload_verified": true,
+      "semantic_differences": 0,
+      "canonical_differences": 0,
+      "sampled_light_differences": 0,
+      "summed_owner_tail_s": 17.145802,
+      "summed_river_cpu_s": 16.125
+    },
+    {
+      "run": "perf-river-off-20261011-b",
+      "river_enabled": false,
+      "product_sha256": "c337eb80eb580c097fed225cc22fc4c0ab31cf922cc5b39210bf7cef9be7e868",
+      "elapsed_ms": 29512.478,
+      "ready_per_second": 4.3371485105384915,
+      "tick_p95_ms": 2.0205,
+      "fresh": 128,
+      "ready": 128,
+      "saved_payload_verified": true,
+      "semantic_differences": 0,
+      "canonical_differences": 0,
+      "sampled_light_differences": 0,
+      "summed_owner_tail_s": 17.941285,
+      "summed_river_cpu_s": 16.609375
+    }
+  ],
+  "groups": [
+    {
+      "river_enabled": false,
+      "trials": 2,
+      "mean_elapsed_ms": 36494.3793,
+      "pooled_ready_per_second": 3.5073894242119636,
+      "mean_summed_owner_tail_s": 23.5943302,
+      "mean_summed_river_cpu_s": 21.9921875
+    },
+    {
+      "river_enabled": true,
+      "trials": 2,
+      "mean_elapsed_ms": 37640.64905,
+      "pooled_ready_per_second": 3.400578981248996,
+      "mean_summed_owner_tail_s": 14.68525595,
+      "mean_summed_river_cpu_s": 13.921875
+    }
+  ],
+  "elapsed_reduction_fraction": -0.031409487487844556,
+  "throughput_multiplier": 0.9695470248539723
+}

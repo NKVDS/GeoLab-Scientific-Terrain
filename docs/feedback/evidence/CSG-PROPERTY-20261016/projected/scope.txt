@@ -1,0 +1,7 @@
+input=C:\Users\aaabb\Desktop\codex\MCmod-Scientific teaching geography system generation module\build\v4-fixes\build\planning-csg-property-final-20261016-3-projected.jfr
+start=2000-01-01T00:00:00Z
+end_exclusive=2100-01-01T00:00:00Z
+samples=1756
+truncated=1
+Categories use ordered full-stack classification. Inclusive counts overlap.
+Execution samples exclude waiting; allocation weights are statistical, not retained heap.

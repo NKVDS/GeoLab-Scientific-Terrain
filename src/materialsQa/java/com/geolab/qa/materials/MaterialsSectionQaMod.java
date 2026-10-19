@@ -26,8 +26,23 @@ public final class MaterialsSectionQaMod {
                 var actual=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(product)));
                 if(!actual.equals(System.getProperty("geolab.materialsSectionProductSha256")))
                     throw new IllegalStateException("Section probe loaded a stale product JAR");
+                GenerationMechanismProbe.run();
                 MinecraftSectionStorageProbe.main(new String[0]);
-                GeoLab.LOGGER.info("GEOLAB_MATERIALS_SECTION_LAUNCH_OK sha256={} scope=bootstrap_real_section_codec_only world_started=false",actual);
+                StratifiedNativeSectionStatePlanProbe.run();
+                ScientificClientLightDataProbe.run();
+                VisibleSkyFastPathProbe.main(new String[0]);
+                ScientificSkySourceEventsProbe.verifyTransformed();
+                GeoLab.LOGGER.info("SCIENTIFIC_SKY_SOURCE_EVENTS_FML_OK scope=transformed_storage_engine exact_order_masks_nibbles=true actual_world=false");
+                String registryProbe = System.getProperty("geolab.tallRegistryProbe");
+                try {
+                    System.setProperty("geolab.tallRegistryProbe", "true");
+                    int checks = com.geolab.worldgen.height.lighting.TallSkyLightRuntimeProbe.run();
+                    GeoLab.LOGGER.info("GEOLAB_INCIDENT_SKY_PIPELINE_OK assertions={} scope=real_engine_roof_water_gap_add_remove_high_y_fixture actual_world=false", checks);
+                } finally {
+                    if (registryProbe == null) System.clearProperty("geolab.tallRegistryProbe");
+                    else System.setProperty("geolab.tallRegistryProbe", registryProbe);
+                }
+                GeoLab.LOGGER.info("GEOLAB_MATERIALS_SECTION_LAUNCH_OK sha256={} scope=bootstrap_real_section_codec_light_only world_started=false",actual);
                 System.exit(0);
             } catch(Throwable failure) {
                 GeoLab.LOGGER.error("GEOLAB_MATERIALS_SECTION_FAILED",failure);

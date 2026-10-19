@@ -17,14 +17,15 @@ public final class NaturalTerrainFieldEquivalenceTest {
         Random random=new Random(0x6544b739c2d09a1fL);
         List<Long> seeds=new ArrayList<>(List.of(0L,1L,-1L,Long.MIN_VALUE,Long.MAX_VALUE,7L,-932_019L,440088799599254137L));
         for(int i=0;i<8;i++)seeds.add(random.nextLong());
-        for(long seed:seeds) {
-            var original=new OriginalField(seed,true);
-            var optimized=new NaturalTerrainField(seed,true);
+        for(long seed:seeds)for(boolean remediation:new boolean[]{false,true}) {
+            var original=new OriginalField(seed,true,remediation);
+            var optimized=new NaturalTerrainField(seed,true,remediation,true);
+            var unpruned=new NaturalTerrainField(seed,true,remediation,false);
             equal(original.fingerprint,optimized.fingerprint(),"field fingerprint");
             List<Point> points=points(original,random);
-            for(Point point:points)compare(original,optimized,point);
-            var flatOriginal=new OriginalField(seed,false);
-            var flatOptimized=new NaturalTerrainField(seed,false);
+            for(Point point:points){compare(original,optimized,point);compare(original,unpruned,point);}
+            var flatOriginal=new OriginalField(seed,false,remediation);
+            var flatOptimized=new NaturalTerrainField(seed,false,remediation,true);
             equal(flatOriginal.fingerprint,flatOptimized.fingerprint(),"flat fingerprint");
             for(int i=0;i<points.size();i+=5)compare(flatOriginal,flatOptimized,points.get(i));
             for(long sx:new long[]{Long.MIN_VALUE,-65,-64,-1,0,1,64,65,Long.MAX_VALUE}) {
@@ -54,11 +55,22 @@ public final class NaturalTerrainFieldEquivalenceTest {
         }
         result.add(new Point(-0.0,-0.0));result.add(new Point(0,0));
         result.add(new Point(-1e15,1e15));result.add(new Point(1e15,-1e15));
+        for(double spacing:new double[]{field.siteSpacing,256})for(long cell:new long[]{-65,-1,0,1,65}) {
+            for(double fraction:new double[]{-.1,.1,.9,1.1}) {
+                double edge=spacing*(cell+fraction);
+                for(double value:new double[]{Math.nextDown(edge),edge,Math.nextUp(edge)}) {
+                    result.add(new Point(value,spacing*(cell+.97)));
+                    result.add(new Point(spacing*(cell+.97),value));
+                }
+            }
+        }
+        for(double extreme:new double[]{Math.scalb(1.0,53),-Math.scalb(1.0,53),Math.scalb(1.0,63),-Math.scalb(1.0,63)})
+            result.add(new Point(extreme,-extreme));
         for(int i=0;i<64;i++)result.add(new Point((random.nextDouble()-.5)*160_000,(random.nextDouble()-.5)*160_000));
         for(SiteKey key:new SiteKey[]{new SiteKey(-3,2),new SiteKey(0,0),new SiteKey(3,-2)}) {
             var site=field.site(key);
             result.add(new Point(site.x(),site.z()));
-            for(double offset:new double[]{-8_192,8_192}) {
+            for(double offset:new double[]{-2*field.siteSpacing,2*field.siteSpacing}) {
                 double x=site.x()+offset,z=site.z()+offset;
                 for(double value:new double[]{Math.nextDown(x),x,Math.nextUp(x)})result.add(new Point(value,site.z()));
                 for(double value:new double[]{Math.nextDown(z),z,Math.nextUp(z)})result.add(new Point(site.x(),value));
@@ -91,7 +103,7 @@ public final class NaturalTerrainFieldEquivalenceTest {
     }
 
     private static void cacheEvictionAndOrder() {
-        var field=new NaturalTerrainField(7);
+        var field=new NaturalTerrainField(7,true,false,true);
         var reference=new OriginalField(7,true);
         List<Point> points=new ArrayList<>();
         for(int i=0;i<24;i++)points.add(new Point((i%4)*64*4_096.0+13.5,(i/4)*64*4_096.0-21.25));
@@ -113,7 +125,7 @@ public final class NaturalTerrainFieldEquivalenceTest {
 
     private static void concurrentOrder() throws Exception {
         var expected=new OriginalField(-9_225_311,true);
-        var actual=new NaturalTerrainField(-9_225_311);
+        var actual=new NaturalTerrainField(-9_225_311,true,false,true);
         List<Point> points=new ArrayList<>();
         for(int i=0;i<48;i++)points.add(new Point((i%6)*64*4_096.0+37.75,(i/6)*64*4_096.0-19.125));
         List<long[]> witnesses=new ArrayList<>();
@@ -194,6 +206,20 @@ public final class NaturalTerrainFieldEquivalenceTest {
         java.util.Arrays.sort(oldTimes);java.util.Arrays.sort(newTimes);java.util.Arrays.sort(oldBytes);java.util.Arrays.sort(newBytes);
         System.out.printf(java.util.Locale.ROOT,"FOCUSED_AT_WARM_BENCHMARK samples=65536 rounds=5 median_original_ns_per_call=%.1f median_optimized_ns_per_call=%.1f ratio=%.2f original_bytes_per_call=%.1f optimized_bytes_per_call=%.1f%n",
                 oldTimes[2]/65_536.0,newTimes[2]/65_536.0,(double)oldTimes[2]/newTimes[2],oldBytes[2]/65_536.0,newBytes[2]/65_536.0);
+        pruningBenchmark(points);
+    }
+    private static void pruningBenchmark(Point[] points) {
+        var off=new NaturalTerrainField(440088799599254137L,true,false,false);
+        var on=new NaturalTerrainField(440088799599254137L,true,false,true);
+        for(int warm=0;warm<8;warm++){measureAt(off,points,65_536);measureAt(on,points,65_536);}
+        long[] offTimes=new long[7],onTimes=new long[7],offBytes=new long[7],onBytes=new long[7];
+        for(int round=0;round<7;round++) {
+            if((round&1)==0){measurement(off,points,round,offTimes,offBytes);measurement(on,points,round,onTimes,onBytes);}
+            else{measurement(on,points,round,onTimes,onBytes);measurement(off,points,round,offTimes,offBytes);}
+        }
+        java.util.Arrays.sort(offTimes);java.util.Arrays.sort(onTimes);java.util.Arrays.sort(offBytes);java.util.Arrays.sort(onBytes);
+        System.out.printf(java.util.Locale.ROOT,"SUPPORT_PRUNING_AT_WARM_BENCHMARK samples=65536 rounds=7 median_off_ns_per_call=%.1f median_on_ns_per_call=%.1f ratio=%.3f off_bytes_per_call=%.1f on_bytes_per_call=%.1f%n",
+                offTimes[3]/65_536.0,onTimes[3]/65_536.0,(double)offTimes[3]/onTimes[3],offBytes[3]/65_536.0,onBytes[3]/65_536.0);
     }
     private static void measurement(Object field,Point[] points,int round,long[] times,long[] bytes) {
         var bean=(com.sun.management.ThreadMXBean)java.lang.management.ManagementFactory.getThreadMXBean();
@@ -226,20 +252,25 @@ public final class NaturalTerrainFieldEquivalenceTest {
         private static final double RESIDUAL_SPACING_METRES=256;
         private final long seed;
         private final boolean regional;
+        private final double siteSpacing;
         private final String fingerprint;
         private final ConcurrentHashMap<SiteKey,Site> sites=new ConcurrentHashMap<>();
 
         OriginalField(long seed,boolean regional) {
-            this.seed=seed;this.regional=regional;
-            fingerprint=NaturalDigests.digest("v4-natural-1m-v1",VERSION,Long.toString(seed),
+            this(seed,regional,false);
+        }
+        OriginalField(long seed,boolean regional,boolean remediation) {
+            this.seed=seed;this.regional=regional;siteSpacing=remediation?1024:SITE_SPACING_METRES;
+            String legacy=NaturalDigests.digest("v4-natural-1m-v1",VERSION,Long.toString(seed),
                     Boolean.toString(regional),Double.toHexString(SITE_SPACING_METRES),
                     Double.toHexString(SITE_JITTER_FRACTION),Double.toHexString(MINIMUM_ALTITUDE_METRES),
                     Double.toHexString(MAXIMUM_ALTITUDE_METRES),"Wendland-C2 radius=2*spacing; residual<=1.5m");
+            fingerprint=remediation?NaturalDigests.digest(legacy,"inherited-scale-experiment-1024m-v1",Double.toHexString(siteSpacing)):legacy;
         }
         Site site(SiteKey key) {return sites.computeIfAbsent(key,this::createSite);}
         private Site createSite(SiteKey key) {
-            double x=SITE_SPACING_METRES*(key.x()+jitter(key.x(),key.z(),1));
-            double z=SITE_SPACING_METRES*(key.z()+jitter(key.x(),key.z(),2));
+            double x=siteSpacing*(key.x()+jitter(key.x(),key.z(),1));
+            double z=siteSpacing*(key.z()+jitter(key.x(),key.z(),2));
             double altitude=MINIMUM_ALTITUDE_METRES+(MAXIMUM_ALTITUDE_METRES-MINIMUM_ALTITUDE_METRES)*unit(key.x(),key.z(),3);
             var control=new MetreRegionalEnvironment.Control(altitude,.4+.5*unit(key.x(),key.z(),4),
                     .15+.4*unit(key.x(),key.z(),5),2*Math.PI*unit(key.x(),key.z(),6),
@@ -267,11 +298,11 @@ public final class NaturalTerrainFieldEquivalenceTest {
                     sample(x,z,10).value(),sample(x,z,11).value());
         }
         private Scalar sample(double x,double z,int component) {
-            long ix=index(x,SITE_SPACING_METRES),iz=index(z,SITE_SPACING_METRES);
+            long ix=index(x,siteSpacing),iz=index(z,siteSpacing);
             double sum=0,weighted=0,wx=0,wz=0,vx=0,vz=0;
             for(long sz=iz-3;sz<=iz+3;sz++)for(long sx=ix-3;sx<=ix+3;sx++) {
                 var site=site(new SiteKey(sx,sz));
-                double dx=x-site.x(),dz=z-site.z(),distance=Math.hypot(dx,dz),radius=2*SITE_SPACING_METRES;
+                double dx=x-site.x(),dz=z-site.z(),distance=Math.hypot(dx,dz),radius=2*siteSpacing;
                 double r=distance/radius;if(r>=1)continue;
                 double weight=weight(r),derivative=weightDerivative(r)/radius;
                 double gx=distance==0?0:derivative*dx/distance,gz=distance==0?0:derivative*dz/distance;

@@ -23,7 +23,34 @@ public final class ScientificTerrainSelectionModelTest {
     public static void main(String[] args) {
         registrationAndPages(); legacyAndPrivateRestoration(); rejectUnknownAndChangedDefinitions();
         regionalIdentityRestoration();
+        settingsDrafts();
+        dedicatedRockIdentity();
+        nativeFillDrafts();
         System.out.println("ScientificTerrainSelectionModelTest assertions=" + assertions);
+    }
+    private static void nativeFillDrafts() {
+        var defaults = com.geolab.worldgen.natural.NaturalExtensionRegistry.defaults();
+        var registry = com.geolab.worldgen.natural.NaturalExtensionRegistry.registry();
+        var options = ScientificGenerationOptions.regionalAlpineDedicatedRocks(defaults.naturalSelections(), defaults.definitionsFingerprint());
+        var model = new ScientificTerrainSelectionModel(options, registry, defaults.naturalSelections());
+        check(!model.nativeFillEnabled(), "native fill defaults off");
+        var draft = model.copy();
+        draft.setNativeFill(true);
+        check(draft.nativeFillEnabled() && !model.nativeFillEnabled(), "unaccepted draft does not mutate parent");
+        check(draft.options().profile().equals(options.profile()) && draft.options().fingerprint().equals(options.fingerprint()), "execution option cannot alter terrain identity");
+        var accepted = draft.copy();
+        check(accepted.nativeFillEnabled(), "copy preserves accepted option");
+        accepted.setDedicatedRocks(false);
+        accepted.setNaturalEnabled("geolab:lakes", false);
+        check(accepted.nativeFillEnabled(), "palette/modules preserve execution choice");
+        accepted.selectLegacy(4);
+        check(!accepted.nativeFillEnabled(), "legacy route cannot use native fill");
+        rejects(() -> accepted.setNativeFill(true), "legacy enable rejected");
+        accepted.selectRegionalAlpine();
+        check(accepted.nativeFillEnabled(), "returning to regional route restores choice");
+        var cancelled = accepted.copy();
+        cancelled.setNativeFill(false);
+        check(accepted.nativeFillEnabled() && !cancelled.nativeFillEnabled(), "cancelled off choice does not alter accepted state");
     }
     private static void registrationAndPages() {
         ExtensionRegistry registry = fixture("1");
@@ -111,6 +138,64 @@ public final class ScientificTerrainSelectionModelTest {
         restored.setNaturalEnabled("geolab:lakes", true);
         check(restored.options().isRegionalAlpine(), "regional saved identity survives restoration and reenabling");
         check(restored.validatedOptions(registry).isRegionalAlpine(), "regional definitions validated at apply");
+    }
+    private static void settingsDrafts() {
+        ExtensionRegistry registry = fixture("1");
+        var selected = new ModuleSelection(VARIANT, Map.of("strength", 2.5));
+        var original = new ScientificTerrainSelectionModel(ScientificGenerationOptions.defaultOptions(), registry,
+                Map.of(CUSTOM, selected));
+        original.selectRegionalAlpine();
+        original.setNaturalEnabled(CUSTOM, false);
+        String before = original.options().profile();
+        var draft = original.copy();
+        draft.setNaturalEnabled(CUSTOM, true);
+        check(draft.selection(CUSTOM).equals(selected), "draft retains disabled parameters and variants");
+        draft.setRegionalAlpineMaterials(true);
+        check(original.options().profile().equals(before), "cancelled draft cannot change parent profile");
+        check(draft.options().isRegionalAlpineMaterials(), "materials checkbox selects experimental model");
+        draft.setRegionalAlpineMaterials(false);
+        check(draft.options().isRegionalAlpineLake(), "disabling materials selects regional lake model");
+        check(draft.options().naturalSelections().get(CUSTOM).equals(selected), "model toggle retains private choices");
+        for (var saved : List.of(
+                ScientificGenerationOptions.regionalAlpine(Map.of(), registry.definitionSignature(Set.of(), Map.of())),
+                ScientificGenerationOptions.regionalAlpineWater(Map.of(), registry.definitionSignature(Set.of(), Map.of())))) {
+            var restored = new ScientificTerrainSelectionModel(saved, registry, Map.of()).copy();
+            restored.setRegionalAlpineMaterials(false);
+            check(restored.options().equals(saved), "opening settings with materials unchecked preserves older regional identity");
+        }
+    }
+    private static void dedicatedRockIdentity() {
+        var registry = com.geolab.worldgen.natural.NaturalExtensionRegistry.registry();
+        var defaults = com.geolab.worldgen.natural.NaturalExtensionRegistry.defaults();
+        var model = new ScientificTerrainSelectionModel(defaults, registry, defaults.naturalSelections());
+        model.selectRegionalAlpineMaterials();
+        check(!model.options().usesDedicatedRocks(), "existing materials selection remains v2");
+        String v2Profile = model.options().profile();
+        model.setDedicatedRocks(false);
+        check(model.options().profile().equals(v2Profile), "opening unselected palette control rewrote v2");
+        model.setDedicatedRocks(true);
+        check(model.options().usesDedicatedRocks(), "explicit dedicated selection admitted");
+        model.setNaturalEnabled("geolab:lakes", false);
+        check(model.options().usesDedicatedRocks(), "module toggle silently downgraded v3");
+        var restored = new ScientificTerrainSelectionModel(ScientificGenerationOptions.fromProfile(model.options().profile()), registry, Map.of()).copy();
+        restored.setNaturalEnabled("geolab:lakes", true);
+        restored.setRegionalAlpineMaterials(true);
+        restored.setDedicatedRocks(true);
+        check(restored.validatedOptions(registry).usesDedicatedRocks(), "restoration/settings silently rewrote v3");
+        check(model.options().usesDedicatedRocks(), "copy altered original selection");
+        var cancelled = restored.copy();
+        cancelled.setDedicatedRocks(false);
+        check(!cancelled.options().usesDedicatedRocks() && cancelled.options().isRegionalAlpineMaterials(), "unchecking palette must select v2, not disable materials");
+        check(restored.options().usesDedicatedRocks(), "cancelled draft changed accepted v3");
+        cancelled.setDedicatedRocks(true);
+        check(cancelled.options().equals(restored.options()), "palette off/on lost modules or private choices");
+        var reopened = new ScientificTerrainSelectionModel(ScientificGenerationOptions.fromProfile(restored.options().profile()), registry, Map.of());
+        reopened.setDedicatedRocks(true);
+        check(reopened.options().equals(restored.options()), "opening selected palette control rewrote v3");
+        var ordinary = new ScientificTerrainSelectionModel(ScientificGenerationOptions.defaultOptions(), registry, Map.of());
+        String ordinaryProfile = ordinary.options().profile();
+        rejects(() -> ordinary.setDedicatedRocks(true), "non-material model cannot enable dedicated palette");
+        check(ordinary.options().profile().equals(ordinaryProfile), "rejected palette choice changed default");
     }
     private static void register(ExtensionRegistry registry, String id, String version) {
         Id operator = new Id(id + "_operator");

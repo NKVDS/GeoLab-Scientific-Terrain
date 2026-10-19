@@ -1,0 +1,55 @@
+{
+  "scope": "three detached sections,12288 whole-phase cells,history precompiled",
+  "warmupPairs": 4,
+  "measuredPairs": 8,
+  "alternating": true,
+  "referenceNs": [
+    204335700,
+    191765600,
+    197790500,
+    194806300,
+    189813200,
+    194744200,
+    194755300,
+    195681000
+  ],
+  "rangeNs": [
+    14784900,
+    14670800,
+    15524300,
+    17576200,
+    14960000,
+    14877900,
+    14696900,
+    14780700
+  ],
+  "referenceThreadBytes": [
+    609394672,
+    609339344,
+    609325040,
+    609325040,
+    609325120,
+    609325040,
+    609325040,
+    609325040
+  ],
+  "rangeThreadBytes": [
+    49057864,
+    49057864,
+    49057864,
+    49057864,
+    49057864,
+    49057864,
+    49057864,
+    49057864
+  ],
+  "referenceMedianMs": 194.7808,
+  "rangeMedianMs": 14.8314,
+  "referenceMedianThreadBytes": 609325040.0,
+  "rangeMedianThreadBytes": 49057864.0,
+  "timeReductionPercent": 92.38559447337725,
+  "allocationReductionPercent": 91.9488186469409,
+  "retainedHeap": "UNMEASURED",
+  "completeVisibleFreshChunksPerSecond": "UNMEASURED",
+  "migrationComplete": false
+}

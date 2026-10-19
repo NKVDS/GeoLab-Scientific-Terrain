@@ -35,6 +35,24 @@ public final class GeologicalSectionWriteTest {
             if(voxels[(c.solidTopY()+1+2048)*256+z*16+x]!=0)throw new AssertionError("Invented block above approved surface");
         }
         if(granites==0||country==0)throw new AssertionError("Section failed to span contact");
+        var dedicatedVoxels=new byte[8192*256];int[] dedicatedWrites={0};
+        ScientificNativeChunkFill.writeHeightfield(snapshot,-1024,snapshot::withWriteLease,new ScientificNativeChunkFill.SectionWriter(){
+            public void beginSection(int y){}
+            public void write(int x,int y,int z,ScientificNativeChunkFill.NoiseMaterial m){dedicatedVoxels[(y+2048)*256+z*16+x]=(byte)(m.ordinal()+1);dedicatedWrites[0]++;}
+        },true);
+        for(int z=0;z<16;z++)for(int x=0;x<16;x++){
+            var c=snapshot.column(x,z);
+            for(int y=snapshot.minY();y<=c.substrateTopY();y++){
+                var expected=ScientificNativeChunkFill.rockMaterial(c.rockAt(y),true);
+                if(dedicatedVoxels[(y+2048)*256+z*16+x]!=(byte)(expected.ordinal()+1))throw new AssertionError("Leased dedicated NOISE output differs from approved geology");
+            }
+            for(int y=c.substrateTopY()+1;y<=c.solidTopY();y++)
+                if(dedicatedVoxels[(y+2048)*256+z*16+x]!=(byte)(ScientificNativeChunkFill.NoiseMaterial.STONE.ordinal()+1))
+                    throw new AssertionError("Dedicated palette consumed deposit/snow placeholder");
+            if(dedicatedVoxels[(c.solidTopY()+1+2048)*256+z*16+x]!=0)throw new AssertionError("Dedicated palette invented occupancy");
+        }
+        if(dedicatedWrites[0]!=writes[0])throw new AssertionError("Dedicated palette changed voxel budget");
+        System.out.println("DEDICATED_ROCK_SECTION_WRITE_OK blocks="+dedicatedWrites[0]+" leased_loop=true geology_unchanged=true actual_chunk=false");
         System.out.println("GEOLOGICAL_SECTION_WRITE_OK blocks="+writes[0]+" sections="+sections[0]+" dikeColumns="+granites+" countryColumns="+country+" actual_chunk=false");
     }
 }

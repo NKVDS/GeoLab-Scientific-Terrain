@@ -1,0 +1,7 @@
+input=C:\Users\aaabb\Desktop\codex\MCmod-Scientific teaching geography system generation module\build\v4-fixes\run-chunk-throughput-probe\trials\perf-river-on-20261011-a\throughput.jfr
+start=2026-10-11T03:51:26.411603Z
+end_exclusive=2026-10-11T03:51:54.527203400Z
+samples=7790
+truncated=13
+Categories use ordered full-stack classification. Inclusive counts overlap.
+Execution samples exclude waiting; allocation weights are statistical, not retained heap.

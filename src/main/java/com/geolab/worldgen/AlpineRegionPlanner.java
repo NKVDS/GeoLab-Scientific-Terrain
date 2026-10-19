@@ -10,6 +10,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.SplittableRandom;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** Pure planning layer: no chunk access, global world state, IO or MC dependencies. */
 public final class AlpineRegionPlanner {
@@ -72,8 +76,10 @@ public final class AlpineRegionPlanner {
     private final String profile;
     private final int capacity;
     private final java.util.function.DoubleBinaryOperator foundation;
+    private final Object cacheLock = new Object();
     private final LinkedHashMap<Key, Plan> cache = new LinkedHashMap<>(32, 0.75f, true);
-    private long hits, compiled, rejected, repaired;
+    private final Map<Key, CompletableFuture<Plan>> compiling = new HashMap<>();
+    private final AtomicLong hits = new AtomicLong(), compiled = new AtomicLong(), rejected = new AtomicLong(), repaired = new AtomicLong();
 
     public AlpineRegionPlanner(long worldSeed, String profile) {
         this(worldSeed, profile, DEFAULT_CACHE_CAPACITY);
@@ -96,20 +102,52 @@ public final class AlpineRegionPlanner {
         return plan(Math.floorDiv(x, REGION_SIZE), Math.floorDiv(z, REGION_SIZE));
     }
 
-    /** Small bounded compilation under lock avoids duplicate work and unsafe publication. */
-    public synchronized Plan plan(int x, int z) {
+    /** Compile different keys concurrently while retaining bounded LRU publication. */
+    public Plan plan(int x, int z) {
         Key key = new Key(x, z);
-        Plan existing = cache.get(key);
-        if (existing != null) { hits++; return existing; }
-        Plan accepted = compile(key);
-        cache.put(key, accepted);
-        if (cache.size() > capacity) cache.remove(cache.keySet().iterator().next());
-        compiled++;
-        return accepted;
+        CompletableFuture<Plan> pending;
+        boolean owner;
+        synchronized (cacheLock) {
+            Plan existing = cache.get(key);
+            if (existing != null) { hits.incrementAndGet(); return existing; }
+            pending = compiling.get(key);
+            owner = pending == null;
+            if (owner) {
+                if (compiling.size() >= capacity)
+                    throw new RejectedExecutionException("Alpine regional plan PENDING: in-flight capacity exhausted");
+                pending = new CompletableFuture<>();
+                compiling.put(key, pending);
+            } else hits.incrementAndGet();
+        }
+        if (owner) {
+            try {
+                Plan accepted = compile(key);
+                synchronized (cacheLock) {
+                    cache.put(key, accepted);
+                    if (cache.size() > capacity) cache.remove(cache.keySet().iterator().next());
+                    compiled.incrementAndGet();
+                    compiling.remove(key, pending);
+                }
+                pending.complete(accepted);
+                return accepted;
+            } catch (RuntimeException | Error failure) {
+                synchronized (cacheLock) { compiling.remove(key, pending); }
+                pending.completeExceptionally(failure);
+                throw failure;
+            }
+        }
+        try { return pending.join(); }
+        catch (CompletionException failure) {
+            if (failure.getCause() instanceof RuntimeException runtime) throw runtime;
+            if (failure.getCause() instanceof Error error) throw error;
+            throw failure;
+        }
     }
 
-    public synchronized Stats stats() {
-        return new Stats(hits, compiled, rejected, repaired, cache.size());
+    public Stats stats() {
+        int cached;
+        synchronized (cacheLock) { cached = cache.size(); }
+        return new Stats(hits.get(), compiled.get(), rejected.get(), repaired.get(), cached);
     }
 
     /** Exactly four of each 5 x 2 set of plans are extreme, including negative coordinates. */
@@ -130,12 +168,12 @@ public final class AlpineRegionPlanner {
         for (int attempt = 0; attempt < MAX_CANDIDATES; attempt++) {
             last = candidate(key, attempt);
             if (validate(last).isEmpty()) return last;
-            rejected++;
+            rejected.incrementAndGet();
         }
         Plan fixed = repair(last);
         List<String> failures = validate(fixed);
         if (!failures.isEmpty()) throw new IllegalStateException("invalid repaired region " + key + ": " + failures);
-        repaired++;
+        repaired.incrementAndGet();
         return fixed;
     }
 

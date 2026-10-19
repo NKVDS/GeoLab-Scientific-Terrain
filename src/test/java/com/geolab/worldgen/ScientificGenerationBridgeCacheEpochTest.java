@@ -27,6 +27,8 @@ public final class ScientificGenerationBridgeCacheEpochTest {
         invalidationDuringPreparation();
         cacheOnlyInvalidationKeepsIdentity();
         revocationRejectsSnapshotsAndWrites();
+        asyncNoiseScope();
+        unboundSourceKeepsFinitePublicationRoute();
         System.out.println("SCIENTIFIC_GENERATION_BRIDGE_CACHE_EPOCH_OK");
     }
 
@@ -35,20 +37,45 @@ public final class ScientificGenerationBridgeCacheEpochTest {
         PreparedHolder prepared = new PreparedHolder();
         CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
         AtomicInteger calls = new AtomicInteger();
+        Thread submitter = Thread.currentThread();
         fixture.bridge.bindRegions((seed, region) -> {
+            check(Thread.currentThread() != submitter, "regional planner does not run on chunk submitter");
             calls.incrementAndGet(); entered.countDown(); await(release);
             return prepared.value(seed, region);
         });
-        ExecutorService pool = Executors.newFixedThreadPool(4);
+        check(fixture.bridge.regionPlanState(REGION) == ScientificGenerationBridge.RegionPlanState.PENDING,
+                "missing region is PENDING");
+        expectPending(fixture.bridge);
+        check(calls.get() == 0 && fixture.bridge.regionCacheMetrics().active() == 0,
+                "status and synchronous consumption do not initiate planning");
         try {
-            List<Future<ChunkColumnSnapshot>> futures = java.util.stream.IntStream.range(0, 4)
-                    .mapToObj(i -> pool.submit(() -> fixture.bridge.chunkSnapshot(REGION_CHUNK_X, 0))).toList();
+            var futures = java.util.stream.IntStream.range(0, 4)
+                    .mapToObj(i -> fixture.bridge.chunkSnapshotAsync(REGION_CHUNK_X, 0)).toList();
             check(entered.await(30, TimeUnit.SECONDS), "regional loader entered");
+            check(fixture.bridge.regionPlanState(REGION) == ScientificGenerationBridge.RegionPlanState.PENDING,
+                    "in-flight region remains PENDING");
+            expectPending(fixture.bridge);
+            check(futures.stream().noneMatch(Future::isDone), "chunk futures wait without blocking submitter");
             release.countDown();
             for (Future<ChunkColumnSnapshot> future : futures) check(future.get(60, TimeUnit.SECONDS) != null,
                     "single-flight request returned a snapshot");
             check(calls.get() == 1, "same region used one preparation flight");
-        } finally { pool.shutdownNow(); }
+            check(fixture.bridge.regionPlanState(REGION) == ScientificGenerationBridge.RegionPlanState.READY,
+                    "committed regional publication is READY");
+            var asynchronous = futures.getFirst().join();
+            var synchronous = fixture.bridge.chunkSnapshot(REGION_CHUNK_X, 0);
+            synchronous.requireWorldOwner(fixture.bridge);
+            asynchronous.requireWorldOwner(fixture.bridge);
+            check(synchronous.recipeFingerprint().equals(asynchronous.recipeFingerprint())
+                            && synchronous.approvalEpoch() == asynchronous.approvalEpoch(),
+                    "READY consumption retains exact recipe and approval authority");
+            // Root authority wrappers are per read; the cached frozen geometry is shared.
+            for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++)
+                check(synchronous.column(x, z) == asynchronous.column(x, z)
+                                && synchronous.intervals(x, z) == asynchronous.intervals(x, z),
+                        "synchronous READY consumption reuses the cached approved geometry");
+            check(calls.get() == 1, "synchronous READY consumption does not initiate regional planning");
+        } finally { release.countDown(); }
     }
 
     private static void invalidationDuringPreparation() throws Exception {
@@ -61,29 +88,35 @@ public final class ScientificGenerationBridgeCacheEpochTest {
             if (call == 1) { entered.countDown(); await(release); }
             return prepared.value(seed, region);
         });
-        ExecutorService pool = Executors.newSingleThreadExecutor();
         try {
-            Future<ChunkColumnSnapshot> stale = pool.submit(() -> fixture.bridge.chunkSnapshot(REGION_CHUNK_X, 0));
+            Future<ChunkColumnSnapshot> stale = fixture.bridge.chunkSnapshotAsync(REGION_CHUNK_X, 0);
             check(entered.await(30, TimeUnit.SECONDS), "regional loader entered before invalidation");
             fixture.bridge.invalidateDerivedCaches();
             check(activePreparations(fixture.bridge) == 1, "revoked loader keeps its work slot until exit");
             release.countDown();
             expectInvalidated(stale);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+            while (activePreparations(fixture.bridge) != 0 && System.nanoTime() < deadline) Thread.sleep(10);
             check(activePreparations(fixture.bridge) == 0, "revoked loader releases slot on exit");
-            check(fixture.bridge.chunkSnapshot(REGION_CHUNK_X, 0) != null, "new generation prepares successfully");
+            check(fixture.bridge.regionPlanState(REGION) == ScientificGenerationBridge.RegionPlanState.PENDING,
+                    "invalidated regional publication returns to PENDING");
+            expectPending(fixture.bridge);
+            check(fixture.bridge.chunkSnapshotAsync(REGION_CHUNK_X, 0).get(60, TimeUnit.SECONDS) != null,
+                    "new generation prepares successfully");
             check(calls.get() == 2, "new generation does not reuse stale regional result");
-        } finally { pool.shutdownNow(); }
+        } finally { release.countDown(); }
     }
 
     private static void cacheOnlyInvalidationKeepsIdentity() {
         Fixture fixture = fixture();
         fixture.bridge.bindRegions((seed, region) -> fixture.regional.value(seed, region));
-        ChunkColumnSnapshot before = fixture.bridge.chunkSnapshot(REGION_CHUNK_X, 0);
+        ChunkColumnSnapshot before = fixture.bridge.chunkSnapshotAsync(REGION_CHUNK_X, 0).join();
         String recipe = fixture.bridge.approvalFingerprint();
         long epoch = before.approvalEpoch();
         int height = before.column(0, 0).solidTopY();
         fixture.bridge.invalidateDerivedCaches();
-        ChunkColumnSnapshot after = fixture.bridge.chunkSnapshot(REGION_CHUNK_X, 0);
+        expectPending(fixture.bridge);
+        ChunkColumnSnapshot after = fixture.bridge.chunkSnapshotAsync(REGION_CHUNK_X, 0).join();
         check(recipe.equals(fixture.bridge.approvalFingerprint()), "cache invalidation keeps approval identity");
         check(before.recipeFingerprint().equals(after.recipeFingerprint()), "cache invalidation keeps recipe identity");
         check(epoch == after.approvalEpoch(), "cache invalidation keeps approval epoch");
@@ -93,7 +126,7 @@ public final class ScientificGenerationBridgeCacheEpochTest {
     private static void revocationRejectsSnapshotsAndWrites() throws Exception {
         Fixture fixture = fixture();
         fixture.bridge.bindRegions((seed, region) -> fixture.regional.value(seed, region));
-        ChunkColumnSnapshot snapshot = fixture.bridge.chunkSnapshot(REGION_CHUNK_X, 0);
+        ChunkColumnSnapshot snapshot = fixture.bridge.chunkSnapshotAsync(REGION_CHUNK_X, 0).join();
         CountDownLatch writing = new CountDownLatch(1), release = new CountDownLatch(1), revoking = new CountDownLatch(1);
         AtomicInteger writes = new AtomicInteger();
         ExecutorService pool = Executors.newFixedThreadPool(2);
@@ -124,6 +157,7 @@ public final class ScientificGenerationBridgeCacheEpochTest {
         expectIllegal(() -> fixture.bridge.column(1024, 0));
         expectIllegal(() -> fixture.bridge.withChunkWriteLease(snapshot, writes::incrementAndGet));
         check(writes.get() == 1, "retained child snapshot cannot write after root revocation");
+        expectIllegal(() -> fixture.bridge.regionPlanState(REGION));
     }
 
     private static Fixture fixture() {
@@ -145,10 +179,74 @@ public final class ScientificGenerationBridgeCacheEpochTest {
                 new PreparedHolder());
     }
 
+    private static void asyncNoiseScope() throws Exception {
+        Fixture fixture = fixture();
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var calls = new AtomicInteger();
+        fixture.bridge.bindRegions((seed, region) -> {
+            calls.incrementAndGet(); entered.countDown(); await(release);
+            return fixture.regional.value(seed, region);
+        });
+        var first = fixture.bridge.prepareNoiseSnapshots(REGION_CHUNK_X, 0);
+        try {
+            check(entered.await(30, TimeUnit.SECONDS), "async regional loader entered");
+            check(!first.isDone(), "NOISE preparation returns without blocking submitter");
+            var other = fixture.bridge.prepareNoiseSnapshots(REGION_CHUNK_X, 0);
+            first.cancel(false);
+            release.countDown();
+            var snapshots = other.get(60, TimeUnit.SECONDS);
+            check(calls.get() == 1 && snapshots.size() == 4, "four halo snapshots share one regional flight");
+            fixture.bridge.invalidateDerivedCaches();
+            fixture.bridge.withNoiseSnapshots(snapshots, () -> {
+                for (int z = 0; z <= 1; z++) for (int x = 0; x <= 1; x++)
+                    check(fixture.bridge.chunkSnapshot(REGION_CHUNK_X + x, z) == snapshots.get(z * 2 + x),
+                            "pinned halo survives LRU/cache eviction without regional wait");
+                for (int i = 0; i < 1000; i++)
+                    check(fixture.bridge.chunkSnapshot(REGION_CHUNK_X + 1, 1) == snapshots.get(3),
+                            "scope-local last chunk reuses exact approved snapshot");
+                expectIllegal(() -> fixture.bridge.chunkSnapshot(REGION_CHUNK_X + 2, 0));
+                expectIllegal(() -> fixture.bridge.withNoiseSnapshots(snapshots, () -> null));
+                return null;
+            });
+            expectPending(fixture.bridge);
+            expectIllegal(() -> fixture.bridge.withNoiseSnapshots(snapshots, () -> {
+                fixture.bridge.chunkSnapshot(REGION_CHUNK_X, 0);
+                throw new IllegalStateException("fixture failed NOISE");
+            }));
+            expectPending(fixture.bridge);
+            check(fixture.bridge.withNoiseSnapshots(snapshots,
+                    () -> fixture.bridge.chunkSnapshot(REGION_CHUNK_X, 0)) == snapshots.getFirst(),
+                    "failed scope releases locality and permits the next task");
+            expectPending(fixture.bridge);
+            check(calls.get() == 1, "no reprepare inside scoped NOISE reads");
+            fixture.provider.publishFailure(fixture.world, fixture.contract,
+                    new com.geolab.worldgen.exhibit.ExhibitSelection.Result(
+                            com.geolab.worldgen.exhibit.ExhibitSelection.Status.INFEASIBLE_FOR_POOL,
+                            java.util.Map.of(), null, 0, "async fixture revoked"), "async revocation");
+            expectIllegal(() -> fixture.bridge.withNoiseSnapshots(snapshots, () -> null));
+        } finally { release.countDown(); }
+    }
+
     private record Fixture(ScientificGenerationBridge bridge, ApprovedPlanProvider provider,
             com.geolab.worldgen.exhibit.WorldRecipe world,
             com.geolab.worldgen.exhibit.ExhibitSelection.Contract contract,
             PreparedHolder regional) {}
+
+    private static void unboundSourceKeepsFinitePublicationRoute() {
+        Fixture fixture = fixture();
+        check(fixture.bridge.regionPlanState(REGION) == ScientificGenerationBridge.RegionPlanState.READY,
+                "finite/legacy publication has no regional preparation dependency");
+        check(fixture.bridge.chunkSnapshot(0, 0) != null, "unbound publication still consumes synchronous snapshots");
+        check(fixture.bridge.regionCacheMetrics().loads() == 0, "unbound publication never starts regional planning");
+    }
+
+    private static void expectPending(ScientificGenerationBridge bridge) {
+        try { bridge.chunkSnapshot(REGION_CHUNK_X, 0); throw new AssertionError("missing regional plan consumed"); }
+        catch (ScientificGenerationBridge.RegionalPlanPendingException expected) {
+            check(expected.region().equals(REGION), "pending diagnostic identifies the missing region");
+        }
+    }
 
     private static final class PreparedHolder {
         private final SeededV4PlanSource source = new SeededV4PlanSource();

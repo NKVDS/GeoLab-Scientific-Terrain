@@ -1,0 +1,14 @@
+[
+  {
+    "Product": "surface",
+    "Source": "build/causal-joint-capability-cross-jvm/5afab904-3e09-4037-ac3e-043d22683197/manifest.gcrm.surface",
+    "Bytes": 3303,
+    "Sha256": "2FAEA4E635BFFB1B077693AE40336EC717E11B3AC1C641C207068C242EDC101B"
+  },
+  {
+    "Product": "water",
+    "Source": "build/causal-joint-capability-cross-jvm/5afab904-3e09-4037-ac3e-043d22683197/manifest.gcrm.water",
+    "Bytes": 3748,
+    "Sha256": "AEBA2A5D7E8F031E5DCD295D70562F3DC2794E7E08D48A219A93449E8CFCB8D8"
+  }
+]

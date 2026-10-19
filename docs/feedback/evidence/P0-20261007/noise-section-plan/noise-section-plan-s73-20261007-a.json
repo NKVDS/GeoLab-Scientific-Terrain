@@ -1,0 +1,201 @@
+{
+  "recorded_at": "2026-10-07T12:34:21.499271900+08:00",
+  "run": "s73-20261007-a",
+  "seed": 73,
+  "model": "v4-regional-alpine-geological-materials-1m-experiment-v2",
+  "scope": "approved immutable snapshots and NOISE material selection only; no storage, FEATURES, lighting, client or chunk throughput",
+  "acceptance": false,
+  "bulk_palette": false,
+  "prepared_and_compiled_ms": 26304.0725,
+  "world_recipe_fingerprint": "a8480d561c79da68f91da898d9a84f230988b1dd25534d8fab00920e8957f51b",
+  "approval_fingerprint": "d57601acc118520ad7792bcd3795565304e4b36f3db3f231a8757a38a8fb25ca",
+  "product_sha256": "71a0b2feba791572b938337e7f8b1a5901acb570d34d229b4aae90a7c1e9d1ad",
+  "chunks": [
+    {
+      "chunk_x": 8,
+      "chunk_z": 8,
+      "snapshot_ms_including_cold_region_if_needed": 9.7037,
+      "compile_ms": 571.483,
+      "air_sections": 358,
+      "uniform_occupied_sections": 152,
+      "mixed_sections": 2,
+      "compressed_noise_runs": 768,
+      "reference_selection_ms": [
+        27.9527,
+        8.3676,
+        10.9812
+      ],
+      "compiled_selection_ms": [
+        5.182,
+        1.7338,
+        11.5688
+      ],
+      "reference_selection_thread_cpu_ms": [
+        31.25,
+        15.625,
+        15.625
+      ],
+      "compiled_selection_thread_cpu_ms": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "selection_checksum": "f994f78afd885e4a"
+    },
+    {
+      "chunk_x": 23,
+      "chunk_z": 15,
+      "snapshot_ms_including_cold_region_if_needed": 3.4853,
+      "compile_ms": 2.1095,
+      "air_sections": 353,
+      "uniform_occupied_sections": 156,
+      "mixed_sections": 3,
+      "compressed_noise_runs": 768,
+      "reference_selection_ms": [
+        6.4096,
+        6.5048,
+        6.5015
+      ],
+      "compiled_selection_ms": [
+        0.4686,
+        0.4477,
+        0.4641
+      ],
+      "reference_selection_thread_cpu_ms": [
+        0.0,
+        15.625,
+        0.0
+      ],
+      "compiled_selection_thread_cpu_ms": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "selection_checksum": "63e81af90f090a8a"
+    },
+    {
+      "chunk_x": -1,
+      "chunk_z": -1,
+      "snapshot_ms_including_cold_region_if_needed": 1.7673,
+      "compile_ms": 0.775,
+      "air_sections": 361,
+      "uniform_occupied_sections": 149,
+      "mixed_sections": 2,
+      "compressed_noise_runs": 768,
+      "reference_selection_ms": [
+        6.4145,
+        6.383,
+        6.3446
+      ],
+      "compiled_selection_ms": [
+        0.4293,
+        0.4156,
+        0.4169
+      ],
+      "reference_selection_thread_cpu_ms": [
+        15.625,
+        0.0,
+        15.625
+      ],
+      "compiled_selection_thread_cpu_ms": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "selection_checksum": "96228d6ecefaba01"
+    },
+    {
+      "chunk_x": 0,
+      "chunk_z": 31,
+      "snapshot_ms_including_cold_region_if_needed": 1.5873,
+      "compile_ms": 0.5948,
+      "air_sections": 357,
+      "uniform_occupied_sections": 153,
+      "mixed_sections": 2,
+      "compressed_noise_runs": 768,
+      "reference_selection_ms": [
+        6.404,
+        6.4375,
+        6.3915
+      ],
+      "compiled_selection_ms": [
+        0.4295,
+        0.422,
+        0.4295
+      ],
+      "reference_selection_thread_cpu_ms": [
+        0.0,
+        15.625,
+        0.0
+      ],
+      "compiled_selection_thread_cpu_ms": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "selection_checksum": "755950254038976a"
+    },
+    {
+      "chunk_x": 0,
+      "chunk_z": 32,
+      "snapshot_ms_including_cold_region_if_needed": 25903.914,
+      "compile_ms": 0.5657,
+      "air_sections": 357,
+      "uniform_occupied_sections": 153,
+      "mixed_sections": 2,
+      "compressed_noise_runs": 776,
+      "reference_selection_ms": [
+        6.9324,
+        10.028,
+        7.5169
+      ],
+      "compiled_selection_ms": [
+        0.4266,
+        0.4129,
+        0.4187
+      ],
+      "reference_selection_thread_cpu_ms": [
+        0.0,
+        15.625,
+        15.625
+      ],
+      "compiled_selection_thread_cpu_ms": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "selection_checksum": "aaa3ca99e2654541"
+    },
+    {
+      "chunk_x": 0,
+      "chunk_z": -33,
+      "snapshot_ms_including_cold_region_if_needed": 23548.1517,
+      "compile_ms": 0.5531,
+      "air_sections": 362,
+      "uniform_occupied_sections": 148,
+      "mixed_sections": 2,
+      "compressed_noise_runs": 768,
+      "reference_selection_ms": [
+        6.1692,
+        6.2416,
+        6.7215
+      ],
+      "compiled_selection_ms": [
+        0.4147,
+        0.4049,
+        0.4187
+      ],
+      "reference_selection_thread_cpu_ms": [
+        0.0,
+        15.625,
+        0.0
+      ],
+      "compiled_selection_thread_cpu_ms": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "selection_checksum": "c6344c80992e10aa"
+    }
+  ]
+}

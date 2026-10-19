@@ -26,12 +26,32 @@ public final class MinecraftSectionStorageProbe {
     @SuppressWarnings("unchecked")
     public static void main(String[] args)throws Exception {
         SharedConstants.tryDetectVersion();Bootstrap.bootStrap();
+        Class.forName("net.minecraft.world.level.chunk.status.ChunkStatusTasks");
+        Class.forName("net.minecraft.server.level.ChunkMap");
+        Class.forName("net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator");
         var lookup=VanillaRegistries.createLookup().lookupOrThrow(Registries.BIOME);
         Registry<Biome> biomes=(Registry<Biome>)MappedRegistry.class.getConstructor(ResourceKey.class,Lifecycle.class).newInstance(Registries.BIOME,Lifecycle.stable());
         lookup.listElements().forEach(h->Registry.register(biomes,h.key(),h.value()));biomes.freeze();
         var registries=new ArrayList<Registry<?>>();BuiltInRegistries.REGISTRY.forEach(registries::add);registries.add(biomes);
         var access=(RegistryAccess)Class.forName("net.minecraft.core.RegistryAccess$ImmutableRegistryAccess").getConstructor(List.class).newInstance(registries);
         var factory=PalettedContainerFactory.create(access);var section=new LevelChunkSection(factory);
+        NativeFillWorldOptionProbe.verify();
+        NativeFillSavedRouterProbe.verify();
+        DedicatedRockPaletteProbe.verify(factory,access);
+        StratifiedNativeRockSectionProbe.verify(factory);
+        CausalDryNativeSectionProbe.verify(factory);
+        FinalWaterNativeLayerProbe.verify(factory);
+        CausalJointNativeSectionProbe.verify(factory);
+        CausalSelectedNativeSectionProbe.verify(factory);
+        CausalDryNativeChunkProbe.verify(factory);
+        CausalDryNativeLightProbe.verify(factory);
+        CausalDryNativeThreadedLightProbe.verify(factory, access);
+        UniformSectionStorageProbe.verify(factory);
+        SingletonPackProbe.verify(factory);
+        NativeFillHeightmapProbe.verify(factory);
+        AsyncNoiseEngineProbe.verify(factory);
+        GeologicalValidationProbe.verify(factory);
+        ScientificSurfaceNoOpProbe.verify();
         var field=new GeologicalField(84,GeologicalField.Mode.MINIMAL_CROSS_SECTION);
         int originX=(int)Math.floor(field.history(2048,2048).intrusions().getFirst().body().minX())-2;var states=new HashSet<net.minecraft.world.level.block.state.BlockState>();
         for(int x=0;x<16;x++)for(int z=0;z<16;z++)for(int y=0;y<16;y++){

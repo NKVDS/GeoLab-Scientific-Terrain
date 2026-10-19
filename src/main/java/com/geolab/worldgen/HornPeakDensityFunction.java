@@ -33,7 +33,8 @@ public final class HornPeakDensityFunction implements DensityFunction.SimpleFunc
         Codec.INT.optionalFieldOf("cirque_count", 4).forGetter(HornPeakDensityFunction::cirqueCount),
         Codec.DOUBLE.optionalFieldOf("variation", 0.65).forGetter(HornPeakDensityFunction::variation),
         DensityFunction.NoiseHolder.CODEC.optionalFieldOf("regional_seed").forGetter(HornPeakDensityFunction::regionalSeed),
-        Codec.intRange(2,4).optionalFieldOf("generation_revision",2).forGetter(HornPeakDensityFunction::generationRevision)
+        Codec.intRange(2,4).optionalFieldOf("generation_revision",2).forGetter(HornPeakDensityFunction::generationRevision),
+        Codec.BOOL.optionalFieldOf("experimental_native_fill").forGetter(HornPeakDensityFunction::nativeFill)
     ).apply(instance, HornPeakDensityFunction::new));
     public static final KeyDispatchDataCodec<HornPeakDensityFunction> CODEC = KeyDispatchDataCodec.of(MAP_CODEC);
 
@@ -55,13 +56,14 @@ public final class HornPeakDensityFunction implements DensityFunction.SimpleFunc
     private final long scientificSeed;
     private final boolean scientificBound;
     private final int generationRevision;
+    // Execution choice is saved separately from the scientific profile/terrain identity.
+    private final Optional<Boolean> nativeFill;
     private final ThreadLocal<ColumnCache> columns = ThreadLocal.withInitial(ColumnCache::new);
 
     private static final class ColumnCache {
         int chunkX = Integer.MIN_VALUE, chunkZ = Integer.MIN_VALUE;
         final AlpineTerrain.Column[] values = new AlpineTerrain.Column[256];
         final ScientificTerrainV3.Sample[] samples = new ScientificTerrainV3.Sample[256];
-        ChunkColumnSnapshot nativeSnapshot;
     }
 
     public HornPeakDensityFunction(String profile, int cellSize, int baseHeight, int peakHeight,
@@ -76,6 +78,12 @@ public final class HornPeakDensityFunction implements DensityFunction.SimpleFunc
 
     public HornPeakDensityFunction(String profile, int cellSize, int baseHeight, int peakHeight,
                                    int cirqueCount, double variation, Optional<DensityFunction.NoiseHolder> regionalSeed,int generationRevision) {
+        this(profile, cellSize, baseHeight, peakHeight, cirqueCount, variation, regionalSeed, generationRevision, Optional.empty());
+    }
+
+    public HornPeakDensityFunction(String profile, int cellSize, int baseHeight, int peakHeight,
+                                   int cirqueCount, double variation, Optional<DensityFunction.NoiseHolder> regionalSeed,
+                                   int generationRevision, Optional<Boolean> nativeFill) {
         this.profile = profile;
         this.cellSize = Math.max(96, cellSize);
         this.baseHeight = Math.max(40, baseHeight);
@@ -84,6 +92,7 @@ public final class HornPeakDensityFunction implements DensityFunction.SimpleFunc
         this.variation = clamp(variation, 0.0, 1.0);
         this.regionalSeed = regionalSeed;
         this.generationRevision=generationRevision;
+        this.nativeFill = java.util.Objects.requireNonNull(nativeFill);
         this.terrain = generationRevision==2?regionalSeed.map(noise -> new AlpineTerrain(seedFingerprint(noise), profile, this::continuousAlpineHeight)).orElse(null):null;
         this.scientificBound = generationRevision==3 && regionalSeed.isPresent() && regionalSeed.get().noise()!=null;
         this.scientificSeed = this.scientificBound || (generationRevision == 4
@@ -137,13 +146,14 @@ public final class HornPeakDensityFunction implements DensityFunction.SimpleFunc
     }
     public MetreValleyNetwork metreValley(){return metreValley;}
     public int generationRevision(){return generationRevision;}
+    public Optional<Boolean> nativeFill() { return nativeFill; }
 
     /** RandomState binds this registered noise from the world seed via visitNoise. */
     @Override public DensityFunction mapChildren(DensityFunction.Visitor visitor) {
         if (regionalSeed.isEmpty()) return this;
         DensityFunction.NoiseHolder mapped = visitor.visitNoise(regionalSeed.get());
         if (mapped == regionalSeed.get()) return this;
-        return new HornPeakDensityFunction(profile, cellSize, baseHeight, peakHeight, cirqueCount, variation, Optional.of(mapped),generationRevision);
+        return new HornPeakDensityFunction(profile, cellSize, baseHeight, peakHeight, cirqueCount, variation, Optional.of(mapped),generationRevision,nativeFill);
     }
 
     private static long seedFingerprint(DensityFunction.NoiseHolder noise) {
@@ -312,15 +322,9 @@ public final class HornPeakDensityFunction implements DensityFunction.SimpleFunc
     }
 
     private ChunkColumnSnapshot nativeSnapshot(int x, int z) {
-        var bridge = requireScientificPublication();
-        bridge.approvalFingerprint();
-        var cache = columns.get();
-        var snapshot = cache.nativeSnapshot;
-        if (snapshot == null || !snapshot.contains(x, z)) {
-            snapshot = bridge.chunkSnapshot(Math.floorDiv(x, 16), Math.floorDiv(z, 16));
-            cache.nativeSnapshot = snapshot;
-        }
-        return snapshot;
+        // V4 locality belongs to the NOISE/query scope: a worker-local snapshot
+        // would otherwise pin its entire regional source after LRU eviction.
+        return requireScientificPublication().chunkSnapshot(Math.floorDiv(x, 16), Math.floorDiv(z, 16));
     }
 
     /**

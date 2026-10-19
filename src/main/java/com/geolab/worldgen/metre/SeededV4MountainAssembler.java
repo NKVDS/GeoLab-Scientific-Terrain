@@ -107,6 +107,7 @@ public final class SeededV4MountainAssembler {
                         peakRidge = Optional.of(compiledPeak.withCompleteSlot(completePeakDry));
                         resultDry = completePeakDry;
                     } catch (RuntimeException failure) {
+                        com.geolab.worldgen.performance.PlanningCancellation.rethrowIfCancelled(failure);
                         rejected.add("seeded-v4-peak-ridge/" + Long.toUnsignedString(seed) + ": " + reason(failure));
                         unavailable.add("PEAK_RIDGE: observed nonempty crown/ridge proposal was rejected; complete mountain slot retained");
                     }
@@ -269,6 +270,7 @@ public final class SeededV4MountainAssembler {
                     throw new IllegalArgumentException("Mountain proposal has no native geometry change");
                 return Optional.of(new MountainProposal(found, catchment, mountain, support.orElseThrow(), cirques));
             } catch (RuntimeException failure) {
+                com.geolab.worldgen.performance.PlanningCancellation.rethrowIfCancelled(failure);
                 rejected.add(id + ": " + reason(failure));
             }
         }

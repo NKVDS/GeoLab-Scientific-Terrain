@@ -1,0 +1,4 @@
+count_or_value	key
+5090420900	jdk.ThreadPark | main | jdk.internal.misc.Unsafe.park <- java.util.concurrent.locks.LockSupport.parkNanos <- java.util.concurrent.CompletableFuture$Signaller.block <- java.util.concurrent.ForkJoinPool.unmanagedBlock <- java.util.concurrent.ForkJoinPool.managedBlock <- java.util.concurrent.CompletableFuture.timedGet <- java.util.concurrent.CompletableFuture.get <- com.geolab.worldgen.performance.RegionalPlanningWork.await <- com.geolab.worldgen.natural.RegionalLakePlanSource.lambda$settleDomains$3 <- com.geolab.worldgen.natural.RegionalLakePlanSource$$Lambda.0x000000002f13d340.get <- com.geolab.worldgen.performance.RegionalPlanningTrace.invoke <- com.geolab.worldgen.performance.RegionalPlanningTrace.call
+546037200	jdk.GarbageCollection | null | none
+264979800	jdk.GCPhasePause | null | none

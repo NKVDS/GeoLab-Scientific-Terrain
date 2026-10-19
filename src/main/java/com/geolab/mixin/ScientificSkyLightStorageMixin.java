@@ -2,11 +2,13 @@ package com.geolab.mixin;
 
 import com.geolab.worldgen.height.lighting.ScientificSkyLightStorage;
 import com.geolab.worldgen.height.lighting.ScientificSkyLightSectionAccess;
+import com.geolab.worldgen.height.lighting.ScientificSkyDataLayerAccess;
 import com.geolab.worldgen.height.lighting.TallBlockLightNodes;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.lighting.LayerLightSectionStorage;
+import net.minecraft.world.level.lighting.DataLayerStorageMap;
 import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.level.lighting.SkyLightSectionStorage;
 import org.spongepowered.asm.mixin.Final;
@@ -18,7 +20,9 @@ import org.spongepowered.asm.mixin.Shadow;
 public abstract class ScientificSkyLightStorageMixin implements ScientificSkyLightStorage {
     @Shadow @Final protected LongSet sectionsAffectedByLightUpdates;
     @Shadow protected volatile boolean hasInconsistencies;
+    @Shadow protected volatile DataLayerStorageMap<?> visibleSectionData;
     @Shadow protected abstract DataLayer getDataLayer(long sectionNode, boolean updating);
+    @Shadow protected abstract DataLayer getDataLayer(DataLayerStorageMap<?> sections, long sectionNode);
     @Shadow protected abstract DataLayer getDataLayerToWrite(long sectionNode);
     @Shadow protected abstract boolean lightOnInSection(long sectionNode);
     @Shadow protected abstract void setLightEnabled(long zeroNode, boolean enable);
@@ -39,13 +43,20 @@ public abstract class ScientificSkyLightStorageMixin implements ScientificSkyLig
     }
 
     @Override public int geolab$visibleSky(TallBlockLightNodes.Node node, int maxY) {
-        DataLayer layer = getDataLayer(node.sectionLong(), false);
+        DataLayerStorageMap<?> visible = visibleSectionData;
+        ScientificSkyDataLayerAccess metadata = (ScientificSkyDataLayerAccess) visible;
+        int topSection = metadata.geolab$topSection(SectionPos.getZeroNode(node.sectionLong()));
+        // Native visible reads return full sky above the column's stored data.
+        // Scanning to the world ceiling here multiplies each air read by tall-world height.
+        if (topSection == metadata.geolab$lowestSection() || (node.y() >> 4) >= topSection)
+            return 15;
+        DataLayer layer = getDataLayer(visible, node.sectionLong());
         if (layer != null) return layer.get(node.localX(), node.localY(), node.localZ());
         /* SkyLightSectionStorage.getLightValue uses BlockPos.getFlatIndex when
            the current layer is absent: the next materialized layer is sampled
            at the same X/Z with localY=0, not this node's local Y. */
-        for (int sectionY = (node.y() >> 4) + 1; sectionY <= (maxY >> 4); sectionY++) {
-            layer = getDataLayer(SectionPos.asLong(node.x() >> 4, sectionY, node.z() >> 4), false);
+        for (int sectionY = (node.y() >> 4) + 1; sectionY < topSection; sectionY++) {
+            layer = getDataLayer(visible, SectionPos.asLong(node.x() >> 4, sectionY, node.z() >> 4));
             if (layer != null) return layer.get(node.localX(), 0, node.localZ());
         }
         // Visible (non-updating) native sky reads are full sky above the top,
@@ -54,6 +65,9 @@ public abstract class ScientificSkyLightStorageMixin implements ScientificSkyLig
     }
 
     @Override public void geolab$setSky(TallBlockLightNodes.Node node, int level) {
+        DataLayer existing = getDataLayer(node.sectionLong(), true);
+        // Equal writes need neither copy-on-write nor an expanded nibble array.
+        if (existing == null || existing.get(node.localX(), node.localY(), node.localZ()) == level) return;
         DataLayer layer = getDataLayerToWrite(node.sectionLong());
         if (layer == null) return;
         layer.set(node.localX(), node.localY(), node.localZ(), level);
@@ -85,8 +99,23 @@ public abstract class ScientificSkyLightStorageMixin implements ScientificSkyLig
         return ((ScientificSkyLightSectionAccess) this).geolab$skyAboveData(sectionNode);
     }
     @Override public void geolab$fillSkyIfEmpty(long sectionNode) {
+        DataLayer existing = getDataLayer(sectionNode, true);
+        if (existing != null && existing.isEmpty()) geolab$fillSkySourceSection(sectionNode);
+    }
+
+    @Override public boolean geolab$fillSkySourceSection(long sectionNode) {
+        DataLayer existing = getDataLayer(sectionNode, true);
+        if (existing == null) return false;
+        if (existing.isDefinitelyFilledWith(15)) return true;
         DataLayer layer = getDataLayerToWrite(sectionNode);
-        if (layer != null && layer.isEmpty()) layer.fill(15);
+        if (layer == null) return false;
+        layer.fill(15);
+        int sx = SectionPos.x(sectionNode), sy = SectionPos.y(sectionNode), sz = SectionPos.z(sectionNode);
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dz = -1; dz <= 1; dz++)
+                    sectionsAffectedByLightUpdates.add(SectionPos.asLong(sx + dx, sy + dy, sz + dz));
+        return true;
     }
     @Override public void geolab$flushSky(LightEngine<?, ?> engine) {
         markNewInconsistencies(engine);

@@ -269,10 +269,12 @@ public final class SpatialMetrePlanCompiler {
         public java.util.Optional<String> finalClassifierVersion(){return java.util.Optional.ofNullable(finalClassifier).map(FinalGeometryClassifier::version);}
 
         public Compilation compile(List<Geometry> staged) {
+            com.geolab.worldgen.performance.PlanningCancellation.checkpoint();
             Map<String, List<ExhibitSelection.Candidate>> pools = new HashMap<>();
             Map<String, Geometry> geometryByCandidate = new HashMap<>();
             Map<String, String> summaries = new HashMap<>();
             for (Geometry g : List.copyOf(staged)) {
+                com.geolab.worldgen.performance.PlanningCancellation.checkpoint();
                 if(common==null&&g.lineage()!=null)throw new IllegalArgumentException("Tracked V4 content requires a common-environment spatial freeze");
                 if(common!=null&&(g.lineage()==null||!common.fingerprint().equals(g.lineage().environment().fingerprint())))
                     throw new IllegalArgumentException("Spatial V4 candidate belongs to another common environment");
@@ -306,6 +308,7 @@ public final class SpatialMetrePlanCompiler {
                     throw new IllegalArgumentException("Water does not bind the exact selected dry support");
                 if(g.water()!=null)g.water().requireMaterials(g.materials());
                 for (int dz = 0; dz < s.support().depth(); dz++) for (int dx = 0; dx < s.support().width(); dx++) {
+                    if(dx==0)com.geolab.worldgen.performance.PlanningCancellation.checkpoint();
                     int x = s.support().minX() + dx, z = s.support().minZ() + dz;
                     double h = g.materials().finalSurfaceY(g.dry(), x, z);
                     if (!Double.isFinite(h) || h < world.selectionRecipe().minY() || h >= world.selectionRecipe().maxYExclusive())

@@ -9,6 +9,7 @@ import net.neoforged.fml.common.Mod;
 @Mod(value = GeoLab.MODID, dist = Dist.CLIENT)
 public final class GeoLabClient {
     public GeoLabClient(IEventBus modEventBus) {
+        com.geolab.client.ScientificClientFrameTelemetry.install();
         modEventBus.addListener(GeoLabClientEvents::registerPresetEditor);
         modEventBus.addListener(com.geolab.worldgen.height.TallTransportClientNetworkRegistration::registerPayloads);
         if (Boolean.getBoolean("geolab.tallClientClassProbe"))

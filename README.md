@@ -1,5 +1,14 @@
 # GeoLab：科学教学地理地形生成模组
 
+## 2026-10-19 Source Checkpoint
+
+The current development snapshot and its limitations are recorded in
+[the remote sync handoff](docs/handoff/REMOTE_SYNC_2026-10-19.md).
+It includes the October 18 causal development tree, not just the older
+playtest described below. M0-M7 remain partial; this is not a new tested release.
+The historical statement below about a parent Git root no longer applies:
+this project now has its own Git repository.
+
 GeoLab 为 Minecraft 生成用于科学教学的地理景观。**本分支当前交付的是高寒 → 高山 → 裸岩专题的科学地表/地下原版材料改造；代码与正式门禁已通过，实际游戏验收仍待做。**
 
 ## 当前使用的分支（2026-10-06）

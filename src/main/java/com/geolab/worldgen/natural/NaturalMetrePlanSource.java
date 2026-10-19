@@ -46,6 +46,10 @@ public final class NaturalMetrePlanSource implements ScientificSpatialPublicatio
         NaturalExtensionRegistry.requireDefinitions(options,this.registry);
     }
     public ScientificGenerationOptions options(){return options;}
+    @Override public boolean routesSavedProfiles() { return true; }
+    @Override public java.util.Optional<com.geolab.worldgen.ScientificGenerationBridge.RegionalPlanSource> regionalSource() {
+        return java.util.Optional.of((seed, region) -> prepare(seed, new RegionKey(region.x(), region.z())));
+    }
     public record HostDiagnostics(NaturalTerrainField field,StagedMetrePatch.Bounds support,
             ExhibitSelection.Status status,String limitation) {}
     public HostDiagnostics hostDiagnostics(long seed,RegionKey region) {
@@ -291,6 +295,7 @@ public final class NaturalMetrePlanSource implements ScientificSpatialPublicatio
         SeededV4MountainAssembler.Result mountain;
         try{mountain=SeededV4MountainAssembler.assemble(common,host,options,seed);}
         catch(RuntimeException failure){
+            com.geolab.worldgen.performance.PlanningCancellation.rethrowIfCancelled(failure);
             String reason="MOUNTAIN: native discovery/compiler rejected slot "+slotId+": "+failureReason(failure);
             return new NativeSlotDiagnostics(null,null,null,processes,List.of(reason),List.of(reason),counts);
         }
@@ -300,7 +305,10 @@ public final class NaturalMetrePlanSource implements ScientificSpatialPublicatio
                 new ModuleCount(mountain.mountain().isPresent()?1:0,mountain.peakRidge().isPresent()?1:0));
         if(mountain.catchment().isPresent()){
             try{processes.add(finiteProcessSupport(mountain.catchment().orElseThrow(),field,slotId+"/native-valley"));}
-            catch(RuntimeException failure){unresolved.add("MOUNTAIN: finite D8 support witness rejected: "+failureReason(failure));}
+            catch(RuntimeException failure){
+                com.geolab.worldgen.performance.PlanningCancellation.rethrowIfCancelled(failure);
+                unresolved.add("MOUNTAIN: finite D8 support witness rejected: "+failureReason(failure));
+            }
         }
         if(mountain.mountain().isPresent())unresolved.add(
                 "MOUNTAIN: bounded native compilation does not certify continuous physical influence outside its finite D8 mask");
@@ -311,6 +319,7 @@ public final class NaturalMetrePlanSource implements ScientificSpatialPublicatio
         SeededV4SolidAssembler.Result solid;
         try{solid=SeededV4SolidAssembler.assembleEligible(common,mountain.dry(),options,seed,selected);}
         catch(RuntimeException failure){
+            com.geolab.worldgen.performance.PlanningCancellation.rethrowIfCancelled(failure);
             unresolved.add(selected+": native solid compiler rejected slot "+slotId+": "+failureReason(failure));
             return new NativeSlotDiagnostics(mountain,null,null,processes,reasons,unresolved,counts);
         }
@@ -326,6 +335,7 @@ public final class NaturalMetrePlanSource implements ScientificSpatialPublicatio
             wet=SeededV4WetAssembler.assemble(common,solid.dry(),options,seed,slotId,"natural",
                     solid.materials(),solid.sources(),solid.eventLineage().orElseThrow());
         }catch(RuntimeException failure){
+            com.geolab.worldgen.performance.PlanningCancellation.rethrowIfCancelled(failure);
             unresolved.add("WET: native final geometry/material/water rejected slot "+slotId+": "+failureReason(failure));
             return new NativeSlotDiagnostics(mountain,solid,null,processes,reasons,unresolved,counts);
         }

@@ -1,0 +1,72 @@
+[
+  {
+    "fixture": "original-wet-folded",
+    "nanoseconds": [
+      706400,
+      648200,
+      642100,
+      646600,
+      640200,
+      627300,
+      861500,
+      703000
+    ],
+    "cumulativeThreadBytes": [
+      940264,
+      940176,
+      940176,
+      940176,
+      940176,
+      940176,
+      940176,
+      940176
+    ],
+    "medianMilliseconds": 0.6474,
+    "medianCumulativeThreadBytes": 940176,
+    "logicalWork": 9746,
+    "cells": 1,
+    "warmups": 4,
+    "historyPrecompiled": true,
+    "includesFootprintWaterSedimentAndSourceIntersections": true,
+    "native": false,
+    "client": false,
+    "equivalentSpeedupComparison": false,
+    "retainedHeap": "UNMEASURED",
+    "completeVisibleChunksPerSecond": "UNMEASURED"
+  },
+  {
+    "fixture": "separate-dry-flat",
+    "nanoseconds": [
+      1219600,
+      1201000,
+      1247900,
+      1218600,
+      1173500,
+      1162400,
+      1194300,
+      1284700
+    ],
+    "cumulativeThreadBytes": [
+      2658072,
+      2658072,
+      2658072,
+      2658072,
+      2658072,
+      2658072,
+      2658072,
+      2658072
+    ],
+    "medianMilliseconds": 1.2098,
+    "medianCumulativeThreadBytes": 2658072,
+    "logicalWork": 27248,
+    "cells": 1,
+    "warmups": 4,
+    "historyPrecompiled": true,
+    "includesFootprintWaterSedimentAndSourceIntersections": true,
+    "native": false,
+    "client": false,
+    "equivalentSpeedupComparison": false,
+    "retainedHeap": "UNMEASURED",
+    "completeVisibleChunksPerSecond": "UNMEASURED"
+  }
+]

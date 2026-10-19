@@ -15,12 +15,18 @@ public final class NaturalTerrainField implements MetreRegionalEnvironment.Conti
     public static final double MAXIMUM_ALTITUDE_METRES=3500;
     private static final double RESIDUAL_SPACING_METRES=256;
     private static final int SITE_CACHE_SIDE=64;
+    private static final boolean SUPPORT_PRUNING=Boolean.parseBoolean(System.getProperty("geolab.hostSupportPruning","true"));
     private final long seed;
     private final boolean regional;
+    private final double siteSpacing;
+    private final boolean remediation;
+    private final boolean supportPruning;
     private final String fingerprint;
     // A bounded cyclic cache of immutable, absolute seed-addressed sites. The
     // complete key is checked on every hit; eviction cannot change a value.
     private final AtomicReferenceArray<Site> sites=new AtomicReferenceArray<>(SITE_CACHE_SIDE*SITE_CACHE_SIDE);
+    private record ResidualSite(long ix,long iz,double x,double z,double value) {}
+    private final AtomicReferenceArray<ResidualSite> residualSites=new AtomicReferenceArray<>(SITE_CACHE_SIDE*SITE_CACHE_SIDE);
     public record SiteKey(long x,long z) {}
     public record Site(SiteKey key,double x,double z,MetreRegionalEnvironment.Control control,String fingerprint) {}
     public record Gradient(double x,double z) {}
@@ -28,13 +34,25 @@ public final class NaturalTerrainField implements MetreRegionalEnvironment.Conti
 
     public NaturalTerrainField(long seed){this(seed,true);}
     public NaturalTerrainField(long seed,boolean regional) {
+        this(seed,regional,false);
+    }
+    /** Explicit inherited-scale experiment; legacy constructors retain their exact field. */
+    public NaturalTerrainField(long seed,boolean regional,boolean remediation) {
+        this(seed,regional,remediation,SUPPORT_PRUNING);
+    }
+    NaturalTerrainField(long seed,boolean regional,boolean remediation,boolean supportPruning) {
         this.seed=seed;this.regional=regional;
-        fingerprint=NaturalDigests.digest(NaturalMetrePlanSource.MODEL_ID,VERSION,Long.toString(seed),
+        this.supportPruning=supportPruning;
+        this.remediation=remediation;siteSpacing=remediation?1024:SITE_SPACING_METRES;
+        String legacy=NaturalDigests.digest(NaturalMetrePlanSource.MODEL_ID,VERSION,Long.toString(seed),
                 Boolean.toString(regional),Double.toHexString(SITE_SPACING_METRES),
                 Double.toHexString(SITE_JITTER_FRACTION),Double.toHexString(MINIMUM_ALTITUDE_METRES),
                 Double.toHexString(MAXIMUM_ALTITUDE_METRES),"Wendland-C2 radius=2*spacing; residual<=1.5m");
+        fingerprint=remediation?NaturalDigests.digest(legacy,"inherited-scale-experiment-1024m-v1",Double.toHexString(siteSpacing)):legacy;
     }
     public long seed(){return seed;}
+    public static boolean supportPruningEnabled(){return SUPPORT_PRUNING;}
+    public boolean remediation(){return remediation;}
     public String fingerprint(){return fingerprint;}
 
     public Site site(SiteKey key) {return site(key.x(),key.z());}
@@ -47,8 +65,8 @@ public final class NaturalTerrainField implements MetreRegionalEnvironment.Conti
         return created;
     }
     private Site createSite(SiteKey key) {
-        double x=SITE_SPACING_METRES*(key.x()+jitter(key.x(),key.z(),1));
-        double z=SITE_SPACING_METRES*(key.z()+jitter(key.x(),key.z(),2));
+        double x=siteSpacing*(key.x()+jitter(key.x(),key.z(),1));
+        double z=siteSpacing*(key.z()+jitter(key.x(),key.z(),2));
         double altitude=MINIMUM_ALTITUDE_METRES+(MAXIMUM_ALTITUDE_METRES-MINIMUM_ALTITUDE_METRES)*unit(key.x(),key.z(),3);
         var control=new MetreRegionalEnvironment.Control(altitude,.4+.5*unit(key.x(),key.z(),4),
                 .15+.4*unit(key.x(),key.z(),5),2*Math.PI*unit(key.x(),key.z(),6),
@@ -62,10 +80,13 @@ public final class NaturalTerrainField implements MetreRegionalEnvironment.Conti
 
     public double macroHeight(double x,double z) {finite(x,z);return regional?-1024+sample(x,z,0).value():-324;}
     public double height(double x,double z) {finite(x,z);return regional?-1024+(sample(x,z,0).value()+residual(x,z)):-324;}
-    public double residual(double x,double z) {finite(x,z);return regional?residualField(x,z).value():0;}
+    @Override public double groundAltitude(double x,double z) {
+        finite(x,z);return regional?sample(x,z,0,false).value()+residualField(x,z,false).value():700;
+    }
+    public double residual(double x,double z) {finite(x,z);return regional?residualField(x,z,false).value():0;}
     public Gradient gradient(double x,double z) {
         finite(x,z);if(!regional)return new Gradient(0,0);
-        var macro=sample(x,z,0);var residual=residualField(x,z);
+        var macro=sample(x,z,0);var residual=residualField(x,z,true);
         return new Gradient(macro.dx()+residual.dx(),macro.dz()+residual.dz());
     }
     @Override public MetreRegionalEnvironment.Control at(double x,double z) {
@@ -81,11 +102,12 @@ public final class NaturalTerrainField implements MetreRegionalEnvironment.Conti
      * remove the repeated work.
      */
     private MetreRegionalEnvironment.Control sampleControls(double x,double z) {
-        long ix=index(x,SITE_SPACING_METRES),iz=index(z,SITE_SPACING_METRES);
+        long ix=index(x,siteSpacing),iz=index(z,siteSpacing);
+        int xr=supportOffsets(x,ix,siteSpacing),zr=supportOffsets(z,iz,siteSpacing);
         double sum=0,ground=0,resistance=0,joints=0,strike=0,permeability=0,contrast=0;
         double ice=0,temperature=0,lapse=0,precipitation=0,snow=0,wind=0;
-        double radius=2*SITE_SPACING_METRES;
-        for(long sz=iz-3;sz<=iz+3;sz++)for(long sx=ix-3;sx<=ix+3;sx++) {
+        double radius=2*siteSpacing;
+        for(long sz=iz-3+(zr&7);sz<=iz-3+(zr>>>3);sz++)for(long sx=ix-3+(xr&7);sx<=ix-3+(xr>>>3);sx++) {
             var site=site(sx,sz);
             double dx=x-site.x(),dz=z-site.z();
             // If either axis already reaches the support radius, the radial
@@ -110,43 +132,78 @@ public final class NaturalTerrainField implements MetreRegionalEnvironment.Conti
             wind+=weight*control.windAxis();
         }
         if(!(sum>0))throw new IllegalStateException("SEARCH_EXHAUSTED_UNKNOWN: uncovered global host controls");
-        return new MetreRegionalEnvironment.Control(regional?ground/sum+residualField(x,z).value():700,
+        return new MetreRegionalEnvironment.Control(regional?ground/sum+residualField(x,z,false).value():700,
                 resistance/sum,joints/sum,strike/sum,permeability/sum,contrast/sum,ice/sum,
                 temperature/sum,lapse/sum,precipitation/sum,snow/sum,wind/sum);
     }
 
     private Scalar sample(double x,double z,int component) {
-        long ix=index(x,SITE_SPACING_METRES),iz=index(z,SITE_SPACING_METRES);
+        return sample(x,z,component,true);
+    }
+    private Scalar sample(double x,double z,int component,boolean gradient) {
+        long ix=index(x,siteSpacing),iz=index(z,siteSpacing);
+        int xr=supportOffsets(x,ix,siteSpacing),zr=supportOffsets(z,iz,siteSpacing);
         double sum=0,weighted=0,wx=0,wz=0,vx=0,vz=0;
-        for(long sz=iz-3;sz<=iz+3;sz++)for(long sx=ix-3;sx<=ix+3;sx++) {
+        for(long sz=iz-3+(zr&7);sz<=iz-3+(zr>>>3);sz++)for(long sx=ix-3+(xr&7);sx<=ix-3+(xr>>>3);sx++) {
             var site=site(sx,sz);
-            double dx=x-site.x(),dz=z-site.z(),radius=2*SITE_SPACING_METRES;
+            double dx=x-site.x(),dz=z-site.z(),radius=2*siteSpacing;
             if(Math.abs(dx)>=radius||Math.abs(dz)>=radius)continue;
             double distance=Math.hypot(dx,dz);
             double r=distance/radius;if(r>=1)continue;
-            double weight=weight(r),derivative=weightDerivative(r)/radius;
-            double gx=distance==0?0:derivative*dx/distance,gz=distance==0?0:derivative*dz/distance;
+            double weight=weight(r);
             double value=component(site.control(),component);
-            sum+=weight;weighted+=weight*value;wx+=gx;wz+=gz;vx+=gx*value;vz+=gz*value;
+            sum+=weight;weighted+=weight*value;
+            if(gradient){
+                double derivative=weightDerivative(r)/radius;
+                double gx=distance==0?0:derivative*dx/distance,gz=distance==0?0:derivative*dz/distance;
+                wx+=gx;wz+=gz;vx+=gx*value;vz+=gz*value;
+            }
         }
         if(!(sum>0))throw new IllegalStateException("SEARCH_EXHAUSTED_UNKNOWN: uncovered global host controls");
-        double value=weighted/sum;return new Scalar(value,(vx-value*wx)/sum,(vz-value*wz)/sum);
+        double value=weighted/sum;return gradient?new Scalar(value,(vx-value*wx)/sum,(vz-value*wz)/sum):new Scalar(value,0,0);
     }
-    private Scalar residualField(double x,double z) {
+    private Scalar residualField(double x,double z,boolean gradient) {
         long ix=index(x,RESIDUAL_SPACING_METRES),iz=index(z,RESIDUAL_SPACING_METRES);
+        int xr=supportOffsets(x,ix,RESIDUAL_SPACING_METRES),zr=supportOffsets(z,iz,RESIDUAL_SPACING_METRES);
         double sum=0,weighted=0,wx=0,wz=0,vx=0,vz=0,radius=2*RESIDUAL_SPACING_METRES;
-        for(long sz=iz-3;sz<=iz+3;sz++)for(long sx=ix-3;sx<=ix+3;sx++) {
-            double px=RESIDUAL_SPACING_METRES*(sx+jitter(sx,sz,101));
-            double pz=RESIDUAL_SPACING_METRES*(sz+jitter(sx,sz,102));
-            double dx=x-px,dz=z-pz;
+        for(long sz=iz-3+(zr&7);sz<=iz-3+(zr>>>3);sz++)for(long sx=ix-3+(xr&7);sx<=ix-3+(xr>>>3);sx++) {
+            var site=residualSite(sx,sz);
+            double dx=x-site.x(),dz=z-site.z();
             if(Math.abs(dx)>=radius||Math.abs(dz)>=radius)continue;
             double distance=Math.hypot(dx,dz),r=distance/radius;if(r>=1)continue;
-            double weight=weight(r),derivative=weightDerivative(r)/radius;
-            double gx=distance==0?0:derivative*dx/distance,gz=distance==0?0:derivative*dz/distance;
-            double value=3*(unit(sx,sz,103)-.5);
-            sum+=weight;weighted+=weight*value;wx+=gx;wz+=gz;vx+=gx*value;vz+=gz*value;
+            double weight=weight(r);
+            double value=site.value();
+            sum+=weight;weighted+=weight*value;
+            if(gradient){
+                double derivative=weightDerivative(r)/radius;
+                double gx=distance==0?0:derivative*dx/distance,gz=distance==0?0:derivative*dz/distance;
+                wx+=gx;wz+=gz;vx+=gx*value;vz+=gz*value;
+            }
         }
-        double value=weighted/sum;return new Scalar(value,(vx-value*wx)/sum,(vz-value*wz)/sum);
+        double value=weighted/sum;return gradient?new Scalar(value,(vx-value*wx)/sum,(vz-value*wz)/sum):new Scalar(value,0,0);
+    }
+    private int supportOffsets(double coordinate,long center,double spacing) {
+        if(!supportPruning)return 6<<3;
+        int first=0,last=6;
+        while(first<last&&outsideSupportEnvelope(coordinate,center-3+first,spacing))first++;
+        while(last>first&&outsideSupportEnvelope(coordinate,center-3+last,spacing))last--;
+        return first|(last<<3);
+    }
+    private static boolean outsideSupportEnvelope(double coordinate,long siteIndex,double spacing) {
+        // Same rounded operations as site creation. Monotonic +/- jitter bounds
+        // contain every seed's actual site, including offset +3 near cell edges.
+        double lower=spacing*(siteIndex-SITE_JITTER_FRACTION);
+        double upper=spacing*(siteIndex+SITE_JITTER_FRACTION);
+        double radius=2*spacing;
+        return coordinate-upper>=radius||lower-coordinate>=radius;
+    }
+    private ResidualSite residualSite(long x,long z) {
+        int slot=((int)x&(SITE_CACHE_SIDE-1))+(((int)z&(SITE_CACHE_SIDE-1))*SITE_CACHE_SIDE);
+        var cached=residualSites.get(slot);
+        if(cached!=null&&cached.ix()==x&&cached.iz()==z)return cached;
+        var created=new ResidualSite(x,z,RESIDUAL_SPACING_METRES*(x+jitter(x,z,101)),
+                RESIDUAL_SPACING_METRES*(z+jitter(x,z,102)),3*(unit(x,z,103)-.5));
+        residualSites.set(slot,created);return created;
     }
     private static double component(MetreRegionalEnvironment.Control c,int component) {
         return switch(component) {
@@ -168,5 +225,8 @@ public final class NaturalTerrainField implements MetreRegionalEnvironment.Conti
         double value=Math.floor(coordinate/spacing);if(value<Long.MIN_VALUE+4.0||value>Long.MAX_VALUE-4.0)
             throw new IllegalArgumentException("Natural host coordinate outside bounded site addressing");return (long)value;
     }
-    private static void finite(double x,double z) {if(!Double.isFinite(x)||!Double.isFinite(z))throw new IllegalArgumentException("Nonfinite natural field position");}
+    private static void finite(double x,double z) {
+        com.geolab.worldgen.performance.PlanningCancellation.checkpoint();
+        if(!Double.isFinite(x)||!Double.isFinite(z))throw new IllegalArgumentException("Nonfinite natural field position");
+    }
 }

@@ -17,7 +17,7 @@ public final class SparseHistorySpatialIndexTest {
     private static long checks;
     private static volatile double blackhole;
 
-    private record Fixture(SparseLandscapeEvolution.Mesh mesh, SparseLandscapeEvolution.Plan plan,
+    record Fixture(SparseLandscapeEvolution.Mesh mesh, SparseLandscapeEvolution.Plan plan,
                            SparseLandscapeEvolution.Result result,
                            List<SparseHistoryReconstruction.Triangle> triangles,
                            SparseHistoryReconstruction.Frozen frozen) {}
@@ -96,7 +96,7 @@ public final class SparseHistorySpatialIndexTest {
         }
     }
 
-    private static Fixture fixture(int cells, int minX, int minZ, int spacing) {
+    static Fixture fixture(int cells, int minX, int minZ, int spacing) {
         var triangles = new ArrayList<SparseHistoryReconstruction.Triangle>();
         var areas = new TreeMap<String, Double>();
         for (int z = 0; z < cells; z++) for (int x = 0; x < cells; x++) {

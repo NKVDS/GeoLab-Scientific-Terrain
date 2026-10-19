@@ -1,0 +1,96 @@
+{
+  "SourceFiles": 876,
+  "Drift": 0,
+  "SourceChangesFromPreviousEpoch": [
+    "build.gradle",
+    "src\\main\\java\\com\\geolab\\worldgen\\causal\\CausalConservativeJointColumnQuery.java",
+    "src\\main\\java\\com\\geolab\\worldgen\\natural\\SparseConservativeBasinPhaseFootprint.java",
+    "src\\main\\java\\com\\geolab\\worldgen\\natural\\SparseConservativeSedimentStratigraphy.java",
+    "src\\main\\java\\com\\geolab\\worldgen\\natural\\SparseSedimentSlabIntegrator.java",
+    "src\\test\\java\\com\\geolab\\worldgen\\causal\\CausalConservativeJointColumnTest.java",
+    "src\\test\\java\\com\\geolab\\worldgen\\natural\\SparseSedimentScaledSeriesTest.java"
+  ],
+  "VerifyTasks": 100,
+  "OriginalRefusalPreserved": true,
+  "BoundedDiagnosticComplete": true,
+  "BroadSha256": "95e531ee1a2759b318e0cb21ae408adc2b63dff13db0a17b567371ec57d88d03",
+  "HistoricalJarSha256": "9712a2e95d3c1a4980f57542f8c133593ff341da8b67e3edcf9f7fb2d3937020",
+  "Result": [
+    "BUILD SUCCESSFUL in 6m 53s",
+    "115 actionable tasks: 111 executed, 4 up-to-date"
+  ],
+  "PairedCosts": [
+    {
+      "Route": "SCALED_SOURCE_PIPELINE_PAIRED_COST",
+      "Heights": "1100, 1568, 1569, 1700",
+      "ReferenceMilliseconds": 27.9363,
+      "CandidateMilliseconds": 21.54595,
+      "TimeReductionPercent": 22.874718556143804,
+      "ReferenceBytes": 21934104.0,
+      "CandidateBytes": 15809508.0,
+      "AllocationReductionPercent": 27.922708855579426,
+      "ReferenceWork": 442546,
+      "CandidateWork": 408682
+    },
+    {
+      "Route": "SCALED_SOURCE_PIPELINE_PAIRED_COST",
+      "Heights": "1100, 1700",
+      "ReferenceMilliseconds": 0.47865,
+      "CandidateMilliseconds": 0.49525,
+      "TimeReductionPercent": -3.46808732894599,
+      "ReferenceBytes": 457360.0,
+      "CandidateBytes": 457360.0,
+      "AllocationReductionPercent": 0.0,
+      "ReferenceWork": 4788,
+      "CandidateWork": 4788
+    },
+    {
+      "Route": "SCALED_COMPLETE_JOINT_PAIRED_COST",
+      "Heights": "1100, 1568, 1569, 1700",
+      "ReferenceMilliseconds": 26.4458,
+      "CandidateMilliseconds": 20.4126,
+      "TimeReductionPercent": 22.81345241966588,
+      "ReferenceBytes": 21943304.0,
+      "CandidateBytes": 15818680.0,
+      "AllocationReductionPercent": 27.911129518143664,
+      "ReferenceWork": 442778,
+      "CandidateWork": 408914
+    }
+  ],
+  "Costs": [
+    {
+      "Route": "CONSERVATIVE_JOINT_COLUMN_COST",
+      "MedianMilliseconds": 20.15595,
+      "MedianThreadAllocatedBytes": 15828664.0
+    },
+    {
+      "Route": "INTACT_ROCK_ARCHIVE_REBUILD_COST retry=false",
+      "MedianMilliseconds": 8.08595,
+      "MedianThreadAllocatedBytes": 9939984.0
+    },
+    {
+      "Route": "INTACT_ROCK_ARCHIVE_REBUILD_COST retry=true",
+      "MedianMilliseconds": 14.0275,
+      "MedianThreadAllocatedBytes": 19174984.0
+    },
+    {
+      "Route": "JOINT_ARCHIVE_REBUILD_COST",
+      "MedianMilliseconds": 181.3406,
+      "MedianThreadAllocatedBytes": 196664972.0
+    }
+  ],
+  "Format10Goldens": [
+    {
+      "Path": "pre-format10.retry-0.gcrm",
+      "Sha256": "045bba379574982a54b9dab374421310a079ecff417907266388baf12305528c"
+    },
+    {
+      "Path": "pre-format10.retry-1.gcrm",
+      "Sha256": "d151cb292f9f3f87ae04a91eb614fdc81269f81e30ae8205e8ec844a8c8cb5e8"
+    },
+    {
+      "Path": "pre-format10.retry-16.gcrm",
+      "Sha256": "adc0be54468b27e86e01339af47297d8a10472649160742edb22313b60713be9"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "Scope": "ONE current-selected heterogeneous whole-rock cube, contact partition plus constitutive arithmetic",
+  "Nanoseconds": [
+    835600,
+    579100,
+    456700,
+    556200,
+    481900,
+    485400,
+    463500,
+    452400
+  ],
+  "CumulativeThreadBytes": [
+    602448,
+    602448,
+    602448,
+    602448,
+    602448,
+    602656,
+    602448,
+    602448
+  ],
+  "MedianMilliseconds": 0.48365,
+  "MedianCumulativeThreadBytes": 602448,
+  "LogicalWork": 3946,
+  "UpstreamPlanningIncluded": false,
+  "NativeIncluded": false,
+  "ClientIncluded": false,
+  "EquivalentSpeedupClaim": false,
+  "RetainedHeap": "UNMEASURED",
+  "CompleteVisibleChunksPerSecond": "UNMEASURED"
+}

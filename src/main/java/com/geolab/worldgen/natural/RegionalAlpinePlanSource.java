@@ -17,7 +17,8 @@ public final class RegionalAlpinePlanSource implements ScientificSpatialPublicat
     private final RegionalTerrainValidator validator = new RegionalTerrainValidator();
     private record PreparationKey(long seed, NaturalMetrePlanSource.RegionKey region) {}
     private PreparationKey cachedKey;
-    private CompletableFuture<Diagnostics> cached;
+    private Diagnostics cached;
+    private final Map<PreparationKey,CompletableFuture<Diagnostics>> flights=new HashMap<>();
     public RegionalAlpinePlanSource() { this(NaturalExtensionRegistry.regionalAlpineDefaults()); }
     public RegionalAlpinePlanSource(ScientificGenerationOptions options) {
         this.options = Objects.requireNonNull(options);
@@ -30,13 +31,25 @@ public final class RegionalAlpinePlanSource implements ScientificSpatialPublicat
         if (!unavailable.isEmpty()) throw new IllegalArgumentException(String.join("; ", unavailable));
     }
     public ScientificGenerationOptions options() { return options; }
+    @Override public boolean routesSavedProfiles() { return true; }
+    @Override public java.util.Optional<com.geolab.worldgen.ScientificGenerationBridge.RegionalPlanSource> regionalSource() {
+        return java.util.Optional.of((seed, region) -> prepare(seed, new NaturalMetrePlanSource.RegionKey(region.x(), region.z())));
+    }
     public record Diagnostics(ScientificSpatialPublicationFactory.Prepared prepared,
                               Map<String, RegionalTerrainValidator.Audit> selectedAudits,
                               RegionalTerrainValidator.Composition composition, List<String> withheld,
-                              List<RegionalLakeClosure.Receipt> lakeClosures) {
+                              List<RegionalLakeClosure.Receipt> lakeClosures, RegionalRecipeCompiler.Report planningReport) {
+        public Diagnostics(ScientificSpatialPublicationFactory.Prepared p, Map<String, RegionalTerrainValidator.Audit> a,
+                RegionalTerrainValidator.Composition c, List<String> w, List<RegionalLakeClosure.Receipt> lakes) {
+            this(p,a,c,w,lakes,null);
+        }
         public Diagnostics(ScientificSpatialPublicationFactory.Prepared p,Map<String,RegionalTerrainValidator.Audit> a,
                 RegionalTerrainValidator.Composition c,List<String> w){this(p,a,c,w,List.of());}
         public Diagnostics { selectedAudits = Map.copyOf(selectedAudits); withheld = List.copyOf(withheld);lakeClosures=List.copyOf(lakeClosures); }
+        public Diagnostics withPlanningReport(RegionalRecipeCompiler.Report report) {
+            Objects.requireNonNull(report);
+            return new Diagnostics(prepared.withContractRecipe(report.recipe()), selectedAudits, composition, withheld, lakeClosures, report);
+        }
     }
     private record Checkpoint(SpatialMetrePlanCompiler.Geometry geometry, RegionalTerrainValidator.Evidence evidence) {}
     @Override public ScientificSpatialPublicationFactory.Prepared prepare(long seed) {
@@ -49,25 +62,35 @@ public final class RegionalAlpinePlanSource implements ScientificSpatialPublicat
         Objects.requireNonNull(region);
         var key = new PreparationKey(seed, region); CompletableFuture<Diagnostics> pending; boolean owner;
         synchronized (this) {
-            owner = !key.equals(cachedKey);
-            if (owner) { cachedKey = key; cached = new CompletableFuture<>(); }
-            pending = cached;
+            com.geolab.worldgen.performance.PlanningCancellation.checkpoint();
+            if(key.equals(cachedKey))return cached;
+            pending=flights.get(key);owner=pending==null;
+            if(owner) {
+                if(flights.size()>=16)throw new IllegalStateException("Regional preparation in-flight budget exhausted");
+                pending=new CompletableFuture<>();flights.put(key,pending);
+            }
         }
         if (!owner) {
-            try { return pending.join(); }
+            try { return com.geolab.worldgen.performance.RegionalPlanningWork.await(pending); }
             catch (CompletionException failure) {
                 if (failure.getCause() instanceof RuntimeException runtime) throw runtime;
                 throw failure;
             }
         }
-        try { var result = evaluate(seed, region); pending.complete(result); return result; }
-        catch (RuntimeException failure) {
+        try (var trace=com.geolab.worldgen.performance.RegionalPlanningTrace.owner(seed,region.x(),region.z(),options.fingerprint(),this)) {
+            var result=RegionalRecipeCompiler.prepare(options,seed,region);
+            com.geolab.worldgen.performance.PlanningCancellation.checkpoint();
+            synchronized(this){cachedKey=key;cached=result;flights.remove(key,pending);}
+            pending.complete(result);return result;
+        }
+        catch (RuntimeException|Error failure) {
             pending.completeExceptionally(failure);
-            synchronized (this) { if (cached == pending) { cachedKey = null; cached = null; } }
+            synchronized (this) { flights.remove(key,pending); }
             throw failure;
         }
     }
-    private Diagnostics evaluate(long seed, NaturalMetrePlanSource.RegionKey region) {
+    // Kept independent of the staged executor as the saved-route parity oracle.
+    Diagnostics evaluate(long seed, NaturalMetrePlanSource.RegionKey region) {
         if(options.isRegionalAlpineMaterials())return new RegionalMaterialsPlanSource(options).diagnose(seed,region);
         if(options.isRegionalAlpineLake())return new RegionalLakePlanSource(options).diagnose(seed,region);
         if(options.isRegionalAlpineWater())return new RegionalWaterPlanSource(options).diagnose(seed,region);

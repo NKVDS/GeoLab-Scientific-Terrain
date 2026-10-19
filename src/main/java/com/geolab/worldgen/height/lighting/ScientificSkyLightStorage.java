@@ -15,6 +15,7 @@ public interface ScientificSkyLightStorage {
     boolean geolab$hasLightDataAtOrBelow(int sectionY);
     boolean geolab$isAboveData(long sectionNode);
     void geolab$fillSkyIfEmpty(long sectionNode);
+    boolean geolab$fillSkySourceSection(long sectionNode);
     void geolab$flushSky(LightEngine<?, ?> engine);
     boolean geolab$inconsistentSky();
 }

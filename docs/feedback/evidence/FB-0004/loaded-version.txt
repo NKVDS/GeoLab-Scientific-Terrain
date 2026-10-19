@@ -1,0 +1,8 @@
+Observed at 2026-10-07T09:46:43.5357552+08:00
+Source: C:/Users/aaabb/Desktop/.minecraft/versions/26.2-NeoForge_26.2.0.76/logs/latest.log
+GeoLab 0.3.8-playtest.3 (geolab)
+- geolab (jar(mods/geolab-0.3.8-playtest.3.jar))
+09:40:16.006 SCIENTIFIC_NATIVE_FILL_DISABLED property=geolab.experimentalNativeFill value=false mode=vanilla_noise_scientific_bridge
+Installed SHA256: EB8F195149853AEB2020C384CA70908D097BA933FD214B295927A8FFED42CBB4
+Source code for playtest.4 was not installed.
+Full chunk throughput and client frame timing not measured by this log excerpt.

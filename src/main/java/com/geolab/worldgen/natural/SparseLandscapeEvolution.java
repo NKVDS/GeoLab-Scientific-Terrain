@@ -1,6 +1,7 @@
 package com.geolab.worldgen.natural;
 
 import com.geolab.worldgen.height.TallWorldSpec;
+import com.geolab.worldgen.performance.PlanningCancellation;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -41,6 +42,7 @@ import java.util.TreeSet;
  */
 public final class SparseLandscapeEvolution {
     public static final String VERSION = "sparse-landscape-evolution-v1";
+    public static final String PRIMAL_ROUTING = "primal-triangle-edge-stream-routing-v1";
     public static final double SECONDS_PER_YEAR = 365.25 * 24 * 60 * 60;
     private SparseLandscapeEvolution() {}
 
@@ -97,6 +99,15 @@ public final class SparseLandscapeEvolution {
         }
     }
 
+    /** A geometric descent opportunity, not a diffusive finite-volume face. */
+    public record RoutingEdge(String id, String a, String b, double distanceMetres) {
+        public RoutingEdge {
+            text(id); text(a); text(b); finite(distanceMetres);
+            if (a.equals(b) || distanceMetres <= 0) throw new IllegalArgumentException("Invalid routing edge");
+            if (a.compareTo(b) > 0) { String swap = a; a = b; b = swap; }
+        }
+    }
+
     public record Endpoint(String nodeId, double xMetres, double zMetres) {
         public Endpoint { text(nodeId); finite(xMetres, zMetres); }
     }
@@ -147,11 +158,16 @@ public final class SparseLandscapeEvolution {
     public record Mesh(Context context, List<Node> nodes, List<Edge> edges,
                        Set<String> boundaryNodeIds, List<BoundaryPort> ports,
                        String disjointAreaEvidence, boolean completeExteriorSupport,
-                       String completeBoundaryEvidence) {
+                       String completeBoundaryEvidence, List<RoutingEdge> routingOnlyEdges) {
+        public Mesh(Context context, List<Node> nodes, List<Edge> edges, Set<String> boundaryNodeIds,
+                    List<BoundaryPort> ports, String areaEvidence, boolean complete, String boundaryEvidence) {
+            this(context, nodes, edges, boundaryNodeIds, ports, areaEvidence, complete, boundaryEvidence, List.of());
+        }
         public Mesh {
             Objects.requireNonNull(context); text(disjointAreaEvidence);
             nodes = sortedUnique(nodes, Node::id);
             edges = sortedUnique(edges, Edge::id);
+            routingOnlyEdges = sortedUnique(routingOnlyEdges, RoutingEdge::id);
             ports = sortedUnique(ports, BoundaryPort::id);
             boundaryNodeIds = Collections.unmodifiableSet(new TreeSet<>(boundaryNodeIds));
             completeBoundaryEvidence = completeBoundaryEvidence == null ? "" : completeBoundaryEvidence;
@@ -181,6 +197,14 @@ public final class SparseLandscapeEvolution {
                     throw new IllegalArgumentException("Face distance disagrees with physical endpoints");
                 neighbours.get(e.a()).add(e.b()); neighbours.get(e.b()).add(e.a());
             }
+            for (RoutingEdge e : routingOnlyEdges) {
+                Node a = byId.get(e.a()), b = byId.get(e.b());
+                if (a == null || b == null || !pairs.add(List.of(e.a(), e.b())))
+                    throw new IllegalArgumentException("Unknown/repeated routing edge");
+                double actual = distance(a.endpoint(), b.endpoint()); finite(actual);
+                if (Math.abs(actual - e.distanceMetres()) > 1e-9 * Math.max(1, actual))
+                    throw new IllegalArgumentException("Routing distance disagrees with physical endpoints");
+            }
             var seen = new HashSet<String>(); var queue = new ArrayDeque<String>();
             queue.add(nodes.get(0).id()); seen.add(nodes.get(0).id());
             while (!queue.isEmpty()) for (String id : neighbours.get(queue.remove()))
@@ -203,9 +227,10 @@ public final class SparseLandscapeEvolution {
             }
         }
         public String fingerprint() {
-            return NaturalDigests.digest(VERSION, context.fingerprint(), nodes.toString(), edges.toString(),
+            String original = NaturalDigests.digest(VERSION, context.fingerprint(), nodes.toString(), edges.toString(),
                     boundaryNodeIds.toString(), ports.toString(), disjointAreaEvidence,
                     Boolean.toString(completeExteriorSupport), completeBoundaryEvidence);
+            return routingOnlyEdges.isEmpty() ? original : NaturalDigests.digest(PRIMAL_ROUTING, original, routingOnlyEdges.toString());
         }
     }
 
@@ -269,7 +294,7 @@ public final class SparseLandscapeEvolution {
     public enum Status { COMPLETE, UNKNOWN }
     public enum UnknownReason {
         NONE, EXTERIOR_SUPPORT_UNKNOWN, WORK_EXHAUSTED, STEP_EXHAUSTED,
-        TIME_STEP_UNRESOLVED, ENVELOPE_EXCEEDED, NONFINITE_OR_UNBALANCED
+        TIME_STEP_UNRESOLVED, ENVELOPE_EXCEEDED, NONFINITE_OR_UNBALANCED, MATERIAL_SUPPORT_UNKNOWN
     }
     public enum TransferKind {
         HILLSLOPE, BEDROCK_DETACHMENT, SEDIMENT_ENTRAINMENT, STREAM_TRANSPORT,
@@ -279,9 +304,13 @@ public final class SparseLandscapeEvolution {
                            String toId, double solidCubicMetres) {
         public Transfer { nonnegative(solidCubicMetres); }
     }
+    /** Read-only final-bed facts shared with the finite-inventory solver. */
+    interface FinalBedVertex {
+        String id(); double xMetres(); double zMetres(); double surfaceYMetres(); double retainedRunoffCubicMetres();
+    }
     public record NodeState(String id, double xMetres, double zMetres, double areaSquareMetres,
                             double bedrockYMetres, double sedimentBulkThicknessMetres,
-                            double porosity, double mobileSolidCubicMetres, double retainedRunoffCubicMetres) {
+                            double porosity, double mobileSolidCubicMetres, double retainedRunoffCubicMetres) implements FinalBedVertex {
         public double surfaceYMetres() { return bedrockYMetres + sedimentBulkThicknessMetres; }
         public double sedimentSolidCubicMetres() {
             return areaSquareMetres * sedimentBulkThicknessMetres * (1 - porosity);
@@ -326,10 +355,14 @@ public final class SparseLandscapeEvolution {
         private final Map<String, Double> sedimentSolidByNode;
         private final List<WaterTransfer> waterTransfers;
         private final ContinuationWaterBalance continuationWaterBalance;
+        private final SparseRockModel geologicalRock;
+        private final List<SparseRockModel.Withdrawal> geologicalWithdrawals;
         private Result(Mesh mesh, Plan plan, State state, List<Transfer> transfers,
                        List<EpochHistory> history, Work work, int steps, Status status,
                        UnknownReason reason, String detail) {
             this.mesh = mesh; this.plan = plan; previousCheckpoint = state.previousCheckpoint;
+            geologicalRock = state.geologicalRock;
+            geologicalWithdrawals = geologicalRock == null ? List.of() : SparseRockModel.freeze(state.geologicalWithdrawals);
             sourceFingerprint = previousCheckpoint == null ? mesh.fingerprint() : previousCheckpoint.fingerprint();
             context = mesh.context(); meshFingerprint = mesh.fingerprint(); planFingerprint = plan.fingerprint();
             this.status = status; unknownReason = reason; this.detail = detail;
@@ -350,9 +383,11 @@ public final class SparseLandscapeEvolution {
             String independentFingerprint = NaturalDigests.digest(VERSION, meshFingerprint, planFingerprint, status.name(),
                     reason.name(), nodes.toString(), this.transfers.toString(), this.history.toString(),
                     solidBalance.toString(), waterBalance.toString(), Long.toString(workConsumed), Integer.toString(steps));
-            fingerprint = previousCheckpoint == null ? independentFingerprint : NaturalDigests.digest(
+            String executedFingerprint = previousCheckpoint == null ? independentFingerprint : NaturalDigests.digest(
                     "sparse-landscape-continuation-v1", independentFingerprint, sourceFingerprint, initialNodes.toString(),
                     remainingSolidSources.toString(), state.release.fingerprint(), waterTransfers.toString(), continuationWaterBalance.toString());
+            fingerprint = geologicalRock == null ? executedFingerprint : NaturalDigests.digest(SparseRockModel.VERSION,
+                    executedFingerprint, geologicalRock.fingerprint(), geologicalWithdrawals.toString());
         }
         public Context context() { return context; }
         public String meshFingerprint() { return meshFingerprint; }
@@ -375,6 +410,8 @@ public final class SparseLandscapeEvolution {
         public double sedimentSolidCubicMetres(String id) { return Objects.requireNonNull(sedimentSolidByNode.get(id), "Unknown solid node"); }
         public List<WaterTransfer> waterTransfers() { return waterTransfers; }
         public ContinuationWaterBalance continuationWaterBalance() { return continuationWaterBalance; }
+        public java.util.Optional<SparseRockModel> geologicalRockModel() { return java.util.Optional.ofNullable(geologicalRock); }
+        public List<SparseRockModel.Withdrawal> geologicalWithdrawals() { return geologicalWithdrawals; }
         public SparseProcessChronology.Checkpoint checkpoint() { return SparseProcessChronology.afterLandscape(mesh, plan, this); }
         SparseProcessChronology.Checkpoint previousCheckpoint() { return previousCheckpoint; }
         public void requireContext(Context expected) {
@@ -396,6 +433,17 @@ public final class SparseLandscapeEvolution {
     public static Result evolve(Mesh mesh, Plan plan) {
         return execute(mesh, plan, new State(mesh));
     }
+    /** Separate constitutive identity; never selected by the legacy overload. */
+    public static Result evolveGeological(Mesh mesh, Plan plan, SparseRockModel rock) {
+        return evolveGeological(mesh,plan,rock,false);
+    }
+    /** Numerical reference switch only; not a saved model or world selector. */
+    static Result evolveGeological(Mesh mesh, Plan plan, SparseRockModel rock, boolean reuseComponentIdentity) {
+        Objects.requireNonNull(rock); rock.requireMesh(mesh);
+        State state = new State(mesh); state.geologicalRock = rock;
+        if (reuseComponentIdentity) state.rockIdentities = new SparseRockModel.IdentitySession(rock);
+        return execute(mesh, plan, state);
+    }
     public static Result evolve(Mesh mesh, SparseProcessChronology.Checkpoint previous,
                                 String expectedCheckpointFingerprint, Plan plan) {
         return evolve(mesh, previous, expectedCheckpointFingerprint, plan, ContinuationWaterRelease.parked());
@@ -416,7 +464,8 @@ public final class SparseLandscapeEvolution {
         int steps = 0;
         if (!closed(mesh)) return result(mesh, plan, state, transfers, history, work, steps,
                 UnknownReason.EXTERIOR_SUPPORT_UNKNOWN, "Exterior support is not closed by supplied canonical conditions");
-        if (mesh.nodes().size() > plan.limits().maximumNodes() || mesh.edges().size() > plan.limits().maximumEdges())
+        if (mesh.nodes().size() > plan.limits().maximumNodes()
+                || (long) mesh.edges().size() + mesh.routingOnlyEdges().size() > plan.limits().maximumEdges())
             return result(mesh, plan, state, transfers, history, work, steps,
                     UnknownReason.WORK_EXHAUSTED, "Sparse support exceeds the declared node/face bound");
         Topology topology = new Topology(mesh);
@@ -490,8 +539,9 @@ public final class SparseLandscapeEvolution {
     }
 
     private static final class Topology {
-        final int[] a, b, localPort;
-        final List<List<Integer>> faces, ports;
+        final int[] a, b, localPort, routeA, routeB;
+        final double[] routeDistance;
+        final List<List<Integer>> faces, ports, routes;
         Topology(Mesh mesh) {
             var index = new HashMap<String, Integer>();
             faces = new ArrayList<>(); ports = new ArrayList<>();
@@ -503,6 +553,19 @@ public final class SparseLandscapeEvolution {
                 Edge e = mesh.edges().get(k); a[k] = index.get(e.a()); b[k] = index.get(e.b());
                 faces.get(a[k]).add(k); faces.get(b[k]).add(k);
             }
+            int count = Math.addExact(a.length, mesh.routingOnlyEdges().size());
+            if (mesh.routingOnlyEdges().isEmpty()) { routeA = a; routeB = b; routes = faces; routeDistance = null; }
+            else {
+                routeDistance = new double[count];
+                for (int k = 0; k < a.length; k++) routeDistance[k] = mesh.edges().get(k).distanceMetres();
+                routeA = Arrays.copyOf(a, count); routeB = Arrays.copyOf(b, count); routes = new ArrayList<>();
+                for (var adjacent : faces) routes.add(new ArrayList<>(adjacent));
+                for (int i = 0; i < mesh.routingOnlyEdges().size(); i++) {
+                    int k = a.length + i; var e = mesh.routingOnlyEdges().get(i);
+                    routeA[k] = index.get(e.a()); routeB[k] = index.get(e.b()); routeDistance[k] = e.distanceMetres();
+                    routes.get(routeA[k]).add(k); routes.get(routeB[k]).add(k);
+                }
+            }
             localPort = new int[mesh.ports().size()];
             for (int k = 0; k < localPort.length; k++) {
                 localPort[k] = index.get(mesh.ports().get(k).inside().nodeId()); ports.get(localPort[k]).add(k);
@@ -510,6 +573,9 @@ public final class SparseLandscapeEvolution {
         }
     }
     private static final class State {
+        SparseRockModel geologicalRock;
+        SparseRockModel.IdentitySession rockIdentities;
+        SparseRockModel.Link geologicalWithdrawals;
         final double[] rock, sediment, mobile, retainedWater, remainingSources;
         final double[] initialRock, initialSediment, initialMobile, initialWater;
         final SparseProcessChronology.Checkpoint previousCheckpoint;
@@ -538,6 +604,8 @@ public final class SparseLandscapeEvolution {
             initialRock = rock.clone(); initialSediment = sediment.clone(); initialMobile = mobile.clone(); initialWater = retainedWater.clone();
         }
         State(State s) {
+            geologicalRock = s.geologicalRock; geologicalWithdrawals = s.geologicalWithdrawals;
+            rockIdentities = s.rockIdentities;
             previousCheckpoint = s.previousCheckpoint; release = s.release; waterTransfers = new ArrayList<>(s.waterTransfers);
             releasedWater = s.releasedWater;
             initialRock = s.initialRock; initialSediment = s.initialSediment; initialMobile = s.initialMobile; initialWater = s.initialWater;
@@ -554,6 +622,7 @@ public final class SparseLandscapeEvolution {
         final long maximum; long used;
         Work(long maximum) { this.maximum = maximum; }
         void tick() {
+            if ((used & 1023) == 0) PlanningCancellation.checkpoint();
             if (used == maximum) throw new Halt(UnknownReason.WORK_EXHAUSTED, "Deterministic node/face visit budget exhausted");
             used++;
         }
@@ -642,9 +711,11 @@ public final class SparseLandscapeEvolution {
             releases[i] = releaseVolume; q[i] = physicalAdd(state, q[i], releasedRate);
             volumes[i] = physicalAdd(state, volumes[i], releaseVolume);
             String key = null;
-            for (int k : topology.faces.get(i)) {
-                work.tick(); int other = topology.a[k] == i ? topology.b[k] : topology.a[k];
-                double d = surface - state.surface(mesh, other), s = d / mesh.edges().get(k).distanceMetres();
+            for (int k : topology.routes.get(i)) {
+                work.tick(); int other = topology.routeA[k] == i ? topology.routeB[k] : topology.routeA[k];
+                double d = surface - state.surface(mesh, other);
+                double distance = topology.routeDistance == null ? mesh.edges().get(k).distanceMetres() : topology.routeDistance[k];
+                double s = d / distance;
                 String candidate = "node/" + mesh.nodes().get(other).id();
                 if (s > 0 && (s > slope[i] || (s == slope[i] && candidate.compareTo(key) < 0))) {
                     slope[i] = s; drop[i] = d; next[i] = other; port[i] = -1; key = candidate;
@@ -698,6 +769,15 @@ public final class SparseLandscapeEvolution {
             double entrained = oldSediment - newSediment;
             double oldRock = state.rock[i], newRock = oldRock - (depth - sedimentDepth);
             double cut = (oldRock - newRock) * node.areaSquareMetres();
+            if (state.geologicalRock != null && oldRock > newRock) {
+                try {
+                    var withdrawal = state.geologicalRock.withdraw(epoch, step, node.id(), oldRock, newRock, work::tick, state.rockIdentities);
+                    cut = withdrawal.solidM3();
+                    state.geologicalWithdrawals = new SparseRockModel.Link(state.geologicalWithdrawals, withdrawal);
+                } catch (IllegalArgumentException unsupported) {
+                    throw new Halt(UnknownReason.MATERIAL_SUPPORT_UNKNOWN, unsupported.getMessage());
+                }
+            }
             computedFinite(depth, entrained, cut);
             if (state.previousCheckpoint != null && ((sedimentDepth > 0 && entrained == 0) || (depth > sedimentDepth && cut == 0)))
                 throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED, "Positive incision is below representable inventory/geometry resolution");

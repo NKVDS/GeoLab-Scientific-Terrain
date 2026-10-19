@@ -1,0 +1,149 @@
+{
+  "scope": "Same-JAR OFF/ON/ON/OFF cold128; same worker/queue/heap/memo budgets. Saved payload verified, canonical pre-stop snapshots and sampled light; no client flight acceptance. Owner stage sums overlap, not critical path.",
+  "trials": [
+    {
+      "run": "perf-geology-controls-off-20261011-a",
+      "geological_numeric_controls_enabled": false,
+      "product_sha256": "d7e7d512b511922bd332bb4d627d4fd937037cc5caa8e000f23fcf4a5f1b7dcb",
+      "elapsed_ms": 18361.6517,
+      "ready_per_second": 6.97105043115484,
+      "tick_p95_ms": 2.2018,
+      "saved_payload_verified": true,
+      "semantic_differences": 0,
+      "canonical_differences": 0,
+      "sampled_light_differences": 0,
+      "saved_world_identity_unchanged": true,
+      "saved_planning_identity_unchanged": true,
+      "overlapping_owner_host_stage": [
+        {
+          "stage": "host-patch",
+          "count": 24.0,
+          "exclusive_cpu_s": 12.046875,
+          "exclusive_cpu_fraction": 0.22683142100617829,
+          "maximum_queue_s": 0.0
+        }
+      ],
+      "overlapping_owner_material_stage": [
+        {
+          "stage": "catchment-material-climate-grid",
+          "count": 34.0,
+          "exclusive_cpu_s": 14.890625,
+          "exclusive_cpu_fraction": 0.28037658134745513,
+          "maximum_queue_s": 0.0
+        }
+      ]
+    },
+    {
+      "run": "perf-geology-controls-on-20261011-a",
+      "geological_numeric_controls_enabled": true,
+      "product_sha256": "d7e7d512b511922bd332bb4d627d4fd937037cc5caa8e000f23fcf4a5f1b7dcb",
+      "elapsed_ms": 19663.3447,
+      "ready_per_second": 6.509574131607427,
+      "tick_p95_ms": 1.1929,
+      "saved_payload_verified": true,
+      "semantic_differences": 0,
+      "canonical_differences": 0,
+      "sampled_light_differences": 0,
+      "saved_world_identity_unchanged": true,
+      "saved_planning_identity_unchanged": true,
+      "overlapping_owner_host_stage": [
+        {
+          "stage": "host-patch",
+          "count": 24.0,
+          "exclusive_cpu_s": 10.90625,
+          "exclusive_cpu_fraction": 0.20126874279123413,
+          "maximum_queue_s": 0.0
+        }
+      ],
+      "overlapping_owner_material_stage": [
+        {
+          "stage": "catchment-material-climate-grid",
+          "count": 34.0,
+          "exclusive_cpu_s": 15.296875,
+          "exclusive_cpu_fraction": 0.2822952710495963,
+          "maximum_queue_s": 0.0
+        }
+      ]
+    },
+    {
+      "run": "perf-geology-controls-on-20261011-b",
+      "geological_numeric_controls_enabled": true,
+      "product_sha256": "d7e7d512b511922bd332bb4d627d4fd937037cc5caa8e000f23fcf4a5f1b7dcb",
+      "elapsed_ms": 17765.2869,
+      "ready_per_second": 7.205062362375921,
+      "tick_p95_ms": 1.8052,
+      "saved_payload_verified": true,
+      "semantic_differences": 0,
+      "canonical_differences": 0,
+      "sampled_light_differences": 0,
+      "saved_world_identity_unchanged": true,
+      "saved_planning_identity_unchanged": true,
+      "overlapping_owner_host_stage": [
+        {
+          "stage": "host-patch",
+          "count": 24.0,
+          "exclusive_cpu_s": 10.828125,
+          "exclusive_cpu_fraction": 0.2055769801245921,
+          "maximum_queue_s": 0.0
+        }
+      ],
+      "overlapping_owner_material_stage": [
+        {
+          "stage": "catchment-material-climate-grid",
+          "count": 34.0,
+          "exclusive_cpu_s": 15.25,
+          "exclusive_cpu_fraction": 0.2895283298724414,
+          "maximum_queue_s": 0.0
+        }
+      ]
+    },
+    {
+      "run": "perf-geology-controls-off-20261011-b",
+      "geological_numeric_controls_enabled": false,
+      "product_sha256": "d7e7d512b511922bd332bb4d627d4fd937037cc5caa8e000f23fcf4a5f1b7dcb",
+      "elapsed_ms": 19508.9817,
+      "ready_per_second": 6.5610805304102575,
+      "tick_p95_ms": 1.21,
+      "saved_payload_verified": true,
+      "semantic_differences": 0,
+      "canonical_differences": 0,
+      "sampled_light_differences": 0,
+      "saved_world_identity_unchanged": true,
+      "saved_planning_identity_unchanged": true,
+      "overlapping_owner_host_stage": [
+        {
+          "stage": "host-patch",
+          "count": 24.0,
+          "exclusive_cpu_s": 12.78125,
+          "exclusive_cpu_fraction": 0.2233752048061169,
+          "maximum_queue_s": 0.0
+        }
+      ],
+      "overlapping_owner_material_stage": [
+        {
+          "stage": "catchment-material-climate-grid",
+          "count": 34.0,
+          "exclusive_cpu_s": 16.140625,
+          "exclusive_cpu_fraction": 0.2820862916439104,
+          "maximum_queue_s": 0.0
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "enabled": false,
+      "trials": 2,
+      "mean_elapsed_ms": 18935.3167,
+      "pooled_ready_per_second": 6.759855249740819
+    },
+    {
+      "enabled": true,
+      "trials": 2,
+      "mean_elapsed_ms": 18714.3158,
+      "pooled_ready_per_second": 6.839683660783367
+    }
+  ],
+  "elapsed_reduction_fraction": 0.011671360109862805,
+  "throughput_multiplier": 1.011809189412097
+}

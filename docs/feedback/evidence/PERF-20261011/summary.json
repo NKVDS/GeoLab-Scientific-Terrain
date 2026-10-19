@@ -1,0 +1,522 @@
+{
+  "scope": "Offline aggregation; fixed 128-target server probes, no player/client acceptance. Execution sample fractions are not wall-time fractions.",
+  "trials": [
+    {
+      "run": "perf-cold-20261011-a",
+      "product_sha256": "ab4229955847fcf07cbbaae7c03453815edf8c15bc72a888d4c81c95bed9a480",
+      "native": true,
+      "integer_memo": null,
+      "elapsed_ms": 54070.0079,
+      "started_at": "2026-10-11T01:02:05.330679100Z",
+      "finished_at": "2026-10-11T01:02:59.400103700Z",
+      "fresh_targets": 128,
+      "send_ready_targets": 128,
+      "saved_target_payloads_verified": true,
+      "target_ready_per_second": 2.367301300135375,
+      "failure": null,
+      "queries": null,
+      "region_begin_keys": [],
+      "duplicate_region_keys": [],
+      "region_end_lines": [],
+      "samples": 16093.0,
+      "categories": [
+        {
+          "count_or_value": "15550",
+          "key": "regional_planning"
+        },
+        {
+          "count_or_value": "143",
+          "key": "storage"
+        },
+        {
+          "count_or_value": "95",
+          "key": "minecraft_other"
+        },
+        {
+          "count_or_value": "89",
+          "key": "scheduling_other"
+        },
+        {
+          "count_or_value": "66",
+          "key": "geolab_other"
+        },
+        {
+          "count_or_value": "51",
+          "key": "native_NOISE"
+        },
+        {
+          "count_or_value": "49",
+          "key": "material_FEATURES"
+        },
+        {
+          "count_or_value": "41",
+          "key": "engine_LIGHT"
+        },
+        {
+          "count_or_value": "7",
+          "key": "runtime_other"
+        },
+        {
+          "count_or_value": "2",
+          "key": "snapshot_sampling"
+        }
+      ],
+      "gc_phase_pause_nanos": 2050167700,
+      "gc_pause_fraction": 0.03791691141957462
+    },
+    {
+      "run": "perf-cold-20261011-b",
+      "product_sha256": "ab4229955847fcf07cbbaae7c03453815edf8c15bc72a888d4c81c95bed9a480",
+      "native": true,
+      "integer_memo": null,
+      "elapsed_ms": 52815.0939,
+      "started_at": "2026-10-11T01:05:12.837111900Z",
+      "finished_at": "2026-10-11T01:06:05.652085100Z",
+      "fresh_targets": 128,
+      "send_ready_targets": 128,
+      "saved_target_payloads_verified": true,
+      "target_ready_per_second": 2.4235496057690433,
+      "failure": null,
+      "queries": {
+        "base_height_calls": 0,
+        "base_height_nanos": 0,
+        "base_column_calls": 0,
+        "base_column_nanos": 0,
+        "find_top_surface_calls": 0,
+        "find_top_surface_nanos": 0
+      },
+      "region_begin_keys": [
+        "RegionKey[x=-1, z=0]",
+        "RegionKey[x=0, z=1]",
+        "RegionKey[x=1, z=0]",
+        "RegionKey[x=1, z=1]"
+      ],
+      "duplicate_region_keys": [],
+      "region_end_lines": [
+        "[1110月2026 09:05:12.216] [GeoLab regional preparation/INFO] [com.geolab.GeoLab/]: QA_REGION_END key=RegionKey[x=-1, z=0] thread=GeoLab regional preparation success=true elapsed_ms=21194.2491",
+        "[1110月2026 09:05:35.510] [GeoLab regional preparation/INFO] [com.geolab.GeoLab/]: QA_REGION_END key=RegionKey[x=0, z=1] thread=GeoLab regional preparation success=true elapsed_ms=20685.5299",
+        "[1110月2026 09:05:50.936] [GeoLab regional preparation/INFO] [com.geolab.GeoLab/]: QA_REGION_END key=RegionKey[x=1, z=0] thread=GeoLab regional preparation success=true elapsed_ms=36107.021",
+        "[1110月2026 09:06:05.459] [GeoLab regional preparation/INFO] [com.geolab.GeoLab/]: QA_REGION_END key=RegionKey[x=1, z=1] thread=GeoLab regional preparation success=true elapsed_ms=29947.9902"
+      ],
+      "samples": 15291.0,
+      "categories": [
+        {
+          "count_or_value": "14742",
+          "key": "regional_planning"
+        },
+        {
+          "count_or_value": "176",
+          "key": "storage"
+        },
+        {
+          "count_or_value": "87",
+          "key": "minecraft_other"
+        },
+        {
+          "count_or_value": "86",
+          "key": "scheduling_other"
+        },
+        {
+          "count_or_value": "70",
+          "key": "geolab_other"
+        },
+        {
+          "count_or_value": "51",
+          "key": "native_NOISE"
+        },
+        {
+          "count_or_value": "31",
+          "key": "material_FEATURES"
+        },
+        {
+          "count_or_value": "26",
+          "key": "engine_LIGHT"
+        },
+        {
+          "count_or_value": "20",
+          "key": "runtime_other"
+        },
+        {
+          "count_or_value": "1",
+          "key": "height_query"
+        },
+        {
+          "count_or_value": "1",
+          "key": "snapshot_sampling"
+        }
+      ],
+      "gc_phase_pause_nanos": 1828685700,
+      "gc_pause_fraction": 0.03462430083836318
+    },
+    {
+      "run": "perf-warm-native-20261011-a",
+      "product_sha256": "ab4229955847fcf07cbbaae7c03453815edf8c15bc72a888d4c81c95bed9a480",
+      "native": true,
+      "integer_memo": null,
+      "elapsed_ms": 2964.8392,
+      "started_at": "2026-10-11T01:07:49.0521670Z",
+      "finished_at": "2026-10-11T01:07:52.016956700Z",
+      "fresh_targets": 128,
+      "send_ready_targets": 128,
+      "saved_target_payloads_verified": true,
+      "target_ready_per_second": 43.17266177538397,
+      "failure": null,
+      "queries": {
+        "base_height_calls": 0,
+        "base_height_nanos": 0,
+        "base_column_calls": 0,
+        "base_column_nanos": 0,
+        "find_top_surface_calls": 0,
+        "find_top_surface_nanos": 0
+      },
+      "region_begin_keys": [
+        "RegionKey[x=-1, z=0]"
+      ],
+      "duplicate_region_keys": [],
+      "region_end_lines": [
+        "[1110月2026 09:07:48.419] [GeoLab regional preparation/INFO] [com.geolab.GeoLab/]: QA_REGION_END key=RegionKey[x=-1, z=0] thread=GeoLab regional preparation success=true elapsed_ms=20974.2327"
+      ],
+      "samples": 346.0,
+      "categories": [
+        {
+          "count_or_value": "127",
+          "key": "storage"
+        },
+        {
+          "count_or_value": "67",
+          "key": "scheduling_other"
+        },
+        {
+          "count_or_value": "50",
+          "key": "native_NOISE"
+        },
+        {
+          "count_or_value": "20",
+          "key": "engine_LIGHT"
+        },
+        {
+          "count_or_value": "19",
+          "key": "material_FEATURES"
+        },
+        {
+          "count_or_value": "19",
+          "key": "minecraft_other"
+        },
+        {
+          "count_or_value": "15",
+          "key": "regional_planning"
+        },
+        {
+          "count_or_value": "14",
+          "key": "geolab_other"
+        },
+        {
+          "count_or_value": "12",
+          "key": "runtime_other"
+        },
+        {
+          "count_or_value": "3",
+          "key": "snapshot_sampling"
+        }
+      ],
+      "gc_phase_pause_nanos": 191940200,
+      "gc_pause_fraction": 0.06473882293515278
+    },
+    {
+      "run": "perf-warm-vanilla-20261011-a",
+      "product_sha256": "ab4229955847fcf07cbbaae7c03453815edf8c15bc72a888d4c81c95bed9a480",
+      "native": false,
+      "integer_memo": null,
+      "elapsed_ms": 26716.4402,
+      "started_at": "2026-10-11T01:11:21.858692600Z",
+      "finished_at": "2026-10-11T01:11:48.574895700Z",
+      "fresh_targets": 128,
+      "send_ready_targets": 128,
+      "saved_target_payloads_verified": true,
+      "target_ready_per_second": 4.791057455326702,
+      "failure": null,
+      "queries": {
+        "base_height_calls": 0,
+        "base_height_nanos": 0,
+        "base_column_calls": 0,
+        "base_column_nanos": 0,
+        "find_top_surface_calls": 0,
+        "find_top_surface_nanos": 0
+      },
+      "region_begin_keys": [
+        "RegionKey[x=-1, z=0]"
+      ],
+      "duplicate_region_keys": [],
+      "region_end_lines": [
+        "[1110月2026 09:11:19.684] [GeoLab regional preparation/INFO] [com.geolab.GeoLab/]: QA_REGION_END key=RegionKey[x=-1, z=0] thread=GeoLab regional preparation success=true elapsed_ms=37207.9521"
+      ],
+      "samples": 3457.0,
+      "categories": [
+        {
+          "count_or_value": "1998",
+          "key": "material_FEATURES"
+        },
+        {
+          "count_or_value": "1145",
+          "key": "vanilla_NOISE"
+        },
+        {
+          "count_or_value": "131",
+          "key": "storage"
+        },
+        {
+          "count_or_value": "84",
+          "key": "scheduling_other"
+        },
+        {
+          "count_or_value": "54",
+          "key": "minecraft_other"
+        },
+        {
+          "count_or_value": "22",
+          "key": "engine_LIGHT"
+        },
+        {
+          "count_or_value": "11",
+          "key": "runtime_other"
+        },
+        {
+          "count_or_value": "4",
+          "key": "geolab_other"
+        },
+        {
+          "count_or_value": "4",
+          "key": "regional_planning"
+        },
+        {
+          "count_or_value": "4",
+          "key": "snapshot_sampling"
+        }
+      ],
+      "gc_phase_pause_nanos": 364920100,
+      "gc_pause_fraction": 0.013659009107059106
+    },
+    {
+      "run": "perf-cold-memo-20261011-a",
+      "product_sha256": "ab4229955847fcf07cbbaae7c03453815edf8c15bc72a888d4c81c95bed9a480",
+      "native": true,
+      "integer_memo": true,
+      "elapsed_ms": 40460.8863,
+      "started_at": "2026-10-11T01:15:51.2536970Z",
+      "finished_at": "2026-10-11T01:16:31.7142720Z",
+      "fresh_targets": 128,
+      "send_ready_targets": 128,
+      "saved_target_payloads_verified": true,
+      "target_ready_per_second": 3.1635490891359934,
+      "failure": null,
+      "queries": {
+        "base_height_calls": 0,
+        "base_height_nanos": 0,
+        "base_column_calls": 0,
+        "base_column_nanos": 0,
+        "find_top_surface_calls": 0,
+        "find_top_surface_nanos": 0
+      },
+      "region_begin_keys": [
+        "RegionKey[x=-1, z=0]",
+        "RegionKey[x=0, z=1]",
+        "RegionKey[x=1, z=0]",
+        "RegionKey[x=1, z=1]"
+      ],
+      "duplicate_region_keys": [],
+      "region_end_lines": [
+        "[1110月2026 09:15:50.657] [GeoLab regional preparation/INFO] [com.geolab.GeoLab/]: QA_REGION_END key=RegionKey[x=-1, z=0] thread=GeoLab regional preparation success=true elapsed_ms=19312.6108",
+        "[1110月2026 09:16:10.550] [GeoLab regional preparation/INFO] [com.geolab.GeoLab/]: QA_REGION_END key=RegionKey[x=0, z=1] thread=GeoLab regional preparation success=true elapsed_ms=17459.4938",
+        "[1110月2026 09:16:22.161] [GeoLab regional preparation/INFO] [com.geolab.GeoLab/]: QA_REGION_END key=RegionKey[x=1, z=0] thread=GeoLab regional preparation success=true elapsed_ms=29070.6016",
+        "[1110月2026 09:16:31.497] [GeoLab regional preparation/INFO] [com.geolab.GeoLab/]: QA_REGION_END key=RegionKey[x=1, z=1] thread=GeoLab regional preparation success=true elapsed_ms=20946.5342"
+      ],
+      "samples": 12208.0,
+      "categories": [
+        {
+          "count_or_value": "11736",
+          "key": "regional_planning"
+        },
+        {
+          "count_or_value": "99",
+          "key": "storage"
+        },
+        {
+          "count_or_value": "80",
+          "key": "minecraft_other"
+        },
+        {
+          "count_or_value": "77",
+          "key": "geolab_other"
+        },
+        {
+          "count_or_value": "75",
+          "key": "scheduling_other"
+        },
+        {
+          "count_or_value": "59",
+          "key": "native_NOISE"
+        },
+        {
+          "count_or_value": "40",
+          "key": "material_FEATURES"
+        },
+        {
+          "count_or_value": "29",
+          "key": "engine_LIGHT"
+        },
+        {
+          "count_or_value": "10",
+          "key": "runtime_other"
+        },
+        {
+          "count_or_value": "2",
+          "key": "snapshot_sampling"
+        },
+        {
+          "count_or_value": "1",
+          "key": "height_query"
+        }
+      ],
+      "gc_phase_pause_nanos": 1386939700,
+      "gc_pause_fraction": 0.03427852987985584
+    },
+    {
+      "run": "perf-cold-memo-20261011-b",
+      "product_sha256": "ab4229955847fcf07cbbaae7c03453815edf8c15bc72a888d4c81c95bed9a480",
+      "native": true,
+      "integer_memo": true,
+      "elapsed_ms": 39319.1955,
+      "started_at": "2026-10-11T01:18:30.068426200Z",
+      "finished_at": "2026-10-11T01:19:09.388288800Z",
+      "fresh_targets": 128,
+      "send_ready_targets": 128,
+      "saved_target_payloads_verified": true,
+      "target_ready_per_second": 3.255407400184472,
+      "failure": null,
+      "queries": {
+        "base_height_calls": 0,
+        "base_height_nanos": 0,
+        "base_column_calls": 0,
+        "base_column_nanos": 0,
+        "find_top_surface_calls": 0,
+        "find_top_surface_nanos": 0
+      },
+      "region_begin_keys": [
+        "RegionKey[x=-1, z=0]",
+        "RegionKey[x=1, z=0]",
+        "RegionKey[x=0, z=1]",
+        "RegionKey[x=1, z=1]"
+      ],
+      "duplicate_region_keys": [],
+      "region_end_lines": [
+        "[1110月2026 09:18:29.459] [GeoLab regional preparation/INFO] [com.geolab.GeoLab/]: QA_REGION_END key=RegionKey[x=-1, z=0] thread=GeoLab regional preparation success=true elapsed_ms=17960.9686",
+        "[1110月2026 09:18:49.092] [GeoLab regional preparation/INFO] [com.geolab.GeoLab/]: QA_REGION_END key=RegionKey[x=1, z=0] thread=GeoLab regional preparation success=true elapsed_ms=18243.5432",
+        "[1110月2026 09:18:59.699] [GeoLab regional preparation/INFO] [com.geolab.GeoLab/]: QA_REGION_END key=RegionKey[x=0, z=1] thread=GeoLab regional preparation success=true elapsed_ms=28817.6154",
+        "[1110月2026 09:19:09.151] [GeoLab regional preparation/INFO] [com.geolab.GeoLab/]: QA_REGION_END key=RegionKey[x=1, z=1] thread=GeoLab regional preparation success=true elapsed_ms=20057.7123"
+      ],
+      "samples": 12053.0,
+      "categories": [
+        {
+          "count_or_value": "11628",
+          "key": "regional_planning"
+        },
+        {
+          "count_or_value": "107",
+          "key": "storage"
+        },
+        {
+          "count_or_value": "76",
+          "key": "minecraft_other"
+        },
+        {
+          "count_or_value": "68",
+          "key": "geolab_other"
+        },
+        {
+          "count_or_value": "67",
+          "key": "scheduling_other"
+        },
+        {
+          "count_or_value": "37",
+          "key": "native_NOISE"
+        },
+        {
+          "count_or_value": "32",
+          "key": "material_FEATURES"
+        },
+        {
+          "count_or_value": "26",
+          "key": "engine_LIGHT"
+        },
+        {
+          "count_or_value": "10",
+          "key": "runtime_other"
+        },
+        {
+          "count_or_value": "2",
+          "key": "snapshot_sampling"
+        }
+      ],
+      "gc_phase_pause_nanos": 1454926300,
+      "gc_pause_fraction": 0.03700295190424229
+    }
+  ],
+  "comparisons": [
+    {
+      "left": "perf-cold-20261011-a",
+      "right": "perf-cold-20261011-b",
+      "compared": 128,
+      "target_key_differences": [],
+      "semantic_differences": [],
+      "canonical_snapshot_block_height_differences": [],
+      "sampled_light_differences": []
+    },
+    {
+      "left": "perf-warm-native-20261011-a",
+      "right": "perf-warm-vanilla-20261011-a",
+      "compared": 128,
+      "target_key_differences": [],
+      "semantic_differences": [],
+      "canonical_snapshot_block_height_differences": [],
+      "sampled_light_differences": []
+    },
+    {
+      "left": "perf-cold-20261011-b",
+      "right": "perf-cold-memo-20261011-a",
+      "compared": 128,
+      "target_key_differences": [],
+      "semantic_differences": [],
+      "canonical_snapshot_block_height_differences": [],
+      "sampled_light_differences": []
+    },
+    {
+      "left": "perf-cold-20261011-b",
+      "right": "perf-cold-memo-20261011-b",
+      "compared": 128,
+      "target_key_differences": [],
+      "semantic_differences": [],
+      "canonical_snapshot_block_height_differences": [],
+      "sampled_light_differences": []
+    },
+    {
+      "left": "perf-cold-memo-20261011-a",
+      "right": "perf-cold-memo-20261011-b",
+      "compared": 128,
+      "target_key_differences": [],
+      "semantic_differences": [],
+      "canonical_snapshot_block_height_differences": [],
+      "sampled_light_differences": []
+    }
+  ],
+  "historical_client": {
+    "source": "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\build\\v4-fixes\\docs\\feedback\\evidence\\FB0016-20261007\\latest.log",
+    "drain_windows": 27,
+    "completed": 15562.0,
+    "budget_stops": 3530.0,
+    "action_cap_stops": 0.0,
+    "failures": 0.0,
+    "queue_observations": 27,
+    "queue_max": 179.0,
+    "queue_zero_observations": 16
+  }
+}

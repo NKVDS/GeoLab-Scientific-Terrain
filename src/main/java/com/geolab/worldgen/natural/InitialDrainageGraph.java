@@ -157,6 +157,7 @@ public final class InitialDrainageGraph {
         } catch (Halt halt) {
             return new Result(Status.UNKNOWN, halt.reason, halt.getMessage(), search, Map.of());
         } catch (RuntimeException invalid) {
+            com.geolab.worldgen.performance.PlanningCancellation.rethrowIfCancelled(invalid);
             return new Result(Status.UNKNOWN, UnknownReason.INVALID_SOURCE,
                     invalid.getClass().getSimpleName() + ": " + invalid.getMessage(), search, Map.of());
         }

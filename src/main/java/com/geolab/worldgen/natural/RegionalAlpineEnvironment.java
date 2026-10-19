@@ -12,16 +12,24 @@ public final class RegionalAlpineEnvironment implements MetreRegionalEnvironment
     private final RegionalParentDrainage drainage;
     public RegionalAlpineEnvironment(long seed) { this(seed,null); }
     public RegionalAlpineEnvironment(long seed,RegionalParentDrainage drainage) {
-        inherited = new NaturalTerrainField(seed);this.drainage=drainage;
+        this(seed,drainage,drainage!=null&&drainage.remediation());
+    }
+    public RegionalAlpineEnvironment(long seed,RegionalParentDrainage drainage,boolean remediation) {
+        inherited = new NaturalTerrainField(seed,true,remediation);this.drainage=drainage;
         if(drainage!=null&&drainage.seed()!=seed)throw new IllegalArgumentException("Foreign parent drainage");
+        if(drainage!=null&&drainage.remediation()!=remediation)throw new IllegalArgumentException("Mismatched parent host layout");
     }
     public String fingerprint() { return drainage==null?NaturalDigests.digest(VERSION, inherited.fingerprint(), "sea-temperature=6C")
             : NaturalDigests.digest(VERSION,inherited.fingerprint(),"sea-temperature=6C",drainage.fingerprint()); }
     @Override public MetreRegionalEnvironment.Control at(double x, double z) {
         var c = inherited.at(x, z);
-        return new MetreRegionalEnvironment.Control(drainage==null?c.groundAltitudeMetres():drainage.height(x,z)+1024, c.rockResistance(),
+        return new MetreRegionalEnvironment.Control(drainage==null?c.groundAltitudeMetres():drainage.heightFromHost(x,z,-1024+c.groundAltitudeMetres())+1024, c.rockResistance(),
                 c.jointDensity(), c.jointStrike(), c.permeability(), c.lateralContrast(), c.ancientIce(),
                 6, c.lapseCPerMetre(), c.precipitationMetresPerSecond(), c.snowSupply(), c.windAxis());
+    }
+    @Override public double groundAltitude(double x,double z) {
+        double altitude=inherited.groundAltitude(x,z);
+        return drainage==null?altitude:drainage.heightFromHost(x,z,-1024+altitude)+1024;
     }
     public MetreRegionalEnvironment freeze(long seed, StagedMetrePatch.Bounds bounds, String identity) {
         if (seed != inherited.seed()) throw new IllegalArgumentException("Foreign parent seed");

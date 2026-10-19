@@ -29,6 +29,8 @@ public class GeoLab {
                         new com.geolab.worldgen.SeededV4PlanSource()));
         LOGGER.info("GeoLab seeded V4 generation enabled; all declared V4 modules are active by default");
         modEventBus.addListener(GeoLab::registerDensityFunctions);
+        modEventBus.addListener(GeoLabRockBlocks::register);
+        modEventBus.addListener(com.geolab.worldgen.causal.CausalDryIdentityAttachment::register);
         modEventBus.addListener(com.geolab.worldgen.height.TallTransportNetworkRegistration::registerPayloads);
         modEventBus.addListener(com.geolab.worldgen.height.TallTransportNetworkRegistration::registerConfigurationTask);
         if (Boolean.getBoolean("geolab.runtimeAudit")) {
@@ -41,6 +43,10 @@ public class GeoLab {
         }
         NeoForge.EVENT_BUS.addListener(GeoLabCommands::register);
         NeoForge.EVENT_BUS.addListener(GeoLabCommands::onStopping);
+        NeoForge.EVENT_BUS.addListener(com.geolab.worldgen.ScientificRegionalPrefetch::onTick);
+        NeoForge.EVENT_BUS.addListener(com.geolab.worldgen.ScientificRegionalPrefetch::onStopped);
+        NeoForge.EVENT_BUS.addListener(com.geolab.worldgen.ScientificGenerationTelemetry::onTick);
+        NeoForge.EVENT_BUS.addListener(com.geolab.worldgen.ScientificGenerationTelemetry::onStopped);
         if(Boolean.getBoolean("geolab.shortOutletAudit")){
             NeoForge.EVENT_BUS.addListener(ShortOutletRuntimeAudit::onStarted);
             NeoForge.EVENT_BUS.addListener(ShortOutletRuntimeAudit::onTick);

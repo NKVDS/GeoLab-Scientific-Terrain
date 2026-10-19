@@ -1,0 +1,139 @@
+{
+  "recorded_at": "2026-10-07T12:38:22.887150200+08:00",
+  "run": "s75-20261007-a",
+  "seed": 75,
+  "model": "v4-regional-alpine-geological-materials-1m-experiment-v2",
+  "scope": "approved immutable snapshots and NOISE material selection only; no storage, FEATURES, lighting, client or chunk throughput",
+  "acceptance": false,
+  "bulk_palette": false,
+  "prepared_and_compiled_ms": 31459.9584,
+  "world_recipe_fingerprint": "529785e0fe261a85350147a83286c5ea2cde9a4775a0898e4e75234092e13d59",
+  "approval_fingerprint": "046c508b14b8f9b2f5a10111f22aab12b688c8cd54ec20bd7b5a2ddafbc2fdef",
+  "product_sha256": "71a0b2feba791572b938337e7f8b1a5901acb570d34d229b4aae90a7c1e9d1ad",
+  "chunks": [
+    {
+      "chunk_x": 8,
+      "chunk_z": 8,
+      "snapshot_ms_including_cold_region_if_needed": 9.8314,
+      "compile_ms": 556.675,
+      "air_sections": 307,
+      "uniform_occupied_sections": 202,
+      "mixed_sections": 3,
+      "compressed_noise_runs": 1024,
+      "reference_selection_ms": [
+        18.2394,
+        10.2261,
+        6.4307
+      ],
+      "compiled_selection_ms": [
+        5.704,
+        2.2858,
+        2.2286
+      ],
+      "reference_selection_thread_cpu_ms": [
+        15.625,
+        15.625,
+        15.625
+      ],
+      "compiled_selection_thread_cpu_ms": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "selection_checksum": "e54f6ebf5708cf81"
+    },
+    {
+      "chunk_x": 23,
+      "chunk_z": 15,
+      "snapshot_ms_including_cold_region_if_needed": 4.9678,
+      "compile_ms": 16.2787,
+      "air_sections": 308,
+      "uniform_occupied_sections": 201,
+      "mixed_sections": 3,
+      "compressed_noise_runs": 1024,
+      "reference_selection_ms": [
+        6.7501,
+        6.5354,
+        6.6183
+      ],
+      "compiled_selection_ms": [
+        1.7064,
+        1.6959,
+        0.5805
+      ],
+      "reference_selection_thread_cpu_ms": [
+        0.0,
+        0.0,
+        15.625
+      ],
+      "compiled_selection_thread_cpu_ms": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "selection_checksum": "47467a5deb57cb21"
+    },
+    {
+      "chunk_x": -1,
+      "chunk_z": -1,
+      "snapshot_ms_including_cold_region_if_needed": 2.1743,
+      "compile_ms": 0.5907,
+      "air_sections": 306,
+      "uniform_occupied_sections": 202,
+      "mixed_sections": 4,
+      "compressed_noise_runs": 1024,
+      "reference_selection_ms": [
+        6.7447,
+        6.2901,
+        6.5143
+      ],
+      "compiled_selection_ms": [
+        0.5814,
+        0.5824,
+        0.5811
+      ],
+      "reference_selection_thread_cpu_ms": [
+        0.0,
+        15.625,
+        0.0
+      ],
+      "compiled_selection_thread_cpu_ms": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "selection_checksum": "9da21379da90a1e1"
+    },
+    {
+      "chunk_x": 0,
+      "chunk_z": 31,
+      "snapshot_ms_including_cold_region_if_needed": 2.9644,
+      "compile_ms": 0.6287,
+      "air_sections": 305,
+      "uniform_occupied_sections": 204,
+      "mixed_sections": 3,
+      "compressed_noise_runs": 1024,
+      "reference_selection_ms": [
+        6.728,
+        6.8657,
+        6.7241
+      ],
+      "compiled_selection_ms": [
+        0.5701,
+        0.5632,
+        0.5951
+      ],
+      "reference_selection_thread_cpu_ms": [
+        15.625,
+        0.0,
+        15.625
+      ],
+      "compiled_selection_thread_cpu_ms": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "selection_checksum": "9e2eca79601e1048"
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "scope": "Same-JAR sequential OFF/ON/ON/OFF, fresh seed73, 128 targets plus engine dependencies. Canonical block/four-heightmap hashes and sampled light compare before stop; saved target payload validation after stop is not a reopened-client test. Pool4/queue32/memo24MiB-per-scope/96MiB-global unchanged. No flight/client/32-radius acceptance.",
+  "trials": [
+    {
+      "run": "perf-binding-off-20261011-a",
+      "enabled": false,
+      "product_sha256": "a0706a31b501637d3102c0076e9e52ad6e93afc416bab3c554fd44538b1e8926",
+      "elapsed_ms": 19109.5811,
+      "calculated_ready_per_second": 6.698210668783315,
+      "tick_p95_ms": 1.3723,
+      "tick_max_ms": 70.1862,
+      "fresh_targets": 128,
+      "send_ready_targets": 128,
+      "saved_payload_verified": true,
+      "semantic_differences": 0,
+      "canonical_differences": 0,
+      "sampled_light_differences": 0,
+      "saved_world_identity_unchanged": true,
+      "saved_planning_identity_unchanged": true
+    },
+    {
+      "run": "perf-binding-on-20261011-a",
+      "enabled": true,
+      "product_sha256": "a0706a31b501637d3102c0076e9e52ad6e93afc416bab3c554fd44538b1e8926",
+      "elapsed_ms": 19110.3354,
+      "calculated_ready_per_second": 6.69794628512904,
+      "tick_p95_ms": 1.2475,
+      "tick_max_ms": 96.0221,
+      "fresh_targets": 128,
+      "send_ready_targets": 128,
+      "saved_payload_verified": true,
+      "semantic_differences": 0,
+      "canonical_differences": 0,
+      "sampled_light_differences": 0,
+      "saved_world_identity_unchanged": true,
+      "saved_planning_identity_unchanged": true
+    },
+    {
+      "run": "perf-binding-on-20261011-b",
+      "enabled": true,
+      "product_sha256": "a0706a31b501637d3102c0076e9e52ad6e93afc416bab3c554fd44538b1e8926",
+      "elapsed_ms": 17660.7771,
+      "calculated_ready_per_second": 7.247699196656528,
+      "tick_p95_ms": 1.3556,
+      "tick_max_ms": 76.2057,
+      "fresh_targets": 128,
+      "send_ready_targets": 128,
+      "saved_payload_verified": true,
+      "semantic_differences": 0,
+      "canonical_differences": 0,
+      "sampled_light_differences": 0,
+      "saved_world_identity_unchanged": true,
+      "saved_planning_identity_unchanged": true
+    },
+    {
+      "run": "perf-binding-off-20261011-b",
+      "enabled": false,
+      "product_sha256": "a0706a31b501637d3102c0076e9e52ad6e93afc416bab3c554fd44538b1e8926",
+      "elapsed_ms": 17762.1674,
+      "calculated_ready_per_second": 7.206327759302618,
+      "tick_p95_ms": 2.2057,
+      "tick_max_ms": 136.3246,
+      "fresh_targets": 128,
+      "send_ready_targets": 128,
+      "saved_payload_verified": true,
+      "semantic_differences": 0,
+      "canonical_differences": 0,
+      "sampled_light_differences": 0,
+      "saved_world_identity_unchanged": true,
+      "saved_planning_identity_unchanged": true
+    }
+  ],
+  "groups": [
+    {
+      "enabled": false,
+      "trials": 2,
+      "mean_elapsed_ms": 18435.87425,
+      "minimum_elapsed_ms": 17762.1674,
+      "maximum_elapsed_ms": 19109.5811,
+      "pooled_ready_per_second": 6.942985087891885
+    },
+    {
+      "enabled": true,
+      "trials": 2,
+      "mean_elapsed_ms": 18385.55625,
+      "minimum_elapsed_ms": 17660.7771,
+      "maximum_elapsed_ms": 19110.3354,
+      "pooled_ready_per_second": 6.961986804179503
+    }
+  ],
+  "elapsed_reduction_fraction": 0.002729352528535456,
+  "throughput_multiplier": 1.0027368222813493
+}

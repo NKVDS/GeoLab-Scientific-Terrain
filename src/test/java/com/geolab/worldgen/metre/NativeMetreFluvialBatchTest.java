@@ -23,7 +23,52 @@ public final class NativeMetreFluvialBatchTest {
     private static MetreErosionInventory grains(StagedMetrePatch dry){var e=dry.lineage().orElseThrow().environment();var bounds=new StagedMetrePatch.Bounds(300,8,10,5);var host=e.hostPatch(bounds,50);var raw=StagedMetrePatch.sampleFinalDry((x,z)->new StagedMetrePatch.DryColumn(host.stagedHeight(x,z),host.stagedHeight(x,z)-20),"independent-tools",bounds,50);return new MetreErosionInventory(List.of(new MetreErosionInventory.Source("grains",MetreGenerationEvents.incrementalSource(host,raw))));}
     private static MetreFluvialErosion.Abrasion driver(double qs,double capacity,double time,double channel){return new MetreFluvialErosion.Abrasion("stream","grains",qs,capacity,time,100000,channel,0,8);}
     private static MetreFluvialErosion.Plunge plunge(int index,double radius){return new MetreFluvialErosion.Plunge("stream",index,2650,.05,.12,.1,radius,8,32);}
-    public static void main(String[] args){steppedSectionRoots();normalAndDry();bendsAndLimits();stepsAndAbrasion();outlets();wetPoolAndExport();deposition();System.out.println("NATIVE_METRE_FLUVIAL_BATCH_OK assertions="+assertions+" synthetic=true actual_chunks=false");}
+    public static void main(String[] args){independentRectangularOracles();steppedSectionRoots();normalAndDry();bendsAndLimits();stepsAndAbrasion();outlets();wetPoolAndExport();deposition();System.out.println("NATIVE_METRE_FLUVIAL_BATCH_OK assertions="+assertions+" synthetic=true actual_chunks=false");}
+    private static StagedMetrePatch oracleBed(String id,int halfBedWidth,double slope){
+        var bounds=new StagedMetrePatch.Bounds(0,-12,17,25);
+        var grid=new MetreRegionalEnvironment.Grid(0,-12,17,25,1);
+        var reference=MetreRegionalEnvironment.Reference.scientific();
+        var controls=new ArrayList<MetreRegionalEnvironment.Control>();
+        for(int z=-12;z<=12;z++)for(int x=0;x<=16;x++){
+            double bed=100-slope*x+(Math.abs(z)>halfBedWidth?3:0);
+            controls.add(new MetreRegionalEnvironment.Control(reference.altitude(bed),.7,.4,.2,.5,.1,.8,20,0,1e-7,.3,2.8));
+        }
+        return MetreRegionalEnvironment.freeze(91,id,reference,grid,controls,425).hostPatch(bounds,425);
+    }
+    private static Result oracleFlow(StagedMetrePatch dry,double q,int halfWidth){
+        var route=new ArrayList<Point>();for(int x=0;x<=16;x++)route.add(new Point(x,0));
+        var supply=new Supply("oracle",Origin.PARENT_RUNOFF,route.get(0),null,q,"independent-rectangular-Manning",dry.lineage().orElseThrow().environment().fingerprint());
+        var materials=SpatialMetreMaterialLedger.forPatch(dry,List.of(new SpatialMetreMaterialLedger.Entry(
+                "minecraft:stone",dry.lineage().orElseThrow().environment().fingerprint(),425,425)));
+        return compileRouted(dry,materials,null,List.of(supply),new Parameters(.04,0,8,.2,1,halfWidth),
+                new Limits(425,1,17,100_000),Map.of(supply.id(),route));
+    }
+    private static void independentRectangularOracles(){
+        // Fixed Manning oracles: A=.5/P=2 and A=7.5/P=16, both at depth .5/slope .01.
+        double[] discharges={.4960628287400624,11.314328725847226};
+        for(int i=0;i<2;i++){
+            var dry=oracleBed("rectangular-oracle-"+i,i==0?0:7,.01);
+            var flow=oracleFlow(dry,discharges[i],i==0?6:8);
+            var reach=flow.reaches().get(0);
+            check(reach.end()==End.PARENT_RECEIVER,"Explicit parent route terminates at its receiver");
+            check(reach.samples().size()==17,"Independent oracle observes every route sample");
+            for(var sample:reach.samples()){
+                check(sample.regime()==Regime.NORMAL,"Rectangular gentle channel normal regime");
+                check(sample.width()==(i==0?1:15),"Independent rectangular width");
+                check(Math.abs(sample.depth()-.5)<1e-9,"Independent Manning depth");
+                check(Math.abs(sample.inflow()-discharges[i])<1e-12&&Math.abs(sample.outflow()-discharges[i])<1e-12&&sample.loss()==0,"Independent no-loss water closure");
+            }
+            check(Math.abs(reach.delivered()-discharges[i])<1e-12&&reach.lost()==0,"Receiver delivery closure");
+            if(i==1)rejectReason(()->oracleFlow(dry,discharges[1],6),"UNCONFINED_SECTION","Support-limited wide channel is UNKNOWN, not physically impossible");
+        }
+        var flat=oracleBed("flat-bed-unsupported",0,0);
+        rejectReason(()->oracleFlow(flat,discharges[0],6),"Parent route must be D4 and strictly downhill on the final bed","Flat bed lacks water-surface boundary support");
+        System.out.println("HYDRAULIC_ORACLE_AUDIT narrow_depth=.5 broad_depth=.5 broad_support_unknown=true flat_support_unknown=true backwater_tested=false");
+    }
+    private static void rejectReason(Runnable action,String reason,String why){
+        try{action.run();}catch(IllegalArgumentException|IllegalStateException expected){check(reason.equals(expected.getMessage()),why+": "+expected.getMessage());return;}
+        throw new AssertionError("Expected exact rejection reason: "+why);
+    }
     private static void steppedSectionRoots(){
         var dry=environment("stepped-roots",(x,z)->100-.08*x+4*Math.abs(z)).hostPatch(B,N);
         double reference=Double.NaN;

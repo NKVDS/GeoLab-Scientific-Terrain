@@ -19,6 +19,7 @@ public final class ScientificTerrainSelectionModel {
     private ScientificGenerationOptions legacy;
     private ScientificGenerationOptions natural;
     private ScientificGenerationOptions current;
+    private boolean nativeFill;
 
     public ScientificTerrainSelectionModel(ScientificGenerationOptions restored, ExtensionRegistry registry,
                                           Map<String, ModuleSelection> naturalDefaults) {
@@ -30,6 +31,21 @@ public final class ScientificTerrainSelectionModel {
     }
 
     public ScientificGenerationOptions options() { return current; }
+    /** A settings page edits its own state until the user accepts it. */
+    public ScientificTerrainSelectionModel copy() {
+        var draft = new ScientificTerrainSelectionModel(current, registry, Map.of());
+        draft.legacy = legacy;
+        draft.natural = natural;
+        draft.nativeFill = nativeFill;
+        draft.remembered.clear();
+        draft.remembered.putAll(remembered);
+        return draft;
+    }
+    public boolean nativeFillEnabled() { return current.isRegionalAlpine() && nativeFill; }
+    public void setNativeFill(boolean enabled) {
+        if (!current.isRegionalAlpine()) throw new IllegalArgumentException("Native fill requires regional alpine terrain");
+        nativeFill = enabled;
+    }
     public List<ModuleSpec<?>> modules() {
         return registry.modules().values().stream().sorted(java.util.Comparator.comparing(m -> m.id().value())).toList();
     }
@@ -52,6 +68,25 @@ public final class ScientificTerrainSelectionModel {
     }
     public void selectRegionalAlpineMaterials(){
         natural=ScientificGenerationOptions.regionalAlpineMaterials(natural.naturalSelections(),natural.definitionsFingerprint());current=natural;
+    }
+    public void selectRegionalAlpineDedicatedRocks(){
+        natural=ScientificGenerationOptions.regionalAlpineDedicatedRocks(natural.naturalSelections(),natural.definitionsFingerprint());current=natural;
+    }
+    public void setTerrainRemediation(boolean enabled) {
+        if(!current.isRegionalAlpine())throw new IllegalArgumentException("Terrain remediation requires the regional alpine model");
+        if(enabled)natural=ScientificGenerationOptions.regionalAlpineRemediation(natural.naturalSelections(),natural.definitionsFingerprint());
+        else if(current.isTerrainRemediation())natural=ScientificGenerationOptions.regionalAlpineDedicatedRocks(natural.naturalSelections(),natural.definitionsFingerprint());
+        current=natural;
+    }
+    public void setDedicatedRocks(boolean enabled) {
+        if (!current.isRegionalAlpineMaterials()) throw new IllegalArgumentException("Dedicated rocks require scientific materials");
+        if (enabled && !current.usesDedicatedRocks()) selectRegionalAlpineDedicatedRocks();
+        else if (!enabled && current.usesDedicatedRocks()) selectRegionalAlpineMaterials();
+    }
+    public void setRegionalAlpineMaterials(boolean enabled) {
+        if (!current.isRegionalAlpine()) throw new IllegalArgumentException("Materials require the regional alpine model");
+        if (enabled && !current.isRegionalAlpineMaterials()) selectRegionalAlpineMaterials();
+        else if (!enabled && current.isRegionalAlpineMaterials()) selectRegionalAlpine();
     }
     public void selectLegacy(int revision) {
         if (revision != legacy.revision()) legacy = new ScientificGenerationOptions(revision, legacy.enabled());
@@ -123,7 +158,11 @@ public final class ScientificTerrainSelectionModel {
             if (selection.variantId() != null) variants.put(key, new Id(selection.variantId()));
         });
         String definitions = registry.definitionSignature(enabled, variants);
-        return natural != null && natural.isRegionalAlpineMaterials()
+        return natural != null && natural.isTerrainRemediation()
+                ? ScientificGenerationOptions.regionalAlpineRemediation(selections,definitions)
+                : natural != null && natural.usesDedicatedRocks()
+                ? ScientificGenerationOptions.regionalAlpineDedicatedRocks(selections,definitions)
+                : natural != null && natural.isRegionalAlpineMaterials()
                 ? ScientificGenerationOptions.regionalAlpineMaterials(selections,definitions)
                 : natural != null && natural.isRegionalAlpineLake()
                 ? ScientificGenerationOptions.regionalAlpineLake(selections,definitions)

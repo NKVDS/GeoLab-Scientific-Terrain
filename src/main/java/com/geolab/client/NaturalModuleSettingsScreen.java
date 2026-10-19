@@ -28,7 +28,7 @@ final class NaturalModuleSettingsScreen extends Screen {
 
     NaturalModuleSettingsScreen(Screen parent, ScientificTerrainSelectionModel selection,
                                 ModuleSpec<?> module, Runnable committed) {
-        super(Component.literal(module.id().value()));
+        super(ScientificTerrainSettingsScreen.moduleName(module.id().value()));
         this.parent = parent;
         this.selection = selection;
         this.module = module;
@@ -156,8 +156,6 @@ final class NaturalModuleSettingsScreen extends Screen {
                 Component.translatable("geolab.terrain_config.no_private_parameters"), this.width / 2, 94, 0xFFA0A0A0);
         graphics.centeredText(this.font, Component.translatable("geolab.terrain_config.page", parameterPage + 1,
                 ScientificTerrainSelectionModel.pageCount(fields.size(), pageSize)), this.width / 2, this.height - 85, 0xFFE0E0E0);
-        graphics.textWithWordWrap(this.font, Component.translatable("geolab.terrain_config.natural_warning"),
-                left, 71, contentWidth, 0xFFFFC060);
         graphics.centeredText(this.font, this.font.plainSubstrByWidth(status.getString(), this.width - 32),
                 this.width / 2, this.height - 48, 0xFFFFC060);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);

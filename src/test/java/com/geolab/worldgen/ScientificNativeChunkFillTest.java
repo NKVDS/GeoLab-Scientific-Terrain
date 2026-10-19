@@ -40,6 +40,7 @@ public final class ScientificNativeChunkFillTest {
                 + " scope=approved_synthetic_snapshot_and_section_loop_not_actual_chunk_or_runtime");
     }
 
+
     private static void experimentalOptIn() {
         check(!ScientificNativeFillExperiment.parseEnabled(null), "unset experiment defaults off");
         check(!ScientificNativeFillExperiment.parseEnabled("false"), "explicit false disables experiment");
@@ -52,6 +53,7 @@ public final class ScientificNativeChunkFillTest {
         try {
             System.clearProperty(property);
             check(!ScientificNativeFillExperiment.enabled(), "runtime reads an unset opt-in as disabled");
+            check(ScientificNativeFillExperiment.enabled(java.util.Optional.of(true)), "world option works without JVM property");
             check(!ScientificNativeChunkFill.fillIfApplicable(null, null, null, null, null, 0, 0),
                     "default path returns without touching generator, bridge or chunk");
             System.setProperty(property, "false");
@@ -60,8 +62,11 @@ public final class ScientificNativeChunkFillTest {
                     "explicit false retains vanilla noise without experimental capability checks");
             System.setProperty(property, "true");
             check(ScientificNativeFillExperiment.enabled(), "runtime reads explicit true as enabled");
+            check(!ScientificNativeFillExperiment.enabled(java.util.Optional.of(false)), "saved off overrides legacy JVM true");
             blocked("unsupported", () -> ScientificNativeChunkFill.requireSupported(capability("aquifers")));
             System.setProperty(property, "yes");
+            check(ScientificNativeFillExperiment.enabled(java.util.Optional.of(true)), "explicit saved choice ignores malformed legacy property");
+            check(!ScientificNativeFillExperiment.enabled(java.util.Optional.of(false)), "saved off ignores malformed legacy property");
             blocked("must be exactly true or false", ScientificNativeFillExperiment::enabled);
             blocked("must be exactly true or false",
                     () -> ScientificNativeChunkFill.fillIfApplicable(null, null, null, null, null, 0, 0));
@@ -103,9 +108,13 @@ public final class ScientificNativeChunkFillTest {
 
     private static void supportedCapabilities() {
         ScientificNativeChunkFill.requireSupported(capability("supported"));
+        check(ScientificNativeChunkFill.admitCapabilities(capability("supported"), true), "compatible saved world uses native fill");
         for (String changed : List.of("density", "minY", "height", "cellWidth", "cellHeight", "sea", "stone", "water", "aquifers",
-                "ore", "blend", "structure", "debug"))
+                "ore", "blend", "structure", "debug")) {
+            check(!ScientificNativeChunkFill.admitCapabilities(capability(changed), true), "saved world incompatibility returns before writes: " + changed);
             blocked("unsupported", () -> ScientificNativeChunkFill.requireSupported(capability(changed)));
+            blocked("unsupported", () -> ScientificNativeChunkFill.admitCapabilities(capability(changed), false));
+        }
         check(TallWorldSpec.HEIGHT / 16 == 512 && TallWorldSpec.MIN_Y == -2048
                 && TallWorldSpec.MAX_BLOCK_Y == 6143, "storage remains 8192 blocks in 512 sections");
     }

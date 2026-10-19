@@ -1,5 +1,10 @@
 package com.geolab.worldgen;
 
+import com.geolab.worldgen.contract.ActivationProfile;
+import com.geolab.worldgen.contract.LayerAvailability;
+import com.geolab.worldgen.contract.PlanningLayer;
+import com.geolab.worldgen.contract.WorldScope;
+
 import java.nio.charset.StandardCharsets;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -10,6 +15,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
@@ -25,6 +31,8 @@ public record ScientificGenerationOptions(int revision, Set<Module> enabled, Str
     public static final String REGIONAL_ALPINE_WATER_MODEL = "v4-regional-alpine-bare-rock-1m-v2";
     public static final String REGIONAL_ALPINE_LAKE_MODEL = "v4-regional-alpine-bare-rock-1m-v3";
     public static final String REGIONAL_ALPINE_MATERIAL_MODEL = "v4-regional-alpine-geological-materials-1m-experiment-v2";
+    public static final String REGIONAL_ALPINE_DEDICATED_ROCK_MODEL = "v4-regional-alpine-geological-materials-1m-experiment-v3";
+    public static final String REGIONAL_ALPINE_REMEDIATION_MODEL = "v4-regional-alpine-terrain-remediation-1m-experiment-v1";
     private static final String NATURAL_ENCODING = "natural:";
     private static final int MAX_SELECTIONS = 256;
     private static final int MAX_PARAMETERS = 128;
@@ -102,14 +110,61 @@ public record ScientificGenerationOptions(int revision, Set<Module> enabled, Str
         return enabled.contains(module);
     }
 
+    /** Preserve regional and pre-existing global routes without changing the saved model identity. */
+    public WorldScope planningScope() {
+        return isRegionalAlpine() ? WorldScope.REGIONAL_ALPINE : WorldScope.GLOBAL;
+    }
+
+    /** Derived runtime policy; it adds no fields to the saved generation profile. */
+    public ActivationProfile activationProfile() {
+        return activationProfile(planningScope());
+    }
+
+    /**
+     * Resolve an explicit saved scope against its model identity. A future global model must
+     * opt in here under its own identity; a scope override cannot expand an existing world.
+     * ACTIVE describes planning responsibilities, not completed scientific evidence.
+     */
+    public ActivationProfile activationProfile(WorldScope savedScope) {
+        if (savedScope == null) throw new IllegalArgumentException("Missing saved planning scope");
+        if (savedScope != planningScope())
+            throw new IllegalArgumentException("Saved model " + modelId + " does not support scope " + savedScope.id());
+        if (savedScope == WorldScope.REGIONAL_ALPINE)
+            return ActivationProfile.fromSavedDeclaration(savedScope.id(), modelId);
+        var states = new EnumMap<PlanningLayer, LayerAvailability>(PlanningLayer.class);
+        for (PlanningLayer layer : PlanningLayer.values())
+            states.put(layer, layer.number() <= 5 ? LayerAvailability.ACTIVE : LayerAvailability.UNKNOWN);
+        return ActivationProfile.resolved(savedScope, modelId, states);
+    }
+
+    public Set<PlanningLayer> activePlanningLayers() {
+        var profile = activationProfile();
+        var layers = EnumSet.noneOf(PlanningLayer.class);
+        for (PlanningLayer layer : PlanningLayer.values()) if (profile.active(layer)) layers.add(layer);
+        return Collections.unmodifiableSet(layers);
+    }
+
+    public LayerAvailability planningLayerAvailability(PlanningLayer layer) {
+        return activationProfile().state(layer);
+    }
+
     public boolean isNatural() { return isNamespacedModel(modelId); }
+    public boolean supportsFreshWorldCreation() { return !isNatural() || isRegionalAlpine(); }
+    public void requireFreshWorldCreation() {
+        if (!supportsFreshWorldCreation())
+            throw new IllegalStateException("Natural metre terrain is diagnostics-only; new-world creation is not certified");
+    }
     public boolean isRegionalAlpine() { return REGIONAL_ALPINE_MODEL.equals(modelId) || isRegionalAlpineWater() || isRegionalAlpineLake() || isRegionalAlpineMaterials(); }
-    public boolean isRegionalAlpineMaterials(){return REGIONAL_ALPINE_MATERIAL_MODEL.equals(modelId);}
+    public boolean isRegionalAlpineMaterials(){return REGIONAL_ALPINE_MATERIAL_MODEL.equals(modelId) || usesDedicatedRocks();}
+    public boolean usesDedicatedRocks(){return REGIONAL_ALPINE_DEDICATED_ROCK_MODEL.equals(modelId) || isTerrainRemediation();}
+    public boolean isTerrainRemediation(){return REGIONAL_ALPINE_REMEDIATION_MODEL.equals(modelId);}
     public boolean isRegionalAlpineLake() { return REGIONAL_ALPINE_LAKE_MODEL.equals(modelId); }
     public boolean isRegionalAlpineWater() { return REGIONAL_ALPINE_WATER_MODEL.equals(modelId); }
     private static boolean isNamespacedModel(String modelId) {
         return NATURAL_MODEL.equals(modelId) || REGIONAL_ALPINE_MODEL.equals(modelId)
-                || REGIONAL_ALPINE_WATER_MODEL.equals(modelId) || REGIONAL_ALPINE_LAKE_MODEL.equals(modelId) || REGIONAL_ALPINE_MATERIAL_MODEL.equals(modelId);
+                || REGIONAL_ALPINE_WATER_MODEL.equals(modelId) || REGIONAL_ALPINE_LAKE_MODEL.equals(modelId)
+                || REGIONAL_ALPINE_MATERIAL_MODEL.equals(modelId) || REGIONAL_ALPINE_DEDICATED_ROCK_MODEL.equals(modelId)
+                || REGIONAL_ALPINE_REMEDIATION_MODEL.equals(modelId);
     }
 
     public Set<String> moduleIds() {
@@ -143,6 +198,13 @@ public record ScientificGenerationOptions(int revision, Set<Module> enabled, Str
     }
     public static ScientificGenerationOptions regionalAlpineMaterials(Map<String,ModuleSelection> modules,String definitionsFingerprint){
         return new ScientificGenerationOptions(4,legacyModules(modules.keySet()),REGIONAL_ALPINE_MATERIAL_MODEL,modules,definitionsFingerprint);
+    }
+    /** Explicit palette experiment; never selected by decoding/toggling an existing v2 profile. */
+    public static ScientificGenerationOptions regionalAlpineDedicatedRocks(Map<String,ModuleSelection> modules,String definitionsFingerprint){
+        return new ScientificGenerationOptions(4,legacyModules(modules.keySet()),REGIONAL_ALPINE_DEDICATED_ROCK_MODEL,modules,definitionsFingerprint);
+    }
+    public static ScientificGenerationOptions regionalAlpineRemediation(Map<String,ModuleSelection> modules,String definitionsFingerprint){
+        return new ScientificGenerationOptions(4,legacyModules(modules.keySet()),REGIONAL_ALPINE_REMEDIATION_MODEL,modules,definitionsFingerprint);
     }
 
     private static Set<Module> legacyModules(Set<String> ids) {
@@ -256,7 +318,9 @@ public record ScientificGenerationOptions(int revision, Set<Module> enabled, Str
                         throw new IllegalArgumentException("Duplicate natural module");
                 }
                 if (input.read() != -1) throw new IllegalArgumentException("Trailing natural profile bytes");
-                var options = modelId.equals(REGIONAL_ALPINE_MATERIAL_MODEL) ? regionalAlpineMaterials(modules,definitions)
+                var options = modelId.equals(REGIONAL_ALPINE_REMEDIATION_MODEL) ? regionalAlpineRemediation(modules,definitions)
+                        : modelId.equals(REGIONAL_ALPINE_DEDICATED_ROCK_MODEL) ? regionalAlpineDedicatedRocks(modules,definitions)
+                        : modelId.equals(REGIONAL_ALPINE_MATERIAL_MODEL) ? regionalAlpineMaterials(modules,definitions)
                         : modelId.equals(REGIONAL_ALPINE_LAKE_MODEL) ? regionalAlpineLake(modules,definitions)
                         : modelId.equals(REGIONAL_ALPINE_WATER_MODEL) ? regionalAlpineWater(modules,definitions)
                         : modelId.equals(REGIONAL_ALPINE_MODEL) ? regionalAlpine(modules, definitions) : natural(modules, definitions);

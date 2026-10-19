@@ -34,6 +34,7 @@ public final class RegionalParentDrainage {
     private final Map<NodeKey,NodeBudget> budgets;
     private final Map<Cell,List<Segment>> index;
     private final String fingerprint;
+    private final Map<String,List<Point>> surveyedRoutes=new LinkedHashMap<>();
     private RegionalParentDrainage(long seed,NaturalTerrainField host,InitialDrainageGraph.Result graph,boolean channelsAllowed) {
         this(seed,host,graph,channelsAllowed,Map.of(),Map.of(),"",null);
     }
@@ -75,13 +76,15 @@ public final class RegionalParentDrainage {
                 var transfer=new Transfer(id,basin.fingerprint(),n.key(),to,local,q.get(n.key()),q.get(to),counts.get(n.key()),ancestry.get(n.key()));
                 output.put(id,transfer);
                 var down=basin.nodes().get(to);var s=new Segment(transfer,n.key().xMetres(SPACING),n.key().zMetres(SPACING),to.xMetres(SPACING),to.zMetres(SPACING),n.data().surfaceYMetres()-CHANNEL_CUT,down.data().surfaceYMetres()-CHANNEL_CUT);
-                for(int z=cell(Math.min(s.az,s.bz)-RADIUS);z<=cell(Math.max(s.az,s.bz)+RADIUS);z++)
-                    for(int x=cell(Math.min(s.ax,s.bx)-RADIUS);x<=cell(Math.max(s.ax,s.bx)+RADIUS);x++)spatial.computeIfAbsent(new Cell(x,z),k->new ArrayList<>()).add(s);
+                double halo=host.remediation()?39:RADIUS;
+                for(int z=cell(Math.min(s.az,s.bz)-halo);z<=cell(Math.max(s.az,s.bz)+halo);z++)
+                    for(int x=cell(Math.min(s.ax,s.bx)-halo);x<=cell(Math.max(s.ax,s.bx)+halo);x++)spatial.computeIfAbsent(new Cell(x,z),k->new ArrayList<>()).add(s);
             }
         }
         transfers=Collections.unmodifiableMap(output);budgets=Collections.unmodifiableMap(accounts);var frozen=new HashMap<Cell,List<Segment>>();
         spatial.forEach((k,v)->frozen.put(k,v.stream().sorted(Comparator.comparing(s->s.transfer.id())).toList()));index=Map.copyOf(frozen);
-        fingerprint=NaturalDigests.digest(VERSION,host.fingerprint(),graph.fingerprint(),transfers.toString(),budgets.toString(),"channels-allowed="+channelsAllowed,"cut=2;bank=.7;radius=64;warm-season-offset=15;duration=3600;uncalibrated-parent-input");
+        String legacyFingerprint=NaturalDigests.digest(VERSION,host.fingerprint(),graph.fingerprint(),transfers.toString(),budgets.toString(),"channels-allowed="+channelsAllowed,"cut=2;bank=.7;radius=64;warm-season-offset=15;duration=3600;uncalibrated-parent-input");
+        fingerprint=host.remediation()?NaturalDigests.digest(legacyFingerprint,"natural-bed-descent-no-carve-v1;route-halo=39;columns<=16384;steps<=385"):legacyFingerprint;
     }
     /** Refinement of the existing lumped rainfall account. Native closed
      * catchments own their rain once. Surface spill and the declared local
@@ -112,7 +115,10 @@ public final class RegionalParentDrainage {
         return discover(seed,observation,true);
     }
     public static RegionalParentDrainage discover(long seed,StagedMetrePatch.Bounds observation,boolean channelsAllowed) {
-        var host=new NaturalTerrainField(seed);var fields=new RegionalAlpineEnvironment(seed);
+        return discover(seed,observation,channelsAllowed,false);
+    }
+    public static RegionalParentDrainage discover(long seed,StagedMetrePatch.Bounds observation,boolean channelsAllowed,boolean remediation) {
+        var host=new NaturalTerrainField(seed,true,remediation);var fields=new RegionalAlpineEnvironment(seed,null,remediation);
         var source=new GlobalNaturalHistory.Source() {
             public String fingerprint(){return NaturalDigests.digest(VERSION,fields.fingerprint(),"runoff=.7*(1-.5*permeability);parent-square-area=16384;liquid-warm-season=15C-offset");}
             public String hostFingerprint(){return host.fingerprint();}
@@ -131,7 +137,7 @@ public final class RegionalParentDrainage {
         long x0=Math.floorDiv((long)observation.minX()-SPACING,SPACING),z0=Math.floorDiv((long)observation.minZ()-SPACING,SPACING);
         long x1=Math.floorDiv((long)observation.minX()+observation.width()+SPACING,SPACING),z1=Math.floorDiv((long)observation.minZ()+observation.depth()+SPACING,SPACING);
         for(long z=z0;z<=z1;z++)for(long x=x0;x<=x1;x++)seeds.add(new NodeKey(x,z));
-        var identity=new NaturalSparseParentPlan.Identity(seed,ScientificModel(),source.fingerprint(),host.fingerprint(),0);
+        var identity=new NaturalSparseParentPlan.Identity(seed,remediation?com.geolab.worldgen.ScientificGenerationOptions.REGIONAL_ALPINE_REMEDIATION_MODEL:ScientificModel(),source.fingerprint(),host.fingerprint(),0);
         var result=InitialDrainageGraph.discover(identity,seeds,source,new InitialDrainageGraph.Limits(SPACING,MAXIMUM_NODES,MAXIMUM_WORK,4096));
         if(result.status()!=InitialDrainageGraph.Status.COMPLETE)throw new IllegalStateException("UNKNOWN regional parent: "+result.reason()+": "+result.detail());
         return new RegionalParentDrainage(seed,host,result,channelsAllowed);
@@ -140,11 +146,18 @@ public final class RegionalParentDrainage {
     private static double runoff(NodeData n){return n.rainfallMetresPerYear()/SparseLandscapeEvolution.SECONDS_PER_YEAR*n.runoffFraction()*SPACING*SPACING;}
     private static int cell(double x){return Math.toIntExact((long)Math.floor(x/SPACING));}
     public long seed(){return seed;}public String fingerprint(){return fingerprint;}
+    public boolean remediation(){return host.remediation();}
     public InitialDrainageGraph.Result graph(){return graph;}public Map<String,Transfer> transfers(){return transfers;}
     public Map<NodeKey,NodeBudget> budgets(){return budgets;}
     public double height(double x,double z) {
-        double hostY=host.height(x,z),surface=hostY;
-        if(!channelsAllowed)return (hostY+1024)-1024;
+        return heightFromHost(x,z,host.height(x,z));
+    }
+    /** Same absolute host already evaluated by the shared environment. */
+    double heightFromHost(double x,double z,double hostY) {
+        double surface=hostY;
+        // A rainfall-account edge is not evidence for excavating a channel.
+        // The new model surveys natural confinement before admitting water.
+        if(!channelsAllowed||remediation())return (hostY+1024)-1024;
         for(var s:index.getOrDefault(new Cell(cell(x),cell(z)),List.of())) {
             double dx=s.bx-s.ax,dz=s.bz-s.az,t=Math.max(0,Math.min(1,((x-s.ax)*dx+(z-s.az)*dz)/(dx*dx+dz*dz)));
             double distance=Math.hypot(x-(s.ax+t*dx),z-(s.az+t*dz));if(distance>=RADIUS)continue;
@@ -162,17 +175,31 @@ public final class RegionalParentDrainage {
         var found=new TreeMap<String,Transfer>();
         for(int z=cell(b.minZ());z<=cell((long)b.minZ()+b.depth()-1);z++)for(int x=cell(b.minX());x<=cell((long)b.minX()+b.width()-1);x++)
             for(var s:index.getOrDefault(new Cell(x,z),List.of())) {
-                if(Math.max(s.ax,s.bx)+6>=b.minX()&&Math.min(s.ax,s.bx)-6<(long)b.minX()+b.width()&&Math.max(s.az,s.bz)+6>=b.minZ()&&Math.min(s.az,s.bz)-6<(long)b.minZ()+b.depth())found.put(s.transfer.id(),s.transfer);
+                int halo=remediation()?39:6;
+                if(Math.max(s.ax,s.bx)+halo>=b.minX()&&Math.min(s.ax,s.bx)-halo<(long)b.minX()+b.width()&&Math.max(s.az,s.bz)+halo>=b.minZ()&&Math.min(s.az,s.bz)-halo<(long)b.minZ()+b.depth())found.put(s.transfer.id(),s.transfer);
             }
         return List.copyOf(found.values());
     }
     public StagedMetrePatch.Bounds physicalSupport(Transfer t) {
         int ax=Math.toIntExact((long)t.upstream().xMetres(SPACING)),az=Math.toIntExact((long)t.upstream().zMetres(SPACING));
         int bx=Math.toIntExact((long)t.downstream().xMetres(SPACING)),bz=Math.toIntExact((long)t.downstream().zMetres(SPACING));
-        return new StagedMetrePatch.Bounds(Math.min(ax,bx)-7,Math.min(az,bz)-7,Math.abs(ax-bx)+15,Math.abs(az-bz)+15);
+        int halo=remediation()?39:7;
+        return new StagedMetrePatch.Bounds(Math.subtractExact(Math.min(ax,bx),halo),Math.subtractExact(Math.min(az,bz),halo),Math.abs(ax-bx)+2*halo+1,Math.abs(az-bz)+2*halo+1);
     }
     public List<Point> route(Transfer t) {
         int ax=(int)t.upstream().xMetres(SPACING),az=(int)t.upstream().zMetres(SPACING),bx=(int)t.downstream().xMetres(SPACING),bz=(int)t.downstream().zMetres(SPACING);
+        if(remediation()) {
+            requireTransfer(t);
+            if(!(t.upstreamDischarge()>0))throw new IllegalStateException("UNKNOWN: no liquid runoff for a physical route");
+            synchronized(surveyedRoutes){var cached=surveyedRoutes.get(t.id());if(cached!=null)return cached;}
+            var surveyed=DownhillMetreRoute.survey(physicalSupport(t),new Point(ax,az),new Point(bx,bz),p->height(p.x(),p.z()));
+            if(surveyed.size()>3*SPACING+1)throw new IllegalStateException("UNKNOWN: fine route exceeds declared parent-interval length budget");
+            synchronized(surveyedRoutes){
+                if(surveyedRoutes.size()>=128)surveyedRoutes.remove(surveyedRoutes.keySet().iterator().next());
+                surveyedRoutes.put(t.id(),surveyed);
+            }
+            return surveyed;
+        }
         var route=new ArrayList<Point>();int dx=Integer.compare(bx,ax),dz=Integer.compare(bz,az);
         for(int k=0;k<=SPACING;k++)route.add(new Point(ax+k*dx,az+k*dz));return List.copyOf(route);
     }
@@ -180,19 +207,22 @@ public final class RegionalParentDrainage {
      * Unsupported junctions/sections remain UNKNOWN rather than overlapping q. */
     public MetreSurfaceFlowCompiler.Result compile(Transfer t) {
         if(!channelsAllowed)throw new IllegalStateException("User disabled fluvial channels");
-        requireTransfer(t);var support=physicalSupport(t);
+        requireTransfer(t);var route=route(t);var support=physicalSupport(t);
         var common=new RegionalAlpineEnvironment(seed,this).freeze(seed,support,t.id()+"/"+fingerprint);
+        // Keep host revalidation; immutable integer fields are reused only for this transfer.
+        try(var memo=PlanningIntegerFieldMemo.riverEnabled()?PlanningIntegerFieldMemo.open(common,support):null) {
         int n=Math.multiplyExact(support.width(),support.depth());var dry=common.hostPatch(support,n);
         var material=SpatialMetreMaterialLedger.forPatch(dry,List.of(new SpatialMetreMaterialLedger.Entry("minecraft:stone",fingerprint,n,n)));
-        var route=route(t);
         for(var p:route)if(common.sample(p.x(),p.z()).temperatureC()+WARM_SEASON_OFFSET_C<=0)throw new IllegalStateException("UNKNOWN liquid phase in declared warm-season snapshot");
         var supply=new MetreSurfaceFlowCompiler.Supply(t.id(),MetreSurfaceFlowCompiler.Origin.PARENT_RUNOFF,route.get(0),null,t.upstreamDischarge(),t.upstreamFingerprint(),common.fingerprint());
-        return MetreSurfaceFlowCompiler.ownParentInterval(MetreSurfaceFlowCompiler.compileRouted(dry,material,null,List.of(supply),new MetreSurfaceFlowCompiler.Parameters(.04,0,8,.2,1,6),new MetreSurfaceFlowCompiler.Limits(n,1,SPACING+1,2_000_000),Map.of(t.id(),route)));
+        return MetreSurfaceFlowCompiler.ownParentInterval(MetreSurfaceFlowCompiler.compileRouted(dry,material,null,List.of(supply),new MetreSurfaceFlowCompiler.Parameters(.04,0,8,.2,1,6),new MetreSurfaceFlowCompiler.Limits(n,1,route.size(),2_000_000),Map.of(t.id(),route)));
+        }
     }
     public void requireTransfer(Transfer t){if(t==null||!t.equals(transfers.get(t.id())))throw new IllegalArgumentException("Foreign or altered parent transfer");}
     public boolean verifies(MetreSurfaceFlowCompiler.Result flow) {
         for(var r:flow.reaches()) {
-            var t=transfers.get(r.supply().id());if(t==null||r.supply().origin()!=MetreSurfaceFlowCompiler.Origin.PARENT_RUNOFF||!r.supply().catchmentEvidence().equals(t.upstreamFingerprint())||Math.abs(r.input()-t.upstreamDischarge())>1e-10*Math.max(1e-12,t.upstreamDischarge())||r.end()!=MetreSurfaceFlowCompiler.End.PARENT_RECEIVER||r.samples().size()!=SPACING+1)return false;
+            var t=transfers.get(r.supply().id());if(t==null||r.supply().origin()!=MetreSurfaceFlowCompiler.Origin.PARENT_RUNOFF||!r.supply().catchmentEvidence().equals(t.upstreamFingerprint())||Math.abs(r.input()-t.upstreamDischarge())>1e-10*Math.max(1e-12,t.upstreamDischarge())||r.end()!=MetreSurfaceFlowCompiler.End.PARENT_RECEIVER)return false;
+            if(r.samples().size()!=route(t).size())return false;
             var path=route(t);for(int k=0;k<path.size();k++) {
                 var s=r.samples().get(k);if(!s.point().equals(path.get(k))||Double.compare(s.bedY(),height(s.point().x(),s.point().z()))!=0||s.outflow()<0||Math.abs(s.inflow()-s.outflow()-s.loss())>1e-10)return false;
             }

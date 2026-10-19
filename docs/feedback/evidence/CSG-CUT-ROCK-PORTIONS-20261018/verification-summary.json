@@ -1,0 +1,28 @@
+{
+  "SourceFiles": 877,
+  "Drift": 0,
+  "VerifyTasks": 100,
+  "OriginalRefusalPreserved": true,
+  "BoundedDiagnosticComplete": true,
+  "BroadSha256": "c2a1612f36018c027477c84b2548c87f9f978222f7b225e40b26575a83311b97",
+  "HistoricalJarSha256": "9712a2e95d3c1a4980f57542f8c133593ff341da8b67e3edcf9f7fb2d3937020",
+  "Format10Goldens": [
+    {
+      "Path": "pre-format10.retry-0.gcrm",
+      "Sha256": "045bba379574982a54b9dab374421310a079ecff417907266388baf12305528c"
+    },
+    {
+      "Path": "pre-format10.retry-1.gcrm",
+      "Sha256": "d151cb292f9f3f87ae04a91eb614fdc81269f81e30ae8205e8ec844a8c8cb5e8"
+    },
+    {
+      "Path": "pre-format10.retry-16.gcrm",
+      "Sha256": "adc0be54468b27e86e01339af47297d8a10472649160742edb22313b60713be9"
+    }
+  ],
+  "Result": [
+    "BUILD SUCCESSFUL in 7m 13s",
+    "115 actionable tasks: 113 executed, 2 up-to-date"
+  ],
+  "Scope": "Exact current cut-rock source observer and archive; not native, natural closure or game throughput"
+}

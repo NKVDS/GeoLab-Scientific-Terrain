@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "geolab:sandstone",
+    "geolab:mudstone",
+    "geolab:limestone",
+    "geolab:quartzite",
+    "geolab:hornfels",
+    "geolab:marble",
+    "geolab:schist",
+    "geolab:gneiss"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "SourceFiles": 874,
+  "Drift": 0,
+  "SourceChangesFromPreviousEpoch": [
+    "build.gradle",
+    "src\\main\\java\\com\\geolab\\worldgen\\causal\\CausalConservativeJointColumnQuery.java",
+    "src\\main\\java\\com\\geolab\\worldgen\\causal\\CausalJointCapabilityCompiler.java",
+    "src\\test\\java\\com\\geolab\\worldgen\\causal\\CausalConservativeJointColumnTest.java"
+  ],
+  "VerifyTasks": 97,
+  "BroadSha256": "5b9a5490972baf6f9b45ae4a0d8eed6f0ab4fa03df79a2a15784e9607e667867",
+  "HistoricalJarSha256": "9712a2e95d3c1a4980f57542f8c133593ff341da8b67e3edcf9f7fb2d3937020",
+  "Result": [
+    "BUILD SUCCESSFUL in 7m 52s",
+    "111 actionable tasks: 107 executed, 4 up-to-date"
+  ],
+  "Costs": [
+    {
+      "Route": "CONSERVATIVE_JOINT_COLUMN_COST",
+      "MedianMilliseconds": 1.25395,
+      "MedianThreadAllocatedBytes": 944432.0
+    },
+    {
+      "Route": "JOINT_INTACT_ROCK_COMPILE_COST water=false",
+      "MedianMilliseconds": 4.4653,
+      "MedianThreadAllocatedBytes": 6963096.0
+    },
+    {
+      "Route": "JOINT_INTACT_ROCK_COMPILE_COST water=true",
+      "MedianMilliseconds": 8.97265,
+      "MedianThreadAllocatedBytes": 10106452.0
+    },
+    {
+      "Route": "JOINT_ARCHIVE_REBUILD_COST",
+      "MedianMilliseconds": 184.5493,
+      "MedianThreadAllocatedBytes": 196421264.0
+    }
+  ]
+}
