@@ -69,3 +69,5 @@ tmp-*/
 server.properties
 usercache.json
 launcher_accounts.json
+# Request-local migration scratch, evidence and isolated contract worlds.
+/work/

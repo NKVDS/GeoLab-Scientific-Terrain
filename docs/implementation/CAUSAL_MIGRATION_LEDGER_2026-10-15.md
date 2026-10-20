@@ -24,7 +24,24 @@ Design: [CSG-RFC-20261015](../design/CAUSAL_SCIENTIFIC_GENERATION_ARCHITECTURE_2
 - No replacement of installed JAR, player-save edits, launcher parameter changes, heap/pool increases, publishing or Git history manipulation in this migration.
 - Code and test results are appended incrementally. A row remains pending until its actual acceptance requirements are covered.
 
-Latest2026-10-18 delta:CURRENT selected RockColumn adds explicit half-open
+Latest2026-10-20 delta: a separately versioned original-primal fixed-clock
+natural history now traces actual porous geological withdrawals and exact
+per-origin solid/mass through true external upstream dependencies. Saved
+FORMAT3 causal inputs, exclusive disk leases and chunk demand connect the
+actual geological producer -> natural history -> exact source transport ->
+full-star stock-roof spatial program. Exact source-star and partial-volume
+oracles retain routing/source/roof residuals; no natural-water authority.
+Selected laboratory mixed-cell native representation is implemented separately;
+its actual section mapper is not engine-compiled or connected to the new
+natural spatial program. Frozen899-source/config inventory and12 focused
+pure-Java verifiers pass; not the historical full matrix/native/client suite.
+Formal engine dependency resolution is blocked by NeoForge HTTP403. Global
+durable debits, natural final-roof water closure, required grain/processes,
+production dispatch/install/light/FULL/save/reopen/client and throughput remain
+open. Production fill STILL uses the old V4 heightfield bridge;M0-M7 PARTIAL.
+See[original-primal migration](CAUSAL_PRIMAL_MIGRATION_2026-10-20.md).
+
+Previous2026-10-18 delta:CURRENT selected RockColumn adds explicit half-open
 contact source queries and exact original-binary endpoint volume accounting.
 Raw declared planes close thin/adjacent-double bodies without dyadic boundary
 strips;outward transformed ranges remain closed,so curved/thermal positive

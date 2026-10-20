@@ -1,0 +1,1 @@
+SEEDED_V4_KERNEL_BOUNDARY_OK checks=111845 legacy_addressing=true negative_coordinates=true overflow_refusals=true solid_assignment=true host_identity=true engine_classpath=false

@@ -14,7 +14,7 @@ import java.util.List;
  */
 public final class SeededV4PlanSource implements ScientificSpatialPublicationFactory.PlanSource {
     public static final String VERSION = "seeded-v4-regions-v2";
-    public static final StagedMetrePatch.Bounds SUPPORT = new StagedMetrePatch.Bounds(-1024, -512, 2048, 1024);
+    public static final StagedMetrePatch.Bounds SUPPORT = SeededV4RegionAddressing.SUPPORT;
     private static final int SLOT_COUNT = 10;
     private final ScientificGenerationOptions options;
     private ScientificSpatialPublicationFactory.Prepared cached;
@@ -30,16 +30,14 @@ public final class SeededV4PlanSource implements ScientificSpatialPublicationFac
     @Override public java.util.Optional<ScientificGenerationBridge.RegionalPlanSource> regionalSource() {
         return java.util.Optional.of(this::prepare);
     }
-    public static boolean contains(int x, int z) { return x >= SUPPORT.minX() && z >= SUPPORT.minZ()
-            && x < SUPPORT.minX() + SUPPORT.width() && z < SUPPORT.minZ() + SUPPORT.depth(); }
+    public static boolean contains(int x, int z) { return SeededV4RegionAddressing.contains(x, z); }
     public record RegionKey(int x, int z) {}
     public static RegionKey regionAt(int x, int z) {
-        return new RegionKey(Math.toIntExact(Math.floorDiv((long)x - SUPPORT.minX(), SUPPORT.width())),
-                Math.toIntExact(Math.floorDiv((long)z - SUPPORT.minZ(), SUPPORT.depth())));
+        var key = SeededV4RegionAddressing.regionAt(x, z);
+        return new RegionKey(key.x(), key.z());
     }
     public static StagedMetrePatch.Bounds support(RegionKey key) {
-        return new StagedMetrePatch.Bounds(Math.toIntExact((long)SUPPORT.minX() + (long)key.x() * SUPPORT.width()),
-                Math.toIntExact((long)SUPPORT.minZ() + (long)key.z() * SUPPORT.depth()), SUPPORT.width(), SUPPORT.depth());
+        return SeededV4RegionAddressing.support(new SeededV4RegionAddressing.RegionKey(key.x(), key.z()));
     }
 
     @Override public synchronized ScientificSpatialPublicationFactory.Prepared prepare(long seed) {

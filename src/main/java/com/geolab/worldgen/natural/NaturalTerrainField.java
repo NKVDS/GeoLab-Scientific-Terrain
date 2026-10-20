@@ -1,5 +1,6 @@
 package com.geolab.worldgen.natural;
 
+import com.geolab.worldgen.ScientificGenerationOptions;
 import com.geolab.worldgen.metre.MetreRegionalEnvironment;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 
@@ -44,7 +45,7 @@ public final class NaturalTerrainField implements MetreRegionalEnvironment.Conti
         this.seed=seed;this.regional=regional;
         this.supportPruning=supportPruning;
         this.remediation=remediation;siteSpacing=remediation?1024:SITE_SPACING_METRES;
-        String legacy=NaturalDigests.digest(NaturalMetrePlanSource.MODEL_ID,VERSION,Long.toString(seed),
+        String legacy=NaturalDigests.digest(ScientificGenerationOptions.NATURAL_MODEL,VERSION,Long.toString(seed),
                 Boolean.toString(regional),Double.toHexString(SITE_SPACING_METRES),
                 Double.toHexString(SITE_JITTER_FRACTION),Double.toHexString(MINIMUM_ALTITUDE_METRES),
                 Double.toHexString(MAXIMUM_ALTITUDE_METRES),"Wendland-C2 radius=2*spacing; residual<=1.5m");

@@ -192,8 +192,8 @@ public final class SeededV4SolidAssembler {
 
     private static SolidModule assignedModule(long seed, StagedMetrePatch.Bounds bounds,
                                               ScientificGenerationOptions options) {
-        var region = SeededV4PlanSource.regionAt(bounds.minX(), bounds.minZ());
-        var regionBounds = SeededV4PlanSource.support(region);
+        var region = SeededV4RegionAddressing.regionAt(bounds.minX(), bounds.minZ());
+        var regionBounds = SeededV4RegionAddressing.support(region);
         int localSlot = Math.min(9, Math.toIntExact(((long) bounds.minX() - regionBounds.minX() + 1) * 10
                 - 1) / regionBounds.width());
         long globalSlot = (((long) region.z() * 1_000_003L + region.x()) * 10) + localSlot;

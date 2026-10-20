@@ -3,6 +3,7 @@ package com.geolab.worldgen.natural;
 import com.geolab.worldgen.ScientificGenerationOptions;
 import com.geolab.worldgen.ScientificGenerationOptions.Module;
 import com.geolab.worldgen.ScientificSpatialPublicationFactory;
+import com.geolab.worldgen.SeededV4RegionAddressing;
 import com.geolab.worldgen.SeededV4SolidAssembler;
 import com.geolab.worldgen.exhibit.ExhibitSelection;
 import com.geolab.worldgen.extension.*;
@@ -26,12 +27,12 @@ import java.util.concurrent.CompletionException;
  * the host and native process identities are global, never strip templates.
  * Missing physical evidence still blocks publication; coverage is a soft target. */
 public final class NaturalMetrePlanSource implements ScientificSpatialPublicationFactory.PlanSource {
-    public static final String MODEL_ID="v4-natural-1m-v1";
+    public static final String MODEL_ID=ScientificGenerationOptions.NATURAL_MODEL;
     /** The selected history executor is part of the saved publication identity. */
     public static final String GLOBAL_HISTORY_ROUTE_VERSION=GlobalNaturalHistory.VERSION;
     /** Reserved, explicit candidate identity; it is never silently substituted for v1. */
     public static final String GLOBAL_HISTORY_ROUTE_V2="global-natural-square-cv-fluvial-v2";
-    public static final StagedMetrePatch.Bounds SUPPORT=new StagedMetrePatch.Bounds(-1024,-512,2048,1024);
+    public static final StagedMetrePatch.Bounds SUPPORT=SeededV4RegionAddressing.SUPPORT;
     private static final long PROCESS_SUPPORT_WORK_LIMIT=1_000_000;
     private static final int GLOBAL_SPACING_METRES=512;
     private final ScientificGenerationOptions options;
@@ -58,12 +59,10 @@ public final class NaturalMetrePlanSource implements ScientificSpatialPublicatio
                 "GEOMETRY_ONLY: irregular host is inspectable; complete basin/process morphology and sole owner are not certified; coverage is a soft target");
     }
     public record RegionKey(int x,int z){}
-    public static RegionKey regionAt(int x,int z){return new RegionKey(
-            Math.toIntExact(Math.floorDiv((long)x-SUPPORT.minX(),SUPPORT.width())),
-            Math.toIntExact(Math.floorDiv((long)z-SUPPORT.minZ(),SUPPORT.depth())));}
-    public static StagedMetrePatch.Bounds support(RegionKey key){return new StagedMetrePatch.Bounds(
-            Math.toIntExact((long)SUPPORT.minX()+(long)key.x()*SUPPORT.width()),
-            Math.toIntExact((long)SUPPORT.minZ()+(long)key.z()*SUPPORT.depth()),SUPPORT.width(),SUPPORT.depth());}
+    public static RegionKey regionAt(int x,int z){
+        var key=SeededV4RegionAddressing.regionAt(x,z);return new RegionKey(key.x(),key.z());}
+    public static StagedMetrePatch.Bounds support(RegionKey key){return SeededV4RegionAddressing.support(
+            new SeededV4RegionAddressing.RegionKey(key.x(),key.z()));}
     static String accountingSlotId(RegionKey region,int row,int column) {
         if(row<0||row>=2||column<0||column>=5)throw new IllegalArgumentException("Unknown natural accounting slot");
         // Recipe identity isolates caches; it must not salt independent module draws.

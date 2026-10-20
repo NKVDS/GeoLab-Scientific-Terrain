@@ -1,0 +1,84 @@
+{
+  "scope": "focused_real_source_pure_java",
+  "native_engine_validation": false,
+  "minecraft_save_reopen": false,
+  "production_migration_complete": false,
+  "tests": [
+    {
+      "main": "com.geolab.worldgen.SeededV4KernelBoundaryTest",
+      "exit_code": 0,
+      "elapsed_seconds": 0.2654720069999712,
+      "log": "SeededV4KernelBoundaryTest.log"
+    },
+    {
+      "main": "com.geolab.worldgen.natural.NaturalTerrainFieldEquivalenceTest",
+      "exit_code": 0,
+      "elapsed_seconds": 2.691278800999953,
+      "log": "NaturalTerrainFieldEquivalenceTest.log"
+    },
+    {
+      "main": "com.geolab.worldgen.natural.GlobalPrimalNaturalHistoryTest",
+      "exit_code": 0,
+      "elapsed_seconds": 1.849117054999624,
+      "log": "GlobalPrimalNaturalHistoryTest.log"
+    },
+    {
+      "main": "com.geolab.worldgen.natural.GlobalPrimalSourceTraceTest",
+      "exit_code": 0,
+      "elapsed_seconds": 2.6015354569999545,
+      "log": "GlobalPrimalSourceTraceTest.log"
+    },
+    {
+      "main": "com.geolab.worldgen.natural.GlobalPrimalSedimentSurfaceTest",
+      "exit_code": 0,
+      "elapsed_seconds": 1.837276576000022,
+      "log": "GlobalPrimalSedimentSurfaceTest.log"
+    },
+    {
+      "main": "com.geolab.worldgen.causal.CausalNativeRepresentationTest",
+      "exit_code": 0,
+      "elapsed_seconds": 3.5716231450001032,
+      "log": "CausalNativeRepresentationTest.log"
+    },
+    {
+      "main": "com.geolab.worldgen.causal.CausalWorldManifestTest",
+      "exit_code": 0,
+      "elapsed_seconds": 0.7840219740000975,
+      "log": "CausalWorldManifestTest.log"
+    },
+    {
+      "main": "com.geolab.worldgen.causal.CausalPrimalGeologicalSourceTest",
+      "exit_code": 0,
+      "elapsed_seconds": 0.3689613719998306,
+      "log": "CausalPrimalGeologicalSourceTest.log"
+    },
+    {
+      "main": "com.geolab.worldgen.causal.CausalWorldParentExecutorTest",
+      "exit_code": 0,
+      "elapsed_seconds": 0.9797619099999793,
+      "log": "CausalWorldParentExecutorTest.log"
+    },
+    {
+      "main": "com.geolab.worldgen.causal.CausalJointCapabilityCompilerTest",
+      "exit_code": 0,
+      "elapsed_seconds": 2.108121780000147,
+      "log": "CausalJointCapabilityCompilerTest.log"
+    },
+    {
+      "main": "com.geolab.worldgen.causal.CausalJointCapabilityExpansionTest",
+      "exit_code": 0,
+      "elapsed_seconds": 2.4939220430001114,
+      "log": "CausalJointCapabilityExpansionTest.log"
+    },
+    {
+      "main": "com.geolab.worldgen.causal.CausalSourceOccupancyAlignmentTest",
+      "exit_code": 0,
+      "elapsed_seconds": 1.9983681950002392,
+      "log": "CausalSourceOccupancyAlignmentTest.log"
+    }
+  ],
+  "frozen_source_paths": 899,
+  "source_inventory_unchanged": true,
+  "failure": null,
+  "passed": true
+}
