@@ -31,10 +31,15 @@ abstract class DedicatedNewWorldIdentityMixin {
             CallbackInfoReturnable<WorldLoader.DataLoadOutput<LevelDataAndDimensions.WorldDataAndGenSettings>> callback) {
         if (demo) return;
         String selected = ((DedicatedWorldSelection) settings.getProperties()).geolab$selectedPreset();
-        if (!TallWorldSpec.SCIENTIFIC_REGION_PRESET.equals(selected)) return;
+        if (!TallWorldSpec.isScientificRegionPreset(selected)) return;
         var output = callback.getReturnValue();
         // The argument is only the datapack base; bake can override the selected dimensions.
         var overworld = output.finalDimensions().lookupOrThrow(Registries.LEVEL_STEM).getValue(LevelStem.OVERWORLD);
+        if (overworld != null && overworld.generator() instanceof com.geolab.worldgen.v5.V5S1ChunkGenerator v5) {
+            com.geolab.worldgen.v5.V5S1WorldLifecycle.attachFresh(v5, output.cookie().data(),
+                    ScientificPlanningBootstrap.requireSeed(output.cookie().genSettings()));
+            return;
+        }
         if (overworld == null || !(overworld.generator() instanceof NoiseBasedChunkGenerator generator))
             throw new IllegalStateException("Scientific preset requires its final baked overworld noise generator");
         String profile = ScientificChunkMapRuntimeBinder.profileFor(generator);

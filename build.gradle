@@ -29,7 +29,44 @@ tasks.register('verifyScientificGenerationOptions', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.ScientificGenerationOptionsTest'
 }
-tasks.named('check') { dependsOn tasks.named('verifySeededV4'), tasks.named('verifyScientificGenerationOptions') }
+tasks.register('verifyV5S1Scene', JavaExec) {
+    group = 'verification'
+    description = 'Runs the bounded V5 S1 G1/C1/G2/C2 scene contract.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1SceneTest'
+}
+tasks.register('verifyV5S1DebrisFeatureWitness', JavaExec) {
+    group = 'verification'
+    description = 'Checks bounded M06/F08 debris transport and wall-foot witness.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1DebrisFeatureWitnessTest'
+}
+tasks.register('verifyV5S1Snow', JavaExec) {
+    group = 'verification'
+    description = 'Checks finite S1 snowfall, redistribution, melt and conservative native depths.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1SnowSnapshotTest'
+}
+tasks.register('verifyV5S1PlayableContinuation', JavaExec) {
+    group = 'verification'
+    description = 'Checks the optional playable V5 S1 outer-world continuation.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1PlayableContinuationTest'
+}
+tasks.register('verifyV5S2PaleoGlacier', JavaExec) {
+    group = 'verification'
+    description = 'Runs the V5 S2 bounded paleo-glacier continuation and publication contract.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S2PaleoGlacierSceneTest'
+}
+tasks.named('check') {
+    dependsOn tasks.named('verifySeededV4'), tasks.named('verifyScientificGenerationOptions'), tasks.named('verifyV5S1Scene'), tasks.named('verifyV5S1Snow')
+}
 
 tasks.register('benchmarkNativeNoiseSectionPlan', JavaExec) {
     group = 'verification'
@@ -252,6 +289,7 @@ def naturalContractTests = [
     verifyNaturalInitialEnvironment: 'com.geolab.worldgen.natural.NaturalInitialEnvironmentTest',
     verifyInitialDrainageGraph: 'com.geolab.worldgen.natural.InitialDrainageGraphTest',
     verifyGlobalNaturalHistoryFixtures: 'com.geolab.worldgen.natural.GlobalNaturalHistoryTest',
+    verifyGlobalSquareGlacierStencil: 'com.geolab.worldgen.natural.GlobalSquareGlacierStencilTest',
     verifyGlobalRoutedFluvialHistoryFixtures: 'com.geolab.worldgen.natural.GlobalRoutedFluvialHistoryTest',
     verifyRollingBasinHistoryExecutor: 'com.geolab.worldgen.natural.RollingBasinHistoryExecutorTest',
     verifyGlobalHistoryObservation: 'com.geolab.worldgen.natural.GlobalHistoryObservationTest',
@@ -737,6 +775,32 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
+        v5S1DevelopmentClient {
+            client()
+            gameDirectory = project.file('run-v5-s1-development-client')
+            systemProperty 'geolab.v5S1Development', 'true'
+        }
+
+        v5S1PlayableDevelopmentClient {
+            client()
+            gameDirectory = project.file('run-v5-s1-playable-development-client')
+            systemProperty 'geolab.v5S1Development', 'true'
+            systemProperty 'geolab.v5S1Playable', 'true'
+        }
+
+        v5S1PlayableClientVerification {
+            client()
+            loadedMods = []
+            gameDirectory = project.file('run-v5-s1-client-verification-20261025')
+            systemProperty 'geolab.v5S1Development', 'true'
+            systemProperty 'geolab.v5S1Playable', 'true'
+            systemProperty 'geolab.requirePackagedJar', 'true'
+            taskBefore tasks.register('stageV5S1PlayableClientVerification', Copy) {
+                from tasks.named('jar')
+                into layout.projectDirectory.dir('run-v5-s1-client-verification-20261025/mods')
+            }
+        }
+
         server {
             server()
             programArgument '--nogui'
@@ -764,6 +828,52 @@ neoForge {
                     }
                 }
             }
+        }
+
+        v5S1NativeVerification {
+            server()
+            loadedMods = []
+            gameDirectory = project.file('run-v5-s1-native-verification')
+            programArgument '--nogui'
+            systemProperty 'geolab.v5S1NativeVerification', 'true'
+            taskBefore tasks.register('stageV5S1Candidate', Copy) {
+                from tasks.named('jar')
+                from tasks.named('materialsSectionQaJar')
+                into layout.projectDirectory.dir('run-v5-s1-native-verification/mods')
+            }
+        }
+
+        v5S1NativeReopen {
+            server()
+            loadedMods = []
+            gameDirectory = project.file('run-v5-s1-native-verification')
+            programArgument '--nogui'
+            systemProperty 'geolab.v5S1NativeVerification', 'true'
+            systemProperty 'geolab.v5S1Reopen', 'true'
+        }
+
+        v5S1WorldVerification {
+            server()
+            loadedMods = []
+            def runId = providers.gradleProperty('v5WorldRun').getOrElse('development-1')
+            gameDirectory = project.file("run-v5-s1-world-verification/trials/${runId}")
+            programArgument '--nogui'
+            systemProperty 'geolab.v5S1WorldVerification', 'true'
+            systemProperty 'geolab.v5S1SectionStorage', providers.gradleProperty('v5WorldSectionStorage').getOrElse('false')
+            systemProperty 'geolab.v5S1Exploration', providers.gradleProperty('v5WorldExploration').getOrElse('false')
+            systemProperty 'geolab.v5S1Streaming', providers.gradleProperty('v5WorldStreaming').getOrElse('false')
+        }
+        v5S1WorldReopen {
+            server()
+            loadedMods = []
+            def runId = providers.gradleProperty('v5WorldRun').getOrElse('development-1')
+            gameDirectory = project.file("run-v5-s1-world-verification/trials/${runId}")
+            programArgument '--nogui'
+            systemProperty 'geolab.v5S1WorldVerification', 'true'
+            systemProperty 'geolab.v5S1WorldReopen', 'true'
+            systemProperty 'geolab.v5S1SectionStorage', providers.gradleProperty('v5WorldSectionStorage').getOrElse('false')
+            systemProperty 'geolab.v5S1Exploration', providers.gradleProperty('v5WorldExploration').getOrElse('false')
+            systemProperty 'geolab.v5S1Streaming', providers.gradleProperty('v5WorldStreaming').getOrElse('false')
         }
 
         chunkThroughputProbe {
@@ -954,7 +1064,7 @@ neoForge {
             loadedMods = []
             gameDirectory = project.file('run-tall-client-class-probe')
             systemProperty 'geolab.tallClientClassProbe', 'true'
-            programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('run-tall-client-class-probe/generated').absolutePath
+            programArguments.addAll '--mod', project.mod_id, '--mod', 'geolab_client_hooks_qa', '--all', '--output', file('run-tall-client-class-probe/generated').absolutePath
             taskBefore tasks.register('stageTallClientClassCandidate', Copy) {
                 from tasks.named('jar')
                 from tasks.named('clientHooksQaJar')
@@ -1110,6 +1220,164 @@ tasks.register('summarizeChunkThroughputJfr', JavaExec) {
 // The isolated probe exits before any world starts; exact current-launch markers
 // and product SHA are required. No QA classes are embedded in the product JAR.
 def materialsSectionProduct = tasks.named('jar', Jar).flatMap { it.archiveFile }
+tasks.register('prepareV5S1WorldProbe') {
+    dependsOn tasks.named('jar'), tasks.named('materialsSectionQaJar')
+    doLast {
+        def runId = providers.gradleProperty('v5WorldRun').getOrElse('development-1')
+        if (!(runId ==~ /[A-Za-z0-9_-]{8,64}/)) throw new GradleException('Unsafe V5 world probe id')
+        def root = file("run-v5-s1-world-verification/trials/${runId}")
+        if (new File(root, 'v5-s1-world').exists()) throw new GradleException('V5 fresh probe refuses an existing world; select a new run id')
+        root.mkdirs()
+        copy {
+            from tasks.named('jar')
+            from tasks.named('materialsSectionQaJar')
+            into new File(root, 'mods')
+        }
+        def props = new Properties()
+        def playable = providers.gradleProperty('v5WorldPlayable').map { it.toBoolean() }.getOrElse(false)
+        if (providers.gradleProperty('v5WorldExploration').map { it.toBoolean() }.getOrElse(false) && !playable)
+            throw new GradleException('Exploration diagnostic requires a fresh playable fixture')
+        if (providers.gradleProperty('v5WorldStreaming').map { it.toBoolean() }.getOrElse(false)
+                && !providers.gradleProperty('v5WorldExploration').map { it.toBoolean() }.getOrElse(false))
+            throw new GradleException('Streaming diagnostic requires the exploration fixture')
+        ['level-name':'v5-s1-world', 'level-seed':'73',
+         'level-type': playable ? 'geolab:scientific_region_terrain_playable' : 'geolab:scientific_region_terrain',
+         'server-ip':'127.0.0.1', 'server-port':'0', 'enable-rcon':'false', 'enable-query':'false',
+         'management-server-enabled':'false', 'sync-chunk-writes':'true', 'generate-structures':'false',
+         'view-distance':'2', 'simulation-distance':'2', 'max-tick-time':'120000'].each { k, v -> props.setProperty(k, v) }
+        new File(root, 'server.properties').withOutputStream { props.store(it, 'Isolated V5 fixture; not a player world') }
+    }
+}
+tasks.named('runV5S1WorldVerification') { dependsOn tasks.named('prepareV5S1WorldProbe') }
+tasks.named('runV5S1WorldReopen') { dependsOn tasks.named('runV5S1WorldVerification') }
+['runV5S1WorldVerification', 'runV5S1WorldReopen'].each { taskName ->
+    tasks.named(taskName) {
+        timeout = java.time.Duration.ofMinutes(4)
+        doFirst {
+            def runId = providers.gradleProperty('v5WorldRun').getOrElse('development-1')
+            def root = file("run-v5-s1-world-verification/trials/${runId}")
+            def product = materialsSectionProduct.get().asFile
+            def qa = tasks.named('materialsSectionQaJar', Jar).get().archiveFile.get().asFile
+            for (candidate in [product, qa]) {
+                def staged = new File(root, 'mods/' + candidate.name)
+                if (!staged.isFile() || !java.util.Arrays.equals(candidate.bytes, staged.bytes))
+                    throw new GradleException('V5 real world probe requires exact packaged JARs')
+            }
+            if ((new File(root, 'mods').listFiles().findAll { it.name.endsWith('.jar') }.collect { it.name } as Set)
+                    != ([product.name, qa.name] as Set)) throw new GradleException('Unexpected V5 world probe mod')
+            def hash = java.security.MessageDigest.getInstance('SHA-256').digest(product.bytes).encodeHex().toString()
+            jvmArguments.add('-Dgeolab.materialsSectionProductSha256=' + hash)
+            def log = new File(root, 'logs/latest.log')
+            if (log.exists()) java.nio.file.Files.move(log.toPath(), new File(log.parentFile, 'latest.' + System.nanoTime() + '.prior').toPath())
+            ext.startedAt = System.currentTimeMillis()
+        }
+        doLast {
+            def runId = providers.gradleProperty('v5WorldRun').getOrElse('development-1')
+            def root = file("run-v5-s1-world-verification/trials/${runId}")
+            def logFile = new File(root, 'logs/latest.log')
+            if (!logFile.isFile() || logFile.lastModified() < ext.startedAt) throw new GradleException('Missing current V5 world log')
+            def log = logFile.getText('UTF-8')
+            def reopen = taskName == 'runV5S1WorldReopen'
+            def hash = java.security.MessageDigest.getInstance('SHA-256').digest(materialsSectionProduct.get().asFile.bytes).encodeHex().toString()
+            def receipt = new File(root, reopen ? 'reopen.properties' : 'fresh.properties')
+            if (!log.contains('V5_S1_WORLD_OK reopen=' + reopen) || !log.contains('V5_S1_WORLD_SAVED reopen=' + reopen)
+                    || !log.contains('V5_S1_TALUS_WORLD_OK reopen=' + reopen)
+                    || !log.contains('V5_S1_WORLD_PACKAGE_OK sha256=' + hash) || log.contains('V5_S1_WORLD_FAILED')
+                    || !receipt.isFile() || !receipt.getText('UTF-8').contains('product_sha256=' + hash))
+                throw new GradleException('V5 real world lifecycle failed; inspect ' + logFile)
+            def result = new Properties()
+            receipt.withInputStream { result.load(it) }
+            def playable = providers.gradleProperty('v5WorldPlayable').map { it.toBoolean() }.getOrElse(false)
+            if (result.getProperty('gravity_changed_columns', '0').toInteger() < 1)
+                throw new GradleException('V5 gravity stage has no observed native voxel effect')
+            if (result.getProperty('playable') != playable.toString()
+                    || result.getProperty('client') != 'false' || result.getProperty('actual_world') != 'true'
+                    || result.getProperty('reopen') != reopen.toString()
+                    || !result.getProperty('generation_identity', '').startsWith(playable ? 'playable/' : 'finite/')
+                    || result.getProperty('next_chunk') != (playable ? '64,-48' : '-8,7'))
+                throw new GradleException('V5 world receipt mode/version/new-chunk evidence mismatch')
+            if (!log.contains('SCIENTIFIC_SEND_BUDGET_OK')
+                    || result.getProperty('send_budget_checks', '0').toInteger() < 1000
+                    || result.getProperty('save_peak_snapshots_after_stop', '9').toInteger() > 8
+                    || result.getProperty('save_active_after_stop') != '0'
+                    || result.getProperty('save_pressure') != playable.toString())
+                throw new GradleException('V5 scientific chunk IO regression evidence missing')
+            if (playable && (!log.contains('V5_SAVE_PRESSURE_OK reopen=' + reopen)
+                    || result.getProperty('save_pressure_dirty_chunks') != '16'
+                    || result.getProperty('save_pressure_peak_snapshots') != '8'
+                    || result.getProperty('save_pressure_waits', '0').toLong() < 1
+                    || result.getProperty('save_pressure_partial_resumes', '0').toLong() < 1
+                    || result.getProperty('save_pressure_active_after_flush') != '0'
+                    || result.getProperty('save_pressure_edits_verified') != (reopen ? '16' : '0')))
+                throw new GradleException('V5 native save pressure bound or reopened edit evidence failed')
+            def exploration = providers.gradleProperty('v5WorldExploration').map { it.toBoolean() }.getOrElse(false)
+            if (providers.gradleProperty('v5WorldSectionStorage').map { it.toBoolean() }.getOrElse(false)
+                    && (!log.contains('V5_SECTION_STORAGE_OK reopen=' + reopen)
+                        || !log.contains('V5_PACKED_STORAGE_OK reopen=' + reopen)
+                        || !log.contains('V5_PACKED_ALIASING_OK')
+                        || !log.contains('V5_PACKED_WIRE_OK')
+                        || !log.contains('V5_LOADED_STORAGE_OK')
+                        || !new File(root, reopen ? 'section-storage-reopen.tsv' : 'section-storage-fresh.tsv').isFile()))
+                throw new GradleException('V5 section storage census missing')
+            def streaming = providers.gradleProperty('v5WorldStreaming').map { it.toBoolean() }.getOrElse(false)
+            if (result.getProperty('exploration') != exploration.toString()
+                    || exploration && (!log.contains('V5_EXPLORATION_OK reopen=' + reopen)
+                        || result.getProperty('exploration_streaming') != streaming.toString()
+                        || result.getProperty('exploration_batch_flushes') != (streaming ? '0' : '8')
+                        || result.getProperty('exploration_gc_requests') != (streaming ? '0' : '8')
+                        || result.getProperty('exploration_batches') != '8'
+                        || result.getProperty('exploration_targets') != '64'
+                        || result.getProperty('exploration_loaded_after_drain') != '0'
+                        || result.getProperty('exploration_edits_verified') != (reopen ? '64' : '0')
+                        || !new File(root, reopen ? 'exploration-reopen.tsv' : 'exploration-fresh.tsv').isFile()))
+                throw new GradleException('V5 native exploration/unload evidence missing')
+        }
+    }
+}
+tasks.register('verifyV5S1WorldStorage') {
+    group = 'verification'
+    dependsOn tasks.named('runV5S1WorldReopen')
+}
+['runV5S1NativeVerification', 'runV5S1NativeReopen'].each { taskName ->
+    tasks.named(taskName) {
+        inputs.file(materialsSectionProduct)
+        doFirst {
+            def root = file('run-v5-s1-native-verification')
+            def evidence = new File(root, 'v5-s1-evidence')
+            if (taskName == 'runV5S1NativeVerification' && evidence.exists())
+                java.nio.file.Files.move(evidence.toPath(), new File(root, 'v5-s1-evidence-' + System.nanoTime() + '.prior').toPath())
+            def product = materialsSectionProduct.get().asFile
+            def hash = java.security.MessageDigest.getInstance('SHA-256').digest(product.bytes).encodeHex().toString()
+            def staged = new File(root, 'mods/' + product.name)
+            if (!staged.isFile() || !java.util.Arrays.equals(product.bytes, staged.bytes))
+                throw new GradleException('V5 probe requires the exact staged product')
+            def qa = tasks.named('materialsSectionQaJar', Jar).get().archiveFile.get().asFile
+            def stagedQa = new File(root, 'mods/' + qa.name)
+            if (!stagedQa.isFile() || !java.util.Arrays.equals(qa.bytes, stagedQa.bytes))
+                throw new GradleException('V5 probe requires the exact staged QA harness')
+            def expected = [product.name, tasks.named('materialsSectionQaJar', Jar).get().archiveFileName.get()] as Set
+            if ((new File(root, 'mods').listFiles().findAll { it.name.endsWith('.jar') }.collect { it.name } as Set) != expected)
+                throw new GradleException('Unexpected mod in isolated V5 probe')
+            def log = new File(root, 'logs/latest.log')
+            if (log.exists()) java.nio.file.Files.move(log.toPath(), new File(log.parentFile, 'latest.' + System.nanoTime() + '.prior').toPath())
+            jvmArguments.add('-Dgeolab.materialsSectionProductSha256=' + hash)
+        }
+        doLast {
+            def product = materialsSectionProduct.get().asFile
+            def hash = java.security.MessageDigest.getInstance('SHA-256').digest(product.bytes).encodeHex().toString()
+            def log = file('run-v5-s1-native-verification/logs/latest.log').getText('UTF-8')
+            def reopened = taskName == 'runV5S1NativeReopen'
+            if (!log.contains('V5_S1_NATIVE_OK reopen=' + reopened) || !log.contains('V5_S1_PACKAGED_OK sha256=' + hash)
+                    || log.contains('GEOLAB_MATERIALS_SECTION_FAILED'))
+                throw new GradleException('V5 packaged native probe failed; inspect current log')
+        }
+    }
+}
+tasks.named('runV5S1NativeReopen') { dependsOn tasks.named('runV5S1NativeVerification') }
+tasks.register('verifyV5S1NativeStorage') {
+    group = 'verification'
+    dependsOn tasks.named('runV5S1NativeReopen')
+}
 def materialsSectionLog = layout.projectDirectory.file('run-materials-section-verification/logs/latest.log')
 tasks.named('runMaterialsSectionVerification') {
     inputs.file(materialsSectionProduct)
@@ -1273,6 +1541,10 @@ tasks.named('runTallClientClassProbe') {
         def text = log.isFile() ? log.getText('UTF-8') : ''
             if (!text.contains('GEOLAB_TALL_CLIENT_CLASS_PROBE_OK')
                   || !text.contains('GEOLAB_TALL_CLIENT_SECTIONS_PROBE_OK')
+                  || !text.contains('GEOLAB_CLIENT_RENDER_WINDOW_PROBE_OK')
+                  || !text.contains('GEOLAB_NATIVE_RENDER_ALLOCATION_OK')
+                  || !text.contains('V5_PACKED_CLIENT_TRANSFORM_OK')
+                  || !text.contains('V5_PACKED_WIRE_CLIENT_TRANSFORM_OK')
                   || !text.contains('GEOLAB_TALL_CLIENT_POSITION_STATE_PROBE_OK')
                   || !text.contains('GEOLAB_CLIENT_LIGHT_DATA_TRANSFORM_OK')
                   || !text.contains('GEOLAB_CLIENT_LIGHT_PAYLOAD_PROBE_OK')

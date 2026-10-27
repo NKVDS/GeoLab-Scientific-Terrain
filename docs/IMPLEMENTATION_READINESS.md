@@ -1,4 +1,6 @@
-# 实施准备状态
+# 实施准备状态（历史参考）
+
+> 2026-10-23：以下为旧阶段准备记录；V5 重写设计与验收以[V5 系列](v5/README.md)为准，不能从本文件推断 V5 已具备实现或发布条件。
 
 > **文档状态（2026-09-11）**：以下为历史计划、阶段性检查或发布当时记录，保留原文用于追溯。当前实现、连续性保障边界和接手流程请从[文档总入口](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/README.md)阅读；历史“通过”不代表全域拓扑或物理模型完备。
 

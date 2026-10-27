@@ -36,7 +36,8 @@ import java.util.TreeSet;
  * routing after diffusion and again after incision; settlement is observed by
  * the next step. Sinks retain accounted runoff, without an invented drain,
  * lake level or subsequent release of water lacking a hydraulic model. There
- * is no weathering, uplift, infiltration return flow or exterior extrapolation.
+ * is no uplift, infiltration return flow or exterior extrapolation. Cover-limited
+ * regolith production requires an explicitly bound constitutive model and process.
  * CFL-limited trial steps and visit limits are deterministic, not wall-clock
  * limits. An incomplete run is UNKNOWN, never proven infeasible.
  */
@@ -234,7 +235,7 @@ public final class SparseLandscapeEvolution {
         }
     }
 
-    public enum Process { HILLSLOPE_DIFFUSION, STREAM_EROSION, GLACIER, RELICT }
+    public enum Process { HILLSLOPE_DIFFUSION, STREAM_EROSION, GLACIER, RELICT, REGOLITH_PRODUCTION, TALUS_RELAXATION }
     public record Epoch(String id, double durationYears, double rainfallMultiplier, Set<Process> processes) {
         public Epoch {
             text(id); finite(durationYears); nonnegative(rainfallMultiplier);
@@ -298,7 +299,7 @@ public final class SparseLandscapeEvolution {
     }
     public enum TransferKind {
         HILLSLOPE, BEDROCK_DETACHMENT, SEDIMENT_ENTRAINMENT, STREAM_TRANSPORT,
-        DEPOSITION, BOUNDARY_IMPORT, BOUNDARY_EXPORT
+        DEPOSITION, BOUNDARY_IMPORT, BOUNDARY_EXPORT, REGOLITH_PRODUCTION, TALUS
     }
     public record Transfer(String epochId, int step, TransferKind kind, String fromId,
                            String toId, double solidCubicMetres) {
@@ -356,12 +357,16 @@ public final class SparseLandscapeEvolution {
         private final List<WaterTransfer> waterTransfers;
         private final ContinuationWaterBalance continuationWaterBalance;
         private final SparseRockModel geologicalRock;
+        private final SparseRegolithProduction regolith;
+        private final SparseTalusRelaxation talus;
         private final List<SparseRockModel.Withdrawal> geologicalWithdrawals;
         private Result(Mesh mesh, Plan plan, State state, List<Transfer> transfers,
                        List<EpochHistory> history, Work work, int steps, Status status,
                        UnknownReason reason, String detail) {
             this.mesh = mesh; this.plan = plan; previousCheckpoint = state.previousCheckpoint;
             geologicalRock = state.geologicalRock;
+            regolith = state.regolith;
+            talus = state.talus;
             geologicalWithdrawals = geologicalRock == null ? List.of() : SparseRockModel.freeze(state.geologicalWithdrawals);
             sourceFingerprint = previousCheckpoint == null ? mesh.fingerprint() : previousCheckpoint.fingerprint();
             context = mesh.context(); meshFingerprint = mesh.fingerprint(); planFingerprint = plan.fingerprint();
@@ -386,8 +391,12 @@ public final class SparseLandscapeEvolution {
             String executedFingerprint = previousCheckpoint == null ? independentFingerprint : NaturalDigests.digest(
                     "sparse-landscape-continuation-v1", independentFingerprint, sourceFingerprint, initialNodes.toString(),
                     remainingSolidSources.toString(), state.release.fingerprint(), waterTransfers.toString(), continuationWaterBalance.toString());
-            fingerprint = geologicalRock == null ? executedFingerprint : NaturalDigests.digest(SparseRockModel.VERSION,
+            String materialFingerprint = geologicalRock == null ? executedFingerprint : NaturalDigests.digest(SparseRockModel.VERSION,
                     executedFingerprint, geologicalRock.fingerprint(), geologicalWithdrawals.toString());
+            String regolithFingerprint = regolith == null ? materialFingerprint : NaturalDigests.digest(SparseRegolithProduction.VERSION,
+                    materialFingerprint, regolith.fingerprint());
+            fingerprint = talus == null ? regolithFingerprint : NaturalDigests.digest(SparseTalusRelaxation.VERSION,
+                    regolithFingerprint, talus.fingerprint());
         }
         public Context context() { return context; }
         public String meshFingerprint() { return meshFingerprint; }
@@ -411,6 +420,8 @@ public final class SparseLandscapeEvolution {
         public List<WaterTransfer> waterTransfers() { return waterTransfers; }
         public ContinuationWaterBalance continuationWaterBalance() { return continuationWaterBalance; }
         public java.util.Optional<SparseRockModel> geologicalRockModel() { return java.util.Optional.ofNullable(geologicalRock); }
+        public java.util.Optional<SparseRegolithProduction> regolithModel() { return java.util.Optional.ofNullable(regolith); }
+        public java.util.Optional<SparseTalusRelaxation> talusModel() { return java.util.Optional.ofNullable(talus); }
         public List<SparseRockModel.Withdrawal> geologicalWithdrawals() { return geologicalWithdrawals; }
         public SparseProcessChronology.Checkpoint checkpoint() { return SparseProcessChronology.afterLandscape(mesh, plan, this); }
         SparseProcessChronology.Checkpoint previousCheckpoint() { return previousCheckpoint; }
@@ -432,6 +443,24 @@ public final class SparseLandscapeEvolution {
 
     public static Result evolve(Mesh mesh, Plan plan) {
         return execute(mesh, plan, new State(mesh));
+    }
+    /** Independent constitutive identity; legacy runs never acquire a new material source. */
+    public static Result evolveWithRegolith(Mesh mesh, Plan plan, SparseRegolithProduction regolith) {
+        Objects.requireNonNull(regolith); regolith.requireMesh(mesh);
+        State state = new State(mesh); state.regolith = regolith;
+        return execute(mesh, plan, state);
+    }
+    public static Result evolveWithTalus(Mesh mesh, Plan plan, SparseTalusRelaxation talus) {
+        Objects.requireNonNull(talus); talus.requireMesh(mesh);
+        State state = new State(mesh); state.talus = talus;
+        return execute(mesh, plan, state);
+    }
+    public static Result evolveWithRegolithAndTalus(Mesh mesh, Plan plan, SparseRegolithProduction regolith,
+                                                   SparseTalusRelaxation talus) {
+        Objects.requireNonNull(regolith); regolith.requireMesh(mesh);
+        Objects.requireNonNull(talus); talus.requireMesh(mesh);
+        State state = new State(mesh); state.regolith = regolith; state.talus = talus;
+        return execute(mesh, plan, state);
     }
     /** Separate constitutive identity; never selected by the legacy overload. */
     public static Result evolveGeological(Mesh mesh, Plan plan, SparseRockModel rock) {
@@ -459,6 +488,12 @@ public final class SparseLandscapeEvolution {
     }
     private static Result execute(Mesh mesh, Plan plan, State initial) {
         Objects.requireNonNull(mesh); Objects.requireNonNull(plan);
+        if (plan.epochs().stream().anyMatch(e -> e.processes().contains(Process.TALUS_RELAXATION))
+                && initial.talus == null)
+            throw new IllegalArgumentException("Talus relaxation requires an explicitly bound constitutive model");
+        if (plan.epochs().stream().anyMatch(e -> e.processes().contains(Process.REGOLITH_PRODUCTION))
+                && initial.regolith == null)
+            throw new IllegalArgumentException("Regolith production requires an explicitly bound material model");
         State state = initial; Work work = new Work(plan.limits().maximumWork());
         var transfers = new ArrayList<Transfer>(); var history = new ArrayList<EpochHistory>();
         int steps = 0;
@@ -484,8 +519,12 @@ public final class SparseLandscapeEvolution {
                         if (!(dt > 0) || time + dt == time || (state.previousCheckpoint != null && dt < remaining && time + dt >= epoch.durationYears()))
                             throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED, "No representable physical time progress");
                         State next = new State(state); var additions = new ArrayList<Transfer>();
+                        if (epoch.processes().contains(Process.REGOLITH_PRODUCTION))
+                            produceRegolith(mesh, next, dt, epoch.id(), steps, additions, work);
                         if (epoch.processes().contains(Process.HILLSLOPE_DIFFUSION))
                             diffuse(mesh, topology, next, dt, epoch.id(), steps, additions, work);
+                        if (epoch.processes().contains(Process.TALUS_RELAXATION))
+                            relaxTalus(mesh, next, epoch.id(), steps, additions, work);
                         Flow flow = flow(mesh, topology, next, epoch, dt, work);
                         double stable = channelStep(mesh, next, flow, epoch, plan.limits(), work);
                         if (dt > stable * (state.previousCheckpoint == null ? 1 + 1e-12 : 1)) { dt = stable; continue; }
@@ -494,6 +533,8 @@ public final class SparseLandscapeEvolution {
                         flow = flow(mesh, topology, next, epoch, dt, work);
                         supply(mesh, next, dt, epoch.id(), steps, additions, work);
                         routeSediment(mesh, next, flow, epoch, dt, epoch.id(), steps, additions, work);
+                        if (epoch.processes().contains(Process.TALUS_RELAXATION))
+                            relaxTalus(mesh, next, epoch.id(), steps, additions, work);
                         // Deposits alter the contemporary surface. Recompute
                         // routing once more before recording water evidence so
                         // the final outlet/retained split never reuses a stale
@@ -515,7 +556,7 @@ public final class SparseLandscapeEvolution {
             }
         }
         return new Result(mesh, plan, state, transfers, history, work, steps, Status.COMPLETE, UnknownReason.NONE,
-                "Executed supported hillslope/stream operators only; no family or publication approval");
+                "Executed explicitly requested supported operators only; no family or publication approval");
     }
 
     private static boolean closed(Mesh mesh) {
@@ -574,6 +615,8 @@ public final class SparseLandscapeEvolution {
     }
     private static final class State {
         SparseRockModel geologicalRock;
+        SparseRegolithProduction regolith;
+        SparseTalusRelaxation talus;
         SparseRockModel.IdentitySession rockIdentities;
         SparseRockModel.Link geologicalWithdrawals;
         final double[] rock, sediment, mobile, retainedWater, remainingSources;
@@ -605,6 +648,8 @@ public final class SparseLandscapeEvolution {
         }
         State(State s) {
             geologicalRock = s.geologicalRock; geologicalWithdrawals = s.geologicalWithdrawals;
+            regolith = s.regolith;
+            talus = s.talus;
             rockIdentities = s.rockIdentities;
             previousCheckpoint = s.previousCheckpoint; release = s.release; waterTransfers = new ArrayList<>(s.waterTransfers);
             releasedWater = s.releasedWater;
@@ -650,6 +695,40 @@ public final class SparseLandscapeEvolution {
         double da = a.parameters().diffusivitySquareMetresPerYear(), db = b.parameters().diffusivitySquareMetresPerYear();
         if (da == 0 || db == 0) return 0;
         return 2 * Math.min(da, db) / (1 + Math.min(da, db) / Math.max(da, db));
+    }
+    private static void produceRegolith(Mesh mesh, State state, double dt,
+                                        String epoch, int step, List<Transfer> transfers, Work work) {
+        for (int i = 0; i < state.rock.length; i++) {
+            work.tick(); Node node = mesh.nodes().get(i);
+            var parameters = state.regolith.parameters(node.id());
+            if (state.regolith.isProductionTruncated(node.id(), state.sediment[i] / solidArea(node))) continue;
+            double depth = parameters.bedrockLoss(state.sediment[i] / solidArea(node), node.porosity(), dt);
+            double oldRock = state.rock[i], newRock = oldRock - depth;
+            computedFinite(depth, newRock);
+            if (parameters.bareRockRateMetresPerYear() > 0 && (depth == 0 || newRock == oldRock))
+                throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED, "Positive regolith production is below representable resolution: node="
+                        + node.id() + " cover=" + state.sediment[i] / solidArea(node) + " dt=" + dt + " depth=" + depth
+                        + " rock=" + oldRock);
+            double solid = (oldRock - newRock) * node.areaSquareMetres();
+            computedFinite(solid);
+            if (solid > 0 && state.sediment[i] + solid == state.sediment[i])
+                throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED, "Regolith increment cannot be represented in sediment storage");
+            state.rock[i] = newRock; state.sediment[i] += solid; state.detached += solid;
+            transfer(transfers, epoch, step, TransferKind.REGOLITH_PRODUCTION,
+                    node.id() + "/bedrock", node.id(), solid);
+        }
+    }
+    private static void relaxTalus(Mesh mesh, State state, String epoch, int step,
+                                   List<Transfer> transfers, Work work) {
+        try {
+            for (var move : state.talus.relax(mesh, state.rock, state.sediment, work::tick))
+                transfer(transfers, epoch, step, TransferKind.TALUS, mesh.nodes().get(move.donor()).id(),
+                        mesh.nodes().get(move.receiver()).id(), move.solidCubicMetres());
+        } catch (ArithmeticException unresolved) {
+            throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED, unresolved.getMessage());
+        } catch (SparseTalusRelaxation.Exhausted exhausted) {
+            throw new Halt(UnknownReason.STEP_EXHAUSTED, exhausted.getMessage());
+        }
     }
     private static void diffuse(Mesh mesh, Topology topology, State state, double dt,
                                 String epoch, int step, List<Transfer> transfers, Work work) {

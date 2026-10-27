@@ -72,6 +72,14 @@ public class GeoLab {
     }
 
     private static void registerDensityFunctions(RegisterEvent event) {
+        if (event.getRegistryKey().equals(Registries.CHUNK_GENERATOR)) {
+            event.register(Registries.CHUNK_GENERATOR, helper -> helper.register(
+                    Identifier.fromNamespaceAndPath(MODID, "v5_s1_finite"),
+                    com.geolab.worldgen.v5.V5S1ChunkGenerator.CODEC));
+            event.register(Registries.CHUNK_GENERATOR, helper -> helper.register(
+                    Identifier.fromNamespaceAndPath(MODID, "v5_s1_playable"),
+                    com.geolab.worldgen.v5.V5S1PlayableChunkGenerator.CODEC));
+        }
         if (event.getRegistryKey().equals(Registries.FEATURE)) {
             event.register(Registries.FEATURE, helper ->
                 helper.register(Identifier.fromNamespaceAndPath(MODID, "alpine_surface"), new AlpineSurfaceFeature()));

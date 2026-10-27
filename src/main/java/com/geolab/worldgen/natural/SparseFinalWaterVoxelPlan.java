@@ -37,16 +37,17 @@ public final class SparseFinalWaterVoxelPlan {
     public record Accounting(double observedContinuousWaterCubicMetres, long fullUnitVoxelCubes,
                              double unrepresentedContinuousWaterCubicMetres) { }
     public static final class Plan {
-        private final String waterFingerprint, geometryFingerprint, fingerprint;
+        private final String parentFingerprint, waterFingerprint, geometryFingerprint, fingerprint;
         private final StagedMetrePatch.Bounds bounds;
         private final List<Column> columns;
         private final Accounting accounting;
         private Plan(SparseFinalHydrology.Result water, StagedMetrePatch.Bounds bounds, List<Column> columns, Accounting accounting) {
-            waterFingerprint = water.fingerprint(); geometryFingerprint = water.finalGeometryFingerprint();
+            parentFingerprint = water.parentFingerprint(); waterFingerprint = water.fingerprint(); geometryFingerprint = water.finalGeometryFingerprint();
             this.bounds = bounds; this.columns = List.copyOf(columns); this.accounting = accounting;
-            fingerprint = NaturalDigests.digest(MODEL, waterFingerprint, geometryFingerprint, bounds.toString(), this.columns.toString(), accounting.toString());
+            fingerprint = NaturalDigests.digest(MODEL, parentFingerprint, waterFingerprint, geometryFingerprint, bounds.toString(), this.columns.toString(), accounting.toString());
         }
         public String fingerprint() { return fingerprint; }
+        public String parentFingerprint() { return parentFingerprint; }
         public String waterFingerprint() { return waterFingerprint; }
         public String finalGeometryFingerprint() { return geometryFingerprint; }
         public StagedMetrePatch.Bounds bounds() { return bounds; }

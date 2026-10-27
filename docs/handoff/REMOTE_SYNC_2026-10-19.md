@@ -1,4 +1,6 @@
-# Remote source checkpoint: 2026-10-19
+# Remote source checkpoint: 2026-10-19（历史交接）
+
+> 2026-10-23：新生成开发已改为[V5 重写路线](../v5/README.md)。本交接保留原源码状态、实验和同步证据；其中旧的继续迁移/修补安排不再作为 V5 新工作要求。V5 本轮仅完成设计文档，尚未实施。
 
 This checkpoint publishes the previously uncommitted development tree from
 `build/v4-fixes`, based on `812a47c`. The outer checkout's `main` at `5d52674`

@@ -1,0 +1,43 @@
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx2G -Djava.awt.headless=true
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.2.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :createMinecraftArtifacts UP-TO-DATE
+> Task :compileJava UP-TO-DATE
+> Task :generateModMetadata UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :compileTestJava UP-TO-DATE
+> Task :processTestResources NO-SOURCE
+> Task :testClasses UP-TO-DATE
+
+> Task :verifyV5S1DebrisFeatureWitness FAILED
+
+[Incubating] Problems report is available at: file:///C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/build/v4-fixes/build/reports/problems/problems-report.html
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx2G -Djava.awt.headless=true
+Exception in thread "main" java.lang.IllegalArgumentException: Unstable final TALUS edge: 0:0-0:0:centre
+	at com.geolab.worldgen.v5.V5S1DebrisFeatureWitness.stable(V5S1DebrisFeatureWitness.java:221)
+	at com.geolab.worldgen.v5.V5S1DebrisFeatureWitness.validateStable(V5S1DebrisFeatureWitness.java:212)
+	at com.geolab.worldgen.v5.V5S1DebrisFeatureWitness.compile(V5S1DebrisFeatureWitness.java:135)
+	at com.geolab.worldgen.v5.V5S1DebrisFeatureWitness.compile(V5S1DebrisFeatureWitness.java:86)
+	at com.geolab.worldgen.v5.V5S1DebrisFeatureWitnessTest.main(V5S1DebrisFeatureWitnessTest.java:13)
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':verifyV5S1DebrisFeatureWitness'.
+> Process 'command 'C:\Program Files\Eclipse Adoptium\jdk-25.0.2.10-hotspot\bin\java.exe'' finished with non-zero exit value 1
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to generate a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.2.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 13s
+6 actionable tasks: 1 executed, 5 up-to-date

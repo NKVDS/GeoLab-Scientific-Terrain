@@ -8,6 +8,8 @@ public final class TallWorldContractTest {
         check(spec.appliesToScientificRegionPreset(), "scientific preset is the only owner");
         check(TallWorldSpec.forPreset(TallWorldSpec.SCIENTIFIC_REGION_PRESET).fingerprint().equals(spec.fingerprint()),
                 "selected scientific preset resolves the canonical recipe");
+        check(TallWorldSpec.forPreset(TallWorldSpec.SCIENTIFIC_REGION_PLAYABLE_PRESET).equals(spec),
+                "playable preset alias keeps the canonical recipe identity");
         check(spec.minY() == -2048 && spec.maxBlockY() == 6143, "8192 block interval is fixed");
         check(spec.maxYExclusive() == 6144 && spec.logicalHeight() == 8192, "exclusive and logical bounds");
         check(spec.naturalMinY() == -1500 && spec.naturalMaxY() == 4000, "natural envelope remains below capacity");

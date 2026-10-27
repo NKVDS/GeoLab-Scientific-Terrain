@@ -1,0 +1,67 @@
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx2G -Djava.awt.headless=true
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.2.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :createMinecraftArtifacts UP-TO-DATE
+> Task :compileJava UP-TO-DATE
+> Task :generateModMetadata UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :compileTestJava UP-TO-DATE
+> Task :processTestResources NO-SOURCE
+> Task :testClasses UP-TO-DATE
+
+> Task :verifySparseProcessChronology
+SPARSE_PROCESS_CHRONOLOGY_OK checks=131
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx2G -Djava.awt.headless=true
+
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx2G -Djava.awt.headless=true
+> Task :verifySparseHistoryReconstruction
+SPARSE_HISTORY_RECONSTRUCTION_TEST_OK
+
+> Task :verifySparseHistoryReconstructionWork
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx2G -Djava.awt.headless=true
+RECONSTRUCTION_WORK cells=4 triangles=64 actual_structural=9278 previous_reservation=4720
+RECONSTRUCTION_WORK cells=18 triangles=1296 actual_structural=356330 previous_reservation=891592
+RECONSTRUCTION_WORK cells=32 triangles=4096 actual_structural=1314741 previous_reservation=8551440
+GEOLOGICAL_PARENT_WORK nodes=2113 triangles=4096 combined_actual=1376572 bounded_allowance=2753144 old_freeze_reservation=8551440
+SPARSE_HISTORY_RECONSTRUCTION_WORK_OK checks=11743250 gameplay=false
+
+> Task :verifySparseFinalHydrology
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx2G -Djava.awt.headless=true
+SPARSE_FINAL_HYDROLOGY_TEST_OK checks=182 exact_pl_storage=true finite_fixture_only=true stream_discharge=false natural_world_approved=false game_tested=false
+
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx2G -Djava.awt.headless=true
+> Task :verifySparseFinalHydrologyScalar
+FINAL_WATER_OWNERSHIP_OK huge_list_elements_read=0 combined_long_size=true geometry_caps=true
+FINAL_WATER_VOLUME_COST queries=200000 warmup_pairs=4 measured_pairs=8 alternating=true reference_ns=[5659000, 5683200, 6213500, 8051800, 8178700, 9254400, 9567100, 9657100] scalar_ns=[2019700, 1997800, 2003700, 1984500, 1971800, 1993500, 1989700, 1999700] reference_thread_bytes=[30978080, 30978080, 30978080, 30978080, 30978080, 30978080, 30978080, 30978080] scalar_thread_bytes=[0, 0, 0, 0, 0, 0, 0, 0] full_planner=false native=false client=false retained_heap=UNMEASURED
+FINAL_WATER_SOLVE_COST solves=64 triangles=8 work_per_solve=627 warmup_pairs=6 measured_pairs=8 alternating=true reference_ns=[7592800, 10142000, 8078700, 8314600, 8325500, 7442500, 7098100, 8417600] scalar_ns=[7147100, 7359700, 7369500, 6697900, 6626400, 6161500, 6354300, 6169400] reference_thread_bytes=[21514752, 21473280, 21473280, 21473280, 21473280, 21473784, 21473848, 21473280] scalar_thread_bytes=[13527552, 13492560, 13486080, 13486144, 13486256, 13486080, 13486080, 13486080] upstream_planning=false native=false client=false retained_heap=UNMEASURED
+SPARSE_FINAL_HYDROLOGY_SCALAR_OK checks=119164 raw_bits=true complete_solve=true game_throughput=UNMEASURED retained_heap=UNMEASURED
+
+> Task :verifySparseFinalWaterTransfer
+SPARSE_FINAL_WATER_TRANSFER_OK checks=120 transferred_m3=0.001000000000000334 storage_m3=5.334333333326688 natural_history_closed=false publication=false
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx2G -Djava.awt.headless=true
+
+> Task :verifySparseFinalWaterVoxelPlan
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx2G -Djava.awt.headless=true
+SPARSE_FINAL_WATER_VOXEL_PLAN_OK checks=187 physical_m3=15.33333333339154 full_cubes=8 unrepresented_m3=7.33333333339154 exact_footprint_partition=true conservative_source_triangle_bounds=true laboratory_fixture=true native_sections=false publication=false fluid_mass_conservation=false full_visible_chunks_per_second=UNMEASURED
+
+> Task :verifySparseRockProvenance
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx2G -Djava.awt.headless=true
+SPARSE_ROCK_PROVENANCE_OK checks=11 detached_solid=0.1335086116900003 detached_mass_kg=353.7978209785008 model=sparse-layered-geological-rock-v1 production=false native=false gameplay=false
+
+> Task :verifySparseRockIdentityReuse
+ROCK_IDENTITY_REUSE_PAIRED_COST scope=actual_adaptive_history reference=[Cost[nanos=12282200, bytes=21185952], Cost[nanos=13585500, bytes=21185952], Cost[nanos=13787200, bytes=21185952], Cost[nanos=7782000, bytes=20877336], Cost[nanos=7192100, bytes=20877336], Cost[nanos=6921700, bytes=20877336], Cost[nanos=7139200, bytes=20877400], Cost[nanos=7362100, bytes=20877336]] reused=[Cost[nanos=13495500, bytes=21180560], Cost[nanos=13071600, bytes=21180560], Cost[nanos=13984200, bytes=21180560], Cost[nanos=11445800, bytes=21048296], Cost[nanos=12772400, bytes=20871944], Cost[nanos=7565700, bytes=20871944], Cost[nanos=7164800, bytes=20871944], Cost[nanos=7371300, bytes=20871944]] warmup_pairs=4 measured_pairs=8 alternating=true same_jvm=true mesh_plan_rock_precompiled=true execution_and_result_fingerprints_included=true upstream_profile_reconstruction_stratigraphy_source_water_solve_native_client=false retained_heap=UNMEASURED complete_visible_chunks_per_second=UNMEASURED
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx2G -Djava.awt.headless=true
+ROCK_IDENTITY_REUSE_PAIRED_COST scope=diffusion_only_no_incision reference=[Cost[nanos=2096000, bytes=7803064], Cost[nanos=2232700, bytes=7803064], Cost[nanos=2023300, bytes=7803064], Cost[nanos=2043200, bytes=7803064], Cost[nanos=2062200, bytes=7803064], Cost[nanos=2120600, bytes=7803064], Cost[nanos=2117400, bytes=7803064], Cost[nanos=2377100, bytes=7803064]] reused=[Cost[nanos=2132500, bytes=7803088], Cost[nanos=2385400, bytes=7803088], Cost[nanos=2047900, bytes=7803088], Cost[nanos=2050800, bytes=7803088], Cost[nanos=2033100, bytes=7803088], Cost[nanos=2008100, bytes=7803088], Cost[nanos=2062900, bytes=7803088], Cost[nanos=8252200, bytes=7803088]] warmup_pairs=4 measured_pairs=8 alternating=true same_jvm=true mesh_plan_rock_precompiled=true execution_and_result_fingerprints_included=true upstream_profile_reconstruction_stratigraphy_source_water_solve_native_client=false retained_heap=UNMEASURED complete_visible_chunks_per_second=UNMEASURED
+SPARSE_ROCK_IDENTITY_REUSE_OK checks=12672 actual_nodes=189 accepted_steps=6 original_identity_hashes=198 touched_rock_objects=194 all_state_transfer_withdrawal_bits=true same_work=true same_fingerprints=true default_enabled=false invocation_local=true demand_populated=true no_retained_memo=true native=false retained_heap=UNMEASURED complete_visible_chunks_per_second=UNMEASURED
+
+[Incubating] Problems report is available at: file:///C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/build/v4-fixes/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.2.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 21s
+14 actionable tasks: 9 executed, 5 up-to-date

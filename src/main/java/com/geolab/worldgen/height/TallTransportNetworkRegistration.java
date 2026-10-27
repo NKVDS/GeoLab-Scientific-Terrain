@@ -91,6 +91,9 @@ public final class TallTransportNetworkRegistration {
                 || overworld.dimensionType().minY() != TallWorldSpec.MIN_Y
                 || overworld.dimensionType().height() != TallWorldSpec.HEIGHT
                 || overworld.dimensionType().logicalHeight() != TallWorldSpec.HEIGHT) return false;
+        if (overworld.getChunkSource().getGenerator() instanceof com.geolab.worldgen.v5.V5S1ChunkGenerator v5)
+            return v5.requireScene().request().seed() == server.getWorldGenSettings().options().seed()
+                    && com.geolab.worldgen.v5.V5S1WorldLifecycle.matches(data, v5);
         if (!(overworld.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator generator)) return false;
         return hasSupportedScientificNoise(generator.generatorSettings());
     }

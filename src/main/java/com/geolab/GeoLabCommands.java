@@ -7,6 +7,10 @@ import com.geolab.worldgen.ScientificGenerationOptions;
 import com.geolab.worldgen.catalog.NaturalCommandCatalog;
 import com.geolab.worldgen.natural.NaturalExtensionRegistry;
 import com.geolab.worldgen.v3.NearestLandformSearch;
+import com.geolab.worldgen.v5.V5S1ChunkGenerator;
+import com.geolab.worldgen.v5.V5S1ObservationSearch;
+import com.geolab.worldgen.v5.V5S1LiveObservation;
+import com.geolab.worldgen.v5.V5S1WorldLifecycle;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -67,6 +71,13 @@ public final class GeoLabCommands {
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("list").executes(c -> {
                     try {
+                        if (c.getSource().getLevel().getChunkSource().getGenerator() instanceof V5S1ChunkGenerator) {
+                            var labels = V5S1ObservationSearch.LABELS;
+                            c.getSource().sendSuccess(() -> Component.literal("V5 S1 frozen-column candidates:\n"
+                                    + labels.entrySet().stream().map(e -> e.getKey() + " - " + e.getValue())
+                                    .reduce((a, b) -> a + "\n" + b).orElse("")), false);
+                            return labels.size();
+                        }
                         HornPeakDensityFunction density = density(c.getSource().getLevel());
                         Map<String, String> labels = targetLabels(c.getSource(), density);
                         String heading = isNatural(density)
@@ -82,6 +93,7 @@ public final class GeoLabCommands {
                 .then(Commands.literal("cancel").executes(c -> {
                     Pending p=PENDING.get(c.getSource().getPlayerOrException().getUUID());
                     if(p!=null)p.cancelled.set(true);
+                    c.getSource().sendSuccess(() -> Component.literal(p == null ? "No active search." : "Search cancelled."), false);
                     return p==null?0:1;
                 }))
                 .then(branch("locate", false)).then(branch("tp", true)));
@@ -93,6 +105,8 @@ public final class GeoLabCommands {
         return Commands.literal(name).then(Commands.argument("target", StringArgumentType.word())
                 .suggests((c,b)-> {
                     try {
+                        if (c.getSource().getLevel().getChunkSource().getGenerator() instanceof V5S1ChunkGenerator)
+                            return SharedSuggestionProvider.suggest(V5S1ObservationSearch.LABELS.keySet(), b);
                         return SharedSuggestionProvider.suggest(targetLabels(c.getSource(), density(c.getSource().getLevel())).keySet(), b);
                     } catch (IllegalArgumentException | IllegalStateException unavailable) {
                         return SharedSuggestionProvider.suggest(List.<String>of(), b);
@@ -108,6 +122,8 @@ public final class GeoLabCommands {
         ServerPlayer player=source.getPlayerOrException();
         String text=StringArgumentType.getString(context,"target").toLowerCase(Locale.ROOT);
         ServerLevel level=source.getLevel();
+        if (level.getChunkSource().getGenerator() instanceof V5S1ChunkGenerator generator)
+            return beginV5(source, player, level, generator, text, radius, teleport);
         HornPeakDensityFunction density=density(level);
         final String target;
         final Map<String, String> labels;
@@ -171,6 +187,80 @@ public final class GeoLabCommands {
                 server.execute(()->{
                     PENDING.remove(player.getUUID(),pending);
                     if(!pending.cancelled.get())source.sendFailure(Component.literal("地貌搜索失败，未传送；请查看日志中的原因。"));
+                });
+            }
+        });
+        return 1;
+    }
+
+    private static int beginV5(CommandSourceStack source, ServerPlayer player, ServerLevel level,
+                               V5S1ChunkGenerator generator, String text, int radius, boolean teleport) {
+        String label = canonicalLabel(text);
+        if (!V5S1ObservationSearch.LABELS.containsKey(label.substring(label.indexOf(':') + 1))
+                || !label.startsWith("geolab:")) {
+            source.sendFailure(Component.literal("Unknown S1 candidate. Use /geolab list."));
+            return 0;
+        }
+        MinecraftServer server = source.getServer();
+        if (!V5S1WorldLifecycle.matches(server.getWorldData(), generator)) {
+            source.sendFailure(Component.literal("V5 saved scene identity does not match; search refused."));
+            return 0;
+        }
+        var scene = generator.requireScene();
+        var border = level.getWorldBorder();
+        var bounds = new V5S1ObservationSearch.Bounds((int) Math.ceil(border.getMinX()), (int) Math.ceil(border.getMinZ()),
+                (int) Math.floor(border.getMaxX() - 1), (int) Math.floor(border.getMaxZ() - 1));
+        int searchRadius = radius == 0 ? 512 : radius;
+        var query = new NearestLandformSearch.Query(source.getPosition().x, source.getPosition().z,
+                searchRadius, label, 4096);
+        Pending pending = new Pending(server, player, new AtomicBoolean());
+        if (PENDING.size() >= 8 || PENDING.putIfAbsent(player.getUUID(), pending) != null) {
+            source.sendFailure(Component.literal("Search already active or queue full. Use /geolab cancel."));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("Searching frozen S1 columns; only the final candidate loads chunks."), false);
+        SEARCH.execute(() -> {
+            try {
+                var result = V5S1ObservationSearch.find(scene, query, bounds, pending.cancelled::get);
+                server.execute(() -> {
+                    try {
+                        if (pending.cancelled.get() || server.getPlayerList().getPlayer(player.getUUID()) != player
+                                || player.level() != level) return;
+                        if (!V5S1WorldLifecycle.matches(server.getWorldData(), generator)
+                                || generator.requireScene() != scene) throw new IllegalStateException("Scene identity changed");
+                        if (result.status() != NearestLandformSearch.Status.FOUND) {
+                            source.sendFailure(Component.literal("S1 search: " + result.status()
+                                    + "; radius=" + searchRadius + ", cells=" + result.visitedCells() + ". No teleport."));
+                            return;
+                        }
+                        var target = result.target().orElseThrow();
+                        int x = (int) Math.floor(target.x()), z = (int) Math.floor(target.z());
+                        if (!V5S1LiveObservation.matches(level, generator, x, z, label)) {
+                            source.sendFailure(Component.literal("Nearest frozen candidate differs from live blocks or border; no teleport."));
+                            return;
+                        }
+                        if (!teleport) {
+                            source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
+                                    "Nearest frozen S1 candidate (target blocks verified): %.1f %.0f %.1f; horizontal distance %.1f.",
+                                    target.x(), target.groundY(), target.z(), result.distance())), false);
+                            return;
+                        }
+                        TeleportResult moved = teleportToTarget(player, target, 8, (px, pz) ->
+                                generator.column(px, pz).isPresent()
+                                        && Math.hypot(px - x, pz - z) <= 8);
+                        if (moved.moved()) source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
+                                "Arrived near verified S1 candidate: %.1f %.1f %.1f.", moved.x(), moved.y(), moved.z())), false);
+                        else source.sendFailure(Component.literal(moved.message()));
+                    } catch (IllegalArgumentException | IllegalStateException error) {
+                        source.sendFailure(Component.literal("S1 search refused: " + error.getMessage()));
+                    } finally { PENDING.remove(player.getUUID(), pending); }
+                });
+            } catch (Throwable error) {
+                GeoLab.LOGGER.error("V5 S1 observation search failed", error);
+                server.execute(() -> {
+                    PENDING.remove(player.getUUID(), pending);
+                    if (!pending.cancelled.get() && server.getPlayerList().getPlayer(player.getUUID()) == player)
+                        source.sendFailure(Component.literal("S1 search failed; no teleport. See log."));
                 });
             }
         });
@@ -245,13 +335,19 @@ public final class GeoLabCommands {
 
     /** Server-thread commit, shared with opt-in actual-world player regression. */
     public static TeleportResult teleportToTarget(ServerPlayer player,NearestLandformSearch.Target target){
+        return teleportToTarget(player, target, 96, (x, z) -> true);
+    }
+
+    private static TeleportResult teleportToTarget(ServerPlayer player, NearestLandformSearch.Target target,
+                                                   int radius, java.util.function.BiPredicate<Integer, Integer> allowed) {
         ServerLevel level=player.level();
-        Landing landing=landing(level,player,(int)Math.floor(target.x()),(int)Math.floor(target.z()));
+        Landing landing=landing(level,player,(int)Math.floor(target.x()),(int)Math.floor(target.z()),radius,allowed);
         if(landing==null)return new TeleportResult(false,"目标附近没有安全干燥落点，未传送。",player.getX(),player.getY(),player.getZ());
         var event=EventHooks.onEntityTeleportCommand(player,level,landing.x,landing.y,landing.z);
         if(event.isCanceled())return new TeleportResult(false,"传送被其他模组取消。",player.getX(),player.getY(),player.getZ());
         double px=event.getTargetX(),py=event.getTargetY(),pz=event.getTargetZ();
-        if(!safe(level,player,px,py,pz))return new TeleportResult(false,"最终传送位置不安全（或被其他模组改动），未传送。",player.getX(),player.getY(),player.getZ());
+        if(!Double.isFinite(px) || !Double.isFinite(pz) || !allowed.test((int)Math.floor(px),(int)Math.floor(pz))
+                || !safe(level,player,px,py,pz))return new TeleportResult(false,"最终传送位置不安全（或被其他模组改动），未传送。",player.getX(),player.getY(),player.getZ());
         boolean success=player.teleportTo(level,px,py,pz,Set.of(),player.getYRot(),player.getXRot(),true);
         if(success){player.setDeltaMovement(Vec3.ZERO);player.resetFallDistance();
             return new TeleportResult(true,"ok",px,py,pz);
@@ -259,11 +355,13 @@ public final class GeoLabCommands {
         return new TeleportResult(false,"传送没有完成。",player.getX(),player.getY(),player.getZ());
     }
 
-    private static Landing landing(ServerLevel level,ServerPlayer player,int x,int z){
+    private static Landing landing(ServerLevel level,ServerPlayer player,int x,int z,int maxRadius,
+                                   java.util.function.BiPredicate<Integer,Integer> allowed){
         // Near the target, not a high-air teleport or a newly built platform.
-        for(int radius=0;radius<=96;radius+=4)for(int dz=-radius;dz<=radius;dz+=4)for(int dx=-radius;dx<=radius;dx+=4){
+        for(int radius=0;radius<=maxRadius;radius+=4)for(int dz=-radius;dz<=radius;dz+=4)for(int dx=-radius;dx<=radius;dx+=4){
             if(Math.max(Math.abs(dx),Math.abs(dz))!=radius)continue;
             int px=x+dx,pz=z+dz;
+            if(!allowed.test(px,pz))continue;
             if(!level.getWorldBorder().isWithinBounds(new BlockPos(px,0,pz)))continue;
             int top=level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,px,pz);
             if(safe(level,player,px+.5,top+.05,pz+.5))return new Landing(px+.5,top+.05,pz+.5);

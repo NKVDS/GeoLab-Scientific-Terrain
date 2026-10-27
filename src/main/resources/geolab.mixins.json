@@ -9,8 +9,13 @@
     "SnowStaticClimateMixin",
     "RandomStateSeedMixin",
     "ScientificChunkMapRuntimeMixin",
+    "ScientificChunkIoMixin",
+    "ScientificChunkSendBudgetMixin",
     "ScientificNativeChunkFillMixin",
     "ScientificUniformPaletteMixin",
+    "ScientificReceivedChunkStorageMixin",
+    "ScientificLoadedChunkStorageMixin",
+    "ScientificPackedSerializationMixin",
     "ScientificSingletonPackMixin",
     "ScientificSingletonPackStrategyMixin",
     "ScientificSurfaceNoOpMixin",
@@ -21,6 +26,7 @@
     "ScientificNoiseBoundsMixin",
     "FriendlyByteBufTallPositionMixin",
     "MinecraftServerTallWorldGateMixin",
+    "V5S1SpawnMixin",
     "PrimaryLevelDataTallIdentityMixin",
     "ScientificBlockIntersectionMixin",
     "ScientificEntityIntersectionMixin",
@@ -61,7 +67,8 @@
     "ScientificPredictionPositionMixin",
     "ScientificClientPositionMapsMixin",
     "ScientificDestructionRenderMixin",
-    "ScientificClientSectionIteratorMixin"
+    "ScientificClientSectionIteratorMixin",
+    "ScientificRenderSectionWindowMixin"
   ],
   "server": [
     "DedicatedScientificWorldCreationMixin",

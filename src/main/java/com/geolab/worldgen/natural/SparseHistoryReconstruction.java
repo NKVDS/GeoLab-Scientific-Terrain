@@ -670,6 +670,84 @@ public final class SparseHistoryReconstruction {
         return freeze(mesh, plan, result, suppliedTriangles, UNMETERED);
     }
 
+    /**
+     * Reconstructs a completed landscape prefix followed by a completed glacier
+     * continuation. This is intentionally a separate entry point: a glacier
+     * result cannot be published as though it were a landscape-only result.
+     */
+    public static Frozen freezeGlacial(SparseLandscapeEvolution.Mesh mesh,
+                                       SparseLandscapeEvolution.Plan priorPlan,
+                                       SparseLandscapeEvolution.Result prior,
+                                       SparseGlacialHistory.Plan glacierPlan,
+                                       SparseGlacialHistory.Result glacier,
+                                       List<Triangle> suppliedTriangles) {
+        Objects.requireNonNull(mesh); Objects.requireNonNull(priorPlan); Objects.requireNonNull(prior);
+        Objects.requireNonNull(glacierPlan); Objects.requireNonNull(glacier); Objects.requireNonNull(suppliedTriangles);
+        prior.requireComplete(); glacier.requireComplete();
+        prior.requireContext(mesh.context()); glacier.requireContext(mesh.context());
+        if (!mesh.fingerprint().equals(prior.meshFingerprint()) || !priorPlan.fingerprint().equals(prior.planFingerprint())
+                || !mesh.fingerprint().equals(glacier.meshFingerprint())
+                || !prior.fingerprint().equals(glacier.sourceFingerprint())
+                || !glacierPlan.fingerprint().equals(glacier.planFingerprint()))
+            throw new IllegalArgumentException("Glacier publication is not bound to its executed landscape prefix");
+        verifyHistory(mesh, priorPlan, prior, UNMETERED);
+        var triangles = canonicalTriangles(suppliedTriangles, UNMETERED);
+        validateTriangulation(mesh, triangles, UNMETERED);
+        var host = new TreeMap<String, SparseLandscapeEvolution.Node>();
+        var initialStates = new TreeMap<String, SparseLandscapeEvolution.NodeState>();
+        var finalStates = new TreeMap<String, SparseGlacialHistory.NodeState>();
+        for (var node : mesh.nodes()) host.put(node.id(), node);
+        for (var node : prior.initialNodes()) initialStates.put(node.id(), node);
+        for (var node : glacier.nodes()) finalStates.put(node.id(), node);
+        if (!host.keySet().equals(initialStates.keySet()) || !host.keySet().equals(finalStates.keySet()))
+            throw new IllegalArgumentException("Glacier publication node identity differs from its host mesh");
+        var initialVertices = new TreeMap<String, Vertex>();
+        var finalVertices = new TreeMap<String, Vertex>();
+        for (String id : host.keySet()) {
+            var source = initialStates.get(id); var end = finalStates.get(id); var node = host.get(id);
+            if (!same(node.xMetres(), source.xMetres()) || !same(node.zMetres(), source.zMetres())
+                    || !same(node.areaSquareMetres(), source.areaSquareMetres()) || !same(node.porosity(), source.porosity())
+                    || !same(node.xMetres(), end.xMetres()) || !same(node.zMetres(), end.zMetres())
+                    || !same(node.areaSquareMetres(), end.areaSquareMetres()) || !same(node.porosity(), end.porosity()))
+                throw new IllegalArgumentException("Glacier publication geometry/material differs from host mesh: " + id);
+            initialVertices.put(id, new Vertex(id, source.xMetres(), source.zMetres(), source.bedrockYMetres(),
+                    source.sedimentBulkThicknessMetres(), source.sedimentSolidCubicMetres() / source.areaSquareMetres(),
+                    source.mobileSolidCubicMetres() / source.areaSquareMetres(),
+                    source.retainedRunoffCubicMetres() / source.areaSquareMetres()));
+            finalVertices.put(id, new Vertex(id, end.xMetres(), end.zMetres(), end.bedrockYMetres(),
+                    end.sedimentBulkThicknessMetres(), end.sedimentSolidCubicMetres() / end.areaSquareMetres(),
+                    end.inheritedMobileSolidCubicMetres() / end.areaSquareMetres(),
+                    glacier.liquidWaterCubicMetres(id) / end.areaSquareMetres()));
+        }
+        var initial = buildField(triangles, initialVertices, mesh.context().fingerprint(), "landscape-prefix-initial");
+        var end = buildField(triangles, finalVertices, mesh.context().fingerprint(), "glacier-continuation-final");
+        double initialSolid = initial.integratedSolidVolumeCubicMetres();
+        double finalSolid = end.integratedSolidVolumeCubicMetres();
+        double mobile = glacier.nodes().stream().mapToDouble(SparseGlacialHistory.NodeState::inheritedMobileSolidCubicMetres).sum();
+        var landscapeSolid = prior.solidBalance(); var glacierSolid = glacier.solidBalance();
+        if (!close(initialSolid, landscapeSolid.initialSedimentCubicMetres())
+                || !close(finalSolid + mobile, glacierSolid.finalSedimentAndMobileCubicMetres()))
+            throw new IllegalArgumentException("Glacier publication inventories disagree with executed solvers");
+        double detached = landscapeSolid.detachedBedrockCubicMetres() + glacierSolid.detachedRockCubicMetres();
+        double exported = landscapeSolid.exportedCubicMetres() + glacierSolid.exportedCubicMetres();
+        double residual = initialSolid + detached + landscapeSolid.suppliedSourceCubicMetres() - finalSolid - mobile - exported;
+        if (!close(residual, 0)) throw new IllegalArgumentException("Combined landscape/glacier solid balance does not close");
+        var material = new MaterialLedger(initialSolid, detached, landscapeSolid.entrainedSedimentCubicMetres(),
+                landscapeSolid.suppliedSourceCubicMetres(), landscapeSolid.remainingSourceCubicMetres(),
+                landscapeSolid.depositedCubicMetres() + glacierSolid.depositedCubicMetres(),
+                landscapeSolid.hillslopeTransferredCubicMetres(), exported, finalSolid, mobile, residual);
+        var landscapeWater = prior.waterBalance(); var glacierWater = glacier.waterEquivalentBalance();
+        var water = new WaterLedger(landscapeWater.rainfallCubicMetres() + glacierWater.precipitationCubicMetres(),
+                landscapeWater.nonRunoffCubicMetres(), landscapeWater.runoffCubicMetres(),
+                landscapeWater.boundaryInflowCubicMetres(), landscapeWater.outletExportCubicMetres(),
+                landscapeWater.retainedRunoffCubicMetres(), landscapeWater.residualCubicMetres());
+        String fp = NaturalDigests.digest(VERSION, "glacier-continuation-v1", mesh.fingerprint(),
+                priorPlan.fingerprint(), prior.fingerprint(), glacierPlan.fingerprint(), glacier.fingerprint(),
+                triangles.toString(), initial.fingerprint(), end.fingerprint(), material.toString(), water.toString());
+        return new Frozen(fp, initial, end, triangles, initialSolid, finalSolid,
+                initial.integratedBulkSedimentVolumeCubicMetres(), end.integratedBulkSedimentVolumeCubicMetres(), material, water);
+    }
+
     /** New-route structural work; no meter is retained by any frozen field.
      * The original predicates and FP accumulation/ownership order are unchanged.
      * Counts are visits/comparisons, not FLOPs, wall time or byte reservations. */

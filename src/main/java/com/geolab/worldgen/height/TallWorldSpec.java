@@ -23,6 +23,8 @@ public record TallWorldSpec(
         int topConstructionReserve
 ) {
     public static final String SCIENTIFIC_REGION_PRESET = "geolab:scientific_region_terrain";
+    /** Explicit PCL2/client preset for the continuous V5 S1 development world. */
+    public static final String SCIENTIFIC_REGION_PLAYABLE_PRESET = "geolab:scientific_region_terrain_playable";
     public static final int MIN_Y = -2048;
     public static final int HEIGHT = 8192;
     public static final int MAX_BLOCK_Y = MIN_Y + HEIGHT - 1;
@@ -39,12 +41,12 @@ public record TallWorldSpec(
      * scientific generator profile.</p>
      */
     public static TallWorldSpec forPreset(String selectedPresetId) {
-        if (!SCIENTIFIC_REGION_PRESET.equals(selectedPresetId)) {
+        if (!isScientificRegionPreset(selectedPresetId)) {
             throw new IllegalArgumentException(
                     "Tall-world recipe requires the scientific-region terrain preset");
         }
         return new TallWorldSpec(
-                selectedPresetId,
+                SCIENTIFIC_REGION_PRESET,
                 MIN_Y,
                 HEIGHT,
                 HEIGHT,
@@ -86,6 +88,11 @@ public record TallWorldSpec(
 
     public boolean appliesToScientificRegionPreset() {
         return SCIENTIFIC_REGION_PRESET.equals(presetId);
+    }
+
+    public static boolean isScientificRegionPreset(String selectedPresetId) {
+        return SCIENTIFIC_REGION_PRESET.equals(selectedPresetId)
+                || SCIENTIFIC_REGION_PLAYABLE_PRESET.equals(selectedPresetId);
     }
 
     public boolean containsBlockY(int y) {

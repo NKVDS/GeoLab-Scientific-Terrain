@@ -1,6 +1,7 @@
 package com.geolab.qa.materials;
 
 import com.geolab.GeoLab;
+import com.geolab.worldgen.height.ScientificChunkIoAccess;
 import com.google.gson.GsonBuilder;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import java.lang.reflect.Field;
@@ -17,6 +18,7 @@ import java.util.concurrent.CompletableFuture;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ChunkResult;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.network.PlayerChunkSender;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -105,11 +107,54 @@ public final class GenerationMechanismProbe {
     private record Fixture(PlayerChunkSender sender, ChunkMap map, Set<Long> readyKeys, Set<Long> blockedKeys) {}
 
     private static Fixture fixture(boolean memory, int readyCount, int blockedCount) throws Exception {
+        return fixture(memory, readyCount, blockedCount, null, 9f);
+    }
+
+    public static int verifyScientificSendBudget(ServerLevel scientific, ServerLevel ordinary) throws Exception {
+        int startChecks = checks;
+        check(((ScientificChunkIoAccess) scientific.getChunkSource().chunkMap).geolab$boundedChunkIo(), "Scientific scope active");
+        check(!((ScientificChunkIoAccess) ordinary.getChunkSource().chunkMap).geolab$boundedChunkIo(), "Ordinary scope excluded");
+        for (boolean memory : new boolean[]{true, false}) {
+            for (int quota : new int[]{1, 9, 64}) {
+                // Network selection can stop behind closer unready keys; test
+                // readiness preservation with the native local ready-first path.
+                var fixture = fixture(memory, 256, memory ? 16 : 0, scientific, quota);
+                var emitted = new HashSet<Long>();
+                int rounds = 0, previousDistance = -1;
+                while (emitted.size() < fixture.readyKeys().size()) {
+                    var batch = collect(fixture);
+                    check(!batch.isEmpty() && batch.size() <= Math.min(quota, ScientificChunkIoAccess.MAX_SEND_BATCH),
+                            "Actual transformed sender respects quota and tall batch cap");
+                    for (var chunk : batch) {
+                        long key = chunk.getPos().pack();
+                        int distance = new ChunkPos(0, 0).distanceSquared(chunk.getPos());
+                        check(emitted.add(key), "Actual sender has no duplicates");
+                        check(distance >= previousDistance, "Actual sender retains nearest-ready order across batches");
+                        previousDistance = distance;
+                    }
+                    for (long key : fixture.readyKeys())
+                        check(fixture.sender().isPending(key) != emitted.contains(key), "Actual pending partition is exact");
+                    for (long key : fixture.blockedKeys())
+                        check(fixture.sender().isPending(key), "Unready entries remain pending");
+                    check(++rounds <= 256, "Actual sender drains in bounded rounds");
+                }
+                check(collect(fixture).isEmpty(), "Actual sender never emits blocked entries");
+            }
+            var fixture = fixture(memory, 256, 0, ordinary, 9f);
+            check(collect(fixture).size() == (memory ? 256 : 9), "Ordinary native batch behavior preserved");
+        }
+        GeoLab.LOGGER.info("SCIENTIFIC_SEND_BUDGET_OK checks={} actual_transformed_collection=true max_batch={} ready=256 no_loss=true ordinary_native_preserved=true actual_network_send=false",
+                checks - startChecks, ScientificChunkIoAccess.MAX_SEND_BATCH);
+        return checks - startChecks;
+    }
+
+    private static Fixture fixture(boolean memory, int readyCount, int blockedCount, ServerLevel level, float quota) throws Exception {
         var map = allocate(ChunkMap.class);
+        set(map, "level", level);
         var holders = new Long2ObjectLinkedOpenHashMap<ChunkHolder>();
         set(map, "visibleChunkMap", holders);
         var sender = new PlayerChunkSender(memory);
-        set(sender, "batchQuota", 9f);
+        set(sender, "batchQuota", quota);
         var ready = new HashSet<Long>(); var blocked = new HashSet<Long>();
         for (int i = 0; i < readyCount + blockedCount; i++) {
             var pos = new ChunkPos(i % 16, i / 16);

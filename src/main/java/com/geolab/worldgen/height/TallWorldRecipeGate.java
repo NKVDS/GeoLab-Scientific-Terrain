@@ -15,7 +15,7 @@ public final class TallWorldRecipeGate {
     }
 
     public static Optional<TallWorldSpec> resolve(String presetId) {
-        if (!TallWorldSpec.SCIENTIFIC_REGION_PRESET.equals(presetId)) {
+        if (!TallWorldSpec.isScientificRegionPreset(presetId)) {
             return Optional.empty();
         }
         return Optional.of(TallWorldSpec.forPreset(presetId));
@@ -27,6 +27,6 @@ public final class TallWorldRecipeGate {
     }
 
     public static boolean permits(String presetId) {
-        return TallWorldSpec.SCIENTIFIC_REGION_PRESET.equals(presetId);
+        return TallWorldSpec.isScientificRegionPreset(presetId);
     }
 }

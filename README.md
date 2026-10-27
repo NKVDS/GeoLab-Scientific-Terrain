@@ -1,6 +1,16 @@
 # GeoLab：科学教学地理地形生成模组
 
-## 2026-10-19 Source Checkpoint
+## 2026-10-24 V5 S1 实施启动
+
+已在独立分支 `codex/v5-s1-minimal-scene-20261024` 开始源码实施：[首批模型、原生存储验证与未完成项](docs/v5/S1-IMPLEMENTATION-2026-10-24.md)。当前为部分工程原型，**不是已完成 S1 或可安装 V5 发布包**；新世界入口、现代水体及真实保存重开/客户端仍待实现验收。以下 10 月 23 日说明保留为设计批次记录。
+
+## 2026-10-23 V5 生成体系设计
+
+后续生成开发转向 **V5 重新设计与实现**，不再以继续修补 V4 自然生成为主线。[V5 系列文档](docs/v5/README.md)统一说明科学基础、七层空间职责、生成器与检查器、生成流程、扩展性能和开发验收。本次仅完成设计文档，V5 尚未实现。
+
+下方 V4 及因果迁移记录保留为历史证据；其中旧开发路线不再指导 V5。模组编写必须核对实际 Minecraft `26.2`、NeoForge `26.2.0.76` 及对应源码，旧代码不能直接作为接口权威。
+
+## 2026-10-19 Source Checkpoint（历史）
 
 The current development snapshot and its limitations are recorded in
 [the remote sync handoff](docs/handoff/REMOTE_SYNC_2026-10-19.md).

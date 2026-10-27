@@ -1,7 +1,6 @@
 package com.geolab.client;
 
 import com.geolab.GeoLab;
-import com.geolab.worldgen.ScientificFreshWorldPreparation.Prepared;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -15,20 +14,20 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /** Planning checkpoints stop cancelled work before any live world data is stamped. */
-public final class ScientificWorldPreparationScreen extends Screen {
+public final class ScientificWorldPreparationScreen<T> extends Screen {
     private static final ExecutorService PLANNER = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "GeoLab terrain planning");
         thread.setDaemon(true);
         return thread;
     });
     private final Screen parent;
-    private final Consumer<Prepared> accepted;
-    private final CompletableFuture<Prepared> future;
+    private final Consumer<T> accepted;
+    private final CompletableFuture<T> future;
     private final long started = System.nanoTime();
     private volatile boolean cancelled;
     private boolean finished;
 
-    public ScientificWorldPreparationScreen(Screen parent, Supplier<Prepared> work, Consumer<Prepared> accepted) {
+    public ScientificWorldPreparationScreen(Screen parent, Supplier<T> work, Consumer<T> accepted) {
         super(Component.translatable("geolab.creation.planning"));
         this.parent = parent;
         this.accepted = accepted;

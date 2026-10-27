@@ -35,6 +35,10 @@ abstract class CreateWorldScreenTallWorldGateMixin {
         Registries.WORLD_PRESET,
         Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain")
     );
+    @Unique private static final ResourceKey<WorldPreset> SCIENTIFIC_PLAYABLE_PRESET = ResourceKey.create(
+        Registries.WORLD_PRESET,
+        Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_playable")
+    );
     @Unique private static final ResourceKey<DimensionType> SCIENTIFIC_TALL_DIMENSION = ResourceKey.create(
         Registries.DIMENSION_TYPE,
         Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_tall_overworld")
@@ -50,7 +54,8 @@ abstract class CreateWorldScreenTallWorldGateMixin {
     @Inject(method = "onCreate", at = @At("HEAD"), cancellable = true)
     private void geolab$requireTallWorldBeforeCreation(CallbackInfo callback) {
         Holder<WorldPreset> selectedPreset = this.uiState.getWorldType().preset();
-        boolean scientificPreset = selectedPreset != null && selectedPreset.is(SCIENTIFIC_PRESET);
+        boolean scientificPreset = selectedPreset != null
+                && (selectedPreset.is(SCIENTIFIC_PRESET) || selectedPreset.is(SCIENTIFIC_PLAYABLE_PRESET));
         boolean recreatedScientificWorld = this.recreated && geolab$hasScientificTallDimensions(
             this.uiState.getSettings().selectedDimensions());
         if (!scientificPreset && !recreatedScientificWorld) return;

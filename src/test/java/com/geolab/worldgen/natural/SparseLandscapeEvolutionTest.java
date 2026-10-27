@@ -15,6 +15,8 @@ public final class SparseLandscapeEvolutionTest {
         rainfallAndDurationDriveActualValleys();
         streamUnitsAndStepConvergence();
         diffusionAndPorosity();
+        regolithProductionAndAtomicCoupling();
+        talusConservationAndAtomicFailure();
         actualCutFundsSettlementAndExport();
         finiteExplicitInventories();
         waterClosureAndNoInventedDrain();
@@ -84,6 +86,87 @@ public final class SparseLandscapeEvolutionTest {
         complete(highD);
         check(highD.acceptedSteps() > 1, "diffusion CFL bound produces deterministic substeps");
         check(highD.node("a").sedimentBulkThicknessMetres() >= 0, "bounded transfer cannot overdraw donor soil");
+    }
+
+    private static void regolithProductionAndAtomicCoupling() {
+        var nodes = List.of(node("a", 0, 0, 100, 0, 0, 0, 0, 0, 0),
+                node("b", 10, 0, 100, 0, .5, 0, 0, 0, 0),
+                node("c", 20, 0, 100, 1, .5, 0, 0, 0, 0));
+        var input = mesh(nodes, List.of(edge("ab", nodes.get(0), nodes.get(1)),
+                edge("bc", nodes.get(1), nodes.get(2))), List.of(), Set.of());
+        var p = new SparseRegolithProduction.Parameters(.01, .5);
+        var parameters = new java.util.TreeMap<String, SparseRegolithProduction.Parameters>();
+        nodes.forEach(n -> parameters.put(n.id(), p));
+        var model = new SparseRegolithProduction(input, parameters, "analytic test assumptions");
+        var epoch = new Epoch("production", 10, 0, Set.of(Process.REGOLITH_PRODUCTION));
+        var coarsePlan = new Plan(List.of(epoch), new Limits(100, 100, 10000, 1000000, 10, 1e-8, .2, 1e-10));
+        var finePlan = new Plan(List.of(epoch), limits(1000000, 10000));
+        var coarse = evolveWithRegolith(input, coarsePlan, model);
+        var fine = evolveWithRegolith(input, finePlan, model);
+        complete(coarse); complete(fine); balance(coarse); balance(fine);
+        for (Node n : input.nodes()) {
+            double bulkDelta = .5 * Math.log1p(.01 * 10 / ((1 - n.porosity()) * .5)
+                    * Math.exp(-n.sedimentBulkThicknessMetres() / .5));
+            double rockLoss = (1 - n.porosity()) * bulkDelta;
+            check(close(coarse.node(n.id()).bedrockYMetres(), 100 - rockLoss), "analytic integrated bedrock loss");
+            check(close(coarse.node(n.id()).sedimentBulkThicknessMetres(), n.sedimentBulkThicknessMetres() + bulkDelta),
+                    "porous bulk growth follows solid-conserving expansion");
+            check(close(coarse.node(n.id()).bedrockYMetres(), fine.node(n.id()).bedrockYMetres())
+                            && close(coarse.node(n.id()).sedimentBulkThicknessMetres(), fine.node(n.id()).sedimentBulkThicknessMetres()),
+                    "isolated production integrates independently of timestep");
+        }
+        check(100 - coarse.node("c").bedrockYMetres() < 100 - coarse.node("b").bedrockYMetres(),
+                "thicker cover suppresses otherwise identical production");
+        double produced = coarse.transfers().stream().filter(t -> t.kind() == TransferKind.REGOLITH_PRODUCTION)
+                .mapToDouble(Transfer::solidCubicMetres).sum();
+        check(close(produced, coarse.solidBalance().detachedBedrockCubicMetres())
+                        && close(produced + coarse.solidBalance().initialSedimentCubicMetres(),
+                                coarse.solidBalance().finalSedimentCubicMetres()),
+                "production ledger debits measured rock and credits equal solid sediment");
+        check(coarse.transfers().stream().noneMatch(t -> t.kind() == TransferKind.BEDROCK_DETACHMENT)
+                        && coarse.solidBalance().depositedCubicMetres() == 0,
+                "regolith production is distinct from stream incision and mobile deposition");
+        rejects(() -> evolve(input, coarsePlan), "production cannot silently run without a constitutive model");
+        rejects(coarse::checkpoint, "legacy continuation cannot discard production model identity");
+        var disabledPlan = new Plan(List.of(new Epoch("disabled", 10, 0, Set.of(Process.STREAM_EROSION))), coarsePlan.limits());
+        var disabled = evolveWithRegolith(input, disabledPlan, model);
+        var legacy = evolve(input, disabledPlan);
+        complete(disabled); complete(legacy);
+        check(disabled.nodes().equals(disabled.initialNodes()) && disabled.transfers().isEmpty(),
+                "disabled operator has no material effect even with supplied model");
+        check(!disabled.fingerprint().equals(legacy.fingerprint()), "constitutive identity is bound even for no-op model");
+        parameters.replaceAll((id, value) -> new SparseRegolithProduction.Parameters(0, .5));
+        var zero = evolveWithRegolith(input, coarsePlan, new SparseRegolithProduction(input, parameters, "zero rate"));
+        complete(zero);
+        check(zero.nodes().equals(zero.initialNodes()) && zero.transfers().isEmpty(), "zero production leaves all stock unchanged");
+        check(model.parameters("a").bareRockRateMetresPerYear() == .01, "model freezes caller parameter map");
+        var budgetPlan = new Plan(List.of(epoch), new Limits(100, 100, 10000, 2, 10, 1e-8, .2, 1e-10));
+        var exhausted = evolveWithRegolith(input, budgetPlan, model);
+        check(exhausted.unknownReason() == UnknownReason.WORK_EXHAUSTED && exhausted.acceptedSteps() == 0
+                        && exhausted.nodes().equals(exhausted.initialNodes()) && exhausted.transfers().isEmpty()
+                        && exhausted.solidBalance().detachedBedrockCubicMetres() == 0 && exhausted.workConsumed() == 2,
+                "partially weathered trial rolls back all geometry, stock and transfers on budget exhaustion");
+        parameters.replaceAll((id, value) -> new SparseRegolithProduction.Parameters(1e-300, .5));
+        var unresolved = evolveWithRegolith(input, coarsePlan, new SparseRegolithProduction(input, parameters, "subresolution"));
+        check(unresolved.unknownReason() == UnknownReason.TIME_STEP_UNRESOLVED
+                        && unresolved.nodes().equals(unresolved.initialNodes()), "unrepresentable production cannot create unbacked sediment");
+        rejects(() -> new SparseRegolithProduction.Parameters(-1, .5), "negative production rate rejected");
+        rejects(() -> new SparseRegolithProduction.Parameters(.01, 0), "zero decay length rejected");
+        rejects(() -> new SparseRegolithProduction(input, java.util.Map.of("a", p), "incomplete"), "missing node parameters rejected");
+        rejects(() -> model.requireMesh(channel(0, 0, 0, 0)), "foreign initial mesh rejected");
+
+        var dry = channel(0, 0, 0, 0);
+        var dryNodes = dry.nodes().stream().map(n -> new Node(n.id(), n.xMetres(), n.zMetres(), n.areaSquareMetres(),
+                n.bedrockYMetres(), 0, n.porosity(), 0, 1, new Parameters(.1, 0, 0, 0))).toList();
+        var slope = new Mesh(dry.context(), dryNodes, dry.edges(), dry.boundaryNodeIds(), dry.ports(), "areas", true, "closed");
+        var slopeParameters = new java.util.TreeMap<String, SparseRegolithProduction.Parameters>();
+        slope.nodes().forEach(n -> slopeParameters.put(n.id(), p));
+        var coupled = evolveWithRegolith(slope, new Plan(List.of(new Epoch("dry-slope", 10, 0,
+                Set.of(Process.REGOLITH_PRODUCTION, Process.HILLSLOPE_DIFFUSION))), limits(1000000, 10000)),
+                new SparseRegolithProduction(slope, slopeParameters, "coupled dry slope"));
+        complete(coupled); balance(coupled);
+        check(coupled.solidBalance().hillslopeTransferredCubicMetres() > 0,
+                "dry bare slopes acquire and transport regolith in the same accepted physical history");
     }
 
     private static void actualCutFundsSettlementAndExport() {
@@ -214,6 +297,75 @@ public final class SparseLandscapeEvolutionTest {
         rejects(() -> a.nodes().add(a.node("a")), "result node list is immutable");
         rejects(() -> a.history().get(0).before().clear(), "actual history snapshot is immutable");
         check(input.nodes().get(0).bedrockYMetres() == 100, "successful evolution also preserves immutable host");
+    }
+
+    private static void talusConservationAndAtomicFailure() {
+        var input = diffusion(0);
+        var plan = new Plan(List.of(new Epoch("gravity", 1, 0, Set.of(Process.TALUS_RELAXATION))), limits(100000, 10));
+        var model = new SparseTalusRelaxation(input, .7, 1e-9, 256, "test dry closed exterior");
+        var result = evolveWithTalus(input, plan, model); complete(result); balance(result);
+        double exact = (20 - .7 * 10) / (1 / 75.0 + 1 / 50.0);
+        check(close(result.node("b").sedimentSolidCubicMetres(), exact), "two-cell repose solution with unequal porosity");
+        check(close(result.node("a").surfaceYMetres() - result.node("b").surfaceYMetres(), 7), "stable critical edge drop");
+        check(result.solidBalance().detachedBedrockCubicMetres() == 0 && result.solidBalance().exportedCubicMetres() == 0,
+                "gravity neither mines rock nor exports across closed boundary");
+        check(close(result.transfers().stream().filter(t -> t.kind() == TransferKind.TALUS)
+                .mapToDouble(Transfer::solidCubicMetres).sum(), exact), "actual gravity transfers fund receiver");
+        rejects(result::checkpoint, "legacy checkpoint cannot erase talus constitutive identity");
+        rejects(() -> evolve(input, plan), "missing talus parameters rejected");
+        var nodes = List.of(node("a", 0, 0, 50, .01, .25, 0, 0, 0, 0),
+                node("b", 10, 0, 0, 0, .5, 0, 0, 0, 0));
+        var thin = mesh(nodes, List.of(edge("ab", nodes.get(0), nodes.get(1))), List.of(), Set.of());
+        var exhausted = evolveWithTalus(thin, plan, new SparseTalusRelaxation(thin, .7, 1e-9, 256, "closed"));
+        complete(exhausted); balance(exhausted);
+        check(exhausted.node("a").sedimentSolidCubicMetres() == 0 && exhausted.node("a").bedrockYMetres() == 50,
+                "exhausted veneer leaves steep bare bedrock untouched");
+        var stable = evolveWithTalus(input, plan, new SparseTalusRelaxation(input, 3, 1e-9, 256, "closed"));
+        complete(stable); check(stable.transfers().isEmpty() && stable.nodes().equals(stable.initialNodes()), "subcritical no-op");
+        var noWork = new Plan(plan.epochs(), limits(1, 10));
+        var failed = evolveWithTalus(input, noWork, model);
+        check(failed.status() == Status.UNKNOWN && failed.unknownReason() == UnknownReason.WORK_EXHAUSTED
+                && failed.nodes().equals(failed.initialNodes()) && failed.transfers().isEmpty(), "failed trial spends no stock");
+        var reordered = new Mesh(input.context(), input.nodes().reversed(), input.edges().reversed(),
+                input.boundaryNodeIds(), input.ports().reversed(), input.disjointAreaEvidence(), true, input.completeBoundaryEvidence());
+        check(evolveWithTalus(reordered, plan, model).fingerprint().equals(result.fingerprint()), "canonical gravity order");
+        rejects(() -> new SparseTalusRelaxation(input, 0, 1e-9, 2, "closed"), "zero slope rejected");
+        rejects(() -> new SparseTalusRelaxation(input, .7, 0, 2, "closed"), "zero tolerance rejected");
+        var chainNodes = List.of(node("a", 0, 0, 0, 100, .25, 0, 0, 0, 0),
+                node("b", 10, 0, 0, 0, .5, 0, 0, 0, 0),
+                node("c", 20, 0, 0, 0, .2, 0, 0, 0, 0));
+        var chain = mesh(chainNodes, List.of(edge("ab", chainNodes.get(0), chainNodes.get(1)),
+                edge("bc", chainNodes.get(1), chainNodes.get(2))), List.of(), Set.of());
+        var unresolved = evolveWithTalus(chain, plan, new SparseTalusRelaxation(chain, .7, 1e-9, 1, "closed"));
+        check(unresolved.status() == Status.UNKNOWN && unresolved.unknownReason() == UnknownReason.STEP_EXHAUSTED
+                && unresolved.transfers().isEmpty() && unresolved.nodes().equals(unresolved.initialNodes()),
+                "insufficient sweeps roll back all moves in the trial");
+        var resolved = evolveWithTalus(chain, plan, new SparseTalusRelaxation(chain, .7, 1e-9, 256, "closed"));
+        complete(resolved); balance(resolved);
+        check(resolved.node("c").sedimentSolidCubicMetres() > 0, "funded multi-edge path reaches a toe");
+        var routingOnly = new Mesh(chain.context(), chain.nodes(), List.of(chain.edges().getFirst(),
+                edge("ac", chainNodes.get(0), chainNodes.get(2))),
+                chain.boundaryNodeIds(), chain.ports(), "areas", true, "closed",
+                List.of(new RoutingEdge("bc", "b", "c", 10)));
+        var routeResult = evolveWithTalus(routingOnly, plan, new SparseTalusRelaxation(routingOnly, .7, 1e-9, 256, "closed"));
+        complete(routeResult); check(routeResult.node("c").sedimentSolidCubicMetres() > 0,
+                "zero-cotangent primal edge is still a gravity path");
+        var dustNodes = List.of(node("a", 0, 0, 50, 1e-12, .25, 0, 0, 0, 0),
+                node("b", 10, 0, 0, 0, .5, 0, 0, 0, 0));
+        var dust = mesh(dustNodes, List.of(edge("ab", dustNodes.get(0), dustNodes.get(1))), List.of(), Set.of());
+        var dustResult = evolveWithTalus(dust, plan, new SparseTalusRelaxation(dust, .7, 1e-9, 256, "closed"));
+        complete(dustResult); check(dustResult.nodes().equals(dustResult.initialNodes()) && dustResult.transfers().isEmpty(),
+                "sub-tolerance veneer remains in inventory, never rounded out of existence");
+        var production = new java.util.TreeMap<String, SparseRegolithProduction.Parameters>();
+        input.nodes().forEach(n -> production.put(n.id(), new SparseRegolithProduction.Parameters(1e-300, .5)));
+        var truncatedModel = new SparseRegolithProduction(input, production, "explicit test bound", 1e-12);
+        var productionPlan = new Plan(List.of(new Epoch("production", 1, 0, Set.of(Process.REGOLITH_PRODUCTION))), limits(10000, 10));
+        var truncated = evolveWithRegolith(input, productionPlan, truncatedModel);
+        complete(truncated); check(truncated.nodes().equals(truncated.initialNodes()) && truncated.transfers().isEmpty(),
+                "explicit truncation creates neither bedrock cut nor sediment credit");
+        check(!truncatedModel.fingerprint().equals(new SparseRegolithProduction(input, production, "explicit test bound").fingerprint()),
+                "truncation is part of constitutive identity; legacy behavior remains strict");
+        rejects(() -> new SparseRegolithProduction(input, production, "bad bound", -1), "negative truncation rejected");
     }
 
     private static void unsupportedProcessesAndEnvelope() {

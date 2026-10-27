@@ -1,0 +1,10 @@
+Product      : geolab-0.3.8-playtest.13.jar
+Version      : 0.3.8-playtest.13
+Sha256       : 8833450c3955ac63ded3b1deda19bac9804d6e3a02ab9e4e5f831d46064aac56
+Mixins       : IO, sender and render window registered with bytecode
+IoBytecode   : capacity future join/completion and partial-resume counter present; no synchronize barrier call
+Storage      : ScientificRenderSectionStorage and Window bytecode present
+Continuation : v5-s1-provisional-analytic-continuation-v2
+Scene        : v5-s1-cover-limited-regolith-history-v6
+IndependentQaEntries : 0
+Scope        : ZIP readback and javap; main-source runtime probes remain in product

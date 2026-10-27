@@ -1,0 +1,12 @@
+product=geolab-0.3.8-playtest.14.jar
+sha256=4989620532f5e5abbd28cc38626ea815a4b8387c307c948f088a5dc742847349
+metadata_version=0.3.8-playtest.14
+registered_mixin=ScientificReceivedChunkStorageMixin
+registered_mixin=ScientificUniformPaletteMixin
+registered_mixin=ScientificChunkIoMixin
+registered_mixin=ScientificChunkSendBudgetMixin
+packaged_class=com/geolab/worldgen/ScientificPackedStorage.class
+packaged_class=com/geolab/worldgen/ScientificPackedStorage$Shared.class
+packaged_class=com/geolab/mixin/ScientificReceivedChunkStorageMixin.class
+packaged_class=com/geolab/client/ScientificRenderSectionStorage.class
+independent_qa_entries=0

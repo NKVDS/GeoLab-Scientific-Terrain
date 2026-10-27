@@ -12,8 +12,14 @@ import java.util.HexFormat;
 @Mod("geolab_materials_qa")
 public final class MaterialsSectionQaMod {
     public MaterialsSectionQaMod(IEventBus bus) {
-        if(!Boolean.getBoolean("geolab.materialsSectionVerification"))
+        if(!Boolean.getBoolean("geolab.materialsSectionVerification") && !Boolean.getBoolean("geolab.v5S1NativeVerification")
+                && !Boolean.getBoolean("geolab.v5S1WorldVerification"))
             throw new IllegalStateException("Material QA harness requires its isolated launch");
+        if (Boolean.getBoolean("geolab.v5S1WorldVerification")) {
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(V5S1WorldProbe::onStarted);
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(V5S1WorldProbe::onTick);
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(V5S1WorldProbe::onStopped);
+        }
         bus.addListener(MaterialsSectionQaMod::onComplete);
     }
     private static void onComplete(FMLLoadCompleteEvent event) {
@@ -26,6 +32,16 @@ public final class MaterialsSectionQaMod {
                 var actual=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(product)));
                 if(!actual.equals(System.getProperty("geolab.materialsSectionProductSha256")))
                     throw new IllegalStateException("Section probe loaded a stale product JAR");
+                if (Boolean.getBoolean("geolab.v5S1WorldVerification")) {
+                    GeoLab.LOGGER.info("V5_S1_WORLD_PACKAGE_OK sha256={}", actual);
+                    return;
+                }
+                if (Boolean.getBoolean("geolab.v5S1NativeVerification")) {
+                    V5S1NativeProbe.run();
+                    GeoLab.LOGGER.info("V5_S1_PACKAGED_OK sha256={}", actual);
+                    System.exit(0);
+                    return;
+                }
                 GenerationMechanismProbe.run();
                 MinecraftSectionStorageProbe.main(new String[0]);
                 StratifiedNativeSectionStatePlanProbe.run();

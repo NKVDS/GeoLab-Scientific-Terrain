@@ -1,0 +1,42 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.2.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :createMinecraftArtifacts UP-TO-DATE
+> Task :compileJava UP-TO-DATE
+> Task :generateModMetadata UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :compileTestJava UP-TO-DATE
+> Task :processTestResources NO-SOURCE
+> Task :testClasses UP-TO-DATE
+
+> Task :verifyV5S1DebrisFeatureWitness
+V5_S1_DEBRIS_WITNESS_OK checks=7 candidates=69 corridors=9 talus_transfers=1324 fingerprint=78d6458376d63c14d55dae17cb63300713505cf835adebfcd7068833dc7bfd93
+
+> Task :verifyV5S1Scene
+V5_S1_TALUS_OK moves=1324 solid_m3=15886.348380152243 changed_voxel_nodes=86 calibrated=false
+V5_S1_WATER_PLAN_OK synthetic_boundary_control=true cells=65536 stored_m3=0.0 exported_m3=1000000.0 cubes=0 unrepresented_m3=0.0 native_sections=false actual_world=false client=false
+V5_S1_WATER_BOUNDARY_UNKNOWN_OK reason=BOUNDARY_UNKNOWN native_sections=false actual_world=false client=false
+V5_S1_SNOW_WATER_COUPLING_OK receipts=467 liquid_input_m3=6.958754517761776 reason=BOUNDARY_UNKNOWN
+V5_S1_OBSERVATION_NEAREST label=snow x=-0.5 z=-1.5 distance=13.0
+V5_S1_OBSERVATION_NEAREST label=bare_rock x=8.5 z=10.5 distance=4.0
+V5_S1_OBSERVATION_NEAREST label=material_contact x=-29.5 z=5.5 distance=34.36568055487916
+V5_S1_SCENE_OK checks=67482 fingerprint=ccc8d26bd1ae12ba7effae7c484ef6272fa5eb1bfa1fb33da8790fbd737f02c7 nodes=545 metreColumns=66049 cut=10832.228706876265 sediment=10662.082938023688 export=170.14576885259717 sedimentColumns=13780 hillslopeTransferred=82092.64399612925 hillslopeTransfers=51200 regolithProduced=3868.873646467856 maxSedimentThickness=2.6031713590799295 archiveBytes=170 elapsedMs=4340.0973
+
+> Task :verifyV5S1PlayableContinuation
+V5_TRANSITION_PROFILE seed=73 datum=1000.0 rays=40 length=1536 min_relative_y=-1.0 max_relative_y=272.0 max_step_per_metre=1.0
+V5_TRANSITION_PROFILE seed=0 datum=800.0 rays=40 length=1536 min_relative_y=0.0 max_relative_y=246.0 max_step_per_metre=1.0
+V5_TRANSITION_PROFILE seed=0 datum=1400.0 rays=40 length=1536 min_relative_y=0.0 max_relative_y=246.0 max_step_per_metre=1.0
+V5_TRANSITION_PROFILE seed=-918273 datum=800.0 rays=40 length=1536 min_relative_y=0.0 max_relative_y=272.0 max_step_per_metre=1.0
+V5_TRANSITION_PROFILE seed=-918273 datum=1400.0 rays=40 length=1536 min_relative_y=0.0 max_relative_y=272.0 max_step_per_metre=1.0
+V5_S1_PLAYABLE_CONTINUATION_OK checks=622779 finite_support_preserved=true outer_columns_deterministic=true hard_boundary=false alpine_feature_families=4 snow_columns=1106 scientific_inventory_excludes_outer=true
+
+[Incubating] Problems report is available at: file:///C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/build/v4-fixes/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.2.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 27s
+8 actionable tasks: 3 executed, 5 up-to-date

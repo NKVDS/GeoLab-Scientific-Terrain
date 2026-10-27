@@ -1,0 +1,2617 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.146'
+    id 'idea'
+}
+
+tasks.named('wrapper', Wrapper).configure {
+    // Define wrapper values here so as to not have to always do so when updating gradlew.properties.
+    // Switching this to Wrapper.DistributionType.ALL will download the full gradle sources that comes with
+    // documentation attached on cursor hover of gradle classes and methods. However, this comes with increased
+    // file size for Gradle. If you do switch this to ALL, run the Gradle wrapper task twice afterwards.
+    // (Verify by checking gradle/wrapper/gradle-wrapper.properties to see if distributionUrl now points to `-all`)
+    distributionType = Wrapper.DistributionType.BIN
+}
+
+version = mod_version
+group = mod_group_id
+
+
+tasks.register('verifySeededV4', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.SeededV4PlanSourceTest'
+    maxHeapSize = '4G'
+}
+tasks.register('verifyScientificGenerationOptions', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.ScientificGenerationOptionsTest'
+}
+tasks.register('verifyV5S1Scene', JavaExec) {
+    group = 'verification'
+    description = 'Runs the bounded V5 S1 G1/C1/G2/C2 scene contract.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1SceneTest'
+}
+tasks.register('verifyV5S1Snow', JavaExec) {
+    group = 'verification'
+    description = 'Checks finite S1 snowfall, redistribution, melt and conservative native depths.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1SnowSnapshotTest'
+}
+tasks.register('verifyV5S1PlayableContinuation', JavaExec) {
+    group = 'verification'
+    description = 'Checks the optional playable V5 S1 outer-world continuation.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1PlayableContinuationTest'
+}
+tasks.register('verifyV5S2PaleoGlacier', JavaExec) {
+    group = 'verification'
+    description = 'Runs the V5 S2 bounded paleo-glacier continuation and publication contract.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S2PaleoGlacierSceneTest'
+}
+tasks.named('check') {
+    dependsOn tasks.named('verifySeededV4'), tasks.named('verifyScientificGenerationOptions'), tasks.named('verifyV5S1Scene'), tasks.named('verifyV5S1Snow')
+}
+
+tasks.register('benchmarkNativeNoiseSectionPlan', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses'), tasks.named('jar')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.NativeNoiseSectionPlanBenchmark'
+    maxHeapSize = '4G'
+    args providers.gradleProperty('sectionPlanSeed').getOrElse('73'), providers.gradleProperty('sectionPlanRun').getOrElse('current'),
+            providers.gradleProperty('sectionPlanBoundary').getOrElse('false')
+}
+
+// Contract gates are separate from measured performance and real-client acceptance.
+tasks.register('benchmarkRegionalPlanning', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.performance.RegionalPlanningBenchmark'
+    maxHeapSize = '4G'
+    systemProperty 'geolab.hydrologyGeometryDiagnostics', providers.gradleProperty('basinReuseDiagnostics').getOrElse('false')
+    args providers.gradleProperty('benchmarkSeed').getOrElse('73'), providers.gradleProperty('benchmarkRun').getOrElse('current'),
+            providers.gradleProperty('benchmarkCrossBoundary').getOrElse('false'),
+            providers.gradleProperty('benchmarkProfile').getOrElse('materials'),
+            providers.gradleProperty('compiledCatchmentTopology').getOrElse('true'),
+            providers.gradleProperty('geologicalPropertyProgram').getOrElse('false')
+}
+
+tasks.register('benchmarkCatchmentTopology', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.MetreCatchmentTopologyTest'
+    args 'cost'
+}
+
+tasks.register('verifyCompiledCatchmentPublicationParity', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.geology.LakeTopologyPublicationParityTest'
+    args 'compiled-topology'
+    maxHeapSize = '4G'
+}
+tasks.register('verifyGeologicalPropertyPublicationParity', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.geology.LakeTopologyPublicationParityTest'
+    args 'property-program'
+    maxHeapSize = '4G'
+}
+
+def propertyColdTasks = []
+def propertyColdBatch = providers.gradleProperty('benchmarkBatch').getOrElse('property-' + UUID.randomUUID().toString())
+[false, true, true, false, false, true].eachWithIndex { projected, index ->
+    def taskName = "benchmarkPropertyCold${index + 1}"
+    def preceding = propertyColdTasks.isEmpty() ? null : propertyColdTasks.last()
+    tasks.register(taskName, JavaExec) {
+        dependsOn tasks.named('testClasses')
+        if (preceding != null) mustRunAfter preceding
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = 'com.geolab.worldgen.performance.RegionalPlanningBenchmark'
+        maxHeapSize = '4G'
+        args '73', "${propertyColdBatch}-${index + 1}-${projected ? 'projected' : 'full'}", 'false', 'remediation', 'true', projected.toString()
+    }
+    propertyColdTasks.add(taskName)
+}
+tasks.register('benchmarkGeologicalPropertyColdMatrix') {
+    group = 'verification'
+    dependsOn propertyColdTasks
+}
+
+def topologyColdTasks = []
+def topologyColdBatch = providers.gradleProperty('benchmarkBatch').getOrElse('topology-' + UUID.randomUUID().toString())
+[false, true, true, false, false, true].eachWithIndex { compiled, index ->
+    def taskName = "benchmarkTopologyCold${index + 1}"
+    def preceding = topologyColdTasks.isEmpty() ? null : topologyColdTasks.last()
+    tasks.register(taskName, JavaExec) {
+        dependsOn tasks.named('testClasses')
+        if (preceding != null) mustRunAfter preceding
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = 'com.geolab.worldgen.performance.RegionalPlanningBenchmark'
+        maxHeapSize = '4G'
+        args '73', "${topologyColdBatch}-${index + 1}-${compiled ? 'compiled' : 'boxed'}", 'false', 'remediation', compiled.toString()
+    }
+    topologyColdTasks.add(taskName)
+}
+tasks.register('benchmarkTopologyColdMatrix') {
+    group = 'verification'
+    dependsOn topologyColdTasks
+}
+
+def planningColdTasks=[]
+[73,74,75,76].each { seed ->
+    (1..3).each { repetition ->
+        def name="benchmarkRegionalSeed${seed}Run${repetition}"
+        planningColdTasks.add(name)
+        tasks.register(name,JavaExec) {
+            dependsOn tasks.named('testClasses')
+            classpath=sourceSets.test.runtimeClasspath
+            mainClass='com.geolab.worldgen.performance.RegionalPlanningBenchmark'
+            maxHeapSize='4G'
+            args "${seed}","${providers.gradleProperty('benchmarkBatch').getOrElse('p0-v2')}-s${seed}-r${repetition}", 'false'
+        }
+    }
+}
+tasks.register('benchmarkRegionalColdMatrix') {
+    group='verification'
+    dependsOn planningColdTasks
+}
+def naturalContractTests = [
+    verifyCausalFixedBedSupport: 'com.geolab.worldgen.causal.CausalFixedBedSupportTest',
+    verifyCausalFixedBedRunoffHistory: 'com.geolab.worldgen.causal.CausalFixedBedRunoffHistoryTest',
+    verifyCausalFixedBedGeometry: 'com.geolab.worldgen.causal.CausalFixedBedGeometryTest',
+    verifyCausalFixedBedCatchments: 'com.geolab.worldgen.causal.CausalFixedBedCatchmentsTest',
+    verifyCausalRockWater: 'com.geolab.worldgen.causal.CausalRockWaterTest',
+    verifyCausalRockComponent: 'com.geolab.worldgen.causal.CausalRockComponentTest',
+    verifyCausalRockEvolution: 'com.geolab.worldgen.causal.CausalRockEvolutionTest',
+    verifyGeologicalContinuousProfile: 'com.geolab.worldgen.causal.GeologicalContinuousProfileTest',
+    verifyStratifiedNativeSectionCompiler: 'com.geolab.worldgen.natural.StratifiedNativeSectionCompilerTest',
+    verifySparseRockProvenance: 'com.geolab.worldgen.natural.SparseRockProvenanceTest',
+    verifyNaturalJointGeologicalSupport: 'com.geolab.worldgen.natural.NaturalJointGeologicalSupportTest',
+    verifyCausalJointGeologicalCompiler: 'com.geolab.worldgen.causal.CausalJointGeologicalCompilerTest',
+    verifyCausalJointCapabilityCompiler: 'com.geolab.worldgen.causal.CausalJointCapabilityCompilerTest',
+    verifyCausalJointCapabilityExpansion: 'com.geolab.worldgen.causal.CausalJointCapabilityExpansionTest',
+    verifyCausalJointCapabilityArchive: 'com.geolab.worldgen.causal.CausalJointCapabilityArchiveTest',
+    verifyCausalJointCapabilityFeedbackArchive: 'com.geolab.worldgen.causal.CausalJointCapabilityFeedbackArchiveTest',
+    verifyCausalJointHydraulicExpansion: 'com.geolab.worldgen.causal.CausalJointHydraulicExpansionTest',
+    verifyCausalJointManifestArchive: 'com.geolab.worldgen.causal.CausalJointManifestArchiveTest',
+    verifySparseRockIdentityReuse: 'com.geolab.worldgen.natural.SparseRockIdentityReuseTest',
+    verifySparseSedimentStratigraphy: 'com.geolab.worldgen.natural.SparseSedimentStratigraphyTest',
+    verifyCausalSedimentStockTrace: 'com.geolab.worldgen.causal.CausalSedimentStockTraceTest',
+    verifyCausalStratifiedEvolution: 'com.geolab.worldgen.causal.CausalStratifiedEvolutionTest',
+    verifyCausalStratifiedComponent: 'com.geolab.worldgen.causal.CausalStratifiedComponentTest',
+    verifyCausalSpatialStratigraphy: 'com.geolab.worldgen.causal.CausalSpatialStratigraphyTest',
+    verifyCausalSpatialJointColumn: 'com.geolab.worldgen.causal.CausalSpatialJointColumnQueryTest',
+    verifyCausalExactSpatialJointColumn: 'com.geolab.worldgen.causal.CausalExactSpatialJointColumnQueryTest',
+    verifyCausalSpatialSourceMoments: 'com.geolab.worldgen.causal.CausalSpatialSourceMomentTest',
+    verifyCausalPreparedSourceMoments: 'com.geolab.worldgen.causal.CausalPreparedSourceMomentTest',
+    verifyCausalCompiledSourceColumns: 'com.geolab.worldgen.causal.CausalCompiledSourceColumnTest',
+    verifySparseSedimentCompiledColumns: 'com.geolab.worldgen.natural.SparseSedimentCompiledColumnTest',
+    verifySparseContactDisplacement: 'com.geolab.worldgen.natural.SparseContactDisplacementTest',
+    verifySparseSedimentReusedSeries: 'com.geolab.worldgen.natural.SparseSedimentReusedSeriesTest',
+    verifySparseSedimentScaledSeries: 'com.geolab.worldgen.natural.SparseSedimentScaledSeriesTest',
+    verifySparseSedimentReducedArithmetic: 'com.geolab.worldgen.natural.SparseSedimentReducedArithmeticTest',
+    verifyCausalReusedSourceSeries: 'com.geolab.worldgen.causal.CausalReusedSourceSeriesTest',
+    verifyCausalSedimentSourcePartition: 'com.geolab.worldgen.causal.CausalSedimentSourcePartitionTest',
+    verifyCausalSedimentStockProjection: 'com.geolab.worldgen.causal.CausalSedimentStockProjectionTest',
+    verifyCausalConservativeSediment: 'com.geolab.worldgen.causal.CausalConservativeSedimentTest',
+    verifyCausalConservativeFootprint: 'com.geolab.worldgen.causal.CausalConservativeFootprintTest',
+    verifyCausalConservativeHydraulicDomain: 'com.geolab.worldgen.causal.CausalConservativeHydraulicDomainTest',
+    verifySparseExactRoofStorage: 'com.geolab.worldgen.natural.SparseExactRoofStorageTest',
+    verifySparseExactHydraulicTopology: 'com.geolab.worldgen.natural.SparseExactHydraulicTopologyTest',
+    verifySparseExactRoofStorageProfile: 'com.geolab.worldgen.natural.SparseExactRoofStorageProfileTest',
+    verifyCausalExactRoofStorageProfile: 'com.geolab.worldgen.causal.CausalExactRoofStorageProfileTest',
+    verifySparseConservativeSingleBasinWater: 'com.geolab.worldgen.natural.SparseConservativeSingleBasinWaterTest',
+    verifySparseExactBasinWater: 'com.geolab.worldgen.natural.SparseExactBasinWaterTest',
+    verifyCausalExactBasinWater: 'com.geolab.worldgen.causal.CausalExactBasinWaterTest',
+    verifySparseBasinPhaseFootprint: 'com.geolab.worldgen.natural.SparseBasinPhaseFootprintTest',
+    verifyCausalBasinPhaseFootprint: 'com.geolab.worldgen.causal.CausalBasinPhaseFootprintTest',
+    verifyCausalMultiBasinHistory: 'com.geolab.worldgen.causal.CausalMultiBasinHistoryTest',
+    verifyCausalConservativePhaseFootprint: 'com.geolab.worldgen.causal.CausalConservativePhaseFootprintTest',
+    verifySparseConservativePhaseFootprint: 'com.geolab.worldgen.natural.SparseConservativePhaseFootprintTest',
+    probeConservativeSourceIntegration: 'com.geolab.worldgen.natural.SparseConservativeSourceIntegrationProbe',
+    verifySparseSedimentBoundedMoments: 'com.geolab.worldgen.natural.SparseSedimentBoundedMomentTest',
+    verifyCausalConservativeBoundedMoments: 'com.geolab.worldgen.causal.CausalConservativeBoundedMomentTest',
+    verifySparseSedimentSharedMoments: 'com.geolab.worldgen.natural.SparseSedimentBoundedMomentTest',
+    verifyCausalConservativeSharedMoments: 'com.geolab.worldgen.causal.CausalConservativeBoundedMomentTest',
+    verifySparseSedimentCompiledSourceGroups: 'com.geolab.worldgen.natural.SparseSedimentCompiledSourceGroupTest',
+    verifyCausalSourceOccupancyAlignment: 'com.geolab.worldgen.causal.CausalSourceOccupancyAlignmentTest',
+    verifySparseSedimentSlabIntegral: 'com.geolab.worldgen.natural.SparseSedimentSlabIntegratorTest',
+    verifyCausalSpatialManifestArchive: 'com.geolab.worldgen.causal.CausalSpatialManifestArchiveTest',
+    verifyCausalPrimalManifestArchive: 'com.geolab.worldgen.causal.CausalPrimalManifestArchiveTest',
+    verifyCausalSelectedConservativeWater: 'com.geolab.worldgen.causal.CausalSelectedConservativeWaterTest',
+    verifyCausalStratifiedManifestArchive: 'com.geolab.worldgen.causal.CausalStratifiedManifestArchiveTest',
+    verifyCausalWetProgram: 'com.geolab.worldgen.causal.CausalWetProgramTest',
+    verifyGeologicalPropertyProgram: 'com.geolab.worldgen.geology.GeologicalPropertyProgramTest',
+    verifyControlValidationParity: 'com.geolab.worldgen.metre.ControlValidationParityTest',
+    verifyCausalDryProgram: 'com.geolab.worldgen.causal.CausalDryProgramTest',
+    verifyCausalDryDeclarationArchive: 'com.geolab.worldgen.causal.CausalDryDeclarationArchiveTest',
+    verifyCausalRockManifestArchive: 'com.geolab.worldgen.causal.CausalRockManifestArchiveTest',
+    verifyArchitectureContracts: 'com.geolab.worldgen.contract.ArchitectureContractsTest',
+    verifyPlanningWorkGraph: 'com.geolab.worldgen.contract.PlanningWorkGraphTest',
+    verifyAlpinePlannerConcurrency: 'com.geolab.worldgen.AlpineRegionPlannerConcurrencyTest',
+    verifyRegionalPlanningWork: 'com.geolab.worldgen.performance.RegionalPlanningWorkTest',
+    verifyRegionalPlanningTrace: 'com.geolab.worldgen.performance.RegionalPlanningTraceTest',
+    verifyDedicatedRockGenerationOptions: 'com.geolab.worldgen.DedicatedRockGenerationOptionsTest',
+    verifyDedicatedRockNoisePalette: 'com.geolab.worldgen.DedicatedRockNoisePaletteTest',
+    verifyIntactClastIdentity: 'com.geolab.worldgen.geology.IntactClastIdentityTest',
+    verifyNativeNoiseSectionPlan: 'com.geolab.worldgen.NativeNoiseSectionPlanTest',
+    verifyScientificRockType: 'com.geolab.worldgen.geology.ScientificRockTypeTest',
+    verifyPlanningCancellation: 'com.geolab.worldgen.performance.PlanningCancellationTest',
+    verifyRegionalPreparationCancellation: 'com.geolab.worldgen.performance.RegionalPreparationCancellationTest',
+    verifyGeologicalSamplingEquivalence: 'com.geolab.worldgen.geology.GeologicalSamplingEquivalenceTest',
+    verifyRunoffNumericEquivalence: 'com.geolab.worldgen.geology.RunoffNumericEquivalenceTest',
+    verifyGeologicalCrossSection: 'com.geolab.worldgen.geology.GeologicalCrossSectionTest',
+    verifyGeologicalStructure: 'com.geolab.worldgen.geology.GeologicalStructureTest',
+    verifyIntrusiveSystem: 'com.geolab.worldgen.geology.IntrusiveSystemTest',
+    verifyPaleoVolcanicSection: 'com.geolab.worldgen.geology.PaleoVolcanicSectionTest',
+    verifyScientificSedimentMaterial: 'com.geolab.worldgen.geology.ScientificSedimentMaterialTest',
+    verifySurfaceMaterialPhysics: 'com.geolab.worldgen.geology.SurfaceMaterialPhysicsTest',
+    verifySeasonalSurfaceCover: 'com.geolab.worldgen.geology.SeasonalSurfaceCoverTest',
+    verifyStagedMaterialBinding: 'com.geolab.worldgen.metre.StagedMaterialBindingTest',
+    verifyPlanningPermeabilityMemo: 'com.geolab.worldgen.metre.PlanningPermeabilityMemoTest',
+    verifyLakeTopologyPrefilter: 'com.geolab.worldgen.metre.LakeTopologyPrefilterTest',
+    verifyMetreCatchmentTopology: 'com.geolab.worldgen.metre.MetreCatchmentTopologyTest',
+    verifyLakeTopologyPublicationParity: 'com.geolab.worldgen.geology.LakeTopologyPublicationParityTest',
+    verifyUncachedHeightProjection: 'com.geolab.worldgen.metre.UncachedHeightProjectionTest',
+    verifyMaterialPhysicalCoupling: 'com.geolab.worldgen.geology.MaterialPhysicalCouplingTest',
+    verifyRegionalGeologicalCoupling: 'com.geolab.worldgen.geology.RegionalGeologicalCouplingTest',
+    verifyGeologicalSectionWrite: 'com.geolab.worldgen.GeologicalSectionWriteTest',
+    verifyRegionalGeologicalPublication: 'com.geolab.worldgen.geology.RegionalGeologicalPublicationTest',
+    verifyNaturalExtensionContract: 'com.geolab.worldgen.extension.NaturalExtensionContractTest',
+    verifyNaturalTerrainModel: 'com.geolab.worldgen.natural.NaturalTerrainModelTest',
+    verifyRegionalTerrainAdmission: 'com.geolab.worldgen.natural.RegionalTerrainValidatorTest',
+    verifyRegionalWaterContracts: 'com.geolab.worldgen.natural.RegionalWaterContractsTest',
+    verifyRegionalLakeContracts: 'com.geolab.worldgen.natural.RegionalLakeContractsTest',
+    verifyRegionalAlpinePublication: 'com.geolab.worldgen.natural.RegionalAlpinePlanSourceTest',
+    verifyRegionalLegacyParity: 'com.geolab.worldgen.natural.RegionalLegacyParityTest',
+    verifyRegionalPublicationRouting: 'com.geolab.worldgen.ScientificSpatialPublicationFactoryRoutingTest',
+    verifyNaturalTerrainFieldEquivalence: 'com.geolab.worldgen.natural.NaturalTerrainFieldEquivalenceTest',
+    verifyNaturalInitialEnvironment: 'com.geolab.worldgen.natural.NaturalInitialEnvironmentTest',
+    verifyInitialDrainageGraph: 'com.geolab.worldgen.natural.InitialDrainageGraphTest',
+    verifyGlobalNaturalHistoryFixtures: 'com.geolab.worldgen.natural.GlobalNaturalHistoryTest',
+    verifyGlobalSquareGlacierStencil: 'com.geolab.worldgen.natural.GlobalSquareGlacierStencilTest',
+    verifyGlobalRoutedFluvialHistoryFixtures: 'com.geolab.worldgen.natural.GlobalRoutedFluvialHistoryTest',
+    verifyRollingBasinHistoryExecutor: 'com.geolab.worldgen.natural.RollingBasinHistoryExecutorTest',
+    verifyGlobalHistoryObservation: 'com.geolab.worldgen.natural.GlobalHistoryObservationTest',
+    verifyGlobalFinalHydrology: 'com.geolab.worldgen.natural.GlobalFinalHydrologyTest',
+    verifyNaturalEventClosure: 'com.geolab.worldgen.natural.NaturalEventClosureTest',
+    verifyNaturalSoftTargetSelection: 'com.geolab.worldgen.exhibit.NaturalSoftTargetSelectionTest',
+    verifySpatialNaturalSoftTarget: 'com.geolab.worldgen.metre.SpatialNaturalSoftTargetTest',
+    verifyNativeEffectCompiler: 'com.geolab.worldgen.natural.NativeEffectCompilerTest',
+    verifySparseLandscapeEvolution: 'com.geolab.worldgen.natural.SparseLandscapeEvolutionTest',
+    verifySparseProcessChronology: 'com.geolab.worldgen.natural.SparseProcessChronologyTest',
+    verifySparseHistoryReconstruction: 'com.geolab.worldgen.natural.SparseHistoryReconstructionTest',
+    verifySparseHistoryReconstructionWork: 'com.geolab.worldgen.natural.SparseHistoryReconstructionWorkTest',
+    verifySparseHistorySpatialIndex: 'com.geolab.worldgen.natural.SparseHistorySpatialIndexTest',
+    verifyNaturalSparseParentPlan: 'com.geolab.worldgen.natural.NaturalSparseParentPlanTest',
+    verifySharedNaturalRegionCompiler: 'com.geolab.worldgen.natural.SharedNaturalRegionCompilerTest',
+    verifySparseGlacialHistory: 'com.geolab.worldgen.natural.SparseGlacialHistoryTest',
+    verifySparseFinalHydrology: 'com.geolab.worldgen.natural.SparseFinalHydrologyTest',
+    verifySparseFinalHydrologyScalar: 'com.geolab.worldgen.natural.SparseFinalHydrologyScalarTest',
+    verifySparseFinalWaterTransfer: 'com.geolab.worldgen.natural.SparseFinalWaterTransferTest',
+    verifySparseFinalWaterVoxelPlan: 'com.geolab.worldgen.natural.SparseFinalWaterVoxelPlanTest',
+    verifySparseFinalPhaseColumnPlan: 'com.geolab.worldgen.natural.SparseFinalPhaseColumnPlanTest',
+    verifySparseCertifiedPhaseColumnPlan: 'com.geolab.worldgen.natural.SparseCertifiedPhaseColumnPlanTest',
+    verifySparseCertifiedPhasePureRanges: 'com.geolab.worldgen.natural.SparseCertifiedPhasePureRangesTest',
+    verifyGeologicalMaterialQueryProgram: 'com.geolab.worldgen.geology.GeologicalMaterialQueryProgramTest',
+    verifyGeologicalCubeMaterialQuery: 'com.geolab.worldgen.geology.GeologicalCubeMaterialQueryTest',
+    verifyGeologicalSourcePartition: 'com.geolab.worldgen.geology.GeologicalSourcePartitionTest',
+    verifyGeologicalContactSourcePartition: 'com.geolab.worldgen.geology.GeologicalContactSourcePartitionTest',
+    verifySparseOccupiedRockMeasure: 'com.geolab.worldgen.natural.SparseOccupiedRockMeasureTest',
+    verifyCausalRockSourcePartition: 'com.geolab.worldgen.causal.CausalRockSourcePartitionTest',
+    verifyCausalFinalRockQuery: 'com.geolab.worldgen.causal.CausalFinalRockQueryTest',
+    verifyCausalFinalRockCube: 'com.geolab.worldgen.causal.CausalFinalRockCubeTest',
+    verifyCausalFinalRockColumn: 'com.geolab.worldgen.causal.CausalFinalRockColumnTest',
+    verifyCausalJointColumnQuery: 'com.geolab.worldgen.causal.CausalJointColumnQueryTest',
+    verifyCausalFinalSedimentQuery: 'com.geolab.worldgen.causal.CausalFinalSedimentQueryTest',
+    verifySparseNativeRealization: 'com.geolab.worldgen.natural.SparseNativeRealizationTest',
+    verifyNaturalNativeIntegration: 'com.geolab.worldgen.natural.NaturalNativeIntegrationTest',
+    verifyJointPhysicalState: 'com.geolab.worldgen.extension.JointPhysicalStateTest',
+    verifySpatialMetreStrata: 'com.geolab.worldgen.metre.SpatialMetreStrataTest',
+    verifyMetreHistoricalEpoch: 'com.geolab.worldgen.metre.MetreHistoricalEpochTest',
+    verifyMetreIncrementalInventory: 'com.geolab.worldgen.metre.MetreIncrementalInventoryTest',
+    verifyProcessSupport: 'com.geolab.worldgen.natural.ProcessSupportTest',
+    verifyNaturalSelectionModel: 'com.geolab.client.model.ScientificTerrainSelectionModelTest',
+    verifyFreshWorldPreparation: 'com.geolab.worldgen.ScientificFreshWorldPreparationTest',
+    verifyNaturalCommandCatalog: 'com.geolab.worldgen.catalog.NaturalCommandCatalogTest',
+    verifyByteBudgetSingleFlightCache: 'com.geolab.worldgen.performance.ByteBudgetSingleFlightCacheTest',
+    verifyAsyncSingleFlightCache: 'com.geolab.worldgen.performance.AsyncSingleFlightCacheTest',
+    verifyRegionalPrefetchTrajectory: 'com.geolab.worldgen.performance.RegionalPrefetchTrajectoryTest',
+    verifyChunkGenerationMetrics: 'com.geolab.worldgen.performance.ChunkGenerationMetricsTest',
+    verifyChunkColumnSnapshot: 'com.geolab.worldgen.metre.ChunkColumnSnapshotTest',
+    verifyPublicationCacheEpoch: 'com.geolab.worldgen.metre.ScientificMetrePublicationCacheEpochTest',
+    verifyGenerationBridgeCacheEpoch: 'com.geolab.worldgen.ScientificGenerationBridgeCacheEpochTest',
+    verifyScientificNativeChunkFill: 'com.geolab.worldgen.ScientificNativeChunkFillTest',
+    verifyNativeMaterialSectionWork: 'com.geolab.worldgen.NativeMaterialSectionWorkTest'
+]
+naturalContractTests.each { taskName, entryPoint ->
+    tasks.register(taskName, JavaExec) {
+        dependsOn tasks.named('testClasses')
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = entryPoint
+        if (taskName in ['verifySparseSedimentSharedMoments', 'verifyCausalConservativeSharedMoments']) args 'shared'
+        maxHeapSize = '4G'
+        if (providers.gradleProperty('materialBindingFingerprint').isPresent())
+            systemProperty 'geolab.planningMaterialBindingFingerprint', providers.gradleProperty('materialBindingFingerprint').get()
+        if (providers.gradleProperty('permeabilityMemo').isPresent())
+            systemProperty 'geolab.planningPermeabilityMemo', providers.gradleProperty('permeabilityMemo').get()
+        if (providers.gradleProperty('lakeTopologyPrefilter').isPresent())
+            systemProperty 'geolab.lakeTopologyPrefilter', providers.gradleProperty('lakeTopologyPrefilter').get()
+        if (providers.gradleProperty('compiledCatchmentTopology').isPresent())
+            systemProperty 'geolab.compiledCatchmentTopology', providers.gradleProperty('compiledCatchmentTopology').get()
+    }
+}
+
+tasks.register('profileCausalSourceIntegrationAllocation', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalReusedSourceSeriesTest'
+    maxHeapSize = '4G'
+    args 'profile'
+}
+
+tasks.register('verifyCausalReducedSourceArithmetic', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalReusedSourceSeriesTest'
+    maxHeapSize = '4G'
+    args 'reduced'
+}
+def manifestCrossJvmFile = layout.buildDirectory.file("causal-manifest-cross-jvm/${UUID.randomUUID()}/manifest.gcrm").get().asFile
+tasks.register('writeCausalRockManifestArchiveQa', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalRockManifestArchiveTest'
+    args 'write', manifestCrossJvmFile.absolutePath
+}
+tasks.register('verifyCausalRockManifestArchiveCrossJvm', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('writeCausalRockManifestArchiveQa')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalRockManifestArchiveTest'
+    args 'read', manifestCrossJvmFile.absolutePath
+}
+def stratifiedCrossJvmFile = layout.buildDirectory.file("causal-stratified-cross-jvm/${UUID.randomUUID()}/manifest.gcrm").get().asFile
+tasks.register('writeCausalStratifiedManifestArchiveQa', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalStratifiedManifestArchiveTest'
+    args 'write', stratifiedCrossJvmFile.absolutePath
+}
+tasks.register('verifyCausalStratifiedManifestArchiveCrossJvm', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('writeCausalStratifiedManifestArchiveQa')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalStratifiedManifestArchiveTest'
+    args 'read', stratifiedCrossJvmFile.absolutePath
+}
+def spatialStrataCrossJvmFile = layout.buildDirectory.file("causal-spatial-strata-cross-jvm/${UUID.randomUUID()}/manifest.gcrm").get().asFile
+tasks.register('writeCausalSpatialManifestArchiveQa', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalSpatialManifestArchiveTest'
+    args 'write', spatialStrataCrossJvmFile.absolutePath
+}
+tasks.register('verifyCausalSpatialManifestArchiveCrossJvm', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('writeCausalSpatialManifestArchiveQa')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalSpatialManifestArchiveTest'
+    args 'read', spatialStrataCrossJvmFile.absolutePath
+}
+
+def sedimentStockCrossJvmFile = layout.buildDirectory.file("causal-sediment-stock-cross-jvm/${UUID.randomUUID()}/qa.txt").get().asFile
+def primalManifestCrossJvmFile = layout.buildDirectory.file("causal-primal-manifest-cross-jvm/${UUID.randomUUID()}/manifest.gcrm").get().asFile
+def selectedWaterCrossJvmFile = layout.buildDirectory.file("causal-selected-water-cross-jvm/${UUID.randomUUID()}/manifest.gcrm").get().asFile
+def jointManifestCrossJvmFile = layout.buildDirectory.file("causal-joint-manifest-cross-jvm/${UUID.randomUUID()}/manifest.gcrm").get().asFile
+def jointCapabilityCrossJvmFile = layout.buildDirectory.file("causal-joint-capability-cross-jvm/${UUID.randomUUID()}/manifest.gcrm").get().asFile
+def jointCapabilityFeedbackCrossJvmFile = layout.buildDirectory.file("causal-joint-capability-feedback-cross-jvm/${UUID.randomUUID()}/manifest.gcrm").get().asFile
+def jointIntactRockCrossJvmFile = layout.buildDirectory.file("causal-joint-intact-rock-cross-jvm/${UUID.randomUUID()}/manifest.gcrm").get().asFile
+tasks.register('writeCausalJointIntactRockArchiveQa', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalJointIntactRockArchiveTest'
+    args 'write', jointIntactRockCrossJvmFile.absolutePath
+}
+tasks.register('verifyCausalJointIntactRockArchiveCrossJvm', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('writeCausalJointIntactRockArchiveQa')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalJointIntactRockArchiveTest'
+    args 'read', jointIntactRockCrossJvmFile.absolutePath
+}
+tasks.register('writeCausalJointCapabilityFeedbackArchiveQa', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalJointCapabilityFeedbackArchiveTest'
+    args 'write', jointCapabilityFeedbackCrossJvmFile.absolutePath
+}
+tasks.register('verifyCausalJointCapabilityFeedbackArchiveCrossJvm', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('writeCausalJointCapabilityFeedbackArchiveQa')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalJointCapabilityFeedbackArchiveTest'
+    args 'read', jointCapabilityFeedbackCrossJvmFile.absolutePath
+}
+tasks.register('writeCausalJointCapabilityArchiveQa', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalJointCapabilityArchiveTest'
+    args 'write', jointCapabilityCrossJvmFile.absolutePath
+}
+tasks.register('verifyCausalJointCapabilityArchiveCrossJvm', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('writeCausalJointCapabilityArchiveQa')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalJointCapabilityArchiveTest'
+    args 'read', jointCapabilityCrossJvmFile.absolutePath
+}
+tasks.register('writeCausalJointManifestArchiveQa', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalJointManifestArchiveTest'
+    args 'write', jointManifestCrossJvmFile.absolutePath
+}
+tasks.register('verifyCausalJointManifestArchiveCrossJvm', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('writeCausalJointManifestArchiveQa')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalJointManifestArchiveTest'
+    args 'read', jointManifestCrossJvmFile.absolutePath
+}
+tasks.register('writeCausalSelectedConservativeWaterQa', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalSelectedConservativeWaterTest'
+    args 'write', selectedWaterCrossJvmFile.absolutePath
+}
+tasks.register('verifyCausalSelectedConservativeWaterCrossJvm', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('writeCausalSelectedConservativeWaterQa')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalSelectedConservativeWaterTest'
+    args 'read', selectedWaterCrossJvmFile.absolutePath
+}
+tasks.register('writeCausalPrimalManifestArchiveQa', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalPrimalManifestArchiveTest'
+    args 'write', primalManifestCrossJvmFile.absolutePath
+}
+tasks.register('verifyCausalPrimalManifestArchiveCrossJvm', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('writeCausalPrimalManifestArchiveQa')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalPrimalManifestArchiveTest'
+    args 'read', primalManifestCrossJvmFile.absolutePath
+}
+
+tasks.register('writeCausalSedimentStockTraceQa', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalSedimentStockTraceTest'
+    args 'write', sedimentStockCrossJvmFile.absolutePath
+}
+tasks.register('verifyCausalSedimentStockTraceCrossJvm', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('writeCausalSedimentStockTraceQa')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalSedimentStockTraceTest'
+    args 'read', sedimentStockCrossJvmFile.absolutePath
+}
+
+tasks.named('verifyStagedMaterialBinding', JavaExec) {
+    systemProperty 'geolab.planningMaterialBindingFingerprint', providers.gradleProperty('materialBindingFingerprint').getOrElse('false')
+}
+tasks.named('verifyNaturalTerrainFieldEquivalence', JavaExec) {
+    if (providers.gradleProperty('hostSupportBenchmark').getOrElse('false') == 'true') args '--benchmark'
+}
+tasks.named('verifyGlobalNaturalHistoryFixtures', JavaExec) { args 'fixtures' }
+tasks.named('verifyGlobalRoutedFluvialHistoryFixtures', JavaExec) { args 'fixtures' }
+tasks.register('verifyRegionalAlpineNative', JavaExec) {
+    group = 'verification'
+    description = 'Execute native alpine modules through regional admission and approved metre columns.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.natural.RegionalAlpinePlanSourceTest'
+    args '--native'
+    maxHeapSize = '4G'
+}
+['verifyRegionalAlpineRiverOnly':'--river-only', 'verifyRegionalAlpineDryV2':'--v2-dry'].each { taskName, mode ->
+    tasks.register(taskName, JavaExec) {
+        group = 'verification'
+        description = 'Verify regional V2 publication with explicit module exclusions.'
+        dependsOn tasks.named('testClasses')
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = 'com.geolab.worldgen.natural.RegionalAlpinePlanSourceTest'
+        args mode
+        maxHeapSize = '4G'
+    }
+}
+tasks.register('verifyGlobalHistoryMultiscaleAudit', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.natural.GlobalHistoryMultiscaleAuditTest'
+    maxHeapSize = '4G'
+}
+
+// This real-source gate must pass before global natural-world delivery; fixture success
+// and the broad contract checks do not establish full production closure.
+tasks.register('verifyGlobalNaturalHistoryProduction', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.natural.GlobalNaturalHistoryTest'
+    args 'production'
+    maxHeapSize = '4G'
+}
+tasks.register('verifyGlobalRoutedFluvialHistoryProduction', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.natural.GlobalRoutedFluvialHistoryTest'
+    args 'production'
+    maxHeapSize = '4G'
+}
+
+// Preserve the old full routed-history entry point while making its two scopes explicit.
+tasks.register('verifyGlobalRoutedFluvialHistory') {
+    dependsOn tasks.named('verifyGlobalRoutedFluvialHistoryFixtures'),
+              tasks.named('verifyGlobalRoutedFluvialHistoryProduction')
+}
+
+// Explicit global-world history gate; neither fixtures nor COMPLETE alone
+// establishes native realization, publication, scientific calibration or gameplay acceptance.
+tasks.register('verifyNaturalProductionHistory') {
+    group = 'verification'
+    description = 'Verify v1 and experimental routed-v2 histories on the fixed production seed.'
+    dependsOn tasks.named('verifyGlobalNaturalHistoryProduction'),
+              tasks.named('verifyGlobalRoutedFluvialHistoryProduction')
+}
+
+tasks.register('verifyNaturalFoundation') {
+    dependsOn naturalContractTests.keySet()
+    dependsOn tasks.named('verifyScientificGenerationOptions')
+}
+tasks.named('check') { dependsOn tasks.named('verifyNaturalFoundation') }
+tasks.named('test') { dependsOn tasks.named('verifyNaturalFoundation') }
+
+// Synthetic read-path evidence only; intentionally outside check/test acceptance.
+tasks.register('benchmarkChunkSnapshotSynthetic', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.performance.ChunkSnapshotMicrobenchmark'
+    maxHeapSize = '2G'
+}
+
+tasks.register('verifyTallTransportLocalClientClaim', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.TallTransportLocalClientClaimTest'
+}
+tasks.named('check') {
+    dependsOn tasks.named('verifyTallTransportLocalClientClaim')
+}
+
+def seededProductFile = tasks.named('jar', Jar).flatMap { it.archiveFile }
+def seededChecksumFile = layout.buildDirectory.file('playable/SHA256SUMS.txt')
+tasks.register('seededV4Checksum') {
+    dependsOn tasks.named('jar')
+    inputs.file(seededProductFile)
+    outputs.file(seededChecksumFile)
+    doLast {
+        def product = seededProductFile.get().asFile
+        def checksum = seededChecksumFile.get().asFile
+        checksum.parentFile.mkdirs()
+        def hash = java.security.MessageDigest.getInstance('SHA-256').digest(product.bytes).encodeHex().toString()
+        checksum.setText(hash + '  ' + product.name + '\n', 'UTF-8')
+    }
+}
+tasks.register('seededV4Package', Zip) {
+    dependsOn tasks.named('seededV4Checksum')
+    archiveBaseName = 'GeoLab-V4-Seeded'
+    archiveVersion = project.version
+    destinationDirectory = layout.buildDirectory.dir('playable')
+    from(tasks.named('jar'))
+    from(seededChecksumFile)
+    from('docs/implementation/V4_PLAYABLE_README.md') { rename { 'README.md' } }
+}
+
+sourceSets.main.resources {
+    // Include resources generated by data generators.
+    srcDir('src/generated/resources')
+
+    // Exclude common development only resources from finalized outputs
+    exclude("**/*.bbmodel") // BlockBench project files
+    exclude("src/generated/**/.cache") // datagen cache files
+}
+
+repositories {
+    // Add here additional repositories if required by some of the dependencies below.
+}
+
+base {
+    archivesName = mod_id
+}
+
+// Mojang ships Java 25 to end users in 26.2, so mods should target Java 25.
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+// QA helpers use the exact Minecraft NBT/storage APIs, not a third-party parser.
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.main.runtimeClasspath
+
+// Focused persistence contract; intentionally not wired into the broad check/test graph.
+tasks.register('verifyScientificPlanningLifecycleNbt', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.ScientificPlanningLifecycleNbtTest'
+}
+tasks.register('verifyScientificPlanningBootstrap', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.ScientificPlanningBootstrapTest'
+}
+
+// Physically separate experimental test harness, never embedded in the product.
+// ModDevGradle isolated source sets / per-run loadedMods are documented at
+// https://github.com/neoforged/ModDevGradle#isolated-source-sets
+sourceSets { tallWorldQa; materialsQa; freshWorldQa; throughputQa; clientHooksQa }
+sourceSets.clientHooksQa.compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+tasks.register('clientHooksQaJar', Jar) {
+    dependsOn tasks.named('clientHooksQaClasses')
+    from sourceSets.clientHooksQa.output
+    archiveBaseName = 'geolab-client-hooks-qa'
+    archiveVersion = '1'
+    destinationDirectory = layout.buildDirectory.dir('qa-harness')
+}
+sourceSets.throughputQa.compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+sourceSets.throughputQa.runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+tasks.register('throughputQaJar', Jar) {
+    dependsOn tasks.named('throughputQaClasses')
+    from sourceSets.throughputQa.output
+    archiveBaseName = 'geolab-throughput-qa'
+    archiveVersion = '1'
+    destinationDirectory = layout.buildDirectory.dir('qa-harness')
+}
+tasks.register('prepareChunkThroughputProbe', JavaExec) {
+    dependsOn tasks.named('throughputQaClasses')
+    classpath = sourceSets.throughputQa.runtimeClasspath
+    mainClass = 'com.geolab.qa.throughput.ChunkThroughputSetup'
+    args layout.projectDirectory.asFile.absolutePath,
+            providers.gradleProperty('throughputRun').getOrElse('baseline-1'),
+            providers.gradleProperty('throughputDedicatedRocks').getOrElse('false'),
+            providers.gradleProperty('throughputWorldNative').getOrElse('legacy'),
+            providers.gradleProperty('throughputRemediation').getOrElse('false')
+}
+tasks.register('preflightChunkThroughputReopen', JavaExec) {
+    dependsOn tasks.named('throughputQaClasses')
+    classpath = sourceSets.throughputQa.runtimeClasspath
+    mainClass = 'com.geolab.qa.throughput.SavedWorldReopenProof'
+    args layout.projectDirectory.asFile.absolutePath,
+            providers.gradleProperty('throughputRun').getOrElse('baseline-1')
+}
+tasks.register('verifySavedWorldStoragePath', JavaExec) {
+    dependsOn tasks.named('throughputQaClasses')
+    classpath = sourceSets.throughputQa.runtimeClasspath
+    mainClass = 'com.geolab.qa.throughput.SavedWorldStoragePathTest'
+}
+sourceSets.materialsQa.compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+sourceSets.materialsQa.runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+tasks.register('materialsSectionQaJar', Jar) {
+    dependsOn tasks.named('materialsQaClasses')
+    from sourceSets.materialsQa.output
+    archiveBaseName = 'geolab-materials-qa'
+    archiveVersion = '1'
+    destinationDirectory = layout.buildDirectory.dir('qa-harness')
+}
+sourceSets.freshWorldQa.compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+sourceSets.freshWorldQa.runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+tasks.register('freshWorldQaJar', Jar) {
+    dependsOn tasks.named('freshWorldQaClasses')
+    from sourceSets.freshWorldQa.output
+    archiveBaseName = 'geolab-fresh-world-qa'
+    archiveVersion = '1'
+    destinationDirectory = layout.buildDirectory.dir('qa-harness')
+}
+tasks.register('prepareFreshWorldCreationProbe', JavaExec) {
+    dependsOn tasks.named('freshWorldQaClasses')
+    classpath = sourceSets.freshWorldQa.runtimeClasspath
+    mainClass = 'com.geolab.qa.creation.FreshWorldQaSetup'
+    args layout.projectDirectory.asFile.absolutePath
+}
+sourceSets.tallWorldQa.compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+sourceSets.tallWorldQa.runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+tasks.register('tallWorldQaJar', Jar) {
+    from sourceSets.tallWorldQa.output
+    archiveBaseName = 'geolab-tall-qa'
+    archiveVersion = '1'
+    destinationDirectory = layout.buildDirectory.dir('qa-harness')
+}
+
+neoForge {
+    // Specify the version of NeoForge to use.
+    version = project.neo_version
+
+    // This line is optional. Access Transformers are automatically detected
+    accessTransformers = project.files('src/main/resources/META-INF/accesstransformer.cfg')
+
+    // Default run configurations.
+    // These can be tweaked, removed, or duplicated as needed.
+    runs {
+        client {
+            client()
+            // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        v5S1DevelopmentClient {
+            client()
+            gameDirectory = project.file('run-v5-s1-development-client')
+            systemProperty 'geolab.v5S1Development', 'true'
+        }
+
+        v5S1PlayableDevelopmentClient {
+            client()
+            gameDirectory = project.file('run-v5-s1-playable-development-client')
+            systemProperty 'geolab.v5S1Development', 'true'
+            systemProperty 'geolab.v5S1Playable', 'true'
+        }
+
+        v5S1PlayableClientVerification {
+            client()
+            loadedMods = []
+            gameDirectory = project.file('run-v5-s1-client-verification-20261025')
+            systemProperty 'geolab.v5S1Development', 'true'
+            systemProperty 'geolab.v5S1Playable', 'true'
+            systemProperty 'geolab.requirePackagedJar', 'true'
+            taskBefore tasks.register('stageV5S1PlayableClientVerification', Copy) {
+                from tasks.named('jar')
+                into layout.projectDirectory.dir('run-v5-s1-client-verification-20261025/mods')
+            }
+        }
+
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        materialsSectionVerification {
+            server()
+            loadedMods = []
+            gameDirectory = project.file('run-materials-section-verification')
+            programArgument '--nogui'
+            systemProperty 'geolab.materialsSectionVerification', 'true'
+            taskBefore tasks.register('stageMaterialsSectionCandidate', Copy) {
+                from tasks.named('jar')
+                from tasks.named('materialsSectionQaJar')
+                into layout.projectDirectory.dir('run-materials-section-verification/mods')
+                doFirst {
+                    def mods = file('run-materials-section-verification/mods')
+                    def current = tasks.named('jar', Jar).get().archiveFileName.get()
+                    def prior = mods.listFiles()?.findAll { it.name.startsWith('geolab-0.') && it.name.endsWith('.jar') && it.name != current } ?: []
+                    if (!prior.isEmpty()) {
+                        def backup = file('run-materials-section-verification/prior-products/' + System.nanoTime())
+                        backup.mkdirs()
+                        prior.each { java.nio.file.Files.move(it.toPath(), new File(backup, it.name).toPath()) }
+                    }
+                }
+            }
+        }
+
+        v5S1NativeVerification {
+            server()
+            loadedMods = []
+            gameDirectory = project.file('run-v5-s1-native-verification')
+            programArgument '--nogui'
+            systemProperty 'geolab.v5S1NativeVerification', 'true'
+            taskBefore tasks.register('stageV5S1Candidate', Copy) {
+                from tasks.named('jar')
+                from tasks.named('materialsSectionQaJar')
+                into layout.projectDirectory.dir('run-v5-s1-native-verification/mods')
+            }
+        }
+
+        v5S1NativeReopen {
+            server()
+            loadedMods = []
+            gameDirectory = project.file('run-v5-s1-native-verification')
+            programArgument '--nogui'
+            systemProperty 'geolab.v5S1NativeVerification', 'true'
+            systemProperty 'geolab.v5S1Reopen', 'true'
+        }
+
+        v5S1WorldVerification {
+            server()
+            loadedMods = []
+            def runId = providers.gradleProperty('v5WorldRun').getOrElse('development-1')
+            gameDirectory = project.file("run-v5-s1-world-verification/trials/${runId}")
+            programArgument '--nogui'
+            systemProperty 'geolab.v5S1WorldVerification', 'true'
+            systemProperty 'geolab.v5S1SectionStorage', providers.gradleProperty('v5WorldSectionStorage').getOrElse('false')
+            systemProperty 'geolab.v5S1Exploration', providers.gradleProperty('v5WorldExploration').getOrElse('false')
+            systemProperty 'geolab.v5S1Streaming', providers.gradleProperty('v5WorldStreaming').getOrElse('false')
+        }
+        v5S1WorldReopen {
+            server()
+            loadedMods = []
+            def runId = providers.gradleProperty('v5WorldRun').getOrElse('development-1')
+            gameDirectory = project.file("run-v5-s1-world-verification/trials/${runId}")
+            programArgument '--nogui'
+            systemProperty 'geolab.v5S1WorldVerification', 'true'
+            systemProperty 'geolab.v5S1WorldReopen', 'true'
+            systemProperty 'geolab.v5S1SectionStorage', providers.gradleProperty('v5WorldSectionStorage').getOrElse('false')
+            systemProperty 'geolab.v5S1Exploration', providers.gradleProperty('v5WorldExploration').getOrElse('false')
+            systemProperty 'geolab.v5S1Streaming', providers.gradleProperty('v5WorldStreaming').getOrElse('false')
+        }
+
+        chunkThroughputProbe {
+            server()
+            loadedMods = []
+            def runId = providers.gradleProperty('throughputRun').getOrElse('baseline-1')
+            gameDirectory = project.file("run-chunk-throughput-probe/trials/${runId}")
+            programArgument '--nogui'
+            systemProperty 'geolab.chunkThroughputProbe', 'true'
+            systemProperty 'geolab.throughputRun', runId
+            systemProperty 'geolab.throughputOriginX', providers.gradleProperty('throughputOriginX').getOrElse('8')
+            systemProperty 'geolab.throughputOriginZ', providers.gradleProperty('throughputOriginZ').getOrElse('8')
+            systemProperty 'geolab.throughputEvidence', providers.gradleProperty('throughputEvidence').getOrElse('false')
+            systemProperty 'geolab.regionalPlanningTrace', providers.gradleProperty('throughputPlanningTrace').getOrElse('false')
+            systemProperty 'geolab.throughputDeadlineSeconds', providers.gradleProperty('throughputDeadlineSeconds').getOrElse('600')
+            def integerMemoOverride = providers.gradleProperty('throughputIntegerMemo').getOrElse('false')
+            if (integerMemoOverride != 'default') systemProperty 'geolab.experimentalPlanningIntegerMemo', integerMemoOverride
+            def exposureMemoOverride = providers.gradleProperty('throughputExposureMemo').getOrElse('default')
+            if (exposureMemoOverride != 'default') systemProperty 'geolab.planningExposureMemo', exposureMemoOverride
+            def riverMemoOverride = providers.gradleProperty('throughputRiverMemo').getOrElse('default')
+            if (riverMemoOverride != 'default') systemProperty 'geolab.planningRiverMemo', riverMemoOverride
+            def runoffNumericOverride = providers.gradleProperty('throughputRunoffNumeric').getOrElse('default')
+            if (runoffNumericOverride != 'default') systemProperty 'geolab.planningRunoffNumeric', runoffNumericOverride
+            def supportPruningOverride = providers.gradleProperty('throughputHostSupportPruning').getOrElse('default')
+            if (supportPruningOverride != 'default') systemProperty 'geolab.hostSupportPruning', supportPruningOverride
+            def parallelRiversOverride = providers.gradleProperty('throughputParallelRivers').getOrElse('default')
+            if (parallelRiversOverride != 'default') systemProperty 'geolab.parallelParentRivers', parallelRiversOverride
+            def geologicalControlsOverride = providers.gradleProperty('throughputGeologicalControls').getOrElse('default')
+            if (geologicalControlsOverride != 'default') systemProperty 'geolab.planningGeologicalNumericControls', geologicalControlsOverride
+            def materialBindingOverride = providers.gradleProperty('throughputMaterialBinding').getOrElse('default')
+            if (materialBindingOverride != 'default') systemProperty 'geolab.planningMaterialBindingFingerprint', materialBindingOverride
+            def permeabilityMemoOverride = providers.gradleProperty('throughputPermeabilityMemo').getOrElse('default')
+            if (permeabilityMemoOverride != 'default') systemProperty 'geolab.planningPermeabilityMemo', permeabilityMemoOverride
+            def lakeTopologyOverride = providers.gradleProperty('throughputLakeTopologyPrefilter').getOrElse('default')
+            if (lakeTopologyOverride != 'default') systemProperty 'geolab.lakeTopologyPrefilter', lakeTopologyOverride
+            def uncachedHeightOverride = providers.gradleProperty('throughputUncachedHeightProjection').getOrElse('default')
+            if (uncachedHeightOverride != 'default') systemProperty 'geolab.uncachedHeightProjection', uncachedHeightOverride
+            systemProperty 'geolab.experimentalNativeFill', providers.gradleProperty('throughputNative').getOrElse('false')
+            systemProperty 'geolab.experimentalSingletonPack', providers.gradleProperty('singletonPack').getOrElse('true')
+            jvmArguments.add('-Xmx6G')
+            jvmArguments.add('-XX:StartFlightRecording=filename=throughput.jfr,settings=profile,dumponexit=true')
+            taskBefore tasks.register('stageChunkThroughputCandidate', Copy) {
+                dependsOn tasks.named('prepareChunkThroughputProbe')
+                from tasks.named('jar')
+                from tasks.named('throughputQaJar')
+                into layout.projectDirectory.dir("run-chunk-throughput-probe/trials/${runId}/mods")
+            }
+        }
+
+        chunkThroughputReopen {
+            server()
+            loadedMods = []
+            def runId = providers.gradleProperty('throughputRun').getOrElse('baseline-1')
+            gameDirectory = project.file("run-chunk-throughput-probe/trials/${runId}")
+            programArgument '--nogui'
+            systemProperty 'geolab.chunkThroughputProbe', 'true'
+            systemProperty 'geolab.throughputRun', runId
+            systemProperty 'geolab.throughputReopen', 'true'
+            systemProperty 'geolab.experimentalNativeFill', providers.gradleProperty('throughputNative').getOrElse('false')
+            systemProperty 'geolab.experimentalSingletonPack', providers.gradleProperty('singletonPack').getOrElse('true')
+            jvmArguments.add('-Xmx6G')
+            jvmArguments.add('-XX:StartFlightRecording=filename=throughput-reopen.jfr,settings=profile,dumponexit=true')
+            // Never stage products or invoke fresh setup on an existing save.
+            taskBefore tasks.named('preflightChunkThroughputReopen')
+        }
+
+        freshWorldCreationProbe {
+            server()
+            loadedMods = []
+            gameDirectory = project.file('run-fresh-world-creation-probe')
+            programArgument '--nogui'
+            systemProperty 'geolab.freshWorldCreationProbe', 'true'
+            systemProperty 'mixin.debug.export', 'true'
+            systemProperty 'mixin.debug.export.filter', 'net.minecraft.server.Main'
+            jvmArguments.add('-Xmx4G')
+            taskBefore tasks.register('stageFreshWorldCreationCandidate', Copy) {
+                dependsOn tasks.named('prepareFreshWorldCreationProbe')
+                from tasks.named('jar')
+                from tasks.named('freshWorldQaJar')
+                into layout.projectDirectory.dir('run-fresh-world-creation-probe/mods')
+            }
+        }
+
+        regionalVerification {
+            server()
+            gameDirectory = project.file('run-regional-verification')
+            programArgument '--nogui'
+            systemProperty 'geolab.runtimeAudit', 'true'
+        }
+
+        staticClimateVerification {
+            server()
+            loadedMods = []
+            gameDirectory = project.file('run-static-climate-verification')
+            programArgument '--nogui'
+            systemProperty 'geolab.staticClimateAudit', 'true'
+            systemProperty 'geolab.requirePackagedJar', 'true'
+            taskBefore tasks.register('stageStaticClimateCandidate', Copy) {
+                from tasks.named('jar')
+                into layout.projectDirectory.dir('run-static-climate-verification/mods')
+            }
+        }
+
+        scientificVerification {
+            server()
+            loadedMods = []
+            gameDirectory = project.file('run-scientific-verification')
+            programArgument '--nogui'
+            systemProperty 'geolab.scientificAudit', 'true'
+            taskBefore tasks.register('stageScientificCandidate', Copy) {
+                from tasks.named('jar')
+                into layout.projectDirectory.dir('run-scientific-verification/mods')
+            }
+        }
+
+        tallRegistryProbe {
+            server()
+            loadedMods = []
+            gameDirectory = project.file('run-tall-registry-probe')
+            programArgument '--nogui'
+            systemProperty 'geolab.tallRegistryProbe', 'true'
+            taskBefore tasks.register('stageTallRegistryCandidate', Copy) {
+                from tasks.named('jar')
+                into layout.projectDirectory.dir('run-tall-registry-probe/mods')
+            }
+        }
+
+        // Product-only negative smoke: never loads the experimental QA companion.
+        tallProductionDenyProbe {
+            server()
+            loadedMods = []
+            gameDirectory = project.file('run-tall-production-deny-probe')
+            programArgument '--nogui'
+            taskBefore tasks.register('stageTallProductionDenyCandidate', Copy) {
+                from tasks.named('jar')
+                into layout.projectDirectory.dir('run-tall-production-deny-probe/mods')
+            }
+        }
+
+        // Minimal positive product probe. The trial directory is versioned by
+        // run id and is deliberately separate from every older receipt.
+        tallProductionScientificProbe {
+            server()
+            loadedMods = []
+            def runId = providers.gradleProperty('tallProductionRunId').getOrElse('current-production')
+            def phase = providers.gradleProperty('tallProductionPhase').getOrElse('fresh')
+            gameDirectory = project.file("run-tall-production-scientific-probe/trials/${runId}")
+            programArgument '--nogui'
+            systemProperty 'geolab.tallProductionProbe', 'true'
+            systemProperty 'geolab.tallProductionPhase', phase
+            systemProperty 'geolab.tallProductionRunId', runId
+            jvmArguments.add('-Xmx6G')
+            taskBefore tasks.register('stageTallProductionScientificCandidate', Copy) {
+                from tasks.named('jar')
+                into layout.projectDirectory.dir("run-tall-production-scientific-probe/trials/${runId}/mods")
+            }
+        }
+
+        tallWorldProbe {
+            server()
+            loadedMods = []
+            gameDirectory = project.file('run-tall-world-probe')
+            programArgument '--nogui'
+            systemProperty 'geolab.tallWorldQa', 'true'
+            systemProperty 'geolab.tallWorldQa.phase', providers.gradleProperty('tallQaPhase').getOrElse('fresh')
+            jvmArguments.add('-Xmx6G')
+            taskBefore tasks.register('stageTallWorldCandidate', Copy) {
+                from tasks.named('jar')
+                from tasks.named('tallWorldQaJar')
+                into layout.projectDirectory.dir('run-tall-world-probe/mods')
+            }
+        }
+
+        shortOutletVerification {
+            server()
+            loadedMods = []
+            gameDirectory = project.file('run-short-outlet-verification')
+            programArgument '--nogui'
+            systemProperty 'geolab.shortOutletAudit', 'true'
+            taskBefore tasks.register('stageShortOutletCandidate', Copy) {
+                from tasks.named('jar')
+                into layout.projectDirectory.dir('run-short-outlet-verification/mods')
+            }
+        }
+
+        tallClientClassProbe {
+            clientData()
+            loadedMods = []
+            gameDirectory = project.file('run-tall-client-class-probe')
+            systemProperty 'geolab.tallClientClassProbe', 'true'
+            programArguments.addAll '--mod', project.mod_id, '--mod', 'geolab_client_hooks_qa', '--all', '--output', file('run-tall-client-class-probe/generated').absolutePath
+            taskBefore tasks.register('stageTallClientClassCandidate', Copy) {
+                from tasks.named('jar')
+                from tasks.named('clientHooksQaJar')
+                into layout.projectDirectory.dir('run-tall-client-class-probe/mods')
+                doFirst {
+                    def mods = file('run-tall-client-class-probe/mods')
+                    def current = tasks.named('jar', Jar).get().archiveFileName.get()
+                    def prior = mods.listFiles()?.findAll { it.name.startsWith('geolab-0.') && it.name.endsWith('.jar') && it.name != current } ?: []
+                    if (!prior.isEmpty()) {
+                        def backup = file('run-tall-client-class-probe/prior-products/' + System.nanoTime())
+                        backup.mkdirs()
+                        prior.each { java.nio.file.Files.move(it.toPath(), new File(backup, it.name).toPath()) }
+                    }
+                }
+            }
+        }
+
+        packagedVerification {
+            server()
+            loadedMods = []
+            gameDirectory = project.file('run-packaged-verification')
+            programArgument '--nogui'
+            systemProperty 'geolab.runtimeAudit', 'true'
+            systemProperty 'geolab.requirePackagedJar', 'true'
+            systemProperty 'geolab.auditAllWater', providers.gradleProperty('auditAllWater').getOrElse('false')
+            systemProperty 'geolab.auditTicks', providers.gradleProperty('auditTicks').getOrElse('200')
+            taskBefore tasks.register('stagePackagedCandidate', Copy) {
+                from tasks.named('jar')
+                into layout.projectDirectory.dir('run-packaged-verification/mods')
+            }
+        }
+
+        packagedClient {
+            client()
+            loadedMods = []
+            gameDirectory = project.file('run-packaged-client')
+            programArguments.addAll '--username', 'GeoLabSeepageQA', '--width', '1280', '--height', '720', '--quickPlaySingleplayer', 'GeoLab-Seepage-QA'
+            taskBefore tasks.register('stagePackagedClient', Copy) {
+                from tasks.named('jar')
+                into layout.projectDirectory.dir('run-packaged-client/mods')
+            }
+        }
+
+        regionalClient {
+            client()
+            gameDirectory = project.file('run-regional-client')
+            programArguments.addAll '--username', 'GeoLabQA', '--width', '1280', '--height', '720'
+        }
+
+        // This run config launches GameTestServer and runs all registered gametests, then exits.
+        // By default, the server will crash when no gametests are provided.
+        // The gametest system is also enabled by default for other run configs under the /test command.
+        gameTestServer {
+            type = "gameTestServer"
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        data {
+            clientData()
+            // example of overriding the workingDirectory set in configureEach above, uncomment if you want to use it
+            // gameDirectory = project.file('run-data')
+
+            // Specify the modid for data generation, where to output the resulting resource, and where to look for existing resources.
+            programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+        }
+
+        // applies to all the run configs above
+        configureEach {
+            // Recommended logging data for a userdev environment
+            // The markers can be added/remove as needed separated by commas.
+            // "SCAN": For mods scan.
+            // "REGISTRIES": For firing of registry events.
+            // "REGISTRYDUMP": For getting the contents of all registries.
+            systemProperty 'forge.logging.markers', ''
+
+            // Recommended logging level for the console
+            // You can set various levels here.
+            // Please read: https://stackoverflow.com/questions/2031163/when-to-use-the-different-log-levels
+            logLevel = org.slf4j.event.Level.INFO
+        }
+    }
+
+    mods {
+        // define mod <-> source bindings
+        // these are used to tell the game which sources are for which mod
+        // multi mod projects should define one per mod
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+tasks.named('runChunkThroughputProbe') {
+    doLast {
+        def runId = providers.gradleProperty('throughputRun').getOrElse('baseline-1')
+        def root = file("run-chunk-throughput-probe/trials/${runId}")
+        def resultFile = new File(root, 'throughput-result.json')
+        if (!resultFile.isFile()) throw new GradleException('No throughput result: ' + root)
+        def result = new groovy.json.JsonSlurper().parse(resultFile)
+        def product = tasks.named('jar', Jar).get().archiveFile.get().asFile
+        def sha = java.security.MessageDigest.getInstance('SHA-256').digest(product.bytes).encodeHex().toString()
+        if (result.product_sha256 != sha || result.failure != null || result.send_ready_targets != 128
+                || result.fresh_noise_targets != 128 || result.acceptance != false)
+            throw new GradleException('Incomplete/stale chunk throughput diagnostic: ' + resultFile)
+        def dedicated = providers.gradleProperty('throughputDedicatedRocks').getOrElse('false').toBoolean()
+        def rockCounts = result.dedicated_rock_blocks_after_timed_interval
+        if (!(rockCounts instanceof Map) || rockCounts.size() != 8
+                || rockCounts.values().any { !(it instanceof Number) || it < 0 }
+                || result.dedicated_rocks_selected != dedicated
+                || (rockCounts.values().sum() > 0) != dedicated)
+            throw new GradleException('Wrong/missing dedicated rock realization: ' + resultFile)
+    }
+}
+tasks.named('runChunkThroughputReopen') {
+    doFirst {
+        def runId = providers.gradleProperty('throughputRun').getOrElse('baseline-1')
+        if (!runId.matches('[a-zA-Z0-9_-]{1,64}')) throw new GradleException('Invalid trial id')
+        def root = file("run-chunk-throughput-probe/trials/${runId}")
+        def baseline = new groovy.json.JsonSlurper().parse(new File(root, 'throughput-result.json'))
+        def staged = new File(root, "mods/geolab-${mod_version}.jar")
+        if (!staged.isFile()) throw new GradleException('Original staged product is missing')
+        def sha = java.security.MessageDigest.getInstance('SHA-256').digest(staged.bytes).encodeHex().toString()
+        if (baseline.product_sha256 != sha) throw new GradleException('Saved-world product SHA mismatch')
+        ['X', 'Z'].each { axis ->
+            def requested = providers.gradleProperty('throughputOrigin' + axis)
+            def saved = baseline['target_origin_' + axis.toLowerCase()]
+            if (requested.isPresent() && requested.get().toInteger() != saved)
+                throw new GradleException('Saved-world target origin mismatch: ' + axis)
+            jvmArguments.add('-Dgeolab.throughputOrigin' + axis + '=' + saved)
+        }
+    }
+    doLast {
+        def runId = providers.gradleProperty('throughputRun').getOrElse('baseline-1')
+        def root = file("run-chunk-throughput-probe/trials/${runId}")
+        def baseline = new groovy.json.JsonSlurper().parse(new File(root, 'throughput-result.json'))
+        def result = new groovy.json.JsonSlurper().parse(new File(root, 'throughput-reopen-result.json'))
+        if (result.failure != null || result.product_sha256 != baseline.product_sha256
+                || result.save_reopen_acceptance != true || result.read_from_save != true
+                || result.send_ready_targets != 128 || result.fresh_noise_targets != 0
+                || result.regenerated_target_stages != [:]
+                || result.saved_target_region_payloads_verified_after_stop != true
+                || result.save_reopen_chunk_snapshots?.size() != 128)
+            throw new GradleException('Saved-world reopen verification failed: ' + root)
+    }
+}
+tasks.register('summarizeChunkThroughputJfr', JavaExec) {
+    dependsOn tasks.named('throughputQaClasses')
+    classpath = sourceSets.throughputQa.runtimeClasspath
+    mainClass = 'com.geolab.qa.throughput.ThroughputJfrSummary'
+    args layout.projectDirectory.dir("run-chunk-throughput-probe/trials/${providers.gradleProperty('throughputRun').getOrElse('baseline-1')}").asFile.absolutePath
+}
+
+// The isolated probe exits before any world starts; exact current-launch markers
+// and product SHA are required. No QA classes are embedded in the product JAR.
+def materialsSectionProduct = tasks.named('jar', Jar).flatMap { it.archiveFile }
+tasks.register('prepareV5S1WorldProbe') {
+    dependsOn tasks.named('jar'), tasks.named('materialsSectionQaJar')
+    doLast {
+        def runId = providers.gradleProperty('v5WorldRun').getOrElse('development-1')
+        if (!(runId ==~ /[A-Za-z0-9_-]{8,64}/)) throw new GradleException('Unsafe V5 world probe id')
+        def root = file("run-v5-s1-world-verification/trials/${runId}")
+        if (new File(root, 'v5-s1-world').exists()) throw new GradleException('V5 fresh probe refuses an existing world; select a new run id')
+        root.mkdirs()
+        copy {
+            from tasks.named('jar')
+            from tasks.named('materialsSectionQaJar')
+            into new File(root, 'mods')
+        }
+        def props = new Properties()
+        def playable = providers.gradleProperty('v5WorldPlayable').map { it.toBoolean() }.getOrElse(false)
+        if (providers.gradleProperty('v5WorldExploration').map { it.toBoolean() }.getOrElse(false) && !playable)
+            throw new GradleException('Exploration diagnostic requires a fresh playable fixture')
+        if (providers.gradleProperty('v5WorldStreaming').map { it.toBoolean() }.getOrElse(false)
+                && !providers.gradleProperty('v5WorldExploration').map { it.toBoolean() }.getOrElse(false))
+            throw new GradleException('Streaming diagnostic requires the exploration fixture')
+        ['level-name':'v5-s1-world', 'level-seed':'73',
+         'level-type': playable ? 'geolab:scientific_region_terrain_playable' : 'geolab:scientific_region_terrain',
+         'server-ip':'127.0.0.1', 'server-port':'0', 'enable-rcon':'false', 'enable-query':'false',
+         'management-server-enabled':'false', 'sync-chunk-writes':'true', 'generate-structures':'false',
+         'view-distance':'2', 'simulation-distance':'2', 'max-tick-time':'120000'].each { k, v -> props.setProperty(k, v) }
+        new File(root, 'server.properties').withOutputStream { props.store(it, 'Isolated V5 fixture; not a player world') }
+    }
+}
+tasks.named('runV5S1WorldVerification') { dependsOn tasks.named('prepareV5S1WorldProbe') }
+tasks.named('runV5S1WorldReopen') { dependsOn tasks.named('runV5S1WorldVerification') }
+['runV5S1WorldVerification', 'runV5S1WorldReopen'].each { taskName ->
+    tasks.named(taskName) {
+        timeout = java.time.Duration.ofMinutes(4)
+        doFirst {
+            def runId = providers.gradleProperty('v5WorldRun').getOrElse('development-1')
+            def root = file("run-v5-s1-world-verification/trials/${runId}")
+            def product = materialsSectionProduct.get().asFile
+            def qa = tasks.named('materialsSectionQaJar', Jar).get().archiveFile.get().asFile
+            for (candidate in [product, qa]) {
+                def staged = new File(root, 'mods/' + candidate.name)
+                if (!staged.isFile() || !java.util.Arrays.equals(candidate.bytes, staged.bytes))
+                    throw new GradleException('V5 real world probe requires exact packaged JARs')
+            }
+            if ((new File(root, 'mods').listFiles().findAll { it.name.endsWith('.jar') }.collect { it.name } as Set)
+                    != ([product.name, qa.name] as Set)) throw new GradleException('Unexpected V5 world probe mod')
+            def hash = java.security.MessageDigest.getInstance('SHA-256').digest(product.bytes).encodeHex().toString()
+            jvmArguments.add('-Dgeolab.materialsSectionProductSha256=' + hash)
+            def log = new File(root, 'logs/latest.log')
+            if (log.exists()) java.nio.file.Files.move(log.toPath(), new File(log.parentFile, 'latest.' + System.nanoTime() + '.prior').toPath())
+            ext.startedAt = System.currentTimeMillis()
+        }
+        doLast {
+            def runId = providers.gradleProperty('v5WorldRun').getOrElse('development-1')
+            def root = file("run-v5-s1-world-verification/trials/${runId}")
+            def logFile = new File(root, 'logs/latest.log')
+            if (!logFile.isFile() || logFile.lastModified() < ext.startedAt) throw new GradleException('Missing current V5 world log')
+            def log = logFile.getText('UTF-8')
+            def reopen = taskName == 'runV5S1WorldReopen'
+            def hash = java.security.MessageDigest.getInstance('SHA-256').digest(materialsSectionProduct.get().asFile.bytes).encodeHex().toString()
+            def receipt = new File(root, reopen ? 'reopen.properties' : 'fresh.properties')
+            if (!log.contains('V5_S1_WORLD_OK reopen=' + reopen) || !log.contains('V5_S1_WORLD_SAVED reopen=' + reopen)
+                    || !log.contains('V5_S1_TALUS_WORLD_OK reopen=' + reopen)
+                    || !log.contains('V5_S1_WORLD_PACKAGE_OK sha256=' + hash) || log.contains('V5_S1_WORLD_FAILED')
+                    || !receipt.isFile() || !receipt.getText('UTF-8').contains('product_sha256=' + hash))
+                throw new GradleException('V5 real world lifecycle failed; inspect ' + logFile)
+            def result = new Properties()
+            receipt.withInputStream { result.load(it) }
+            def playable = providers.gradleProperty('v5WorldPlayable').map { it.toBoolean() }.getOrElse(false)
+            if (result.getProperty('gravity_changed_columns', '0').toInteger() < 1)
+                throw new GradleException('V5 gravity stage has no observed native voxel effect')
+            if (result.getProperty('playable') != playable.toString()
+                    || result.getProperty('client') != 'false' || result.getProperty('actual_world') != 'true'
+                    || result.getProperty('reopen') != reopen.toString()
+                    || !result.getProperty('generation_identity', '').startsWith(playable ? 'playable/' : 'finite/')
+                    || result.getProperty('next_chunk') != (playable ? '64,-48' : '-8,7'))
+                throw new GradleException('V5 world receipt mode/version/new-chunk evidence mismatch')
+            if (!log.contains('SCIENTIFIC_SEND_BUDGET_OK')
+                    || result.getProperty('send_budget_checks', '0').toInteger() < 1000
+                    || result.getProperty('save_peak_snapshots_after_stop', '9').toInteger() > 8
+                    || result.getProperty('save_active_after_stop') != '0'
+                    || result.getProperty('save_pressure') != playable.toString())
+                throw new GradleException('V5 scientific chunk IO regression evidence missing')
+            if (playable && (!log.contains('V5_SAVE_PRESSURE_OK reopen=' + reopen)
+                    || result.getProperty('save_pressure_dirty_chunks') != '16'
+                    || result.getProperty('save_pressure_peak_snapshots') != '8'
+                    || result.getProperty('save_pressure_waits', '0').toLong() < 1
+                    || result.getProperty('save_pressure_partial_resumes', '0').toLong() < 1
+                    || result.getProperty('save_pressure_active_after_flush') != '0'
+                    || result.getProperty('save_pressure_edits_verified') != (reopen ? '16' : '0')))
+                throw new GradleException('V5 native save pressure bound or reopened edit evidence failed')
+            def exploration = providers.gradleProperty('v5WorldExploration').map { it.toBoolean() }.getOrElse(false)
+            if (providers.gradleProperty('v5WorldSectionStorage').map { it.toBoolean() }.getOrElse(false)
+                    && (!log.contains('V5_SECTION_STORAGE_OK reopen=' + reopen)
+                        || !log.contains('V5_PACKED_STORAGE_OK reopen=' + reopen)
+                        || !log.contains('V5_PACKED_ALIASING_OK')
+                        || !log.contains('V5_PACKED_WIRE_OK')
+                        || !log.contains('V5_LOADED_STORAGE_OK')
+                        || !new File(root, reopen ? 'section-storage-reopen.tsv' : 'section-storage-fresh.tsv').isFile()))
+                throw new GradleException('V5 section storage census missing')
+            def streaming = providers.gradleProperty('v5WorldStreaming').map { it.toBoolean() }.getOrElse(false)
+            if (result.getProperty('exploration') != exploration.toString()
+                    || exploration && (!log.contains('V5_EXPLORATION_OK reopen=' + reopen)
+                        || result.getProperty('exploration_streaming') != streaming.toString()
+                        || result.getProperty('exploration_batch_flushes') != (streaming ? '0' : '8')
+                        || result.getProperty('exploration_gc_requests') != (streaming ? '0' : '8')
+                        || result.getProperty('exploration_batches') != '8'
+                        || result.getProperty('exploration_targets') != '64'
+                        || result.getProperty('exploration_loaded_after_drain') != '0'
+                        || result.getProperty('exploration_edits_verified') != (reopen ? '64' : '0')
+                        || !new File(root, reopen ? 'exploration-reopen.tsv' : 'exploration-fresh.tsv').isFile()))
+                throw new GradleException('V5 native exploration/unload evidence missing')
+        }
+    }
+}
+tasks.register('verifyV5S1WorldStorage') {
+    group = 'verification'
+    dependsOn tasks.named('runV5S1WorldReopen')
+}
+['runV5S1NativeVerification', 'runV5S1NativeReopen'].each { taskName ->
+    tasks.named(taskName) {
+        inputs.file(materialsSectionProduct)
+        doFirst {
+            def root = file('run-v5-s1-native-verification')
+            def evidence = new File(root, 'v5-s1-evidence')
+            if (taskName == 'runV5S1NativeVerification' && evidence.exists())
+                java.nio.file.Files.move(evidence.toPath(), new File(root, 'v5-s1-evidence-' + System.nanoTime() + '.prior').toPath())
+            def product = materialsSectionProduct.get().asFile
+            def hash = java.security.MessageDigest.getInstance('SHA-256').digest(product.bytes).encodeHex().toString()
+            def staged = new File(root, 'mods/' + product.name)
+            if (!staged.isFile() || !java.util.Arrays.equals(product.bytes, staged.bytes))
+                throw new GradleException('V5 probe requires the exact staged product')
+            def qa = tasks.named('materialsSectionQaJar', Jar).get().archiveFile.get().asFile
+            def stagedQa = new File(root, 'mods/' + qa.name)
+            if (!stagedQa.isFile() || !java.util.Arrays.equals(qa.bytes, stagedQa.bytes))
+                throw new GradleException('V5 probe requires the exact staged QA harness')
+            def expected = [product.name, tasks.named('materialsSectionQaJar', Jar).get().archiveFileName.get()] as Set
+            if ((new File(root, 'mods').listFiles().findAll { it.name.endsWith('.jar') }.collect { it.name } as Set) != expected)
+                throw new GradleException('Unexpected mod in isolated V5 probe')
+            def log = new File(root, 'logs/latest.log')
+            if (log.exists()) java.nio.file.Files.move(log.toPath(), new File(log.parentFile, 'latest.' + System.nanoTime() + '.prior').toPath())
+            jvmArguments.add('-Dgeolab.materialsSectionProductSha256=' + hash)
+        }
+        doLast {
+            def product = materialsSectionProduct.get().asFile
+            def hash = java.security.MessageDigest.getInstance('SHA-256').digest(product.bytes).encodeHex().toString()
+            def log = file('run-v5-s1-native-verification/logs/latest.log').getText('UTF-8')
+            def reopened = taskName == 'runV5S1NativeReopen'
+            if (!log.contains('V5_S1_NATIVE_OK reopen=' + reopened) || !log.contains('V5_S1_PACKAGED_OK sha256=' + hash)
+                    || log.contains('GEOLAB_MATERIALS_SECTION_FAILED'))
+                throw new GradleException('V5 packaged native probe failed; inspect current log')
+        }
+    }
+}
+tasks.named('runV5S1NativeReopen') { dependsOn tasks.named('runV5S1NativeVerification') }
+tasks.register('verifyV5S1NativeStorage') {
+    group = 'verification'
+    dependsOn tasks.named('runV5S1NativeReopen')
+}
+def materialsSectionLog = layout.projectDirectory.file('run-materials-section-verification/logs/latest.log')
+tasks.named('runMaterialsSectionVerification') {
+    inputs.file(materialsSectionProduct)
+    doFirst {
+        def prior = materialsSectionLog.asFile
+        if (prior.exists())
+            java.nio.file.Files.move(prior.toPath(), new File(prior.parentFile, prior.name + '.' + System.nanoTime() + '.prior').toPath())
+        def jar = materialsSectionProduct.get().asFile
+        def productSha = java.security.MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString()
+        jvmArguments.add('-Dgeolab.materialsSectionProductSha256=' + productSha)
+    }
+    doLast {
+        def log = materialsSectionLog.asFile
+        if (!log.isFile())
+            throw new GradleException('Current Minecraft section probe log is missing')
+        def jar = materialsSectionProduct.get().asFile
+        def productSha = java.security.MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString()
+        def text = log.getText('UTF-8')
+        if (!text.contains('GENERATION_MECHANISM_PROBE_OK')) throw new GradleException('Native generation mechanism oracle missing')
+        if (!text.contains('NATIVE_FILL_WORLD_OPTION_OK')) throw new GradleException('Saved native option codec verification missing')
+        if (!text.contains('NATIVE_FILL_SAVED_ROUTER_OK')) throw new GradleException('Saved native option wrapped-router verification missing')
+        if (!text.contains('UNIFORM_SECTION_STORAGE_OK') || !text.contains('MC_SECTION_STORAGE_OK') || !text.contains('DEDICATED_ROCK_PALETTE_OK') || !text.contains('NATIVE_FILL_HEIGHTMAP_PROBE_OK') || !text.contains('ASYNC_NOISE_ENGINE_PROBE_OK') || !text.contains('GEOLOGICAL_VALIDATION_PROBE_OK') || !text.contains('SURFACE_NO_OP_RULE_PROBE_OK') || !text.contains('GEOLAB_MATERIALS_SECTION_LAUNCH_OK sha256=' + productSha)
+                || text.contains('GEOLAB_MATERIALS_SECTION_FAILED'))
+            throw new GradleException('Actual Minecraft section storage did not pass; inspect ' + log)
+        if(!text.contains('SINGLETON_PACK_PROBE_OK'))throw new GradleException('Singleton NBT pack engine differential missing')
+        if (!text.contains('VISIBLE_SKY_FAST_PATH_OK') || !text.contains('SKY_SET_UNCHANGED_GUARD_OK')
+                || !text.contains('SKY_BULK_FILL_NOTIFICATIONS_OK') || !text.contains('GEOLAB_INCIDENT_SKY_PIPELINE_OK'))
+            throw new GradleException('Incident sky storage/pipeline regression verification missing')
+        if (!text.contains('SKY_WHOLE_SOURCE_BULK_OK') || !text.contains('SCIENTIFIC_SKY_SOURCE_EVENTS_FML_OK'))
+            throw new GradleException('Whole-source/event-order regression verification missing')
+        if (!text.contains('SCIENTIFIC_CLIENT_LIGHT_DATA_OK'))
+            throw new GradleException('Compact client light storage differential missing')
+        if (!text.contains('STRATIFIED_NATIVE_SECTION_STATE_PLAN_OK'))
+            throw new GradleException('Registered geological section state projection missing')
+        if (!text.contains('STRATIFIED_NATIVE_ROCK_SECTION_OK'))
+            throw new GradleException('Detached stratified rock section/NBT verification missing')
+        if (!text.contains('CAUSAL_DRY_NATIVE_SECTION_OK'))
+            throw new GradleException('Accepted causal dry history/native section verification missing')
+        if (!text.contains('FINAL_WATER_NATIVE_LAYER_OK'))
+            throw new GradleException('Finite source-bound water layer/state/count/binary NBT verification missing')
+        if (!text.contains('CAUSAL_JOINT_NATIVE_SECTION_OK'))
+            throw new GradleException('Same-source joint native rock/water/air preflight/storage verification missing')
+        if (!text.contains('CAUSAL_SELECTED_NATIVE_SECTION_OK'))
+            throw new GradleException('Current selected stock-roof native section/state/NBT verification missing')
+        if (!text.contains('CAUSAL_DRY_NATIVE_CHUNK_OK'))
+            throw new GradleException('Complete-height causal dry native chunk verification missing')
+        if (!text.contains('CAUSAL_DRY_NATIVE_LIGHT_OK'))
+            throw new GradleException('Causal dry native differential light verification missing')
+        if (!text.contains('CAUSAL_DRY_NATIVE_THREADED_LIGHT_OK'))
+            throw new GradleException('Causal dry native threaded light lifecycle fixture missing')
+        if (!text.contains('CAUSAL_DRY_NATIVE_STORAGE_OK'))
+            throw new GradleException('Causal dry native chunk binary storage/loaded-light fixture missing')
+        if (text.count('CAUSAL_DRY_NATIVE_DECLARATION_REBUILT') != 2)
+            throw new GradleException('Both causal dry palettes must reconstruct actual disk declarations')
+    }
+}
+tasks.register('verifyMinecraftSectionStorage') {
+    group = 'verification'
+    dependsOn tasks.named('runMaterialsSectionVerification')
+}
+tasks.register('verifyStratifiedNativeSectionStatePlan') {
+    group = 'verification'
+    description = 'Verify geological state projection with actual FML registries in the isolated materials harness.'
+    dependsOn tasks.named('runMaterialsSectionVerification')
+}
+tasks.register('verifyStratifiedNativeRockSection') {
+    group = 'verification'
+    description = 'Verify detached geological rock sections, cancellation and binary NBT with actual FML registries.'
+    dependsOn tasks.named('runMaterialsSectionVerification')
+}
+tasks.register('verifyCausalDryNativeSection') {
+    group = 'verification'
+    description = 'Verify accepted causal dry history through native rock/air sections and binary NBT.'
+    dependsOn tasks.named('runMaterialsSectionVerification')
+}
+
+tasks.register('verifyCausalDryNativeChunk') {
+    group = 'verification'
+    description = 'Verify detached complete-height causal dry native chunks and native WG heightmaps.'
+    dependsOn tasks.named('runMaterialsSectionVerification')
+}
+tasks.register('verifyCausalDryNativeLight') {
+    group = 'verification'
+    description = 'Verify causal native sky/block light, threaded futures and native ProtoChunk edit callbacks.'
+    dependsOn tasks.named('runMaterialsSectionVerification')
+}
+
+tasks.register('verifyCausalDryNativeStorage') {
+    group = 'verification'
+    description = 'Verify native chunk record write/parse, all tall sections and loaded threaded light; not world reopen.'
+    dependsOn tasks.named('runMaterialsSectionVerification')
+}
+
+tasks.register('verifySparseFinalWaterNativeLayer') {
+    group = 'verification'
+    description = 'Verify detached source-bound water layers and native fluid/count/NBT contracts; not complete wet terrain.'
+    dependsOn tasks.named('runMaterialsSectionVerification')
+}
+tasks.named('verifyNaturalFoundation') { dependsOn tasks.named('verifyMinecraftSectionStorage') }
+
+tasks.named('runFreshWorldCreationProbe') {
+    inputs.file(seededProductFile)
+    doFirst {
+        def root = file('run-fresh-world-creation-probe')
+        def expected = [tasks.named('jar', Jar).get().archiveFileName.get(), 'geolab-fresh-world-qa-1.jar'] as Set
+        def actual = new File(root, 'mods').listFiles().findAll { it.name.endsWith('.jar') }.collect { it.name } as Set
+        if (actual != expected) throw new GradleException('Fresh-world QA refuses unexpected mods')
+        def prior = new File(root, 'logs/latest.log')
+        if (prior.exists()) java.nio.file.Files.move(prior.toPath(),
+                new File(prior.parentFile, prior.name + '.' + System.nanoTime() + '.prior').toPath())
+        def jar = seededProductFile.get().asFile
+        def hash = java.security.MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString()
+        jvmArguments.add('-Dgeolab.freshWorldProductSha256=' + hash)
+    }
+    doLast {
+        def log = file('run-fresh-world-creation-probe/logs/latest.log')
+        def content = log.isFile() ? log.getText('UTF-8') : ''
+        def jar = seededProductFile.get().asFile
+        def hash = java.security.MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString()
+        if (!content.contains('GEOLAB_FRESH_WORLD_CREATION_OK sha256=' + hash)
+                || content.contains('GEOLAB_FRESH_WORLD_CREATION_FAILED'))
+            throw new GradleException('Actual Main.createNewWorldData did not pass; inspect ' + log)
+    }
+}
+tasks.register('verifyMinecraftFreshWorldCreation') {
+    group = 'verification'
+    dependsOn tasks.named('runFreshWorldCreationProbe')
+}
+
+// A graceful server halt is not a passing test if the in-process probe logged
+// a failure. Require the current launch's semantic result markers as well.
+tasks.named('runTallRegistryProbe') {
+    doLast {
+        def log = file('run-tall-registry-probe/logs/latest.log')
+        def text = log.isFile() ? log.getText('UTF-8') : ''
+        def required = ['GEOLAB_TALL_REGISTRY_PROBE_OK', 'GEOLAB_TALL_MIXIN_PROBE_OK',
+                        'GEOLAB_TALL_SECTION_PROBE_OK', 'GEOLAB_TALL_ARTIFACT_PROBE_OK',
+                        'GEOLAB_TALL_ADMISSION_PROBE_OK', 'GEOLAB_TALL_RUNTIME_GATE_PROBE_OK',
+                        'GEOLAB_TALL_IDENTITY_PROBE_OK', 'GEOLAB_TALL_BIOME_TEMPERATURE_PROBE_OK',
+                        'GEOLAB_TALL_COLLISION_PROBE_OK',
+                        'GEOLAB_TALL_TRANSPORT_PROBE_OK', 'GEOLAB_TALL_BLOCK_LIGHT_PROBE_OK',
+                        'GEOLAB_TALL_SKY_LIGHT_PROBE_OK', 'GEOLAB_TALL_PIPELINE_PROBE_OK',
+                        'GEOLAB_TALL_CONFIGURATION_PROBE_OK', 'GEOLAB_TALL_PATH_CACHE_PROBE_OK',
+                        'GEOLAB_TALL_HEIGHTMAP_PROBE_OK', 'GEOLAB_TALL_ENTITY_SECTIONS_PROBE_OK',
+                        'GEOLAB_TALL_BLOCK_ENTITY_TICKS_PROBE_OK', 'GEOLAB_TALL_POI_PROBE_OK',
+                        'GEOLAB_APPROVED_METRE_CHUNK_WRITER_OK']
+        if (text.contains('GEOLAB_TALL_REGISTRY_PROBE_FAILED') || !required.every { text.contains(it) }) {
+            throw new GradleException('Tall registry/section probe did not pass; inspect ' + log)
+        }
+        def jar = tasks.named('jar', Jar).get().archiveFile.get().asFile
+        def hash = java.security.MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString()
+        if (!text.contains('GEOLAB_TALL_ARTIFACT_PROBE_OK sha256=' + hash)) {
+            throw new GradleException('Tall probe evidence does not belong to the current built JAR')
+        }
+    }
+}
+
+tasks.named('runTallClientClassProbe') {
+    doLast {
+        def log = file('run-tall-client-class-probe/logs/latest.log')
+        def text = log.isFile() ? log.getText('UTF-8') : ''
+            if (!text.contains('GEOLAB_TALL_CLIENT_CLASS_PROBE_OK')
+                  || !text.contains('GEOLAB_TALL_CLIENT_SECTIONS_PROBE_OK')
+                  || !text.contains('GEOLAB_CLIENT_RENDER_WINDOW_PROBE_OK')
+                  || !text.contains('GEOLAB_NATIVE_RENDER_ALLOCATION_OK')
+                  || !text.contains('V5_PACKED_CLIENT_TRANSFORM_OK')
+                  || !text.contains('V5_PACKED_WIRE_CLIENT_TRANSFORM_OK')
+                  || !text.contains('GEOLAB_TALL_CLIENT_POSITION_STATE_PROBE_OK')
+                  || !text.contains('GEOLAB_CLIENT_LIGHT_DATA_TRANSFORM_OK')
+                  || !text.contains('GEOLAB_CLIENT_LIGHT_PAYLOAD_PROBE_OK')
+                  || !text.contains('native_return_hooks=true')
+                || text.contains('GEOLAB_TALL_CLIENT_CLASS_PROBE_FAILED')) {
+            throw new GradleException('Client class probe did not pass; inspect ' + log)
+        }
+        def jar = tasks.named('jar', Jar).get().archiveFile.get().asFile
+        def hash = java.security.MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString()
+        if (!text.contains('sha256=' + hash + ' scope=client_distribution_class_transform')) {
+            throw new GradleException('Client class probe did not use the current JAR')
+        }
+    }
+}
+
+tasks.named('runTallProductionDenyProbe') {
+    // RunGameTask extends JavaExec; a nonzero game exit is required here,
+    // but only the exact admission denial below counts as test success.
+    // Source: ModDevGradle internal/RunGameTask.java and Gradle JavaExec DSL.
+    ignoreExitValue = true
+    doFirst {
+        def root = file('run-tall-production-deny-probe')
+        def world = new File(root, 'geolab-product-deny-20260925-r1')
+        if (new File(world, 'level.dat').exists() || new File(world, 'region').exists())
+            throw new GradleException('Deny smoke must not reuse a generated world; retain any failure evidence')
+        def props = new Properties()
+        new File(root, 'server.properties').withInputStream { props.load(it) }
+        if (props.getProperty('level-name') != world.name || props.getProperty('server-ip') != '127.0.0.1'
+                || props.getProperty('server-port') != '0'
+                || props.getProperty('level-type') != 'geolab:scientific_region_terrain')
+            throw new GradleException('Deny smoke isolation properties do not match')
+        def product = tasks.named('jar', Jar).get().archiveFile.get().asFile
+        def jars = fileTree(new File(root, 'mods')) { include '*.jar' }.files
+        if (jars.size() != 1 || jars.first().name != product.name)
+            throw new GradleException('Deny smoke must load only the product JAR')
+        ext.productSha = java.security.MessageDigest.getInstance('SHA-256').digest(product.bytes).encodeHex().toString()
+        if (java.security.MessageDigest.getInstance('SHA-256').digest(jars.first().bytes).encodeHex().toString() != ext.productSha)
+            throw new GradleException('Deny smoke staged product is stale')
+        ext.startedAt = System.currentTimeMillis()
+    }
+    doLast {
+        if (executionResult.get().exitValue != 1)
+            throw new GradleException('Deny smoke requires the expected fatal-startup exit code 1')
+        def log = file('run-tall-production-deny-probe/logs/latest.log')
+        if (!log.exists() || log.lastModified() < ext.startedAt)
+            throw new GradleException('Deny smoke log is missing or stale')
+        def text = log.getText('UTF-8')
+        if (!text.contains('Scientific tall-world commit denied:')
+                || !text.contains('At least one high-world consumer is still unverified')
+                || text.contains('geolab_tall_qa') || text.contains('Done (') || text.contains('Starting Minecraft server'))
+            throw new GradleException('Product-only startup did not fail at the expected admission boundary')
+        if (file('run-tall-production-deny-probe/geolab-product-deny-20260925-r1/level.dat').exists())
+            throw new GradleException('Deny smoke unexpectedly persisted a world')
+        logger.lifecycle('GEOLAB_TALL_PRODUCT_DENY_OK sha256=' + ext.productSha + ' qa_harness=absent serverlevel=not_started')
+    }
+}
+
+// Prepare one isolated positive trial without touching any older evidence.
+// A fresh run uses a new run id; a reopen run reuses that same directory.
+tasks.register('prepareTallProductionScientificProbe') {
+    dependsOn tasks.named('jar')
+    doLast {
+        def runId = providers.gradleProperty('tallProductionRunId').getOrElse('current-production')
+        def phase = providers.gradleProperty('tallProductionPhase').getOrElse('fresh')
+        if (!(runId ==~ /[A-Za-z0-9_-]{8,64}/))
+            throw new GradleException('Unsafe tall production run id')
+        if (!(phase in ['fresh', 'reopen']))
+            throw new GradleException('Unknown tall production phase: ' + phase)
+        def root = file("run-tall-production-scientific-probe/trials/${runId}")
+        def world = new File(root, 'geolab-production-' + runId)
+        def receipt = new File(root, phase == 'fresh' ? 'production-stopped.properties' : 'production-reopen-stopped.properties')
+        if (phase == 'fresh' && (world.exists() || receipt.exists()))
+            throw new GradleException('Fresh trial refuses an existing world or receipt; choose a new run id')
+        if (phase == 'reopen' && !new File(world, 'level.dat').isFile())
+            throw new GradleException('Reopen trial requires the saved world from its fresh phase')
+        root.mkdirs()
+        new File(root, 'mods').mkdirs()
+        def props = new Properties()
+        props.setProperty('level-name', world.name)
+        props.setProperty('level-seed', '2609258192')
+        props.setProperty('level-type', 'geolab:scientific_region_terrain')
+        props.setProperty('server-ip', '127.0.0.1')
+        props.setProperty('server-port', '0')
+        props.setProperty('enable-rcon', 'false')
+        props.setProperty('enable-query', 'false')
+        props.setProperty('management-server-enabled', 'false')
+        props.setProperty('sync-chunk-writes', 'true')
+        props.setProperty('generate-structures', 'false')
+        props.setProperty('view-distance', '2')
+        props.setProperty('simulation-distance', '2')
+        new File(root, 'server.properties').withOutputStream { props.store(it, 'GeoLab isolated scientific production probe') }
+    }
+}
+
+tasks.named('runTallProductionScientificProbe') {
+    dependsOn tasks.named('prepareTallProductionScientificProbe')
+    ignoreExitValue = true
+    doFirst {
+        def product = tasks.named('jar', Jar).get().archiveFile.get().asFile
+        def hash = java.security.MessageDigest.getInstance('SHA-256').digest(product.bytes).encodeHex().toString()
+        jvmArguments.add('-Dgeolab.tallProductionProductSha256=' + hash)
+        ext.startedAt = System.currentTimeMillis()
+    }
+    doLast {
+        def runId = providers.gradleProperty('tallProductionRunId').getOrElse('current-production')
+        def phase = providers.gradleProperty('tallProductionPhase').getOrElse('fresh')
+        def root = file("run-tall-production-scientific-probe/trials/${runId}")
+        def log = new File(root, 'logs/latest.log')
+        if (!log.isFile() || log.lastModified() < ext.startedAt)
+            throw new GradleException('Tall production probe log is missing or stale')
+        def text = log.getText('UTF-8')
+        if (text.contains('GEOLAB_TALL_PRODUCTION_FAILED')
+                || !text.contains('GEOLAB_TALL_PRODUCTION_OK')
+                || !text.contains('scope=production_' + phase + '_sample_only'))
+            throw new GradleException('Tall production probe did not pass; inspect ' + log)
+        def receiptName = phase == 'fresh' ? 'production-stopped.properties' : 'production-reopen-stopped.properties'
+        def receipt = new File(root, receiptName)
+        if (!receipt.isFile()) throw new GradleException('Tall production probe receipt is missing')
+        logger.lifecycle('GEOLAB_TALL_PRODUCTION_CURRENT_JAR_OK run_id=' + runId + ' phase=' + phase)
+    }
+}
+
+tasks.named('runTallWorldProbe') {
+    def tallQaPhase = providers.gradleProperty('tallQaPhase').getOrElse('fresh')
+    doFirst { ext.startedAt = System.currentTimeMillis() }
+    doLast {
+        def phase = tallQaPhase
+        def log = file('run-tall-world-probe/logs/latest.log')
+        if (!log.exists() || log.lastModified() < ext.startedAt)
+            throw new GradleException('Full-world evidence log is missing or stale')
+        def text = log.getText('UTF-8')
+        if (text.contains('GEOLAB_TALL_WORLD_QA_FAILED')
+                || !text.contains('GEOLAB_TALL_WORLD_QA_OK phase=' + phase))
+            throw new GradleException('Isolated full-height world QA did not pass; inspect its log')
+        def product = tasks.named('jar', Jar).get().archiveFile.get().asFile
+        def qa = tasks.named('tallWorldQaJar', Jar).get().archiveFile.get().asFile
+        def receiptFile = file('run-tall-world-probe/qa-evidence/r22/' + phase + '.txt')
+        if (!receiptFile.exists() || receiptFile.lastModified() < ext.startedAt)
+            throw new GradleException('Full-world evidence receipt is missing or stale')
+        def receipt = new Properties()
+        receiptFile.withInputStream { receipt.load(it) }
+        if (receipt.getProperty('phase') != phase || receipt.getProperty('scope') != 'isolated_actual_8192_serverlevel'
+                || receipt.getProperty('stations') != '3' || receipt.getProperty('chests') != '12'
+                || receipt.getProperty('entities') != '4' || receipt.getProperty('poi') != '12'
+                || receipt.getProperty('executed_lamp_ticks') != '12'
+                || receipt.getProperty('natural_column_count') != '3'
+                || receipt.getProperty('live_light') != 'block_on_off_cross_height,sky_natural_columns'
+                || receipt.getProperty('light_cycle') != 'unload_event_and_chunk_now_null_then_disk_reload'
+                || receipt.getProperty('light_chunk') != '64,64'
+                || receipt.getProperty('light_block_heights') != '-2048,0,4096,6143'
+                || receipt.getProperty('light_unload_events') != '2'
+                || receipt.getProperty('light_chunk_now_null') != '2'
+                || receipt.getProperty('light_disk_load_events') != '1'
+                || receipt.getProperty('raycast') != 'live_high_y_block_clip'
+                || receipt.getProperty('aux_light_cycle') != 'live_native_manager_save_unload_disk_reload'
+                || receipt.getProperty('capacity_scope') != 'native_section_and_live_chunk_packet_no_connected_client'
+                || Integer.parseInt(receipt.getProperty('capacity_eight_bit', '0')) <= 2097152
+                || Integer.parseInt(receipt.getProperty('capacity_global', '0')) <= 2097152
+                || Integer.parseInt(receipt.getProperty('capacity_assertions', '0')) < 30
+                || !text.contains('TALL_CHUNK_PACKET_CAPACITY_PROBE_OK')
+                || !text.contains('GEOLAB_TALL_SPLIT_PACKET_PROBE_OK')
+                || receipt.getProperty('light_reopen_from_fresh') != (phase == 'reopen' ? 'verified' : 'pending')
+                || !text.contains('GEOLAB_TALL_LIGHT_UNLOAD_RELOAD_OK phase=' + phase)
+                || !text.contains('GEOLAB_TALL_NATURAL_COLUMN_SMOKE_OK phase=' + phase)
+                || !receipt.getProperty('natural_columns', '').matches(/[^;]+;[^;]+;[^;]+/)
+                || receipt.getProperty('not_proven') != 'client,handshake,scientific_terrain,performance,release'
+                || Integer.parseInt(receipt.getProperty('assertions', '0')) < 240
+                || Integer.parseInt(receipt.getProperty('server_ticks', '0')) < 61)
+            throw new GradleException('Full-world evidence receipt is incomplete')
+        for (entry in [[file: product, key: 'product_sha256='], [file: qa, key: 'harness_sha256=']]) {
+            def digest = java.security.MessageDigest.getInstance('SHA-256').digest(entry.file.bytes).encodeHex().toString()
+            if (!text.contains(entry.key + digest)) throw new GradleException('Full-world evidence JAR hash mismatch')
+            if (receipt.getProperty(entry.key.substring(0, entry.key.length() - 1)) != digest)
+                throw new GradleException('Full-world receipt JAR hash mismatch')
+        }
+        new java.util.zip.ZipFile(product).withCloseable { archive ->
+            if (archive.entries().any { it.name.startsWith('com/geolab/qa/') || it.name == 'geolab-tall-qa.mixins.json' })
+                throw new GradleException('QA-only bypass leaked into product JAR')
+        }
+    }
+}
+
+// Sets up a dependency configuration called 'localRuntime'.
+// This configuration should be used instead of 'runtimeOnly' to declare
+// a dependency that will be present for runtime testing but that is
+// "optional", meaning it will not be pulled by dependents of this mod.
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+// These executable tests cover the planner and analytic columns without JUnit.
+// They are mandatory build gates, not an unexecuted NO-SOURCE test task.
+tasks.register('verifyRegions', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.AlpineRegionPlannerTest'
+}
+tasks.register('verifyTerrain', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.AlpineTerrainTest'
+}
+tasks.register('verifyHydrology', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.AlpineHydrologyTest'
+}
+tasks.register('verifySeepage', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.SeepageNetworkTest'
+}
+tasks.register('verifyStaticBasins', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.StaticBasinSolverTest'
+}
+tasks.register('verifyBasinGeometryReuse', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.BasinGeometryReuseTest'
+    args providers.gradleProperty('basinReuseRun').getOrElse('qa-' + UUID.randomUUID().toString())
+}
+tasks.named('check') { dependsOn tasks.named('verifyBasinGeometryReuse') }
+tasks.named('test') { dependsOn tasks.named('verifyBasinGeometryReuse') }
+tasks.register('verifyCausalGraph', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.CausalGraphTest'
+}
+tasks.register('verifyFiveScaleAtlas', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.FiveScaleAtlasTest'
+}
+tasks.register('verifyExhibitSelection', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.exhibit.ExhibitSelectionTest'
+}
+tasks.register('verifyApprovedPlanProvider', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.exhibit.ApprovedPlanProviderTest'
+}
+tasks.register('verifyScientificBareRockPlan', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.exhibit.ScientificBareRockPlanTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyScientificBareRockPlan') }
+tasks.named('test') { dependsOn tasks.named('verifyScientificBareRockPlan') }
+tasks.register('verifyApprovedPlan', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.exhibit.ApprovedPlanTest'
+}
+tasks.register('verifyWorldRecipe', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.exhibit.WorldRecipeTest'
+}
+tasks.register('verifyApprovedPlanConsumptionGate', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.exhibit.ApprovedPlanConsumptionGateTest'
+}
+tasks.register('verifyScientificAiRetryCache', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.ai.ScientificAiRetryCacheScopeProbe'
+}
+tasks.named('check') { dependsOn tasks.named('verifyScientificAiRetryCache') }
+tasks.named('test') { dependsOn tasks.named('verifyScientificAiRetryCache') }
+tasks.register('verifyTallWorldContract', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.TallWorldContractTest'
+}
+tasks.register('verifyTallWorldPositionCodec', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.TallWorldPositionCodecTest'
+}
+tasks.register('verifyTallWorldRecipeGate', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.TallWorldRecipeGateTest'
+}
+tasks.register('verifyTallWorldEngineGate', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.TallWorldEngineGateTest'
+}
+tasks.register('verifyTallWorldEngineAdapter', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.TallWorldEngineAdapterTest'
+}
+tasks.register('verifyTallWorldAdmission', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.TallWorldAdmissionTest'
+}
+tasks.register('verifyOrdinaryWorldIsolation', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.OrdinaryWorldIsolationTest'
+}
+tasks.register('verifyTallTransportSavedClientContract', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.TallTransportSavedClientContractTest'
+}
+tasks.register('verifyTallWorldSectionBounds', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.TallWorldSectionBoundsTest'
+}
+// Focused pinned-class contract checks; they do not certify Minecraft runtime
+// mixin application, protocol negotiation, or completed high-world admission.
+tasks.register('verifyTallWorldSectionNbt', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.TallWorldSectionNbtTest'
+}
+tasks.register('verifyTallWorldTransportScope', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.TallWorldTransportScopeTest'
+}
+tasks.register('verifyTallChunkPacketLimits', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.TallChunkPacketLimitsTest'
+}
+tasks.register('verifyTallProductionProbeContext', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.TallProductionProbeContextTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyTallProductionProbeContext') }
+tasks.named('test') { dependsOn tasks.named('verifyTallProductionProbeContext') }
+tasks.register('verifyTallChunkPacketLimitsConnection', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.TallChunkPacketLimitsConnectionTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyTallChunkPacketLimits'), tasks.named('verifyTallChunkPacketLimitsConnection') }
+tasks.register('verifyFullPositionTokenIndex', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.FullPositionTokenIndexTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyFullPositionTokenIndex') }
+tasks.named('test') { dependsOn tasks.named('verifyFullPositionTokenIndex') }
+// Expected-blocker diagnostic against real pinned Minecraft classes. This task
+// deliberately reports H1B pending; it is NOT a runtime release acceptance gate.
+tasks.register('probeTallWorldMinecraft', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.TallWorldMinecraftProbe'
+}// Focused H1b diagnostic for the vanilla block-light queue. This deliberately
+// reports the adapter as pending; it is not a release acceptance gate.
+tasks.register('probeTallWorldLightQueue', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.TallWorldLightQueueCollisionProbe'
+}
+tasks.named('check') { dependsOn tasks.named('verifyExhibitSelection') }
+tasks.named('test') { dependsOn tasks.named('verifyExhibitSelection') }
+tasks.named('check') { dependsOn tasks.named('verifyApprovedPlanProvider') }
+tasks.named('test') { dependsOn tasks.named('verifyApprovedPlanProvider') }
+tasks.named('check') { dependsOn tasks.named('verifyApprovedPlan'), tasks.named('verifyWorldRecipe') }
+tasks.named('test') { dependsOn tasks.named('verifyApprovedPlan'), tasks.named('verifyWorldRecipe') }
+tasks.named('check') { dependsOn tasks.named('verifyApprovedPlanConsumptionGate') }
+tasks.named('test') { dependsOn tasks.named('verifyApprovedPlanConsumptionGate') }
+tasks.named('check') { dependsOn tasks.named('verifyTallWorldContract') }
+tasks.named('test') { dependsOn tasks.named('verifyTallWorldContract') }
+tasks.named('check') { dependsOn tasks.named('verifyTallWorldPositionCodec') }
+tasks.named('test') { dependsOn tasks.named('verifyTallWorldPositionCodec') }
+tasks.named('check') { dependsOn tasks.named('verifyTallWorldRecipeGate') }
+tasks.named('test') { dependsOn tasks.named('verifyTallWorldRecipeGate') }
+tasks.named('check') { dependsOn tasks.named('verifyTallWorldEngineGate') }
+tasks.named('test') { dependsOn tasks.named('verifyTallWorldEngineGate') }
+tasks.named('check') { dependsOn tasks.named('verifyTallWorldEngineAdapter') }
+tasks.named('test') { dependsOn tasks.named('verifyTallWorldEngineAdapter') }
+tasks.named('check') { dependsOn tasks.named('verifyTallWorldAdmission') }
+tasks.named('test') { dependsOn tasks.named('verifyTallWorldAdmission') }
+tasks.named('check') { dependsOn tasks.named('verifyOrdinaryWorldIsolation'), tasks.named('verifyTallTransportSavedClientContract') }
+tasks.named('test') { dependsOn tasks.named('verifyOrdinaryWorldIsolation'), tasks.named('verifyTallTransportSavedClientContract') }
+tasks.named('check') { dependsOn tasks.named('verifyTallWorldSectionBounds') }
+tasks.named('test') { dependsOn tasks.named('verifyTallWorldSectionBounds') }
+tasks.named('check') { dependsOn tasks.named('verifyTallWorldSectionNbt'), tasks.named('verifyTallWorldTransportScope') }
+tasks.named('test') { dependsOn tasks.named('verifyTallWorldSectionNbt'), tasks.named('verifyTallWorldTransportScope') }
+tasks.register('verifyHierarchicalDrainage', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.HierarchicalDrainageTest'
+}
+tasks.register('verifyNearestLandform', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.NearestLandformSearchTest'
+}
+tasks.register('verifyDrainageGeometry', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.DrainageGeometryTest'
+}
+tasks.register('verifyScientificTerrain', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.ScientificTerrainV3Test'
+}
+// One bounded native-metre staging witness, not the legacy full validation matrix.
+tasks.register('verifyNativeMetreLakeBatch', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.NativeMetreLakeBatchTest'
+}
+
+tasks.register('verifyNativeMetreRegionalEnvironment', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.NativeMetreRegionalEnvironmentTest'
+}
+tasks.register('verifyNativeMetreRegionalOrganisation', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.NativeMetreRegionalOrganisationTest'
+}
+tasks.register('verifyNativeMetrePeakRidgeBatch', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.NativeMetrePeakRidgeBatchTest'
+}
+tasks.register('verifyNativeMetreDebrisBatch', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.NativeMetreDebrisBatchTest'
+}
+tasks.register('verifyNativeMetreMountainBatch', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.NativeMetreMountainBatchTest'
+}
+tasks.register('verifyNativeMetreTerrainIntegration', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.NativeMetreTerrainIntegrationTest'
+}
+tasks.register('verifyMetreValleyPrototype', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.MetreValleyPrototypeTest'
+}
+tasks.register('verifyMetreCatchmentCompiler', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.MetreCatchmentCompilerTest'
+}
+tasks.register('verifyMetreCatchmentMaskedCompiler', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.MetreCatchmentMaskedCompilerTest'
+}
+tasks.register('verifyMetreHydrology', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.StagedMetreHydrologyTest'
+}
+tasks.register('verifyStagedMetrePatch', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.StagedMetrePatchTest'
+}
+// Run the native spatial contract directly; do not pull in the historical
+// full tall-world/old-save verification matrix for this incremental check.
+tasks.register('verifySpatialMetrePlanCompiler', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.SpatialMetrePlanCompilerTest'
+}
+tasks.register('verifyMetreSummitTopology', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.MetreSummitTopologyTest'
+}
+tasks.register('verifyApprovedMetreCatalogue', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.ApprovedMetreCatalogueTest'
+}
+tasks.register('verifyNativeMetreColumnSource', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.NativeMetreColumnSourceTest'
+}
+tasks.register('verifyMetreCatchmentDiscovery', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.MetreCatchmentDiscoveryTest'
+}
+tasks.register('verifyApprovedMetreColumnGenerator', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.ApprovedMetreColumnGeneratorTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyApprovedMetreColumnGenerator') }
+tasks.named('test') { dependsOn tasks.named('verifyApprovedMetreColumnGenerator') }
+tasks.register('verifyGenerationSeedScope', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.GenerationSeedScopeTest'
+}
+tasks.register('verifyStaticHydraulicGraph', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.StaticHydraulicGraphTest'
+}
+tasks.register('verifyBlockWaterRealization', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.BlockWaterRealizationTest'
+}
+tasks.register('verifyStaticFractureNetwork', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.StaticFractureNetworkTest'
+}
+tasks.register('verifyScientificSubsurface', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.ScientificSubsurfaceTest'
+}
+['GlacialAbrasionField', 'MaterialLedger', 'ScientificMaterial', 'MaterialLayer', 'CirqueFloorIncision', 'StaticSnowPlan', 'WindSnowTransport', 'ValleyLongProfile', 'AccommodationFill', 'ScientificInfill', 'ResidualRidgeNetwork', 'ScientificRidge', 'PeakCrown', 'ScientificPeak', 'ShoulderCollapse', 'ScientificCollapse', 'TalusAccumulation', 'ScientificTalus', 'BroadTroughObservation', 'ScientificTrough', 'RelictTongue', 'ScientificRelict', 'BasinMorphologyObservation', 'ScientificBasinMorphology', 'Overdeepening', 'ScientificOverdeepening'].each { suite ->
+    tasks.register("verify${suite}", JavaExec) {
+        dependsOn tasks.named('testClasses')
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = "com.geolab.worldgen.v3.${suite}Test"
+    }
+}
+tasks.register('prepareQaClientWorld', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.QaClientWorldPreparation'
+}
+tasks.matching { it.name == 'runPackagedClient' }.configureEach {
+    dependsOn tasks.named('prepareQaClientWorld')
+}
+tasks.register('locateQaCavities', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.QaCavityLocator'
+    if (providers.gradleProperty('inspectPoint').isPresent()) args providers.gradleProperty('inspectPoint').get().split(',')
+}
+tasks.named('check') {
+    dependsOn tasks.named('verifyGlacialAbrasionField')
+    dependsOn tasks.named('verifyOverdeepening'),tasks.named('verifyScientificOverdeepening')
+    dependsOn tasks.named('verifyBasinMorphologyObservation'),tasks.named('verifyScientificBasinMorphology')
+    dependsOn tasks.named('verifyRelictTongue'),tasks.named('verifyScientificRelict')
+    dependsOn tasks.named('verifyBroadTroughObservation'),tasks.named('verifyScientificTrough')
+    dependsOn tasks.named('verifyStaticSnowPlan'),tasks.named('verifyWindSnowTransport'),tasks.named('verifyValleyLongProfile')
+    dependsOn tasks.named('verifyAccommodationFill')
+    dependsOn tasks.named('verifyScientificInfill')
+    dependsOn tasks.named('verifyResidualRidgeNetwork'),tasks.named('verifyScientificRidge')
+    dependsOn tasks.named('verifyPeakCrown'),tasks.named('verifyScientificPeak')
+    dependsOn tasks.named('verifyShoulderCollapse'),tasks.named('verifyScientificCollapse')
+    dependsOn tasks.named('verifyTalusAccumulation'),tasks.named('verifyScientificTalus')
+    dependsOn tasks.named('verifyCirqueFloorIncision')
+    dependsOn tasks.named('verifyMaterialLedger'),tasks.named('verifyScientificMaterial'),tasks.named('verifyMaterialLayer')
+    dependsOn tasks.named('verifyBlockWaterRealization')
+    dependsOn tasks.named('verifyStaticHydraulicGraph'), tasks.named('verifyStaticFractureNetwork'), tasks.named('verifyScientificSubsurface')
+    dependsOn tasks.named('verifyRegions'), tasks.named('verifyTerrain'), tasks.named('verifyHydrology'), tasks.named('verifySeepage')
+    dependsOn tasks.named('verifyStaticBasins'), tasks.named('verifyCausalGraph')
+    dependsOn tasks.named('verifyFiveScaleAtlas')
+    dependsOn tasks.named('verifyHierarchicalDrainage')
+    dependsOn tasks.named('verifyNearestLandform')
+    dependsOn tasks.named('verifyDrainageGeometry')
+    dependsOn tasks.named('verifyScientificTerrain'),tasks.named('verifyGenerationSeedScope')
+}
+tasks.register('verifyBasinFloorAudit', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.BasinFloorAuditTest'
+}
+tasks.register('verifyBasinWaterFootprint', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.BasinWaterFootprintTest'
+}
+tasks.register('verifyFinalSolidSurface', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.FinalSolidSurfaceTest'
+}
+tasks.register('verifyShortOutletRegression', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.ShortOutletRegressionTest'
+}
+tasks.register('verifyTillCover', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.TillCoverTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyTillCover') }
+tasks.named('test') { dependsOn tasks.named('verifyTillCover') }
+tasks.register('verifyScientificTillCover', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.ScientificTillCoverTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyScientificTillCover') }
+tasks.named('test') { dependsOn tasks.named('verifyScientificTillCover') }
+tasks.register('verifyGlacialBedHistory', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.GlacialBedHistoryTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyGlacialBedHistory') }
+tasks.named('test') { dependsOn tasks.named('verifyGlacialBedHistory') }
+tasks.register('verifyTillCoverObservation', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.TillCoverObservationTest'
+}
+tasks.register('verifyMaterialExposure', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.MaterialExposureTest'
+}
+tasks.register('verifyOutletEvaluation', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.OutletEvaluationTest'
+}
+tasks.register('verifyStaticBasinFractures', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.StaticBasinFracturesTest'
+}
+tasks.register('verifyScientificFractureHead', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.ScientificFractureHeadTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyScientificFractureHead') }
+tasks.named('test') { dependsOn tasks.named('verifyScientificFractureHead') }
+tasks.named('check') { dependsOn tasks.named('verifyStaticBasinFractures') }
+tasks.named('test') { dependsOn tasks.named('verifyStaticBasinFractures') }
+tasks.named('check') { dependsOn tasks.named('verifyOutletEvaluation') }
+tasks.named('test') { dependsOn tasks.named('verifyOutletEvaluation') }
+tasks.named('check') { dependsOn tasks.named('verifyMaterialExposure') }
+tasks.named('test') { dependsOn tasks.named('verifyMaterialExposure') }
+tasks.register('verifyScientificTillCoverObservation', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.ScientificTillCoverObservationTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyTillCoverObservation'), tasks.named('verifyScientificTillCoverObservation') }
+tasks.named('test') { dependsOn tasks.named('verifyTillCoverObservation'), tasks.named('verifyScientificTillCoverObservation') }
+tasks.named('check') { dependsOn tasks.named('verifyShortOutletRegression') }
+tasks.named('test') { dependsOn tasks.named('verifyShortOutletRegression') }
+tasks.named('check') { dependsOn tasks.named('verifyFinalSolidSurface') }
+tasks.named('test') { dependsOn tasks.named('verifyFinalSolidSurface') }
+tasks.named('check') { dependsOn tasks.named('verifyBasinWaterFootprint') }
+tasks.named('test') { dependsOn tasks.named('verifyBasinWaterFootprint') }
+tasks.register('verifyGlacialRockAssemblage', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.GlacialRockAssemblageTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyGlacialRockAssemblage') }
+tasks.register('verifyCirqueMorphology', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.CirqueMorphologyTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyCirqueMorphology') }
+tasks.register('verifyCirqueWallDebris', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.CirqueWallDebrisTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyCirqueWallDebris') }
+tasks.register('verifyTalusFootprint', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.TalusFootprintTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyTalusFootprint') }
+tasks.register('verifyTalusRouting', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.TalusRoutingTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyTalusRouting') }
+tasks.register('verifyTalusMorphology', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.TalusMorphologyTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyTalusMorphology') }
+tasks.register('verifyTargetTerrainCheck', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.TargetTerrainCheckTest'
+}
+tasks.register('verifyMorainicRidgeBoundary', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.MorainicRidgeBoundaryTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyMorainicRidgeBoundary') }
+tasks.register('verifyMoraineCoexistence', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.MoraineCoexistenceTest'
+}
+tasks.register('verifyMoraineHistory', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.MoraineHistoryTest'
+}
+tasks.register('verifyDepositFootprint', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.DepositFootprintTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyDepositFootprint') }
+tasks.named('test') { dependsOn tasks.named('verifyDepositFootprint') }
+tasks.register('verifyScientificMoraineHistory', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.ScientificMoraineHistoryTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyMoraineHistory'), tasks.named('verifyScientificMoraineHistory') }
+tasks.named('test') { dependsOn tasks.named('verifyMoraineHistory'), tasks.named('verifyScientificMoraineHistory') }
+tasks.register('verifyMoraineObservation', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.MoraineObservationTest'
+}
+tasks.register('verifyScientificMoraineObservation', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.ScientificMoraineObservationTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyMoraineObservation'), tasks.named('verifyScientificMoraineObservation') }
+tasks.named('test') { dependsOn tasks.named('verifyMoraineObservation'), tasks.named('verifyScientificMoraineObservation') }
+tasks.register('verifyTruncatedSpurPrototype', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.TruncatedSpurTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyTruncatedSpurPrototype') }
+tasks.named('test') { dependsOn tasks.named('verifyTruncatedSpurPrototype') }
+tasks.register('verifyScientificSpur', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.ScientificSpurTest'
+}
+tasks.register('verifyErosionChronology', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.ErosionChronologyTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyScientificSpur'), tasks.named('verifyErosionChronology') }
+tasks.named('test') { dependsOn tasks.named('verifyScientificSpur'), tasks.named('verifyErosionChronology') }
+tasks.named('check') { dependsOn tasks.named('verifyMoraineCoexistence') }
+tasks.register('verifyTillFabric', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.TillFabricTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyTillFabric') }
+tasks.named('test') { dependsOn tasks.named('verifyTillFabric') }
+tasks.register('verifyLateralMorainePlacement', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.LateralMorainePlacementTest'
+}
+tasks.register('verifyScientificLateralMoraine', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.ScientificLateralMoraineTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyLateralMorainePlacement'), tasks.named('verifyScientificLateralMoraine') }
+tasks.named('test') { dependsOn tasks.named('verifyLateralMorainePlacement'), tasks.named('verifyScientificLateralMoraine') }
+tasks.named('test') { dependsOn tasks.named('verifyMoraineCoexistence'), tasks.named('verifyMorainicRidgeBoundary') }
+tasks.register('verifyMoraineRemnants', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.MoraineRemnantsTest'
+}
+tasks.register('verifyScientificMoraineRemnants', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.ScientificMoraineRemnantsTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyMoraineRemnants'), tasks.named('verifyScientificMoraineRemnants') }
+tasks.named('test') { dependsOn tasks.named('verifyMoraineRemnants'), tasks.named('verifyScientificMoraineRemnants') }
+tasks.register('verifyStaticMultiOutletHydraulic', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.StaticMultiOutletHydraulicTest'
+}
+tasks.register('verifySpringOutletPlan', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.SpringOutletPlanTest'
+}
+tasks.register('verifyFractureAperturePlan', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.FractureAperturePlanTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyStaticMultiOutletHydraulic'), tasks.named('verifySpringOutletPlan'), tasks.named('verifyFractureAperturePlan') }
+tasks.named('test') { dependsOn tasks.named('verifyStaticMultiOutletHydraulic'), tasks.named('verifySpringOutletPlan'), tasks.named('verifyFractureAperturePlan') }
+tasks.register('verifyLakeIcePlan', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.LakeIcePlanTest'
+}
+tasks.register('verifyScientificLakeIce', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.ScientificLakeIceTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyLakeIcePlan'), tasks.named('verifyScientificLakeIce') }
+tasks.named('test') { dependsOn tasks.named('verifyLakeIcePlan'), tasks.named('verifyScientificLakeIce') }
+tasks.register('verifyIcePatchObservation', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v3.IcePatchObservationTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyIcePatchObservation') }
+tasks.named('test') { dependsOn tasks.named('verifyIcePatchObservation') }
+tasks.named('check') { dependsOn tasks.named('verifyTargetTerrainCheck') }
+tasks.named('check') { dependsOn tasks.named('verifyBasinFloorAudit') }
+tasks.named('test', Test) {
+    dependsOn tasks.named('verifyGlacialAbrasionField')
+    dependsOn tasks.named('verifyTalusMorphology')
+    dependsOn tasks.named('verifyTalusRouting')
+    dependsOn tasks.named('verifyTalusFootprint')
+    dependsOn tasks.named('verifyCirqueWallDebris')
+    dependsOn tasks.named('verifyCirqueMorphology')
+    dependsOn tasks.named('verifyGlacialRockAssemblage')
+    dependsOn tasks.named('verifyTargetTerrainCheck')
+    dependsOn tasks.named('verifyBasinFloorAudit')
+    dependsOn tasks.named('verifyOverdeepening'),tasks.named('verifyScientificOverdeepening')
+    dependsOn tasks.named('verifyBasinMorphologyObservation'),tasks.named('verifyScientificBasinMorphology')
+    dependsOn tasks.named('verifyRelictTongue'),tasks.named('verifyScientificRelict')
+    dependsOn tasks.named('verifyBroadTroughObservation'),tasks.named('verifyScientificTrough')
+    dependsOn tasks.named('verifyStaticSnowPlan'),tasks.named('verifyWindSnowTransport'),tasks.named('verifyValleyLongProfile')
+    dependsOn tasks.named('verifyCirqueFloorIncision')
+    dependsOn tasks.named('verifyMaterialLedger'),tasks.named('verifyScientificMaterial'),tasks.named('verifyMaterialLayer')
+    dependsOn tasks.named('verifyBlockWaterRealization')
+    dependsOn tasks.named('verifyStaticHydraulicGraph'), tasks.named('verifyStaticFractureNetwork'), tasks.named('verifyScientificSubsurface')
+    // Tests here are dependency-free executable main classes, not JUnit tests.
+    // Always run the two real test entry points when `test` is requested too.
+    dependsOn tasks.named('verifyRegions'), tasks.named('verifyTerrain'), tasks.named('verifyHydrology'), tasks.named('verifySeepage')
+    dependsOn tasks.named('verifyStaticBasins'), tasks.named('verifyCausalGraph')
+    dependsOn tasks.named('verifyFiveScaleAtlas')
+    dependsOn tasks.named('verifyHierarchicalDrainage')
+    dependsOn tasks.named('verifyNearestLandform')
+    dependsOn tasks.named('verifyDrainageGeometry')
+    dependsOn tasks.named('verifyScientificTerrain'),tasks.named('verifyGenerationSeedScope')
+    failOnNoDiscoveredTests = false
+}
+
+dependencies {
+    // Example optional mod dependency with JEI
+    // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
+    // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"
+    // compileOnly "mezz.jei:jei-${mc_version}-neoforge-api:${jei_version}"
+    // We add the full version to localRuntime, not runtimeOnly, so that we do not publish a dependency on it
+    // localRuntime "mezz.jei:jei-${mc_version}-neoforge:${jei_version}"
+
+    // Example mod dependency using a mod jar from ./libs with a flat dir repository
+    // This maps to ./libs/coolmod-${mc_version}-${coolmod_version}.jar
+    // The group id is ignored when searching -- in this case, it is "blank"
+    // implementation "blank:coolmod-${mc_version}:${coolmod_version}"
+
+    // Example mod dependency using a file as dependency
+    // implementation files("libs/coolmod-${mc_version}-${coolmod_version}.jar")
+
+    // Example project dependency using a sister or child project:
+    // implementation project(":myproject")
+
+    // For more info:
+    // http://www.gradle.org/docs/current/userguide/artifact_dependencies_tutorial.html
+    // http://www.gradle.org/docs/current/userguide/dependency_management.html
+}
+
+// This block of code expands all declared replace properties in the specified resource targets.
+// A missing property will result in an error. Properties are expanded using ${} Groovy notation.
+var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from "src/main/templates"
+    into "build/generated/sources/modMetadata"
+}
+// Include the output of "generateModMetadata" as an input directory for the build
+// this works with both building through Gradle and the IDE.
+sourceSets.main.resources.srcDir generateModMetadata
+// To avoid having to run "generateModMetadata" manually, make it run on every project reload
+neoForge.ideSyncTask generateModMetadata
+
+// Example configuration to allow publishing using the maven-publish plugin
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+        }
+    }
+    repositories {
+        maven {
+            url "file://${project.projectDir}/repo"
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
+}
+
+// IDEA no longer automatically downloads sources/javadoc jars for dependencies, so we need to explicitly enable the behavior.
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}
+
+tasks.register('verifyAlpineExhibitCandidateFactory', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.exhibit.AlpineExhibitCandidateFactoryTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyAlpineExhibitCandidateFactory') }
+tasks.named('test') { dependsOn tasks.named('verifyAlpineExhibitCandidateFactory') }
+
+// Native V4 fluvial process contracts; synthetic pure-source tests, not game acceptance.
+tasks.register('verifyNativeMetreFluvialBatch', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.NativeMetreFluvialBatchTest'
+}
+
+// Native ancient-ice deposits and ice-free relict tongue contracts.
+tasks.register('verifyNativeMetreAncientIceBatch', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.NativeMetreAncientIceBatchTest'
+}
+
+// Exact support-index lookup regression for the native metre hot path.
+tasks.register('verifyTerrainRemediation', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.natural.TerrainRemediationTest'
+}
+tasks.register('probeTerrainRemediationPublication', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.natural.TerrainRemediationPublicationProbe'
+    maxHeapSize = '4G'
+    systemProperty 'geolab.experimentalPlanningIntegerMemo', providers.gradleProperty('integerMemo').getOrElse('false')
+    args providers.gradleProperty('terrainRemediationRun').getOrElse('candidate')
+}
+tasks.register('verifyPlanningIntegerFieldMemo', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.PlanningIntegerFieldMemoTest'
+}
+tasks.register('verifyGeologicalControlProjection', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.geology.GeologicalControlProjectionTest'
+}
+tasks.register('verifySingletonPackPolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.ScientificSingletonPackPolicyTest'
+}
+tasks.register('verifyClientFrameWindow', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.client.model.ClientFrameWindowTest'
+}
+tasks.register('verifyClientLightQueueDrain', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.client.model.ScientificClientLightQueueDrainTest'
+}
+tasks.register('verifySkySourceEvents', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.height.lighting.ScientificSkySourceEventsTest'
+}
+tasks.register('verifyPlanningIntegerFieldMemoCompact', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.metre.PlanningIntegerFieldMemoCompactTest'
+}
+[
+    verifyFineCatchmentChannelSurvey: 'com.geolab.worldgen.natural.FineCatchmentChannelSurveyTest',
+    verifyRegionalCompletionStarvation: 'com.geolab.worldgen.performance.RegionalCompletionStarvationProbe',
+    verifySnapshotPreparationExecutor: 'com.geolab.worldgen.performance.SnapshotPreparationExecutorTest',
+    verifyServerStallWatchdog: 'com.geolab.worldgen.ScientificServerStallWatchdogTest'
+].each { taskName, entry ->
+    tasks.register(taskName, JavaExec) {
+        dependsOn testClasses
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = entry
+    }
+}
+tasks.register('summarizePlanningProbeJfr', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.performance.PlanningProbeJfrSummary'
+    args fileTree('build') { include 'terrain-remediation-*.jfr' }.files.sort().collect { it.absolutePath }
+}
+tasks.register('verifyMetreSupportIndex', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.performance.MetreSupportIndexTest'
+}
+
+tasks.register('verifyCausalJointIntactRockCapability', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalJointIntactRockCapabilityTest'
+}
+
+tasks.register('verifyCausalConservativeJointColumn', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalConservativeJointColumnTest'
+    if (providers.gradleProperty('conservativeJointProfile').isPresent())
+        args 'profile', providers.gradleProperty('conservativeJointProfile').get()
+}
+
+tasks.register('verifyCausalConservativeColumnPartition', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalConservativeColumnPartitionTest'
+}
+
+tasks.register('verifyCausalConservativeStockOwnership', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalConservativeStockOwnershipTest'
+}
+
+tasks.register('verifyCausalOwnedConservativeWindow', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalOwnedConservativeWindowTest'
+}
+
+tasks.register('verifyCausalJointIntactRockArchive', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.causal.CausalJointIntactRockArchiveTest'
+}

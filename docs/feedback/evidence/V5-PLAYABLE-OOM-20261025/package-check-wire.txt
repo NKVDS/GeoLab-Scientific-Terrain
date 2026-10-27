@@ -1,0 +1,191 @@
+SHA256=0919ce978690f0ad61d3b77be29b62b3efd29d15736ed6e7da9f06a7b8c39799
+metadata_version=0.3.8-playtest.16
+common_wire_mixin=true
+class=com/geolab/worldgen/ScientificPackedStorage.class
+class=com/geolab/worldgen/ScientificPackedStorage$Shared.class
+class=com/geolab/mixin/ScientificPackedSerializationMixin.class
+class=com/geolab/mixin/ScientificLoadedChunkStorageMixin.class
+class=com/geolab/client/ScientificRenderSectionStorage.class
+independent_qa_entries=0; main_runtime_probes_remain=true
+Compiled from "ScientificPackedSerializationMixin.java"
+abstract class com.geolab.mixin.ScientificPackedSerializationMixin<T> {
+  private net.minecraft.util.BitStorage storage;
+
+  private net.minecraft.world.level.chunk.Palette<T> palette;
+
+  com.geolab.mixin.ScientificPackedSerializationMixin();
+    Code:
+         0: aload_0
+         1: invokespecial #1                  // Method java/lang/Object."<init>":()V
+         4: return
+
+  private void geolab$sharedSize(net.minecraft.core.IdMap<T>, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<java.lang.Integer>);
+    Code:
+         0: aload_0
+         1: getfield      #7                  // Field storage:Lnet/minecraft/util/BitStorage;
+         4: invokestatic  #13                 // Method com/geolab/worldgen/ScientificPackedStorage.isManaged:(Lnet/minecraft/util/BitStorage;)Z
+         7: ifeq          37
+        10: aload_2
+        11: iconst_1
+        12: aload_0
+        13: getfield      #19                 // Field palette:Lnet/minecraft/world/level/chunk/Palette;
+        16: aload_1
+        17: invokeinterface #23,  2           // InterfaceMethod net/minecraft/world/level/chunk/Palette.getSerializedSize:(Lnet/minecraft/core/IdMap;)I
+        22: iadd
+        23: aload_0
+        24: getfield      #7                  // Field storage:Lnet/minecraft/util/BitStorage;
+        27: invokestatic  #29                 // Method com/geolab/worldgen/ScientificPackedStorage.serializedPayloadBytes:(Lnet/minecraft/util/BitStorage;)I
+        30: iadd
+        31: invokestatic  #33                 // Method java/lang/Integer.valueOf:(I)Ljava/lang/Integer;
+        34: invokevirtual #39                 // Method org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable.setReturnValue:(Ljava/lang/Object;)V
+        37: return
+
+  private void geolab$sharedWrite(net.minecraft.network.FriendlyByteBuf, net.minecraft.core.IdMap<T>, org.spongepowered.asm.mixin.injection.callback.CallbackInfo);
+    Code:
+         0: aload_0
+         1: getfield      #7                  // Field storage:Lnet/minecraft/util/BitStorage;
+         4: invokestatic  #13                 // Method com/geolab/worldgen/ScientificPackedStorage.isManaged:(Lnet/minecraft/util/BitStorage;)Z
+         7: ifne          11
+        10: return
+        11: aload_1
+        12: aload_0
+        13: getfield      #7                  // Field storage:Lnet/minecraft/util/BitStorage;
+        16: invokeinterface #45,  1           // InterfaceMethod net/minecraft/util/BitStorage.getBits:()I
+        21: invokevirtual #51                 // Method net/minecraft/network/FriendlyByteBuf.writeByte:(I)Lnet/minecraft/network/FriendlyByteBuf;
+        24: pop
+        25: aload_0
+        26: getfield      #19                 // Field palette:Lnet/minecraft/world/level/chunk/Palette;
+        29: aload_1
+        30: aload_2
+        31: invokeinterface #57,  3           // InterfaceMethod net/minecraft/world/level/chunk/Palette.write:(Lnet/minecraft/network/FriendlyByteBuf;Lnet/minecraft/core/IdMap;)V
+        36: aload_0
+        37: getfield      #7                  // Field storage:Lnet/minecraft/util/BitStorage;
+        40: aload_1
+        41: invokestatic  #61                 // Method com/geolab/worldgen/ScientificPackedStorage.writePayload:(Lnet/minecraft/util/BitStorage;Lnet/minecraft/network/FriendlyByteBuf;)V
+        44: aload_3
+        45: invokevirtual #65                 // Method org/spongepowered/asm/mixin/injection/callback/CallbackInfo.cancel:()V
+        48: return
+}
+Compiled from "ScientificPackedStorage.java"
+public final class com.geolab.worldgen.ScientificPackedStorage {
+  private com.geolab.worldgen.ScientificPackedStorage();
+    Code:
+         0: aload_0
+         1: invokespecial #1                  // Method java/lang/Object."<init>":()V
+         4: return
+
+  public static boolean isManaged(net.minecraft.util.BitStorage);
+    Code:
+         0: aload_0
+         1: instanceof    #7                  // class com/geolab/worldgen/ScientificPackedStorage$Shared
+         4: ireturn
+
+  public static int serializedPayloadBytes(net.minecraft.util.BitStorage);
+    Code:
+         0: aload_0
+         1: instanceof    #7                  // class com/geolab/worldgen/ScientificPackedStorage$Shared
+         4: ifeq          19
+         7: aload_0
+         8: checkcast     #7                  // class com/geolab/worldgen/ScientificPackedStorage$Shared
+        11: astore_2
+        12: aload_2
+        13: getfield      #9                  // Field com/geolab/worldgen/ScientificPackedStorage$Shared.backing:Lnet/minecraft/util/BitStorage;
+        16: goto          20
+        19: aload_0
+        20: astore_1
+        21: aload_1
+        22: invokeinterface #13,  1           // InterfaceMethod net/minecraft/util/BitStorage.getRaw:()[J
+        27: arraylength
+        28: bipush        8
+        30: imul
+        31: ireturn
+
+  public static void writePayload(net.minecraft.util.BitStorage, net.minecraft.network.FriendlyByteBuf);
+    Code:
+         0: aload_0
+         1: instanceof    #7                  // class com/geolab/worldgen/ScientificPackedStorage$Shared
+         4: ifeq          19
+         7: aload_0
+         8: checkcast     #7                  // class com/geolab/worldgen/ScientificPackedStorage$Shared
+        11: astore_3
+        12: aload_3
+        13: getfield      #9                  // Field com/geolab/worldgen/ScientificPackedStorage$Shared.backing:Lnet/minecraft/util/BitStorage;
+        16: goto          20
+        19: aload_0
+        20: astore_2
+        21: aload_2
+        22: invokeinterface #13,  1           // InterfaceMethod net/minecraft/util/BitStorage.getRaw:()[J
+        27: astore_3
+        28: aload_3
+        29: arraylength
+        30: istore        4
+        32: iconst_0
+        33: istore        5
+        35: iload         5
+        37: iload         4
+        39: if_icmpge     61
+        42: aload_3
+        43: iload         5
+        45: laload
+        46: lstore        6
+        48: aload_1
+        49: lload         6
+        51: invokevirtual #21                 // Method net/minecraft/network/FriendlyByteBuf.writeLong:(J)Lnet/minecraft/network/FriendlyByteBuf;
+        54: pop
+        55: iinc          5, 1
+        58: goto          35
+        61: return
+
+  public static void compact(net.minecraft.world.level.chunk.ChunkAccess);
+    Code:
+         0: aload_0
+         1: invokevirtual #27                 // Method net/minecraft/world/level/chunk/ChunkAccess.getMinY:()I
+         4: sipush        -2048
+         7: if_icmpne     20
+        10: aload_0
+        11: invokevirtual #35                 // Method net/minecraft/world/level/chunk/ChunkAccess.getHeight:()I
+        14: sipush        8192
+        17: if_icmpeq     21
+        20: return
+        21: new           #38                 // class com/geolab/worldgen/ScientificPackedStorage$Pool
+        24: dup
+        25: invokespecial #40                 // Method com/geolab/worldgen/ScientificPackedStorage$Pool."<init>":()V
+        28: astore_1
+        29: aload_0
+        30: invokevirtual #41                 // Method net/minecraft/world/level/chunk/ChunkAccess.getSections:()[Lnet/minecraft/world/level/chunk/LevelChunkSection;
+        33: astore_2
+        34: aload_2
+        35: arraylength
+        36: istore_3
+        37: iconst_0
+        38: istore        4
+        40: iload         4
+        42: iload_3
+        43: if_icmpge     95
+        46: aload_2
+        47: iload         4
+        49: aaload
+        50: astore        5
+        52: aload         5
+        54: invokevirtual #45                 // Method net/minecraft/world/level/chunk/LevelChunkSection.acquire:()V
+        57: aload         5
+        59: invokevirtual #50                 // Method net/minecraft/world/level/chunk/LevelChunkSection.getStates:()Lnet/minecraft/world/level/chunk/PalettedContainer;
+        62: checkcast     #54                 // class com/geolab/worldgen/ScientificUniformPaletteAccess
+        65: aload_1
+        66: invokeinterface #56,  2           // InterfaceMethod com/geolab/worldgen/ScientificUniformPaletteAccess.geolab$shareStorageUnchecked:(Lcom/geolab/worldgen/ScientificPackedStorage$Pool;)V
+        71: aload         5
+        73: invokevirtual #60                 // Method net/minecraft/world/level/chunk/LevelChunkSection.release:()V
+        76: goto          89
+        79: astore        6
+        81: aload         5
+        83: invokevirtual #60                 // Method net/minecraft/world/level/chunk/LevelChunkSection.release:()V
+        86: aload         6
+        88: athrow
+        89: iinc          4, 1
+        92: goto          40
+        95: return
+      Exception table:
+         from    to  target type
+            57    71    79   any
+            79    81    79   any
+}

@@ -12,11 +12,16 @@ public final class GeoLabClientEvents {
         Registries.WORLD_PRESET,
         Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain")
     );
+    private static final ResourceKey<WorldPreset> SCIENTIFIC_REGION_TERRAIN_PLAYABLE = ResourceKey.create(
+        Registries.WORLD_PRESET,
+        Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_playable")
+    );
 
     private GeoLabClientEvents() {}
 
     public static void registerPresetEditor(RegisterPresetEditorsEvent event) {
         event.register(SCIENTIFIC_REGION_TERRAIN, ScientificTerrainPresetScreen::new);
+        event.register(SCIENTIFIC_REGION_TERRAIN_PLAYABLE, ScientificTerrainPresetScreen::new);
         GeoLab.LOGGER.info("Registered Scientific Region Terrain preset editor");
     }
 }

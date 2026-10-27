@@ -1,0 +1,9 @@
+batch	targets	visit_ms	flush_ms	unload_ticks	visible_holders	peak_visible_holders	weak_references_alive	heap_used_bytes	active_writes	loaded_targets	gc_requested
+1	8	144	0	0	624	3335	8	589199904	8	0	false
+2	16	158	0	0	624	3335	16	602538304	8	0	false
+3	24	221	0	0	624	3335	24	1112677824	8	0	false
+4	32	160	0	0	624	3335	32	671227328	8	0	false
+5	40	164	0	0	624	3335	40	1136795072	8	0	false
+6	48	175	0	0	624	3335	48	1485970880	8	0	false
+7	56	412	0	0	624	3335	48	1080844064	8	0	false
+8	64	183	0	0	624	3335	56	699162400	8	0	false

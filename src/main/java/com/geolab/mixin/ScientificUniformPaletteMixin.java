@@ -1,6 +1,7 @@
 package com.geolab.mixin;
 
 import com.geolab.worldgen.ScientificUniformPaletteAccess;
+import com.geolab.worldgen.ScientificPackedStorage;
 import net.minecraft.world.level.chunk.PaletteResize;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.Strategy;
@@ -27,5 +28,14 @@ abstract class ScientificUniformPaletteMixin<T> implements ScientificUniformPale
         var next = createOrReuseData(null, 0);
         next.palette().idFor(value, (PaletteResize<T>) (Object) this);
         data = next;
+    }
+
+    @Override
+    @Unique
+    public void geolab$shareStorageUnchecked(ScientificPackedStorage.Pool pool) {
+        var current = data;
+        var storage = pool.share(current.storage());
+        if (storage != current.storage())
+            data = new PalettedContainer.Data<>(current.configuration(), storage, current.palette());
     }
 }

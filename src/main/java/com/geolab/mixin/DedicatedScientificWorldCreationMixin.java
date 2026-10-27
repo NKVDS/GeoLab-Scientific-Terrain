@@ -28,7 +28,7 @@ abstract class DedicatedScientificWorldCreationMixin {
                                                         CallbackInfoReturnable<WorldDimensions> callback) {
         if (!TallWorldRecipeGate.permits(this.levelType)) return;
         TallWorldSpec recipe = TallWorldRecipeGate.require(this.levelType);
-        TallWorldAdmission.requireCommit(this.levelType, recipe,
+        TallWorldAdmission.requireCommit(recipe.presetId(), recipe,
             TallWorldProductionAdmission.capabilities(), false);
     }
 }

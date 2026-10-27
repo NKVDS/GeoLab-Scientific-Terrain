@@ -1,0 +1,8 @@
+Product      : geolab-0.3.8-playtest.12.jar
+Version      : 0.3.8-playtest.12
+Sha256       : a28009ba95ead803ae947685c52c7e9fdd3c842e7ef17c2b909e7ec634155ab4
+Mixins       : IO, sender and render window registered with bytecode
+Storage      : ScientificRenderSectionStorage and Window bytecode present
+Continuation : v5-s1-provisional-analytic-continuation-v2
+IndependentQaEntries : 0
+Scope        : ZIP readback; runtime probe classes in main sources remain in product

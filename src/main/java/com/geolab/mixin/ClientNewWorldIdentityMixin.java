@@ -5,6 +5,8 @@ import com.geolab.worldgen.height.TallWorldIdentityAccess;
 import com.geolab.worldgen.height.TallWorldSpec;
 import com.geolab.worldgen.height.ScientificPlanningAccess;
 import com.geolab.worldgen.ScientificFreshWorldPreparation;
+import com.geolab.worldgen.v5.V5S1ChunkGenerator;
+import com.geolab.worldgen.v5.V5S1WorldLifecycle;
 import com.geolab.client.ScientificWorldPreparationScreen;
 import net.minecraft.client.Minecraft;
 import com.geolab.worldgen.ScientificChunkMapRuntimeBinder;
@@ -28,13 +30,14 @@ abstract class ClientNewWorldIdentityMixin {
     @Shadow @Final private WorldCreationUiState uiState;
     @Shadow private void onCreate() {}
     @Unique private ScientificFreshWorldPreparation.Prepared geolab$prepared;
+    @Unique private V5S1WorldLifecycle.Prepared geolab$v5Prepared;
 
     @Inject(method = "onCreate", at = @At("HEAD"), cancellable = true)
     private void geolab$prepareBeforeCreation(CallbackInfo callback) {
         var selected = uiState.getWorldType().preset();
         if (selected == null || selected.unwrapKey().isEmpty()
-                || !TallWorldSpec.SCIENTIFIC_REGION_PRESET.equals(selected.unwrapKey().orElseThrow().identifier().toString())
-                || geolab$prepared != null) return;
+                || !TallWorldSpec.isScientificRegionPreset(selected.unwrapKey().orElseThrow().identifier().toString())
+                || geolab$prepared != null || geolab$v5Prepared != null) return;
         callback.cancel();
         CreateWorldScreen parent = (CreateWorldScreen) (Object) this;
         Minecraft minecraft = Minecraft.getInstance();
@@ -42,13 +45,25 @@ abstract class ClientNewWorldIdentityMixin {
             var context = uiState.getSettings();
             var overworld = context.selectedDimensions().bake(context.datapackDimensions())
                     .dimensions().getValue(LevelStem.OVERWORLD);
+            if (context.selectedDimensions().overworld() instanceof V5S1ChunkGenerator requested
+                    && (overworld == null || overworld.generator() != requested))
+                throw new IllegalStateException("A data pack replaced the selected V5 development generator");
+            long seed = context.options().seed();
+            var capabilities = TallWorldProductionAdmission.capabilities();
+            if (overworld != null && overworld.generator() instanceof V5S1ChunkGenerator v5) {
+                minecraft.setScreenAndShow(new ScientificWorldPreparationScreen<>(parent,
+                        () -> V5S1WorldLifecycle.prepareFresh(v5, seed, capabilities), prepared -> {
+                    geolab$v5Prepared = prepared;
+                    try { onCreate(); }
+                    finally { geolab$v5Prepared = null; }
+                }));
+                return;
+            }
             if (overworld == null || !(overworld.generator() instanceof NoiseBasedChunkGenerator generator))
                 throw new IllegalStateException("Scientific preset requires its final baked overworld noise generator");
             String profile = ScientificChunkMapRuntimeBinder.profileFor(generator);
             ScientificGenerationOptions.fromProfile(profile).requireFreshWorldCreation();
-            long seed = context.options().seed();
-            var capabilities = TallWorldProductionAdmission.capabilities();
-            minecraft.setScreenAndShow(new ScientificWorldPreparationScreen(parent,
+            minecraft.setScreenAndShow(new ScientificWorldPreparationScreen<>(parent,
                     () -> ScientificFreshWorldPreparation.prepare(seed, profile, capabilities), prepared -> {
                 geolab$prepared = prepared;
                 try { onCreate(); }
@@ -63,11 +78,16 @@ abstract class ClientNewWorldIdentityMixin {
     private PrimaryLevelData geolab$identifyFreshWorld(PrimaryLevelData data) {
         var selected = uiState.getWorldType().preset();
         if (selected == null || selected.unwrapKey().isEmpty()
-                || !TallWorldSpec.SCIENTIFIC_REGION_PRESET.equals(selected.unwrapKey().orElseThrow().identifier().toString())) return data;
+                || !TallWorldSpec.isScientificRegionPreset(selected.unwrapKey().orElseThrow().identifier().toString())) return data;
         var context = uiState.getSettings();
         // Mirror onCreate's bake: datapack overrides can replace the UI selection.
         var overworld = context.selectedDimensions().bake(context.datapackDimensions())
                 .dimensions().getValue(LevelStem.OVERWORLD);
+        if (overworld != null && overworld.generator() instanceof V5S1ChunkGenerator v5) {
+            if (geolab$v5Prepared == null) throw new IllegalStateException("V5 fresh-world preparation is missing");
+            geolab$v5Prepared.commit(v5, data, context.options().seed(), TallWorldProductionAdmission.capabilities());
+            return data;
+        }
         if (overworld == null || !(overworld.generator() instanceof NoiseBasedChunkGenerator generator))
             throw new IllegalStateException("Scientific preset requires its final baked overworld noise generator");
         String profile = ScientificChunkMapRuntimeBinder.profileFor(generator);

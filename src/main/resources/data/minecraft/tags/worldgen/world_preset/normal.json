@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "geolab:scientific_region_terrain"
+    "geolab:scientific_region_terrain_playable"
   ]
 }

@@ -1,0 +1,8 @@
+
+Product      : geolab-0.3.8-playtest.11.jar
+Version      : 0.3.8-playtest.11
+Sha256       : 29fae188da8225772756c02b3a215ce29aec7cea59ac1c4439a1cfa1a2107ba7
+Mixins       : IO and sender registered with bytecode
+Continuation : v5-s1-provisional-analytic-continuation-v2
+QaEntries    : 0
+

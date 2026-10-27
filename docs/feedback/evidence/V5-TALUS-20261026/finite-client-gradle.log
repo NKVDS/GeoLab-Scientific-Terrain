@@ -1,0 +1,479 @@
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx2G -Djava.awt.headless=true
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.2.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :createMinecraftArtifacts UP-TO-DATE
+> Task :compileJava UP-TO-DATE
+> Task :generateModMetadata UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :prepareV5S1WorldReopenRun UP-TO-DATE
+> Task :jarJar NO-SOURCE
+> Task :jar UP-TO-DATE
+> Task :compileMaterialsQaJava UP-TO-DATE
+> Task :processMaterialsQaResources UP-TO-DATE
+> Task :materialsQaClasses UP-TO-DATE
+> Task :materialsSectionQaJar UP-TO-DATE
+> Task :prepareV5S1WorldProbe
+> Task :prepareV5S1WorldVerificationRun UP-TO-DATE
+
+> Task :runV5S1WorldVerification
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx2G -Djava.awt.headless=true
+2026-10-26T10:35:50.771361900Z main WARN Advanced terminal features are not available in this environment
+[18:35:50] [main/INFO] [ne.ne.fm.st.Entrypoint/]: JVM Uptime at startup: 683ms
+[18:35:50] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Starting FancyModLoader version 11.0.16 (DEDICATED_SERVER in DEV)
+[18:35:50] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Game directory: C:\Users\aaabb\Desktop\codex\MCmod-Scientific teaching geography system generation module\build\v4-fixes\run-v5-s1-world-verification\trials\talus-finite-20261026-a
+[18:35:51] [main/INFO] [ne.ne.fm.lo.EarlyServiceDiscovery/]: Found 2 early service jars (out of 122) in 63ms
+[18:35:51] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Loading FML Early Services:
+[18:35:51] [main/INFO] [ne.ne.fm.lo.FMLLoader/]:  - C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/.gradle-local/caches/modules-2/files-2.1/net.neoforged.fancymodloader/earlydisplay/11.0.16/2d357375a7ea94a1ca86042d48fa4f719a552894/earlydisplay-11.0.16.jar
+[18:35:51] [main/INFO] [ne.ne.fm.lo.FMLLoader/]:  - C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/.gradle-local/caches/modules-2/files-2.1/net.neoforged.fancymodloader/loader/11.0.16/42d3bfead0ba3aa89c7d45ac29115defc9967219/loader-11.0.16.jar
+[18:35:51] [main/INFO] [ne.ne.fm.lo.ImmediateWindowHandler/]: Not loading early display in headless mode.
+[18:35:51] [main/INFO] [ne.ne.fm.lo.mo.lo.GameLocator/]: Detected a joined NeoForge and Minecraft configuration. Applying filtering...
+[18:35:51] [main/INFO] [ne.ne.fm.lo.mo.lo.JarInJarDependencyLocator/]: Found 2 dependencies adding them to mods collection
+[18:35:51] [main/INFO] [ne.ne.fm.lo.mo.ModDiscoverer/]: 
+     Mod List:
+		Name Version (Mod Id)
+
+		GeoLab 0.3.8-playtest.17 (geolab)
+		GeoLab isolated material section QA - NOT FOR DISTRIBUTION 1 (geolab_materials_qa)
+		Minecraft 26.2 (minecraft)
+		NeoForge 26.2.0.76 (neoforge)
+[18:35:51] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=file:/C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/build/v4-fixes/.gradle-local/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.17.3+mixin.0.8.7/41c4a3984a80f4679e759fb9f495587acc5cdac7/sponge-mixin-0.17.3+mixin.0.8.7.jar Service=FML Env=SERVER
+[18:35:51] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Loading FML Plugins:
+[18:35:51] [main/INFO] [ne.ne.fm.lo.FMLLoader/]:  - C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/.gradle-local/caches/modules-2/files-2.1/net.neoforged/neoforge/26.2.0.76/e835dd13edfe3e02da75602ab6103f69f388abb7/neoforge-26.2.0.76-universal.jar > net.neoforged.neoforge-coremods-26.2.0.76.jar
+[18:35:51] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Building game content classloader:
+ - geolab (jar(mods/geolab-0.3.8-playtest.17.jar))
+ - geolab_materials_qa (jar(mods/geolab-materials-qa-1.jar))
+ - minecraft (composite(filtered(jar(C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/build/moddev/artifacts/minecraft-patched-26.2.0.76.jar)), filtered(jar(C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/build/moddev/artifacts/minecraft-patched-26.2.0.76.jar))))
+ - mixinextras.neoforge (jar(C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/.gradle-local/caches/modules-2/files-2.1/net.neoforged/neoforge/26.2.0.76/e835dd13edfe3e02da75602ab6103f69f388abb7/neoforge-26.2.0.76-universal.jar > mixinextras-neoforge-0.5.4.jar))
+ - neoforge (composite(filtered(jar(C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/.gradle-local/caches/modules-2/files-2.1/net.neoforged/neoforge/26.2.0.76/e835dd13edfe3e02da75602ab6103f69f388abb7/neoforge-26.2.0.76-universal.jar))))
+ - net.neoforged.fml.generated (empty(VirtualJar/net.neoforged.fml.generated))
+[18:35:51] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Built game content classloader in 17ms
+[18:35:51] [main/INFO] [mixin/]: Compatibility level set to JAVA_25
+[18:35:52] [main/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.4).
+[18:35:52] [main/WARN] [os.ut.pl.wi.WmiQueryHandler/]: COM exception querying Win32_Processor, which might not be on your system. Will not attempt to query it again. Error was -2147217405: (HRESULT: 80041003)
+[18:35:52] [main/WARN] [os.ut.pl.wi.WmiQueryHandler/]: COM exception querying Win32_Processor, which might not be on your system. Will not attempt to query it again. Error was -2147217405: (HRESULT: 80041003)
+[18:35:52] [main/WARN] [os.ut.pl.wi.WmiQueryHandler/]: COM exception querying Win32_PhysicalMemory, which might not be on your system. Will not attempt to query it again. Error was -2147217405: (HRESULT: 80041003)
+[18:35:53] [main/WARN] [os.ut.pl.wi.WmiQueryHandler/]: COM exception querying Win32_OperatingSystem, which might not be on your system. Will not attempt to query it again. Error was -2147217405: (HRESULT: 80041003)
+[18:35:53] [main/ERROR] [os.dr.wi.re.HkeyPerformanceDataUtil/]: Unable to locate English counter names in registry Perflib 009. Counters may need to be rebuilt: 
+com.sun.jna.platform.win32.Win32Exception: 参数错误。
+	at com.sun.jna.platform.win32.Advapi32Util.registryGetStringArray(Advapi32Util.java:921) ~[jna-platform-5.17.0.jar:5.17.0 (b0)] {}
+	at com.sun.jna.platform.win32.Advapi32Util.registryGetStringArray(Advapi32Util.java:898) ~[jna-platform-5.17.0.jar:5.17.0 (b0)] {}
+	at oshi.driver.windows.registry.HkeyPerformanceDataUtil.mapCounterIndicesFromRegistry(HkeyPerformanceDataUtil.java:274) [oshi-core-6.9.0.jar:6.9.0] {}
+	at oshi.driver.windows.registry.HkeyPerformanceDataUtil.<clinit>(HkeyPerformanceDataUtil.java:51) [oshi-core-6.9.0.jar:6.9.0] {}
+	at oshi.driver.windows.registry.ProcessPerformanceData.buildProcessMapFromRegistry(ProcessPerformanceData.java:45) [oshi-core-6.9.0.jar:6.9.0] {}
+	at oshi.software.os.windows.WindowsOperatingSystem.queryProcessMapFromRegistry(WindowsOperatingSystem.java:328) [oshi-core-6.9.0.jar:6.9.0] {}
+	at oshi.util.Memoizer$1.get(Memoizer.java:65) [oshi-core-6.9.0.jar:6.9.0] {}
+	at oshi.software.os.windows.WindowsOperatingSystem.processMapToList(WindowsOperatingSystem.java:298) [oshi-core-6.9.0.jar:6.9.0] {}
+	at oshi.software.os.windows.WindowsOperatingSystem.getProcess(WindowsOperatingSystem.java:292) [oshi-core-6.9.0.jar:6.9.0] {}
+	at oshi.software.os.OperatingSystem.getCurrentProcess(OperatingSystem.java:246) [oshi-core-6.9.0.jar:6.9.0] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$putSoftware$0(SystemReport.java:115) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.ignoreErrors(SystemReport.java:120) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.putSoftware(SystemReport.java:115) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$new$7(SystemReport.java:68) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.ignoreErrors(SystemReport.java:120) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.<init>(SystemReport.java:68) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.CrashReport.<init>(CrashReport.java:32) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.CrashReport.preload(CrashReport.java:226) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.server.Main.main(Main.java:108) [minecraft-patched-26.2.0.76.jar:?] {neoforge:mixin[APP:geolab.mixins.json:DedicatedNewWorldIdentityMixin from mod geolab]}
+	at net.neoforged.fml.startup.Server.main(Server.java:19) [loader-11.0.16.jar:11.0] {}
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?] {}
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?] {}
+	at net.neoforged.devlaunch.Main.main(Main.java:57) [DevLaunch-1.0.2.jar:?] {}
+[18:35:53] [main/WARN] [os.ut.pl.wi.PerfCounterQuery/]: Unable to locate English counter names in registry Perflib 009. Assuming English counters. Error 0x80070057. See https://support.microsoft.com/en-us/help/300956/how-to-manually-rebuild-performance-counter-library-values
+[18:35:54] [main/WARN] [minecraft/SystemReport]: Failed to get system info for Process Loads
+java.lang.NullPointerException: Cannot invoke "oshi.software.os.OSProcess.getUserTime()" because "process" is null
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$putProcessDetails$0(SystemReport.java:191) ~[minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.setDetail(SystemReport.java:96) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.putProcessDetails(SystemReport.java:188) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$putSoftware$0(SystemReport.java:115) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.ignoreErrors(SystemReport.java:120) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.putSoftware(SystemReport.java:115) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$new$7(SystemReport.java:68) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.ignoreErrors(SystemReport.java:120) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.<init>(SystemReport.java:68) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.CrashReport.<init>(CrashReport.java:32) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.CrashReport.preload(CrashReport.java:226) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.server.Main.main(Main.java:108) [minecraft-patched-26.2.0.76.jar:?] {neoforge:mixin[APP:geolab.mixins.json:DedicatedNewWorldIdentityMixin from mod geolab]}
+	at net.neoforged.fml.startup.Server.main(Server.java:19) [loader-11.0.16.jar:11.0] {}
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?] {}
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?] {}
+	at net.neoforged.devlaunch.Main.main(Main.java:57) [DevLaunch-1.0.2.jar:?] {}
+[18:35:54] [main/WARN] [minecraft/SystemReport]: Failed to get system info for Process Virtual Size (MiB)
+java.lang.NullPointerException: Cannot invoke "oshi.software.os.OSProcess.getVirtualSize()" because "process" is null
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$putProcessDetails$1(SystemReport.java:208) ~[minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.setDetail(SystemReport.java:96) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.putProcessDetails(SystemReport.java:208) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$putSoftware$0(SystemReport.java:115) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.ignoreErrors(SystemReport.java:120) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.putSoftware(SystemReport.java:115) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$new$7(SystemReport.java:68) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.ignoreErrors(SystemReport.java:120) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.<init>(SystemReport.java:68) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.CrashReport.<init>(CrashReport.java:32) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.CrashReport.preload(CrashReport.java:226) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.server.Main.main(Main.java:108) [minecraft-patched-26.2.0.76.jar:?] {neoforge:mixin[APP:geolab.mixins.json:DedicatedNewWorldIdentityMixin from mod geolab]}
+	at net.neoforged.fml.startup.Server.main(Server.java:19) [loader-11.0.16.jar:11.0] {}
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?] {}
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?] {}
+	at net.neoforged.devlaunch.Main.main(Main.java:57) [DevLaunch-1.0.2.jar:?] {}
+[18:35:54] [main/WARN] [minecraft/SystemReport]: Failed to get system info for Process Resident Size (MiB)
+java.lang.NullPointerException: Cannot invoke "oshi.software.os.OSProcess.getResidentSetSize()" because "process" is null
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$putProcessDetails$2(SystemReport.java:209) ~[minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.setDetail(SystemReport.java:96) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.putProcessDetails(SystemReport.java:209) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$putSoftware$0(SystemReport.java:115) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.ignoreErrors(SystemReport.java:120) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.putSoftware(SystemReport.java:115) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$new$7(SystemReport.java:68) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.ignoreErrors(SystemReport.java:120) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.<init>(SystemReport.java:68) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.CrashReport.<init>(CrashReport.java:32) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.CrashReport.preload(CrashReport.java:226) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.server.Main.main(Main.java:108) [minecraft-patched-26.2.0.76.jar:?] {neoforge:mixin[APP:geolab.mixins.json:DedicatedNewWorldIdentityMixin from mod geolab]}
+	at net.neoforged.fml.startup.Server.main(Server.java:19) [loader-11.0.16.jar:11.0] {}
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?] {}
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?] {}
+	at net.neoforged.devlaunch.Main.main(Main.java:57) [DevLaunch-1.0.2.jar:?] {}
+[18:35:58] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[18:35:58] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, targets] with inputs: [0.1 -0.5 .9, 0 0 0]
+[18:35:58] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, destination] and [teleport, targets] with inputs: [Player, 0123, @e, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[18:35:58] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets] and [teleport, destination] with inputs: [Player, 0123, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[18:35:58] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets, location] and [teleport, targets, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[18:35:58] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [time, set, time] and [time, set, timemarker] with inputs: [0, 0s, 0d, 0t]
+[18:35:58] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [time, set, timemarker] and [time, set, time] with inputs: [012]
+[18:35:58] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [time, of, clock, set, time] and [time, of, clock, set, timemarker] with inputs: [0, 0s, 0d, 0t]
+[18:35:58] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [time, of, clock, set, timemarker] and [time, of, clock, set, time] with inputs: [012]
+[18:35:59] [modloading-worker-0/INFO] [co.ge.GeoLab/]: GeoLab seeded V4 generation enabled; all declared V4 modules are active by default
+[18:35:59] [modloading-worker-0/INFO] [ne.ne.ne.co.NeoForgeMod/NEOFORGE-MOD]: NeoForge mod loading, version 26.2.0.76, for MC 26.2
+[18:35:59] [modloading-worker-0/INFO] [co.ge.GeoLab/]: GeoLab loading: scientific region terrain enabled
+[18:35:59] [modloading-sync-worker/INFO] [co.ge.GeoLab/]: V5_S1_WORLD_PACKAGE_OK sha256=3898254bcb3d2d8e13c636f6b850fc313349dcd95a7a5a19170b72de996a7993
+[18:35:59] [main/INFO] [mojang/YggdrasilAuthenticationService]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, profilesHost=https://api.mojang.com, name=PROD]
+[18:36:00] [Worker-Main-1/INFO] [minecraft/Main]: No existing world data, creating new world
+[18:36:03] [main/INFO] [minecraft/RecipeManager]: Loaded 1585 recipes
+[18:36:03] [main/INFO] [minecraft/AdvancementTree]: Loaded 1688 advancements
+[18:36:03] [main/INFO] [ne.ne.ne.co.cr.RecipePriorityManager/]: Loaded 0 recipe priority overrides
+[18:36:03] [Server thread/INFO] [minecraft/DedicatedServer]: Starting minecraft server version 26.2
+[18:36:03] [Server thread/INFO] [minecraft/DedicatedServer]: Loading properties
+[18:36:03] [Server thread/INFO] [minecraft/DedicatedServer]: Default game type: SURVIVAL
+[18:36:03] [Server thread/INFO] [minecraft/MinecraftServer]: Generating keypair
+[18:36:03] [Server thread/INFO] [minecraft/DedicatedServer]: Starting Minecraft server on 127.0.0.1:0
+[18:36:03] [Server thread/WARN] [minecraft/DedicatedServer]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[18:36:03] [Server thread/WARN] [minecraft/DedicatedServer]: The server will make no attempt to authenticate usernames. Beware.
+[18:36:03] [Server thread/WARN] [minecraft/DedicatedServer]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[18:36:03] [Server thread/WARN] [minecraft/DedicatedServer]: To change this, set "online-mode" to "true" in the server.properties file.
+[18:36:03] [Server thread/INFO] [minecraft/DedicatedServer]: Preparing level "v5-s1-world"
+[18:36:04] [Server thread/INFO] [minecraft/LoggingLevelLoadListener]: Loading 0 persistent chunks...
+[18:36:04] [Server thread/INFO] [minecraft/LoggingLevelLoadListener]: Preparing spawn area: 100%
+[18:36:04] [Server thread/INFO] [minecraft/LoggingLevelLoadListener]: Time elapsed: 3 ms
+[18:36:04] [Server thread/INFO] [minecraft/DedicatedServer]: Done (0.907s)! For help, type "help"
+[18:36:04] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[v5-s1-world]'/minecraft:overworld
+[18:36:04] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[v5-s1-world]'/minecraft:the_end
+[18:36:04] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[v5-s1-world]'/minecraft:the_nether
+[18:36:05] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (world): All chunks are saved
+[18:36:05] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[18:36:05] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[18:36:05] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+[18:36:05] [Server thread/INFO] [ne.ne.ne.se.pe.PermissionAPI/]: Successfully initialized permission handler neoforge:default_handler
+[18:36:09] [Server thread/INFO] [co.ge.GeoLab/]: V5_S1_TALUS_WORLD_OK reopen=false changed_columns=86 actual_world=true client=false calibrated=false
+[18:36:09] [Server thread/INFO] [co.ge.GeoLab/]: SCIENTIFIC_SEND_BUDGET_OK checks=173322 actual_transformed_collection=true max_batch=8 ready=256 no_loss=true ordinary_native_preserved=true actual_network_send=false
+[18:36:15] [Server thread/INFO] [co.ge.GeoLab/]: V5_S1_IDENTITY_OK checks=52 actual_primary_level_data=true registry_codec=true
+[18:36:15] [Server thread/INFO] [co.ge.GeoLab/]: V5_S1_OBSERVATION_WORLD_OK reopen=false located_labels=3 removed_snow_rejected=false player_commands=false
+[18:36:15] [Server thread/INFO] [co.ge.GeoLab/]: V5_PACKED_WIRE_OK passes=8 size_query_preserves_sharing=true write_preserves_sharing=true native_bytes_equal=true edit_isolation=true
+[18:36:15] [Server thread/INFO] [co.ge.GeoLab/]: V5_LOADED_STORAGE_OK native_read=true full_and_proto=true ordinary_dimension=true edit_isolation=true raw_export=true actual_disk=false
+[18:36:15] [Server thread/INFO] [co.ge.GeoLab/]: V5_PACKED_ALIASING_OK native_sections=true palette_resize=true preexisting_raw_export=true ordinary_dimension=true
+[18:36:19] [Server thread/INFO] [co.ge.GeoLab/]: V5_SECTION_STORAGE_OK reopen=false chunks=7 sections=3584 server_block_array_bytes=34816 server_block_equal_distinct_bytes=0 server_biome_array_bytes=28672 server_biome_equal_distinct_bytes=28616 wire_bytes=2103818 native_copy=true native_wire_roundtrip=true edit_isolation=true actual_client=false heap_size=false
+[18:36:19] [Server thread/INFO] [co.ge.GeoLab/]: V5_PACKED_STORAGE_OK reopen=false native_chunk_packet_reads=14 copy_on_write=true palette_resize=true raw_export=true actual_client=false retained_heap=false
+[18:36:19] [Server thread/INFO] [co.ge.GeoLab/]: V5_S1_WORLD_OK reopen=false actual_world=true client=false playable=false chunks=7 block_reads=14680064 history=ccc8d26bd1ae12ba7effae7c484ef6272fa5eb1bfa1fb33da8790fbd737f02c7 snow_cells=28461 granite_bedrock_columns=811 sandstone_bedrock_columns=230 fixture=qa_preset_override
+[18:36:19] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_CHUNK_THROUGHPUT window_seconds=14.986448 fresh_full=79 fresh_full_per_second=5.271429227259188 fresh_send_ready=0 fresh_send_ready_per_second=0.0 pending=333 failed=0 untracked=0 minimum_target=200 margin_target=250 rendered=false acceptance=false
+[18:36:19] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_PREPARATION_WORKERS regional_active=0 regional_queued=0 regional_completed=0 snapshot_active=0 snapshot_queued=0 snapshot_pending=0 snapshot_peak_pending=0 snapshot_submitted=0 snapshot_joined=0 snapshot_completed=0 snapshot_failed=0 snapshot_rejected=0 snapshot_queue_wait_ms=0.0 snapshot_max_queue_wait_ms=0.0 snapshot_work_ms=0.0 counters=cumulative active_includes_completion_callbacks=true acceptance=false
+[18:36:19] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_CHUNK_STAGE stage=NOISE completed=333 total_ms=2793.1308 mean_ms=8.38778018018018 includes_wait=true
+[18:36:19] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_CHUNK_STAGE stage=SURFACE completed=333 total_ms=1.8278 mean_ms=0.0054888888888888895 includes_wait=true
+[18:36:19] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_CHUNK_STAGE stage=FEATURES completed=214 total_ms=240.3452 mean_ms=1.1231084112149532 includes_wait=true
+[18:36:19] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_CHUNK_STAGE stage=INITIALIZE_LIGHT completed=214 total_ms=3293.9345 mean_ms=15.392217289719625 includes_wait=true
+[18:36:19] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_CHUNK_STAGE stage=LIGHT completed=79 total_ms=386.9154 mean_ms=4.89766329113924 includes_wait=true
+[18:36:19] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_CHUNK_STAGE stage=FULL completed=79 total_ms=34.0594 mean_ms=0.4311316455696202 includes_wait=true
+[18:36:19] [Server thread/INFO] [minecraft/MinecraftServer]: Stopping server
+[18:36:19] [Server thread/INFO] [minecraft/MinecraftServer]: Saving players
+[18:36:19] [Server thread/INFO] [minecraft/MinecraftServer]: Saving worlds
+[18:36:23] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[v5-s1-world]'/minecraft:overworld
+[18:36:23] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[v5-s1-world]'/minecraft:the_end
+[18:36:23] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[v5-s1-world]'/minecraft:the_nether
+[18:36:24] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (world): All chunks are saved
+[18:36:24] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[18:36:24] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[18:36:24] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+[18:36:24] [Server thread/INFO] [co.ge.GeoLab/]: V5_S1_WORLD_SAVED reopen=false product_sha256=3898254bcb3d2d8e13c636f6b850fc313349dcd95a7a5a19170b72de996a7993
+[18:36:24] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Closing FML Loader 39a3fa92
+[18:36:24] [main/INFO] [ne.ne.fm.ModLoader/]: Clearing ModLoader
+
+> Task :runV5S1WorldReopen
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx2G -Djava.awt.headless=true
+2026-10-26T10:36:27.105641900Z main WARN Advanced terminal features are not available in this environment
+[18:36:27] [main/INFO] [ne.ne.fm.st.Entrypoint/]: JVM Uptime at startup: 1031ms
+[18:36:27] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Starting FancyModLoader version 11.0.16 (DEDICATED_SERVER in DEV)
+[18:36:27] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Game directory: C:\Users\aaabb\Desktop\codex\MCmod-Scientific teaching geography system generation module\build\v4-fixes\run-v5-s1-world-verification\trials\talus-finite-20261026-a
+[18:36:27] [main/INFO] [ne.ne.fm.lo.EarlyServiceDiscovery/]: Found 2 early service jars (out of 122) in 79ms
+[18:36:27] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Loading FML Early Services:
+[18:36:27] [main/INFO] [ne.ne.fm.lo.FMLLoader/]:  - C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/.gradle-local/caches/modules-2/files-2.1/net.neoforged.fancymodloader/earlydisplay/11.0.16/2d357375a7ea94a1ca86042d48fa4f719a552894/earlydisplay-11.0.16.jar
+[18:36:27] [main/INFO] [ne.ne.fm.lo.FMLLoader/]:  - C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/.gradle-local/caches/modules-2/files-2.1/net.neoforged.fancymodloader/loader/11.0.16/42d3bfead0ba3aa89c7d45ac29115defc9967219/loader-11.0.16.jar
+[18:36:27] [main/INFO] [ne.ne.fm.lo.ImmediateWindowHandler/]: Not loading early display in headless mode.
+[18:36:27] [main/INFO] [ne.ne.fm.lo.mo.lo.GameLocator/]: Detected a joined NeoForge and Minecraft configuration. Applying filtering...
+[18:36:27] [main/INFO] [ne.ne.fm.lo.mo.lo.JarInJarDependencyLocator/]: Found 2 dependencies adding them to mods collection
+[18:36:27] [main/INFO] [ne.ne.fm.lo.mo.ModDiscoverer/]: 
+     Mod List:
+		Name Version (Mod Id)
+
+		GeoLab 0.3.8-playtest.17 (geolab)
+		GeoLab isolated material section QA - NOT FOR DISTRIBUTION 1 (geolab_materials_qa)
+		Minecraft 26.2 (minecraft)
+		NeoForge 26.2.0.76 (neoforge)
+[18:36:28] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=file:/C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/build/v4-fixes/.gradle-local/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.17.3+mixin.0.8.7/41c4a3984a80f4679e759fb9f495587acc5cdac7/sponge-mixin-0.17.3+mixin.0.8.7.jar Service=FML Env=SERVER
+[18:36:28] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Loading FML Plugins:
+[18:36:28] [main/INFO] [ne.ne.fm.lo.FMLLoader/]:  - C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/.gradle-local/caches/modules-2/files-2.1/net.neoforged/neoforge/26.2.0.76/e835dd13edfe3e02da75602ab6103f69f388abb7/neoforge-26.2.0.76-universal.jar > net.neoforged.neoforge-coremods-26.2.0.76.jar
+[18:36:28] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Building game content classloader:
+ - geolab (jar(mods/geolab-0.3.8-playtest.17.jar))
+ - geolab_materials_qa (jar(mods/geolab-materials-qa-1.jar))
+ - minecraft (composite(filtered(jar(C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/build/moddev/artifacts/minecraft-patched-26.2.0.76.jar)), filtered(jar(C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/build/moddev/artifacts/minecraft-patched-26.2.0.76.jar))))
+ - mixinextras.neoforge (jar(C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/.gradle-local/caches/modules-2/files-2.1/net.neoforged/neoforge/26.2.0.76/e835dd13edfe3e02da75602ab6103f69f388abb7/neoforge-26.2.0.76-universal.jar > mixinextras-neoforge-0.5.4.jar))
+ - neoforge (composite(filtered(jar(C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/.gradle-local/caches/modules-2/files-2.1/net.neoforged/neoforge/26.2.0.76/e835dd13edfe3e02da75602ab6103f69f388abb7/neoforge-26.2.0.76-universal.jar))))
+ - net.neoforged.fml.generated (empty(VirtualJar/net.neoforged.fml.generated))
+[18:36:28] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Built game content classloader in 40ms
+[18:36:28] [main/INFO] [mixin/]: Compatibility level set to JAVA_25
+[18:36:28] [main/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.4).
+[18:36:29] [main/WARN] [os.ut.pl.wi.WmiQueryHandler/]: COM exception querying Win32_Processor, which might not be on your system. Will not attempt to query it again. Error was -2147217405: (HRESULT: 80041003)
+[18:36:29] [main/WARN] [os.ut.pl.wi.WmiQueryHandler/]: COM exception querying Win32_Processor, which might not be on your system. Will not attempt to query it again. Error was -2147217405: (HRESULT: 80041003)
+[18:36:29] [main/WARN] [os.ut.pl.wi.WmiQueryHandler/]: COM exception querying Win32_PhysicalMemory, which might not be on your system. Will not attempt to query it again. Error was -2147217405: (HRESULT: 80041003)
+[18:36:30] [main/WARN] [os.ut.pl.wi.WmiQueryHandler/]: COM exception querying Win32_OperatingSystem, which might not be on your system. Will not attempt to query it again. Error was -2147217405: (HRESULT: 80041003)
+[18:36:30] [main/ERROR] [os.dr.wi.re.HkeyPerformanceDataUtil/]: Unable to locate English counter names in registry Perflib 009. Counters may need to be rebuilt: 
+com.sun.jna.platform.win32.Win32Exception: 参数错误。
+	at com.sun.jna.platform.win32.Advapi32Util.registryGetStringArray(Advapi32Util.java:921) ~[jna-platform-5.17.0.jar:5.17.0 (b0)] {}
+	at com.sun.jna.platform.win32.Advapi32Util.registryGetStringArray(Advapi32Util.java:898) ~[jna-platform-5.17.0.jar:5.17.0 (b0)] {}
+	at oshi.driver.windows.registry.HkeyPerformanceDataUtil.mapCounterIndicesFromRegistry(HkeyPerformanceDataUtil.java:274) [oshi-core-6.9.0.jar:6.9.0] {}
+	at oshi.driver.windows.registry.HkeyPerformanceDataUtil.<clinit>(HkeyPerformanceDataUtil.java:51) [oshi-core-6.9.0.jar:6.9.0] {}
+	at oshi.driver.windows.registry.ProcessPerformanceData.buildProcessMapFromRegistry(ProcessPerformanceData.java:45) [oshi-core-6.9.0.jar:6.9.0] {}
+	at oshi.software.os.windows.WindowsOperatingSystem.queryProcessMapFromRegistry(WindowsOperatingSystem.java:328) [oshi-core-6.9.0.jar:6.9.0] {}
+	at oshi.util.Memoizer$1.get(Memoizer.java:65) [oshi-core-6.9.0.jar:6.9.0] {}
+	at oshi.software.os.windows.WindowsOperatingSystem.processMapToList(WindowsOperatingSystem.java:298) [oshi-core-6.9.0.jar:6.9.0] {}
+	at oshi.software.os.windows.WindowsOperatingSystem.getProcess(WindowsOperatingSystem.java:292) [oshi-core-6.9.0.jar:6.9.0] {}
+	at oshi.software.os.OperatingSystem.getCurrentProcess(OperatingSystem.java:246) [oshi-core-6.9.0.jar:6.9.0] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$putSoftware$0(SystemReport.java:115) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.ignoreErrors(SystemReport.java:120) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.putSoftware(SystemReport.java:115) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$new$7(SystemReport.java:68) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.ignoreErrors(SystemReport.java:120) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.<init>(SystemReport.java:68) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.CrashReport.<init>(CrashReport.java:32) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.CrashReport.preload(CrashReport.java:226) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.server.Main.main(Main.java:108) [minecraft-patched-26.2.0.76.jar:?] {neoforge:mixin[APP:geolab.mixins.json:DedicatedNewWorldIdentityMixin from mod geolab]}
+	at net.neoforged.fml.startup.Server.main(Server.java:19) [loader-11.0.16.jar:11.0] {}
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?] {}
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?] {}
+	at net.neoforged.devlaunch.Main.main(Main.java:57) [DevLaunch-1.0.2.jar:?] {}
+[18:36:30] [main/WARN] [os.ut.pl.wi.PerfCounterQuery/]: Unable to locate English counter names in registry Perflib 009. Assuming English counters. Error 0x80070057. See https://support.microsoft.com/en-us/help/300956/how-to-manually-rebuild-performance-counter-library-values
+[18:36:31] [main/WARN] [minecraft/SystemReport]: Failed to get system info for Process Loads
+java.lang.NullPointerException: Cannot invoke "oshi.software.os.OSProcess.getUserTime()" because "process" is null
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$putProcessDetails$0(SystemReport.java:191) ~[minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.setDetail(SystemReport.java:96) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.putProcessDetails(SystemReport.java:188) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$putSoftware$0(SystemReport.java:115) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.ignoreErrors(SystemReport.java:120) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.putSoftware(SystemReport.java:115) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$new$7(SystemReport.java:68) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.ignoreErrors(SystemReport.java:120) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.<init>(SystemReport.java:68) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.CrashReport.<init>(CrashReport.java:32) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.CrashReport.preload(CrashReport.java:226) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.server.Main.main(Main.java:108) [minecraft-patched-26.2.0.76.jar:?] {neoforge:mixin[APP:geolab.mixins.json:DedicatedNewWorldIdentityMixin from mod geolab]}
+	at net.neoforged.fml.startup.Server.main(Server.java:19) [loader-11.0.16.jar:11.0] {}
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?] {}
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?] {}
+	at net.neoforged.devlaunch.Main.main(Main.java:57) [DevLaunch-1.0.2.jar:?] {}
+[18:36:31] [main/WARN] [minecraft/SystemReport]: Failed to get system info for Process Virtual Size (MiB)
+java.lang.NullPointerException: Cannot invoke "oshi.software.os.OSProcess.getVirtualSize()" because "process" is null
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$putProcessDetails$1(SystemReport.java:208) ~[minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.setDetail(SystemReport.java:96) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.putProcessDetails(SystemReport.java:208) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$putSoftware$0(SystemReport.java:115) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.ignoreErrors(SystemReport.java:120) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.putSoftware(SystemReport.java:115) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$new$7(SystemReport.java:68) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.ignoreErrors(SystemReport.java:120) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.<init>(SystemReport.java:68) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.CrashReport.<init>(CrashReport.java:32) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.CrashReport.preload(CrashReport.java:226) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.server.Main.main(Main.java:108) [minecraft-patched-26.2.0.76.jar:?] {neoforge:mixin[APP:geolab.mixins.json:DedicatedNewWorldIdentityMixin from mod geolab]}
+	at net.neoforged.fml.startup.Server.main(Server.java:19) [loader-11.0.16.jar:11.0] {}
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?] {}
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?] {}
+	at net.neoforged.devlaunch.Main.main(Main.java:57) [DevLaunch-1.0.2.jar:?] {}
+[18:36:31] [main/WARN] [minecraft/SystemReport]: Failed to get system info for Process Resident Size (MiB)
+java.lang.NullPointerException: Cannot invoke "oshi.software.os.OSProcess.getResidentSetSize()" because "process" is null
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$putProcessDetails$2(SystemReport.java:209) ~[minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.setDetail(SystemReport.java:96) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.putProcessDetails(SystemReport.java:209) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$putSoftware$0(SystemReport.java:115) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.ignoreErrors(SystemReport.java:120) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.putSoftware(SystemReport.java:115) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.lambda$new$7(SystemReport.java:68) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.ignoreErrors(SystemReport.java:120) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.SystemReport.<init>(SystemReport.java:68) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.CrashReport.<init>(CrashReport.java:32) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.CrashReport.preload(CrashReport.java:226) [minecraft-patched-26.2.0.76.jar:?] {}
+	at TRANSFORMER/minecraft@26.2/net.minecraft.server.Main.main(Main.java:108) [minecraft-patched-26.2.0.76.jar:?] {neoforge:mixin[APP:geolab.mixins.json:DedicatedNewWorldIdentityMixin from mod geolab]}
+	at net.neoforged.fml.startup.Server.main(Server.java:19) [loader-11.0.16.jar:11.0] {}
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[?:?] {}
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[?:?] {}
+	at net.neoforged.devlaunch.Main.main(Main.java:57) [DevLaunch-1.0.2.jar:?] {}
+[18:36:35] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[18:36:35] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, targets] with inputs: [0.1 -0.5 .9, 0 0 0]
+[18:36:35] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, destination] and [teleport, targets] with inputs: [Player, 0123, @e, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[18:36:35] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets] and [teleport, destination] with inputs: [Player, 0123, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[18:36:35] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets, location] and [teleport, targets, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[18:36:35] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [time, set, time] and [time, set, timemarker] with inputs: [0, 0s, 0d, 0t]
+[18:36:35] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [time, set, timemarker] and [time, set, time] with inputs: [012]
+[18:36:35] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [time, of, clock, set, time] and [time, of, clock, set, timemarker] with inputs: [0, 0s, 0d, 0t]
+[18:36:35] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [time, of, clock, set, timemarker] and [time, of, clock, set, time] with inputs: [012]
+[18:36:35] [modloading-worker-0/INFO] [co.ge.GeoLab/]: GeoLab seeded V4 generation enabled; all declared V4 modules are active by default
+[18:36:35] [modloading-worker-0/INFO] [ne.ne.ne.co.NeoForgeMod/NEOFORGE-MOD]: NeoForge mod loading, version 26.2.0.76, for MC 26.2
+[18:36:35] [modloading-worker-0/INFO] [co.ge.GeoLab/]: GeoLab loading: scientific region terrain enabled
+[18:36:35] [modloading-sync-worker/INFO] [co.ge.GeoLab/]: V5_S1_WORLD_PACKAGE_OK sha256=3898254bcb3d2d8e13c636f6b850fc313349dcd95a7a5a19170b72de996a7993
+[18:36:35] [main/INFO] [mojang/YggdrasilAuthenticationService]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, profilesHost=https://api.mojang.com, name=PROD]
+[18:36:38] [main/INFO] [minecraft/RecipeManager]: Loaded 1585 recipes
+[18:36:38] [main/INFO] [minecraft/AdvancementTree]: Loaded 1688 advancements
+[18:36:38] [main/INFO] [ne.ne.ne.co.cr.RecipePriorityManager/]: Loaded 0 recipe priority overrides
+[18:36:38] [Server thread/INFO] [minecraft/DedicatedServer]: Starting minecraft server version 26.2
+[18:36:38] [Server thread/INFO] [minecraft/DedicatedServer]: Loading properties
+[18:36:38] [Server thread/INFO] [minecraft/DedicatedServer]: Default game type: SURVIVAL
+[18:36:38] [Server thread/INFO] [minecraft/MinecraftServer]: Generating keypair
+[18:36:38] [Server thread/INFO] [minecraft/DedicatedServer]: Starting Minecraft server on 127.0.0.1:0
+[18:36:38] [Server thread/WARN] [minecraft/DedicatedServer]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[18:36:38] [Server thread/WARN] [minecraft/DedicatedServer]: The server will make no attempt to authenticate usernames. Beware.
+[18:36:38] [Server thread/WARN] [minecraft/DedicatedServer]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[18:36:38] [Server thread/WARN] [minecraft/DedicatedServer]: To change this, set "online-mode" to "true" in the server.properties file.
+[18:36:38] [Server thread/INFO] [minecraft/DedicatedServer]: Preparing level "v5-s1-world"
+[18:36:39] [Server thread/INFO] [minecraft/LoggingLevelLoadListener]: Loading 0 persistent chunks...
+[18:36:39] [Server thread/INFO] [minecraft/LoggingLevelLoadListener]: Preparing spawn area: 100%
+[18:36:39] [Server thread/INFO] [minecraft/LoggingLevelLoadListener]: Time elapsed: 17 ms
+[18:36:39] [Server thread/INFO] [minecraft/DedicatedServer]: Done (0.849s)! For help, type "help"
+[18:36:39] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[v5-s1-world]'/minecraft:overworld
+[18:36:39] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[v5-s1-world]'/minecraft:the_end
+[18:36:39] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[v5-s1-world]'/minecraft:the_nether
+[18:36:39] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (world): All chunks are saved
+[18:36:39] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[18:36:39] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[18:36:39] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+[18:36:39] [Server thread/INFO] [ne.ne.ne.se.pe.PermissionAPI/]: Successfully initialized permission handler neoforge:default_handler
+[18:36:41] [Server thread/INFO] [co.ge.GeoLab/]: V5_S1_TALUS_WORLD_OK reopen=true changed_columns=86 actual_world=true client=false calibrated=false
+[18:36:42] [Server thread/INFO] [co.ge.GeoLab/]: SCIENTIFIC_SEND_BUDGET_OK checks=173322 actual_transformed_collection=true max_batch=8 ready=256 no_loss=true ordinary_native_preserved=true actual_network_send=false
+[18:36:47] [Server thread/INFO] [co.ge.GeoLab/]: V5_S1_IDENTITY_OK checks=52 actual_primary_level_data=true registry_codec=true
+[18:36:47] [Server thread/INFO] [co.ge.GeoLab/]: V5_S1_OBSERVATION_WORLD_OK reopen=true located_labels=0 removed_snow_rejected=true player_commands=false
+[18:36:47] [Server thread/INFO] [co.ge.GeoLab/]: V5_PACKED_WIRE_OK passes=8 size_query_preserves_sharing=true write_preserves_sharing=true native_bytes_equal=true edit_isolation=true
+[18:36:47] [Server thread/INFO] [co.ge.GeoLab/]: V5_LOADED_STORAGE_OK native_read=true full_and_proto=true ordinary_dimension=true edit_isolation=true raw_export=true actual_disk=false
+[18:36:47] [Server thread/INFO] [co.ge.GeoLab/]: V5_PACKED_ALIASING_OK native_sections=true palette_resize=true preexisting_raw_export=true ordinary_dimension=true
+[18:36:50] [Server thread/INFO] [co.ge.GeoLab/]: V5_SECTION_STORAGE_OK reopen=true chunks=7 sections=3584 server_block_array_bytes=34816 server_block_equal_distinct_bytes=0 server_biome_array_bytes=0 server_biome_equal_distinct_bytes=0 wire_bytes=2067383 native_copy=true native_wire_roundtrip=true edit_isolation=true actual_client=false heap_size=false
+[18:36:50] [Server thread/INFO] [co.ge.GeoLab/]: V5_PACKED_STORAGE_OK reopen=true native_chunk_packet_reads=14 copy_on_write=true palette_resize=true raw_export=true actual_client=false retained_heap=false
+[18:36:52] [Server thread/INFO] [co.ge.GeoLab/]: V5_S1_WORLD_OK reopen=true actual_world=true client=false playable=false chunks=8 block_reads=16777216 history=ccc8d26bd1ae12ba7effae7c484ef6272fa5eb1bfa1fb33da8790fbd737f02c7 snow_cells=28461 granite_bedrock_columns=811 sandstone_bedrock_columns=230 fixture=qa_preset_override
+[18:36:52] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_CHUNK_THROUGHPUT window_seconds=11.8154589 fresh_full=1 fresh_full_per_second=0.08463488455789052 fresh_send_ready=0 fresh_send_ready_per_second=0.0 pending=18 failed=0 untracked=0 minimum_target=200 margin_target=250 rendered=false acceptance=false
+[18:36:52] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_PREPARATION_WORKERS regional_active=0 regional_queued=0 regional_completed=0 snapshot_active=0 snapshot_queued=0 snapshot_pending=0 snapshot_peak_pending=0 snapshot_submitted=0 snapshot_joined=0 snapshot_completed=0 snapshot_failed=0 snapshot_rejected=0 snapshot_queue_wait_ms=0.0 snapshot_max_queue_wait_ms=0.0 snapshot_work_ms=0.0 counters=cumulative active_includes_completion_callbacks=true acceptance=false
+[18:36:52] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_CHUNK_STAGE stage=NOISE completed=18 total_ms=119.0227 mean_ms=6.6123722222222225 includes_wait=true
+[18:36:52] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_CHUNK_STAGE stage=SURFACE completed=18 total_ms=0.1442 mean_ms=0.008011111111111111 includes_wait=true
+[18:36:52] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_CHUNK_STAGE stage=FEATURES completed=9 total_ms=20.514 mean_ms=2.279333333333333 includes_wait=true
+[18:36:52] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_CHUNK_STAGE stage=INITIALIZE_LIGHT completed=221 total_ms=2906.6017 mean_ms=13.152043891402716 includes_wait=true
+[18:36:52] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_CHUNK_STAGE stage=LIGHT completed=78 total_ms=123.0495 mean_ms=1.5775576923076922 includes_wait=true
+[18:36:52] [Server thread/INFO] [co.ge.GeoLab/]: GEOLAB_CHUNK_STAGE stage=FULL completed=78 total_ms=9.6678 mean_ms=0.12394615384615384 includes_wait=true
+[18:36:52] [Server thread/INFO] [minecraft/MinecraftServer]: Stopping server
+[18:36:52] [Server thread/INFO] [minecraft/MinecraftServer]: Saving players
+[18:36:52] [Server thread/INFO] [minecraft/MinecraftServer]: Saving worlds
+[18:36:54] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[v5-s1-world]'/minecraft:overworld
+[18:36:54] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[v5-s1-world]'/minecraft:the_end
+[18:36:54] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[v5-s1-world]'/minecraft:the_nether
+[18:36:54] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (world): All chunks are saved
+[18:36:54] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[18:36:54] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[18:36:54] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+[18:36:54] [Server thread/INFO] [co.ge.GeoLab/]: V5_S1_WORLD_SAVED reopen=true product_sha256=3898254bcb3d2d8e13c636f6b850fc313349dcd95a7a5a19170b72de996a7993
+[18:36:54] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Closing FML Loader 9e4a8ea
+[18:36:54] [main/INFO] [ne.ne.fm.ModLoader/]: Clearing ModLoader
+
+> Task :verifyV5S1WorldStorage
+> Task :prepareTallClientClassProbeRun UP-TO-DATE
+> Task :compileClientHooksQaJava UP-TO-DATE
+> Task :processClientHooksQaResources UP-TO-DATE
+> Task :clientHooksQaClasses UP-TO-DATE
+> Task :clientHooksQaJarJar NO-SOURCE
+> Task :clientHooksQaJar UP-TO-DATE
+> Task :stageTallClientClassCandidate
+
+> Task :runTallClientClassProbe
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx2G -Djava.awt.headless=true
+2026-10-26T10:36:59.768380100Z main WARN Advanced terminal features are not available in this environment
+[18:36:59] [main/INFO] [ne.ne.fm.st.Entrypoint/]: JVM Uptime at startup: 943ms
+[18:37:00] [main/INFO] [ne.ne.fm.lo.ProgramArgs/]: Duplicate entries for mod Unindexable
+[18:37:00] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Starting FancyModLoader version 11.0.16 (CLIENT in DEV)
+[18:37:00] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Game directory: C:\Users\aaabb\Desktop\codex\MCmod-Scientific teaching geography system generation module\build\v4-fixes\run-tall-client-class-probe
+[18:37:00] [main/INFO] [ne.ne.fm.lo.EarlyServiceDiscovery/]: Found 2 early service jars (out of 122) in 79ms
+[18:37:00] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Loading FML Early Services:
+[18:37:00] [main/INFO] [ne.ne.fm.lo.FMLLoader/]:  - C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/.gradle-local/caches/modules-2/files-2.1/net.neoforged.fancymodloader/earlydisplay/11.0.16/2d357375a7ea94a1ca86042d48fa4f719a552894/earlydisplay-11.0.16.jar
+[18:37:00] [main/INFO] [ne.ne.fm.lo.FMLLoader/]:  - C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/.gradle-local/caches/modules-2/files-2.1/net.neoforged.fancymodloader/loader/11.0.16/42d3bfead0ba3aa89c7d45ac29115defc9967219/loader-11.0.16.jar
+[18:37:00] [main/INFO] [ne.ne.fm.lo.ImmediateWindowHandler/]: Not loading early display in headless mode.
+[18:37:00] [main/INFO] [ne.ne.fm.lo.mo.lo.GameLocator/]: Detected a joined NeoForge and Minecraft configuration. Applying filtering...
+[18:37:00] [main/INFO] [ne.ne.fm.lo.mo.lo.JarInJarDependencyLocator/]: Found 2 dependencies adding them to mods collection
+[18:37:00] [main/INFO] [ne.ne.fm.lo.mo.ModDiscoverer/]: 
+     Mod List:
+		Name Version (Mod Id)
+
+		GeoLab 0.3.8-playtest.17 (geolab)
+		GeoLab isolated client hook QA - NOT FOR DISTRIBUTION 1 (geolab_client_hooks_qa)
+		Minecraft 26.2 (minecraft)
+		NeoForge 26.2.0.76 (neoforge)
+[18:37:00] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=file:/C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/build/v4-fixes/.gradle-local/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.17.3+mixin.0.8.7/41c4a3984a80f4679e759fb9f495587acc5cdac7/sponge-mixin-0.17.3+mixin.0.8.7.jar Service=FML Env=CLIENT
+[18:37:00] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Loading FML Plugins:
+[18:37:00] [main/INFO] [ne.ne.fm.lo.FMLLoader/]:  - C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/.gradle-local/caches/modules-2/files-2.1/net.neoforged/neoforge/26.2.0.76/e835dd13edfe3e02da75602ab6103f69f388abb7/neoforge-26.2.0.76-universal.jar > net.neoforged.neoforge-coremods-26.2.0.76.jar
+[18:37:00] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Building game content classloader:
+ - geolab (jar(mods/geolab-0.3.8-playtest.17.jar))
+ - geolab_client_hooks_qa (jar(mods/geolab-client-hooks-qa-1.jar))
+ - minecraft (composite(filtered(jar(C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/build/moddev/artifacts/minecraft-patched-26.2.0.76.jar)), filtered(jar(C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/build/moddev/artifacts/minecraft-patched-26.2.0.76.jar))))
+ - mixinextras.neoforge (jar(C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/.gradle-local/caches/modules-2/files-2.1/net.neoforged/neoforge/26.2.0.76/e835dd13edfe3e02da75602ab6103f69f388abb7/neoforge-26.2.0.76-universal.jar > mixinextras-neoforge-0.5.4.jar))
+ - neoforge (composite(filtered(jar(C:/Users/aaabb/Desktop/codex/MCmod-Scientific teaching geography system generation module/build/v4-fixes/.gradle-local/caches/modules-2/files-2.1/net.neoforged/neoforge/26.2.0.76/e835dd13edfe3e02da75602ab6103f69f388abb7/neoforge-26.2.0.76-universal.jar))))
+ - net.neoforged.fml.generated (empty(VirtualJar/net.neoforged.fml.generated))
+[18:37:00] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Built game content classloader in 21ms
+[18:37:01] [main/INFO] [mixin/]: Compatibility level set to JAVA_25
+[18:37:01] [main/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.4).
+[18:37:05] [main/INFO] [ne.ne.ne.da.lo.DatagenModLoader/]: Initializing Data Gatherer for mods [geolab_client_hooks_qa, geolab]
+[18:37:05] [modloading-worker-0/INFO] [co.ge.GeoLab/]: GeoLab seeded V4 generation enabled; all declared V4 modules are active by default
+[18:37:05] [modloading-worker-0/INFO] [co.ge.GeoLab/]: GeoLab loading: scientific region terrain enabled
+[18:37:05] [modloading-worker-0/INFO] [ne.ne.ne.co.NeoForgeMod/NEOFORGE-MOD]: NeoForge mod loading, version 26.2.0.76, for MC 26.2
+[18:37:05] [main/INFO] [co.ge.GeoLab/]: GEOLAB_NATIVE_RENDER_ALLOCATION_SAMPLE bounded=false radius=8 sections=147968 constructor_thread_bytes=38472832 horizontal_moves=32 motion_thread_bytes=24720128 scope=allocation_not_retained_heap gpu=false
+[18:37:05] [main/INFO] [co.ge.GeoLab/]: GEOLAB_NATIVE_RENDER_ALLOCATION_SAMPLE bounded=true radius=8 sections=4913 constructor_thread_bytes=1002520 horizontal_moves=32 motion_thread_bytes=815360 scope=allocation_not_retained_heap gpu=false
+[18:37:06] [main/INFO] [co.ge.GeoLab/]: GEOLAB_NATIVE_RENDER_ALLOCATION_SAMPLE bounded=true radius=16 sections=35937 constructor_thread_bytes=7331280 horizontal_moves=32 motion_thread_bytes=3068160 scope=allocation_not_retained_heap gpu=false
+[18:37:06] [main/INFO] [co.ge.GeoLab/]: GEOLAB_NATIVE_RENDER_ALLOCATION_SAMPLE bounded=true radius=32 sections=274625 constructor_thread_bytes=56023632 horizontal_moves=32 motion_thread_bytes=11899136 scope=allocation_not_retained_heap gpu=false
+[18:37:06] [main/INFO] [co.ge.GeoLab/]: GEOLAB_NATIVE_RENDER_ALLOCATION_OK assertions=20 sha256=3898254bcb3d2d8e13c636f6b850fc313349dcd95a7a5a19170b72de996a7993 scope=native_cpu_sections_allocated_fields_dispatcher game_window=false gpu=false live_world=false retained_heap=unmeasured fps=unmeasured
+[18:37:06] [main/INFO] [co.ge.GeoLab/]: V5_PACKED_CLIENT_TRANSFORM_OK game_window=false actual_client_world=false
+[18:37:06] [main/INFO] [co.ge.GeoLab/]: V5_PACKED_WIRE_CLIENT_TRANSFORM_OK size_hook=true write_hook=true game_window=false actual_client_world=false
+[18:37:06] [main/INFO] [co.ge.GeoLab/]: V5_S1_CLIENT_CLASS_OK creation_hook=true game_window=false actual_world=false rendering=false
+[18:37:06] [main/INFO] [co.ge.GeoLab/]: GEOLAB_CLIENT_LIGHT_DATA_TRANSFORM_OK scope=packaged_client_distribution listener_interception=true actual_world=false live_flight=false
+[18:37:06] [main/INFO] [co.ge.GeoLab/]: GEOLAB_CLIENT_STALL_WATCHDOG_CLASS_OK background_started=false live_stall=unverified
+[18:37:06] [main/INFO] [co.ge.GeoLab/]: GEOLAB_CLIENT_LIGHT_PAYLOAD_PROBE_OK assertions=271922 full_packet_data_bytes=1048576 captured_data_bytes=0 both_redirects_invoked=true ordinary_action_identity=true private_payload_graph=true wire_unchanged=true masks_layer_order_rebuild_enable=true fifo=true native_return_hooks=true mixed_roof_packet=true combined_chunk_absent=true scope=allocated_native_classes_fixture synthetic_full_sky_sections=512 full_handler=false live_world=false live_flight=unverified
+[18:37:06] [main/INFO] [co.ge.GeoLab/]: GEOLAB_CLIENT_LIGHT_ENQUEUE_PROBE_OK native_action_identity=true scientific_input_depth_peak=true ordinary_gate=true failed_enqueue_unchanged=true scope=transformed_native_queue_fixture live_world=false
+[18:37:06] [main/INFO] [co.ge.GeoLab/]: GEOLAB_CLIENT_LIGHT_DRAIN_PROBE_OK assertions=1136 fifo_tail_actions=1103 native_large_drain=1100 budget_ms=2 safety_actions=128 scope=transformed_native_poll_queue_fixture live_world=false frame_recovery=unverified
+[18:37:06] [main/INFO] [co.ge.GeoLab/]: GEOLAB_TALL_CLIENT_POSITION_STATE_PROBE_OK assertions=33 prediction_entries=4 destruction_entries=4 scope=real_native_classes_high_y_fixture allocated_fields_not_live_client_world=unconstructed gpu=unverified frame_time=unverified
+[18:37:06] [main/INFO] [co.ge.GeoLab/]: GEOLAB_TALL_CLIENT_SECTIONS_PROBE_OK assertions=115221 tall_entries=12800 ordinary_entries=600 scope=native_storage_inert_render_values gpu=unverified frame_time=unverified
+[18:37:06] [main/INFO] [co.ge.GeoLab/]: GEOLAB_CLIENT_RENDER_WINDOW_PROBE_OK assertions=3853879 radius32_entries=274625 native_radius32_entries=2163200 tracker_constructor_hook=true view_area_transform=true scope=headless_native_tracker_and_inert_render_values game_window=false gpu=unverified frame_time=unverified
+[18:37:06] [main/INFO] [co.ge.GeoLab/]: GEOLAB_TALL_CLIENT_CLASS_PROBE_OK classes=12 ordinary_prediction_checks=4 sha256=3898254bcb3d2d8e13c636f6b850fc313349dcd95a7a5a19170b72de996a7993 scope=client_distribution_class_transform game_window=false high_client_world=unverified rendering=unverified
+[18:37:06] [main/INFO] [minecraft/DataGenerator]: All providers took: 0 ms
+[18:37:06] [main/INFO] [minecraft/HashCache]: Caching: total files: 0, old count: 0, new count: 0, removed stale: 0, written: 0
+[18:37:06] [main/INFO] [minecraft/DataGenerator]: All providers took: 0 ms
+[18:37:06] [main/INFO] [minecraft/HashCache]: Caching: total files: 0, old count: 0, new count: 0, removed stale: 0, written: 0
+[18:37:06] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Closing FML Loader 54aa8505
+[18:37:06] [main/INFO] [ne.ne.fm.ModLoader/]: Clearing ModLoader
+
+[Incubating] Problems report is available at: file:///C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/build/v4-fixes/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.2.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 1m 31s
+19 actionable tasks: 5 executed, 14 up-to-date

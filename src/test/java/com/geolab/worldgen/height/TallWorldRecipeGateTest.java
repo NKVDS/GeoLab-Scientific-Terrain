@@ -8,6 +8,10 @@ public final class TallWorldRecipeGateTest {
         check(TallWorldRecipeGate.permits(scientific), "scientific preset is permitted");
         check(TallWorldRecipeGate.resolve(scientific).orElseThrow().equals(TallWorldSpec.forPreset(scientific)),
                 "scientific preset resolves the canonical recipe");
+        String playable = TallWorldSpec.SCIENTIFIC_REGION_PLAYABLE_PRESET;
+        check(TallWorldRecipeGate.permits(playable), "playable preset alias is permitted");
+        check(TallWorldRecipeGate.require(playable).presetId().equals(scientific),
+                "playable preset alias resolves to canonical saved identity");
         check(TallWorldRecipeGate.resolve("minecraft:normal").isEmpty(),
                 "ordinary preset has no tall-world recipe");
         check(TallWorldRecipeGate.resolve(null).isEmpty(),

@@ -1,0 +1,10 @@
+c6cf944caded3477ed714fe5534ebb4d87fc0afe1064e83789cdc86d63b41bb1  exploration-fresh.tsv
+650354e60a854bba99536ff8af7b8a5b90a7983182b16fe5662b1fc1397e158d  exploration-reopen.tsv
+38dee8f25380bad88143a9391e4dd8c355989f14446456229d8628624d7b3dcb  fresh.log
+e128e4ed3aa5e76c6c6b3c63a87d01b151103ac955bbf9ce2550925a01817209  fresh.properties
+69313d11138cd96bbf75a1fcb1a01d6d796d1451b418a380fdf82e8eda6f3046  gradle.log
+afb448557c9276997badd9d523cc74a50a069fb1dcec6fdf8780ceff2eb7e94f  reopen.log
+e8c268620774f38694a59a90ec73ea11d4c228814c53df70b2dae54e8a26feab  reopen.properties
+3b06c16ce987c0f61ff1ce5d1a5585aee77729457ed3eb18d14f6096a05260be  RUN.md
+a28009ba95ead803ae947685c52c7e9fdd3c842e7ef17c2b909e7ec634155ab4  ../../../../../run-v5-s1-world-verification/trials/streaming-native-20261025-a/mods/geolab-0.3.8-playtest.12.jar
+7f9e2bc95dbfd8cef5a9ad3502fe1c6d8fcbaf43264e173eaa62c6f2a08c8e23  ../../../../../run-v5-s1-world-verification/trials/streaming-native-20261025-a/mods/geolab-materials-qa-1.jar

@@ -10,6 +10,8 @@ import com.geolab.worldgen.height.TallWorldEngineGate;
 import com.geolab.worldgen.height.TallWorldProductionAdmission;
 import com.geolab.worldgen.height.TallWorldRecipeGate;
 import com.geolab.worldgen.height.TallWorldSpec;
+import com.geolab.worldgen.v5.V5S1ChunkGenerator;
+import com.geolab.worldgen.v5.V5S1SceneGenerator;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Checkbox;
@@ -42,15 +44,21 @@ public final class ScientificTerrainPresetScreen extends Screen {
     private Component platformStatus = Component.empty();
     private int directoryDepth;
     private boolean bareRockSelected;
+    private final boolean v5Development;
+    private final boolean v5Playable;
 
     public ScientificTerrainPresetScreen(CreateWorldScreen parent, WorldCreationContext settings) {
         super(Component.translatable("geolab.terrain_config.title"));
         this.parent = parent;
+        this.v5Development = settings.selectedDimensions().overworld() instanceof V5S1ChunkGenerator
+                || Boolean.getBoolean("geolab.v5S1Development");
+        this.v5Playable = settings.selectedDimensions().overworld() instanceof V5S1ChunkGenerator generator
+                && generator.isPlayable() || Boolean.getBoolean("geolab.v5S1Playable");
         this.options = readOptions(settings);
         this.selection = new ScientificTerrainSelectionModel(options, NaturalExtensionRegistry.registry(),
                 NaturalExtensionRegistry.defaults().naturalSelections());
         if (options.isRegionalAlpine()) this.selection.setNativeFill(readNativeFill(settings));
-        this.bareRockSelected = options.isRegionalAlpine();
+        this.bareRockSelected = v5Development || options.isRegionalAlpine();
         this.directoryDepth = bareRockSelected ? 2 : 0;
     }
 
@@ -77,7 +85,7 @@ public final class ScientificTerrainPresetScreen extends Screen {
         int right = sidebar + 32;
         int rightWidth = this.width - right - 16;
         int configureY = Math.min(145, this.height - 74);
-        if (bareRockSelected && options.isRegionalAlpineMaterials()) {
+        if (!v5Development && bareRockSelected && options.isRegionalAlpineMaterials()) {
             int paletteY = Math.max(138, 112 + this.font.wordWrapHeight(currentModelLabel(), rightWidth) + 6);
             Checkbox palette = addRenderableWidget(Checkbox.builder(
                             Component.translatable("geolab.terrain_config.dedicated_rocks"), this.font)
@@ -99,7 +107,7 @@ public final class ScientificTerrainPresetScreen extends Screen {
                     options = selection.options();
                     platformStatus = Component.empty();
                 }))).bounds(right, configureY, rightWidth, 20).build());
-        configure.active = bareRockSelected;
+        configure.active = bareRockSelected && !v5Development;
         int buttonWidth = Math.min(520, this.width - 32);
         int buttonLeft = (this.width - buttonWidth) / 2;
         int half = (buttonWidth - 4) / 2;
@@ -109,14 +117,16 @@ public final class ScientificTerrainPresetScreen extends Screen {
             if (applyOptions()) this.onClose();
         })
                 .bounds(buttonLeft + half + 4, this.height - 28, buttonWidth - half - 4, 20).build());
-        done.active = bareRockSelected && options.supportsFreshWorldCreation();
-        if (!options.supportsFreshWorldCreation())
+        done.active = bareRockSelected && (v5Development || options.supportsFreshWorldCreation());
+        if (!v5Development && !options.supportsFreshWorldCreation())
             done.setTooltip(Tooltip.create(Component.translatable("geolab.terrain_config.natural_warning")));
     }
 
     private int sidebarWidth() { return Math.max(88, Math.min(156, this.width / 3)); }
 
     private Component currentModelLabel() {
+        if (v5Development) return Component.translatable(v5Playable
+                ? "geolab.terrain_config.v5_s1_playable" : "geolab.terrain_config.v5_s1_development");
         return Component.translatable(options.isTerrainRemediation() ? "geolab.terrain_config.terrain_remediation"
                 : options.usesDedicatedRocks() ? "geolab.terrain_config.materials_v3"
                 : options.isRegionalAlpineMaterials() ? "geolab.terrain_config.materials"
@@ -129,6 +139,7 @@ public final class ScientificTerrainPresetScreen extends Screen {
     }
 
     private boolean applyOptions() {
+        if (v5Development) return applyV5Development();
         try {
             options = selection.validatedOptions(NaturalExtensionRegistry.registry());
             if (options.isRegionalAlpine()) new com.geolab.worldgen.natural.RegionalAlpinePlanSource(options);
@@ -178,6 +189,32 @@ public final class ScientificTerrainPresetScreen extends Screen {
                 options.modelId(), options.revision(), options.fingerprint(), options.profile(), tallWorld.height(), admission.status(),
                 admission.allowed(), admission.missingCapabilities(), selection.nativeFillEnabled());
         platformStatus = Component.empty();
+        return true;
+    }
+
+    /** Explicit development launch only; normal product selection remains unchanged. */
+    private boolean applyV5Development() {
+        var spec = TallWorldRecipeGate.require(TallWorldSpec.SCIENTIFIC_REGION_PRESET);
+        if (!TallWorldAdmission.canCommit(TallWorldSpec.SCIENTIFIC_REGION_PRESET, spec,
+                TallWorldProductionAdmission.capabilities(), false)) {
+            platformStatus = Component.translatable("geolab.terrain_config.unavailable");
+            return false;
+        }
+        ResourceKey<Biome> biomeKey = ResourceKey.create(Registries.BIOME,
+                Identifier.fromNamespaceAndPath(GeoLab.MODID, CANONICAL_BIOME));
+        parent.getUiState().updateDimensions((registryAccess, dimensions) -> {
+            var biome = registryAccess.lookupOrThrow(Registries.BIOME).getOrThrow(biomeKey);
+            return dimensions.replaceOverworldGenerator(registryAccess,
+                            v5Playable
+                            ? new com.geolab.worldgen.v5.V5S1PlayableChunkGenerator(
+                                    new FixedBiomeSource(biome), V5S1SceneGenerator.MODEL_VERSION,
+                                    java.util.Optional.empty(), java.util.Optional.empty())
+                            : new V5S1ChunkGenerator(
+                                    new FixedBiomeSource(biome), V5S1SceneGenerator.MODEL_VERSION,
+                                    java.util.Optional.empty(), java.util.Optional.empty()));
+        });
+        GeoLab.LOGGER.info("Selected V5 S1 {} development scene; full Part 1 is incomplete",
+                v5Playable ? "playable" : "finite");
         return true;
     }
 
