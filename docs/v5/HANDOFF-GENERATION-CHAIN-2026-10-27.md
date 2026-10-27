@@ -58,7 +58,7 @@
 先保留本地已有改动，再取得工作分支；不要用旧 `main` 覆盖本地 V5 工作树。
 
 ```powershell
-git fetch origin
+git fetch origin refs/heads/codex/v5-generation-chain-20261027:refs/remotes/origin/codex/v5-generation-chain-20261027
 git switch --track origin/codex/v5-generation-chain-20261027
 git status --short --branch
 git rev-parse HEAD
