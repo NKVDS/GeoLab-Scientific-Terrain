@@ -8,6 +8,8 @@ import com.geolab.worldgen.catalog.NaturalCommandCatalog;
 import com.geolab.worldgen.natural.NaturalExtensionRegistry;
 import com.geolab.worldgen.v3.NearestLandformSearch;
 import com.geolab.worldgen.v5.V5S1ChunkGenerator;
+import com.geolab.worldgen.v5.V5S1DebrisFeatureWitness;
+import com.geolab.worldgen.performance.PlanningCancellation;
 import com.geolab.worldgen.v5.V5S1ObservationSearch;
 import com.geolab.worldgen.v5.V5S1LiveObservation;
 import com.geolab.worldgen.v5.V5S1WorldLifecycle;
@@ -221,13 +223,17 @@ public final class GeoLabCommands {
         source.sendSuccess(() -> Component.literal("Searching frozen S1 columns; only the final candidate loads chunks."), false);
         SEARCH.execute(() -> {
             try {
-                var result = V5S1ObservationSearch.find(scene, query, bounds, pending.cancelled::get);
+                var witness = label.equals("geolab:debris_receiver")
+                        ? PlanningCancellation.run(pending.cancelled::get, () -> V5S1DebrisFeatureWitness.compile(scene)) : null;
+                var result = V5S1ObservationSearch.find(scene, query, bounds, pending.cancelled::get, witness);
                 server.execute(() -> {
                     try {
                         if (pending.cancelled.get() || server.getPlayerList().getPlayer(player.getUUID()) != player
                                 || player.level() != level) return;
                         if (!V5S1WorldLifecycle.matches(server.getWorldData(), generator)
                                 || generator.requireScene() != scene) throw new IllegalStateException("Scene identity changed");
+                        if (witness != null && !witness.sceneFingerprint().equals(scene.fingerprint()))
+                            throw new IllegalStateException("Debris observation witness belongs to another scene");
                         if (result.status() != NearestLandformSearch.Status.FOUND) {
                             source.sendFailure(Component.literal("S1 search: " + result.status()
                                     + "; radius=" + searchRadius + ", cells=" + result.visitedCells() + ". No teleport."));
@@ -235,7 +241,7 @@ public final class GeoLabCommands {
                         }
                         var target = result.target().orElseThrow();
                         int x = (int) Math.floor(target.x()), z = (int) Math.floor(target.z());
-                        if (!V5S1LiveObservation.matches(level, generator, x, z, label)) {
+                        if (!V5S1LiveObservation.matches(level, generator, x, z, label, witness)) {
                             source.sendFailure(Component.literal("Nearest frozen candidate differs from live blocks or border; no teleport."));
                             return;
                         }
@@ -255,6 +261,8 @@ public final class GeoLabCommands {
                         source.sendFailure(Component.literal("S1 search refused: " + error.getMessage()));
                     } finally { PENDING.remove(player.getUUID(), pending); }
                 });
+            } catch (PlanningCancellation.Cancelled stopped) {
+                server.execute(() -> PENDING.remove(player.getUUID(), pending));
             } catch (Throwable error) {
                 GeoLab.LOGGER.error("V5 S1 observation search failed", error);
                 server.execute(() -> {

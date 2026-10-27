@@ -1,0 +1,6 @@
+V5_TRANSITION_PROFILE seed=73 datum=1000.0 rays=40 length=1536 min_relative_y=-1.0 max_relative_y=272.0 max_step_per_metre=1.0
+V5_TRANSITION_PROFILE seed=0 datum=800.0 rays=40 length=1536 min_relative_y=0.0 max_relative_y=246.0 max_step_per_metre=1.0
+V5_TRANSITION_PROFILE seed=0 datum=1400.0 rays=40 length=1536 min_relative_y=0.0 max_relative_y=246.0 max_step_per_metre=1.0
+V5_TRANSITION_PROFILE seed=-918273 datum=800.0 rays=40 length=1536 min_relative_y=0.0 max_relative_y=272.0 max_step_per_metre=1.0
+V5_TRANSITION_PROFILE seed=-918273 datum=1400.0 rays=40 length=1536 min_relative_y=0.0 max_relative_y=272.0 max_step_per_metre=1.0
+V5_S1_PLAYABLE_CONTINUATION_OK checks=622779 finite_support_preserved=true outer_columns_deterministic=true hard_boundary=false alpine_feature_families=4 snow_columns=1106 scientific_inventory_excludes_outer=true

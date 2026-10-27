@@ -2,15 +2,26 @@ package com.geolab.worldgen.v5;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
 
 /** Narrow server-thread observation of native surfaces; never scans or edits a route. */
 public final class V5S1LiveObservation {
     private V5S1LiveObservation() {}
 
     public static boolean matches(ServerLevel level, V5S1ChunkGenerator generator, int x, int z, String label) {
+        return matches(level, generator, x, z, label, null);
+    }
+
+    /** The background caller supplies scene-bound evidence; no full witness work runs here. */
+    public static boolean matches(ServerLevel level, V5S1ChunkGenerator generator, int x, int z, String label,
+                                  V5S1DebrisFeatureWitness witness) {
         if (level.getChunkSource().getGenerator() != generator
-                || !V5S1ObservationSearch.matches(generator.requireScene(), x, z, label)
+                || !V5S1ObservationSearch.matches(generator.requireScene(), x, z, label, witness)
                 || !surfaceMatches(level, generator, x, z)) return false;
+        if (label.equals("geolab:debris_receiver")) {
+            var site = generator.column(x, z).orElseThrow();
+            return level.getBlockState(new BlockPos(x, site.surfaceY(), z)).is(Blocks.GRAVEL);
+        }
         if (!label.equals("geolab:material_contact")) return true;
         var column = generator.column(x, z).orElseThrow();
         for (var offset : new int[][] {{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) {

@@ -1,0 +1,11 @@
+V5_S1_TALUS_OK moves=1324 solid_m3=15886.348380152243 changed_voxel_nodes=86 calibrated=false
+V5_S1_WATER_PLAN_OK synthetic_boundary_control=true cells=65536 stored_m3=0.0 exported_m3=1000000.0 cubes=0 unrepresented_m3=0.0 native_sections=false actual_world=false client=false
+V5_S1_WATER_BOUNDARY_UNKNOWN_OK reason=BOUNDARY_UNKNOWN native_sections=false actual_world=false client=false
+V5_S1_SNOW_WATER_COUPLING_OK receipts=467 liquid_input_m3=6.958754517761776 reason=BOUNDARY_UNKNOWN
+V5_S1_OBSERVATION_NEAREST label=snow x=-0.5 z=-1.5 distance=13.0
+V5_S1_OBSERVATION_NEAREST label=bare_rock x=8.5 z=10.5 distance=4.0
+V5_S1_OBSERVATION_NEAREST label=material_contact x=-29.5 z=5.5 distance=34.36568055487916
+Exception in thread "main" java.lang.AssertionError: S1 bounded nearest debris_receiver agrees with exhaustive independent column predicate
+	at com.geolab.worldgen.v5.V5S1SceneTest.check(V5S1SceneTest.java:416)
+	at com.geolab.worldgen.v5.V5S1SceneTest.observationSearch(V5S1SceneTest.java:449)
+	at com.geolab.worldgen.v5.V5S1SceneTest.main(V5S1SceneTest.java:325)

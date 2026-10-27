@@ -43,6 +43,13 @@ tasks.register('verifyV5S1DebrisFeatureWitness', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.v5.V5S1DebrisFeatureWitnessTest'
 }
+tasks.register('verifyV5S1DebrisObservation', JavaExec) {
+    group = 'verification'
+    description = 'Checks finite TALUS receiver sites through the existing observation search.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1DebrisObservationTest'
+}
 tasks.register('verifyV5S1Snow', JavaExec) {
     group = 'verification'
     description = 'Checks finite S1 snowfall, redistribution, melt and conservative native depths.'
@@ -65,7 +72,7 @@ tasks.register('verifyV5S2PaleoGlacier', JavaExec) {
     mainClass = 'com.geolab.worldgen.v5.V5S2PaleoGlacierSceneTest'
 }
 tasks.named('check') {
-    dependsOn tasks.named('verifySeededV4'), tasks.named('verifyScientificGenerationOptions'), tasks.named('verifyV5S1Scene'), tasks.named('verifyV5S1Snow')
+    dependsOn tasks.named('verifySeededV4'), tasks.named('verifyScientificGenerationOptions'), tasks.named('verifyV5S1Scene'), tasks.named('verifyV5S1Snow'), tasks.named('verifyV5S1DebrisFeatureWitness'), tasks.named('verifyV5S1DebrisObservation')
 }
 
 tasks.register('benchmarkNativeNoiseSectionPlan', JavaExec) {
@@ -1290,6 +1297,21 @@ tasks.named('runV5S1WorldReopen') { dependsOn tasks.named('runV5S1WorldVerificat
             def playable = providers.gradleProperty('v5WorldPlayable').map { it.toBoolean() }.getOrElse(false)
             if (result.getProperty('gravity_changed_columns', '0').toInteger() < 1)
                 throw new GradleException('V5 gravity stage has no observed native voxel effect')
+            if (!log.contains('V5_S1_DEBRIS_WORLD_OK reopen=' + reopen)
+                    || result.getProperty('debris_native_sites', '0').toInteger() < 1
+                    || result.getProperty('debris_altered_surface_rejections') != '1'
+                    || !(result.getProperty('debris_witness', '') ==~ /[0-9a-f]{64}/)
+                    || !(result.getProperty('debris_sites_sha256', '') ==~ /[0-9a-f]{64}/)
+                    || !new File(root, reopen ? 'debris-sites-reopen.tsv' : 'debris-sites-fresh.tsv').isFile())
+                throw new GradleException('V5 actual debris receiver or altered-surface evidence missing')
+            if (reopen) {
+                def freshDebris = new Properties()
+                new File(root, 'fresh.properties').withInputStream { freshDebris.load(it) }
+                for (key in ['debris_witness', 'debris_sites_sha256', 'debris_native_sites',
+                             'debris_outside_border', 'debris_projection_omissions'])
+                    if (result.getProperty(key) != freshDebris.getProperty(key))
+                        throw new GradleException('V5 reopened debris receipt differs: ' + key)
+            }
             if (result.getProperty('playable') != playable.toString()
                     || result.getProperty('client') != 'false' || result.getProperty('actual_world') != 'true'
                     || result.getProperty('reopen') != reopen.toString()

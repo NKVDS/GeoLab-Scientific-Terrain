@@ -416,7 +416,9 @@ public final class V5S1SceneTest {
     private static void check(boolean condition, String label) { checks++; if (!condition) throw new AssertionError(label); }
     private static void observationSearch(V5S1Scene scene) {
         var bounds = new V5S1ObservationSearch.Bounds(-120, -120, 119, 119);
-        for (String label : V5S1ObservationSearch.LABELS.keySet()) {
+        // These labels describe arbitrary columns. Explicit TALUS receiver
+        // sites have a separate full-site oracle in V5S1DebrisObservationTest.
+        for (String label : java.util.List.of("snow", "bare_rock", "material_contact")) {
             var query = new com.geolab.worldgen.v3.NearestLandformSearch.Query(4.5, 10.5, 512, "geolab:" + label, 4096);
             var result = V5S1ObservationSearch.find(scene, query, bounds, () -> false);
             com.geolab.worldgen.v3.NearestLandformSearch.Target expected = null;

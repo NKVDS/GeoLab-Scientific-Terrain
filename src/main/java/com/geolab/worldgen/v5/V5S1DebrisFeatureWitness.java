@@ -25,7 +25,7 @@ import java.util.TreeSet;
  * process.
  */
 public final class V5S1DebrisFeatureWitness {
-    public static final String VERSION = "v5-s1-debris-feature-witness-v1";
+    public static final String VERSION = "v5-s1-debris-feature-witness-v2";
     public static final String TERMINAL_EPOCH = "terminal-dry-debris-adjustment";
 
     public record NodeLedger(String nodeId, double outgoingSolidCubicMetres,
@@ -53,16 +53,32 @@ public final class V5S1DebrisFeatureWitness {
         }
     }
 
+    /**
+     * A G2 column point in the receiver's barycentric dual, with its centred
+     * world coordinate. This is an observation site, not a claim that a whole
+     * gravel voxel consists exclusively of that node's TALUS contribution.
+     */
+    public record ProjectionSite(String nodeId, int componentId, int localX, int localZ,
+                                 int worldX, int worldZ, int surfaceY, int snowLayers) {
+        public ProjectionSite {
+            Objects.requireNonNull(nodeId);
+            if (componentId < 0 || localX < 0 || localZ < 0 || snowLayers < 0 || snowLayers > 8)
+                throw new IllegalArgumentException("Invalid debris projection site");
+        }
+    }
+
     private final String sceneFingerprint, historyFingerprint, meshFingerprint, talusFingerprint, fingerprint;
     private final double toleranceMetres;
     private final Map<String, NodeLedger> ledger;
     private final List<Corridor> corridors;
     private final List<String> projectionOmissionIds;
+    private final List<ProjectionSite> projectionSites;
 
     private V5S1DebrisFeatureWitness(String sceneFingerprint, String historyFingerprint,
                                      String meshFingerprint, String talusFingerprint,
                                      double toleranceMetres, Map<String, NodeLedger> ledger,
-                                     List<Corridor> corridors, List<String> projectionOmissionIds) {
+                                     List<Corridor> corridors, List<String> projectionOmissionIds,
+                                     List<ProjectionSite> projectionSites) {
         this.sceneFingerprint = Objects.requireNonNull(sceneFingerprint);
         this.historyFingerprint = Objects.requireNonNull(historyFingerprint);
         this.meshFingerprint = Objects.requireNonNull(meshFingerprint);
@@ -71,10 +87,11 @@ public final class V5S1DebrisFeatureWitness {
         this.ledger = Collections.unmodifiableMap(new TreeMap<>(ledger));
         this.corridors = List.copyOf(corridors);
         this.projectionOmissionIds = List.copyOf(projectionOmissionIds);
+        this.projectionSites = List.copyOf(projectionSites);
         this.fingerprint = com.geolab.worldgen.geology.GeologicalHistory.digest(VERSION,
                 sceneFingerprint, historyFingerprint, meshFingerprint, talusFingerprint,
                 Double.toHexString(toleranceMetres), this.ledger.toString(), this.corridors.toString(),
-                this.projectionOmissionIds.toString());
+                this.projectionOmissionIds.toString(), this.projectionSites.toString());
     }
 
     public static V5S1DebrisFeatureWitness compile(V5S1Scene scene) {
@@ -147,7 +164,7 @@ public final class V5S1DebrisFeatureWitness {
         }
         List<Corridor> corridors = components(graph, ledgers, talus, toleranceMetres);
         return new V5S1DebrisFeatureWitness(sceneFingerprint, history.fingerprint(),
-                mesh.fingerprint(), expectedTalusFingerprint, toleranceMetres, ledgers, corridors, List.of());
+                mesh.fingerprint(), expectedTalusFingerprint, toleranceMetres, ledgers, corridors, List.of(), List.of());
     }
 
     public String sceneFingerprint() { return sceneFingerprint; }
@@ -159,6 +176,7 @@ public final class V5S1DebrisFeatureWitness {
     public Map<String, NodeLedger> ledger() { return ledger; }
     public List<Corridor> corridors() { return corridors; }
     public List<String> projectionOmissionIds() { return projectionOmissionIds; }
+    public List<ProjectionSite> projectionSites() { return projectionSites; }
     public List<String> candidateApronOrWallFootIds() {
         return ledger.values().stream().filter(NodeLedger::candidateApronOrWallFoot)
                 .map(NodeLedger::nodeId).toList();
@@ -168,37 +186,40 @@ public final class V5S1DebrisFeatureWitness {
                 .map(NodeLedger::nodeId).toList();
     }
 
-    /** C2: candidates must project to the already supported sediment/GRAVEL surface. */
+    /** G2 projection evidence; actual native blocks require a separate world read. */
     private V5S1DebrisFeatureWitness withNativeProjection(V5S1Scene scene) {
         if (!scene.fingerprint().equals(sceneFingerprint)) throw new IllegalArgumentException("Foreign debris scene");
         Map<String, NodeLedger> projectedLedger = new TreeMap<>();
         List<String> omissions = new ArrayList<>();
+        List<ProjectionSite> sites = new ArrayList<>();
+        Map<String, Integer> componentIds = new HashMap<>();
+        for (Corridor corridor : corridors)
+            for (String nodeId : corridor.nodeIds()) componentIds.put(nodeId, corridor.componentId());
+        int maxX = V5S1BlockMapper.extentBlocks(scene.request().width(), scene.request().cellSizeMetres());
+        int maxZ = V5S1BlockMapper.extentBlocks(scene.request().depth(), scene.request().cellSizeMetres());
         for (NodeLedger current : ledger.values()) {
             String id = current.nodeId();
             boolean nativeProjected = false;
             if (current.ledgerReceiverCandidate()) {
-            SparseLandscapeEvolution.NodeState node = scene.history().node(id);
-            int centreX = (int) Math.round(node.xMetres());
-            int centreZ = (int) Math.round(node.zMetres());
-            // A sparse node is a control volume, not necessarily a one-metre
-            // column. Search its local dual footprint so sub-metre sediment is
-            // matched against the actual discrete GRAVEL projection without
-            // accepting an unrelated distant column.
-            int radius = Math.max(1, (int) Math.ceil(scene.request().cellSizeMetres() / 2));
-            boolean hasProjection = false;
-            for (int z = centreZ - radius; z <= centreZ + radius && !hasProjection; z++) {
-                for (int x = centreX - radius; x <= centreX + radius; x++) {
-                    if (x < 0 || z < 0
-                            || x > V5S1BlockMapper.extentBlocks(scene.request().width(), scene.request().cellSizeMetres())
-                            || z > V5S1BlockMapper.extentBlocks(scene.request().depth(), scene.request().cellSizeMetres())) continue;
-                    if (V5S1BlockMapper.column(scene, x, z).surfaceMaterial() == V5S1Scene.Material.SEDIMENT) {
-                        hasProjection = true;
+                SparseLandscapeEvolution.NodeState node = scene.history().node(id);
+                int centreX = (int) Math.round(node.xMetres());
+                int centreZ = (int) Math.round(node.zMetres());
+                // This rectangle is only a broad phase. The largest original
+                // triangle basis weight selects its actual barycentric dual.
+                // A neighbour's gravel column cannot certify this receiver.
+                int radius = Math.max(1, (int) Math.ceil(scene.request().cellSizeMetres() / 2));
+                for (int z = Math.max(0, centreZ - radius); z <= Math.min(maxZ, centreZ + radius) && !nativeProjected; z++) {
+                    for (int x = Math.max(0, centreX - radius); x <= Math.min(maxX, centreX + radius); x++) {
+                        if (!receiverOwnsPoint(scene, id, x, z)) continue;
+                        var column = V5S1BlockMapper.column(scene, x, z);
+                        if (column.surfaceMaterial() != V5S1Scene.Material.SEDIMENT) continue;
+                        sites.add(new ProjectionSite(id, componentIds.get(id), x, z,
+                                x - maxX / 2, z - maxZ / 2, column.surfaceY(), column.snowLayers()));
+                        nativeProjected = true;
                         break;
                     }
                 }
-            }
-                nativeProjected = hasProjection;
-                if (!hasProjection) omissions.add(id);
+                if (!nativeProjected) omissions.add(id);
             }
             projectedLedger.put(id, new NodeLedger(current.nodeId(), current.outgoingSolidCubicMetres(),
                     current.incomingSolidCubicMetres(), current.netInputSolidCubicMetres(),
@@ -209,7 +230,17 @@ public final class V5S1DebrisFeatureWitness {
                 c.transferredSolidCubicMetres(), c.nodeIds().stream()
                         .filter(id -> projectedLedger.get(id).candidateApronOrWallFoot()).toList())).toList();
         return new V5S1DebrisFeatureWitness(sceneFingerprint, historyFingerprint, meshFingerprint,
-                talusFingerprint, toleranceMetres, projectedLedger, projectedCorridors, omissions);
+                talusFingerprint, toleranceMetres, projectedLedger, projectedCorridors, omissions, sites);
+    }
+
+    /** Canonical point attribution, not whole-metre material allocation. */
+    static boolean receiverOwnsPoint(V5S1Scene scene, String receiverId, int localX, int localZ) {
+        var basis = scene.reconstruction().finalField().pointBasis(localX, localZ, count -> { });
+        var owner = basis.weights().stream().max(java.util.Comparator
+                .comparingDouble(com.geolab.worldgen.natural.SparseHistoryReconstruction.BasisWeight::weight)
+                .thenComparing(com.geolab.worldgen.natural.SparseHistoryReconstruction.BasisWeight::nodeId,
+                        java.util.Comparator.reverseOrder())).orElseThrow();
+        return owner.nodeId().equals(receiverId);
     }
 
     private static Map<String, NodeState> terminalBefore(SparseLandscapeEvolution.Result history) {

@@ -49,6 +49,7 @@ public final class V5S1WorldProbe {
     private static int checkedChunks;
     private static int sendBudgetChecks;
     private static int gravityChangedColumns;
+    private static V5S1DebrisWorldProbe.Result debrisSites;
     private static V5S1SavePressureProbe.Result savePressure;
     private static V5S1ExplorationProbe exploration;
     private V5S1WorldProbe() {}
@@ -67,6 +68,7 @@ public final class V5S1WorldProbe {
             playable = generator.isPlayable();
             generationIdentity = generator.generationIdentity();
             history = generator.requireScene().fingerprint();
+            debrisSites = V5S1DebrisWorldProbe.run(level, generator, root, reopen);
             verifyGravityOutput(level, generator, reopen);
             sendBudgetChecks = GenerationMechanismProbe.verifyScientificSendBudget(level, server.getLevel(Level.NETHER));
             int identityChecks = V5S1IdentityProbe.run(server, generator);
@@ -115,12 +117,14 @@ public final class V5S1WorldProbe {
             if (!reopen) {
                 var bounds = new V5S1ObservationSearch.Bounds(-120, -120, 119, 119);
                 for (String label : V5S1ObservationSearch.LABELS.keySet()) {
+                    var witness = label.equals("debris_receiver")
+                            ? V5S1DebrisFeatureWitness.compile(generator.requireScene()) : null;
                     var result = V5S1ObservationSearch.find(generator.requireScene(),
                             new com.geolab.worldgen.v3.NearestLandformSearch.Query(4.5, 10.5, 512,
-                                    "geolab:" + label, 4096), bounds, () -> false);
+                                    "geolab:" + label, 4096), bounds, () -> false, witness);
                     var target = result.target().orElseThrow();
                     if (!V5S1LiveObservation.matches(level, generator, (int) Math.floor(target.x()),
-                            (int) Math.floor(target.z()), "geolab:" + label))
+                            (int) Math.floor(target.z()), "geolab:" + label, witness))
                         throw new IllegalStateException("V5 located candidate does not match native blocks: " + label);
                 }
             }
@@ -129,7 +133,7 @@ public final class V5S1WorldProbe {
                     || V5S1LiveObservation.matches(level, generator, 129, 0, "geolab:snow")))
                 throw new IllegalStateException("V5 observation accepted edited snow, border exterior or unsupported column");
             GeoLab.LOGGER.info("V5_S1_OBSERVATION_WORLD_OK reopen={} located_labels={} removed_snow_rejected={} player_commands=false",
-                    reopen, reopen ? 0 : 3, reopen);
+                    reopen, reopen ? 0 : V5S1ObservationSearch.LABELS.size(), reopen);
             if (!reopen) {
                 var icePos = editedSnow.offset(3, 0, 0);
                 level.getChunkAt(icePos);
@@ -353,6 +357,12 @@ public final class V5S1WorldProbe {
                     + "\nnext_chunk_status=" + nextStatus
                     + "\nsend_budget_checks=" + sendBudgetChecks
                     + "\ngravity_changed_columns=" + gravityChangedColumns
+                    + "\ndebris_witness=" + debrisSites.fingerprint()
+                    + "\ndebris_sites_sha256=" + debrisSites.sitesSha256()
+                    + "\ndebris_native_sites=" + debrisSites.sites()
+                    + "\ndebris_outside_border=" + debrisSites.outsideBorder()
+                    + "\ndebris_projection_omissions=" + debrisSites.projectionOmissions()
+                    + "\ndebris_altered_surface_rejections=" + debrisSites.alteredSurfaceRejections()
                     + "\nsave_peak_snapshots_after_stop=" + io.geolab$peakChunkWrites()
                     + "\nsave_active_after_stop=" + io.geolab$activeChunkWrites()
                     + "\nsave_pressure=" + (savePressure != null)
@@ -372,7 +382,7 @@ public final class V5S1WorldProbe {
         }
     }
 
-    private static CompoundTag savedChunk(Path world, ChunkPos pos) throws Exception {
+    static CompoundTag savedChunk(Path world, ChunkPos pos) throws Exception {
         Path directory = DimensionType.getStorageFolder(Level.OVERWORLD, world).resolve("region");
         Path path = directory.resolve("r." + pos.getRegionX() + "." + pos.getRegionZ() + ".mca");
         if (!Files.isRegularFile(path)) return null;

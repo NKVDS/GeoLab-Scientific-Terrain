@@ -1,0 +1,42 @@
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::load has been called by net.rubygrapefruit.platform.internal.NativeLibraryLoader in an unnamed module (file:/workspace/work/gradle-cache/wrapper/dists/gradle-9.2.1-bin/2t0n5ozlw9xmuyvbp7dnzaxug/gradle-9.2.1/lib/native-platform-0.22-milestone-29.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.2.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Calculating task graph as no cached configuration is available for tasks: compileJava compileTestJava
+
+1 problem was found storing the configuration cache.
+- Task `:createMinecraftArtifacts` of type `net.neoforged.nfrtgradle.CreateMinecraftArtifacts`: error writing value of type 'org.gradle.api.internal.file.collections.DefaultConfigurableFileCollection'
+
+See the complete report at file:///workspace/GeoLab-Scientific-Terrain/build/reports/configuration-cache/5mil7xmzod8onw770u3yein7o/5b7tvkqfil77oe23vs49fuinf/configuration-cache-report.html
+
+[Incubating] Problems report is available at: file:///workspace/GeoLab-Scientific-Terrain/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Configuration cache state could not be cached: field `__neoFormRuntime__` of task `:createMinecraftArtifacts` of type `net.neoforged.nfrtgradle.CreateMinecraftArtifacts`: error writing value of type 'org.gradle.api.internal.file.collections.DefaultConfigurableFileCollection'
+> Could not resolve all files for configuration ':neoFormRuntimeTool'.
+   > Could not resolve net.neoforged:neoform-runtime:2.0.27.
+     Required by:
+         root project 'GeoLab-Scientific-Terrain'
+      > Could not resolve net.neoforged:neoform-runtime:2.0.27.
+         > Could not get resource 'https://maven.neoforged.net/releases/net/neoforged/neoform-runtime/2.0.27/neoform-runtime-2.0.27.pom'.
+            > Could not GET 'https://maven.neoforged.net/releases/net/neoforged/neoform-runtime/2.0.27/neoform-runtime-2.0.27.pom'. Received status code 403 from server: Forbidden
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to generate a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.2.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 8s
+Configuration cache entry discarded due to serialization error.

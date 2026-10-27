@@ -1,0 +1,8 @@
+V5_S1_TALUS_OK moves=1324 solid_m3=15886.348380152243 changed_voxel_nodes=86 calibrated=false
+V5_S1_WATER_PLAN_OK synthetic_boundary_control=true cells=65536 stored_m3=0.0 exported_m3=1000000.0 cubes=0 unrepresented_m3=0.0 native_sections=false actual_world=false client=false
+V5_S1_WATER_BOUNDARY_UNKNOWN_OK reason=BOUNDARY_UNKNOWN native_sections=false actual_world=false client=false
+V5_S1_SNOW_WATER_COUPLING_OK receipts=467 liquid_input_m3=6.958754517761776 reason=BOUNDARY_UNKNOWN
+V5_S1_OBSERVATION_NEAREST label=snow x=-0.5 z=-1.5 distance=13.0
+V5_S1_OBSERVATION_NEAREST label=bare_rock x=8.5 z=10.5 distance=4.0
+V5_S1_OBSERVATION_NEAREST label=material_contact x=-29.5 z=5.5 distance=34.36568055487916
+V5_S1_SCENE_OK checks=67482 fingerprint=ccc8d26bd1ae12ba7effae7c484ef6272fa5eb1bfa1fb33da8790fbd737f02c7 nodes=545 metreColumns=66049 cut=10832.228706876265 sediment=10662.082938023688 export=170.14576885259717 sedimentColumns=13780 hillslopeTransferred=82092.64399612925 hillslopeTransfers=51200 regolithProduced=3868.873646467856 maxSedimentThickness=2.6031713590799295 archiveBytes=170 elapsedMs=6533.352388

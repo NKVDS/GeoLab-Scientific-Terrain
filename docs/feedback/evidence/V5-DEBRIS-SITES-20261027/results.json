@@ -1,0 +1,53 @@
+{
+  "mode": "current_observer_sources_over_historical_17_dependency_jar",
+  "base_commit": "cdf79f72df0a86f8699eacd48eaaa7fa451b7b2c",
+  "dependency_jar_sha256": "3898254bcb3d2d8e13c636f6b850fc313349dcd95a7a5a19170b72de996a7993",
+  "compiled_sources": [
+    "src/main/java/com/geolab/worldgen/v5/V5S1DebrisFeatureWitness.java",
+    "src/main/java/com/geolab/worldgen/v5/V5S1ObservationSearch.java",
+    "src/test/java/com/geolab/worldgen/v5/V5S1DebrisFeatureWitnessTest.java",
+    "src/test/java/com/geolab/worldgen/v5/V5S1DebrisObservationTest.java",
+    "src/test/java/com/geolab/worldgen/v5/V5S1SceneTest.java",
+    "src/test/java/com/geolab/worldgen/v5/V5S1SnowSnapshotTest.java",
+    "src/test/java/com/geolab/worldgen/v5/V5S1PlayableContinuationTest.java",
+    "src/test/java/com/geolab/worldgen/v5/V5S2PaleoGlacierSceneTest.java"
+  ],
+  "tests": [
+    {
+      "test": "V5S1DebrisFeatureWitnessTest",
+      "exit": 0,
+      "seconds": 1.642,
+      "native_world": false
+    },
+    {
+      "test": "V5S1DebrisObservationTest",
+      "exit": 0,
+      "seconds": 2.056,
+      "native_world": false
+    },
+    {
+      "test": "V5S1SceneTest",
+      "exit": 0,
+      "seconds": 6.676,
+      "native_world": false
+    },
+    {
+      "test": "V5S1SnowSnapshotTest",
+      "exit": 0,
+      "seconds": 2.455,
+      "native_world": false
+    },
+    {
+      "test": "V5S1PlayableContinuationTest",
+      "exit": 0,
+      "seconds": 2.384,
+      "native_world": false
+    },
+    {
+      "test": "V5S2PaleoGlacierSceneTest",
+      "exit": 0,
+      "seconds": 1.533,
+      "native_world": false
+    }
+  ]
+}
