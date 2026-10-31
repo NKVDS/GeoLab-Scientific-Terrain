@@ -4,6 +4,7 @@ import com.geolab.worldgen.HornPeakDensityFunction;
 import com.geolab.worldgen.ScientificGenerationOptions;
 import com.geolab.worldgen.v5.V5S1ChunkGenerator;
 import com.geolab.worldgen.v5.V5S1WorldLifecycle;
+import com.geolab.worldgen.v5.V5S1ProductionAdmission;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
@@ -141,7 +142,9 @@ public final class TallWorldRuntimeGate {
                         || !ScientificTallCodecBounds.tallTuple(stem.type().value().minY(), stem.type().value().height())
                         || stem.type().value().logicalHeight() != TallWorldSpec.HEIGHT
                         || !hasAdmittedGenerator(stem)
-                        || !TallWorldProductionAdmission.capabilities().h1bReady()) {
+                        || !(stem.generator() instanceof V5S1ChunkGenerator
+                            ? V5S1ProductionAdmission.capabilities().h1bReady()
+                            : TallWorldProductionAdmission.capabilities().h1bReady())) {
                     throw new IllegalStateException("Scientific 8192 world cannot instantiate before H1b admission: "
                             + entry.getKey().identifier());
                 }

@@ -307,6 +307,10 @@ public final class SparseSedimentStratigraphy {
                             detachedSolid += p.solidM3(); detachedMass += p.massKg();
                         }
                     }
+                    case BEDROCK_SLOPE_FAILURE -> {
+                        throw new Halt("UNSOURCED_FAILURE",
+                                "Dry failure requires a particle-resolved geological withdrawal model");
+                    }
                     case SEDIMENT_ENTRAINMENT -> merge(pool(mobile, transfer.fromId()), removeBed(transfer.fromId(), transfer.solidCubicMetres()));
                     case STREAM_TRANSPORT -> merge(pool(mobile, transfer.toId()), take(pool(mobile, transfer.fromId()), transfer.solidCubicMetres()));
                     case DEPOSITION -> deposit(transfer.toId(), arrival(transfer, i), take(pool(mobile, transfer.toId()), transfer.solidCubicMetres()));

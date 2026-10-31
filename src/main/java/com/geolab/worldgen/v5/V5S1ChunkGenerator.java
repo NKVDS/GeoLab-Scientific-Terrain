@@ -33,31 +33,33 @@ public class V5S1ChunkGenerator extends ChunkGenerator {
     public static final String GENERATION_IDENTITY = "finite/" + V5S1SceneGenerator.MODEL_VERSION;
     public static final MapCodec<V5S1ChunkGenerator> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(V5S1ChunkGenerator::getBiomeSource),
-            Codec.STRING.fieldOf("model").forGetter(g -> V5S1SceneGenerator.MODEL_VERSION),
+            Codec.STRING.fieldOf("model").forGetter(V5S1ChunkGenerator::modelVersion),
             Codec.LONG.optionalFieldOf("seed").forGetter(V5S1ChunkGenerator::savedSeed),
             Codec.STRING.optionalFieldOf("history").forGetter(V5S1ChunkGenerator::savedHistory)
     ).apply(i, V5S1ChunkGenerator::new));
 
     private final Optional<Long> encodedSeed;
     private final Optional<String> encodedHistory;
+    private final String modelVersion;
     private volatile V5S1Scene scene;
     private volatile Optional<V5S1NativeChunk.WaterSource> water = Optional.empty();
 
     public V5S1ChunkGenerator(BiomeSource biomes, String model, Optional<Long> seed, Optional<String> history) {
         super(biomes);
-        if (!V5S1SceneGenerator.MODEL_VERSION.equals(model))
+        if (!V5S1SceneGenerator.isSupportedModel(model))
             throw new IllegalArgumentException("Unsupported V5 scene model; no automatic migration");
         if (seed.isPresent() != history.isPresent() || history.filter(h -> !h.matches("[0-9a-f]{64}")).isPresent())
             throw new IllegalArgumentException("V5 saved generator requires a seed and exact history together");
         encodedSeed = seed;
         encodedHistory = history;
+        modelVersion = model;
     }
 
     public synchronized V5S1Scene prepare(long worldSeed) {
         if (encodedSeed.isPresent() && encodedSeed.orElseThrow() != worldSeed)
             throw new IllegalStateException("V5 generator seed differs from the world seed");
         if (scene == null) {
-            var frozen = V5S1SceneGenerator.generate(V5S1SceneRequest.defaultScene(worldSeed));
+            var frozen = V5S1SceneGenerator.generateModel(modelVersion, V5S1SceneRequest.defaultScene(worldSeed));
             if (encodedHistory.isPresent() && !encodedHistory.orElseThrow().equals(frozen.fingerprint()))
                 throw new IllegalStateException("V5 saved generator history cannot be reproduced");
             scene = frozen; water = bindWater(frozen);
@@ -67,7 +69,7 @@ public class V5S1ChunkGenerator extends ChunkGenerator {
     }
 
     synchronized void acceptFresh(V5S1Scene frozen) {
-        V5S1Checks.requireC1(frozen);
+        V5S1Checks.requireC1(frozen, modelVersion);
         if (hasEncodedIdentity() || scene != null
                 || !frozen.request().equals(V5S1SceneRequest.defaultScene(frozen.request().seed())))
             throw new IllegalStateException("V5 prepared scene requires an unbound fresh generator");
@@ -77,7 +79,7 @@ public class V5S1ChunkGenerator extends ChunkGenerator {
     public boolean isPrepared() { return scene != null; }
 
     public synchronized void restore(V5S1Scene frozen, long worldSeed) {
-        V5S1Checks.requireC1(frozen);
+        V5S1Checks.requireC1(frozen, modelVersion);
         if (frozen.request().seed() != worldSeed || !frozen.request().equals(V5S1SceneRequest.defaultScene(worldSeed))
                 || encodedSeed.isEmpty() || encodedSeed.orElseThrow() != worldSeed
                 || !encodedHistory.orElseThrow().equals(frozen.fingerprint())
@@ -97,7 +99,11 @@ public class V5S1ChunkGenerator extends ChunkGenerator {
     public boolean hasEncodedIdentity() { return encodedSeed.isPresent(); }
     /** Finite S1 is the default; the playable adapter overrides this explicitly. */
     public boolean isPlayable() { return false; }
-    public String generationIdentity() { return GENERATION_IDENTITY; }
+    public String modelVersion() { return modelVersion; }
+    public boolean isFiniteBedrockLayer() {
+        return V5S1SceneGenerator.FINITE_BEDROCK_MODEL_VERSION.equals(modelVersion);
+    }
+    public String generationIdentity() { return "finite/" + modelVersion; }
 
     /** Outside the finite science domain is explicitly void, never extrapolated relief. */
     public Optional<V5S1BlockColumn> column(int x, int z) {

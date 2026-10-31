@@ -14,10 +14,12 @@ public final class V5S1ObservationSearch {
     public static final Map<String, String> LABELS;
     static {
         var labels = new LinkedHashMap<String, String>();
-        labels.put("snow", "S1 projected snow cover");
-        labels.put("bare_rock", "S1 exposed bedrock");
-        labels.put("material_contact", "S1 adjacent exposed columns of different lithology");
-        labels.put("debris_receiver", "S1 TALUS receiver candidate; not an accepted cone or apron");
+        labels.put("snow", "S1 冻结投影积雪覆盖柱");
+        labels.put("bare_rock", "S1 裸露基岩柱");
+        labels.put("material_contact", "S1 不同岩性相邻裸岩接触柱");
+        labels.put("debris_receiver", "S1 已投影 TALUS 接收点（不代表完整堆积体）");
+        labels.put("debris_uplift", "终端投影整数地表升高点（不是实时动画或经标定岩屑锥）");
+        labels.put("debris_control", "终端投影整数地表未变对照（不代表没有搬运）");
         LABELS = java.util.Collections.unmodifiableMap(labels);
     }
     public record Bounds(int minX, int minZ, int maxX, int maxZ) {
@@ -29,7 +31,7 @@ public final class V5S1ObservationSearch {
                                                     Bounds bounds, BooleanSupplier cancelled) {
         if (!query.label().startsWith("geolab:") || !LABELS.containsKey(query.label().substring(7)))
             throw new IllegalArgumentException("Unsupported S1 observation label");
-        if (query.label().equals("geolab:debris_receiver")) {
+        if (isDebrisLabel(query.label())) {
             try {
                 var witness = PlanningCancellation.run(cancelled, () -> V5S1DebrisFeatureWitness.compile(scene));
                 return find(scene, query, bounds, cancelled, witness);
@@ -58,7 +60,7 @@ public final class V5S1ObservationSearch {
     public static NearestLandformSearch.Result find(V5S1Scene scene, NearestLandformSearch.Query query,
                                                     Bounds bounds, BooleanSupplier cancelled,
                                                     V5S1DebrisFeatureWitness witness) {
-        if (!query.label().equals("geolab:debris_receiver")) return find(scene, query, bounds, cancelled);
+        if (!isDebrisLabel(query.label())) return find(scene, query, bounds, cancelled);
         if (cancelled.getAsBoolean()) return cancelled(0);
         requireWitness(scene, witness);
         return findDebris(query, bounds, cancelled, witness);
@@ -71,7 +73,7 @@ public final class V5S1ObservationSearch {
     /** Debris requires explicit prepared evidence; this predicate never compiles a witness. */
     public static boolean matches(V5S1Scene scene, int x, int z, String label,
                                   V5S1DebrisFeatureWitness witness) {
-        if (label.equals("geolab:debris_receiver")) {
+        if (isDebrisLabel(label)) {
             if (witness == null) return false;
             requireWitness(scene, witness);
         }
@@ -84,10 +86,25 @@ public final class V5S1ObservationSearch {
             case "geolab:material_contact" -> bare(column) && java.util.Arrays.stream(NEIGHBORS).anyMatch(offset ->
                     V5S1BlockMapper.worldColumn(scene, x + offset[0], z + offset[1])
                             .filter(other -> bare(other) && other.lithology() != column.lithology()).isPresent());
-            case "geolab:debris_receiver" -> column.surfaceMaterial() == V5S1Scene.Material.SEDIMENT
-                    && witness.projectionSites().stream()
-                            .anyMatch(site -> site.worldX() == x && site.worldZ() == z);
+            case "geolab:debris_receiver", "geolab:debris_uplift", "geolab:debris_control" ->
+                    column.surfaceMaterial() == V5S1Scene.Material.SEDIMENT
+                            && witness.projectionSites().stream().anyMatch(site ->
+                                    site.worldX() == x && site.worldZ() == z && matchesProfile(site, label));
             default -> false;
+        };
+    }
+
+    public static boolean isDebrisLabel(String label) {
+        return label.equals("geolab:debris_receiver") || label.equals("geolab:debris_uplift")
+                || label.equals("geolab:debris_control");
+    }
+
+    static boolean matchesProfile(V5S1DebrisFeatureWitness.ProjectionSite site, String label) {
+        long change = site.profile().integerSurfaceChange();
+        return switch (label) {
+            case "geolab:debris_uplift" -> change > 0;
+            case "geolab:debris_control" -> change == 0;
+            default -> true;
         };
     }
 
@@ -101,6 +118,7 @@ public final class V5S1ObservationSearch {
         for (var site : witness.projectionSites()) {
             if (cancelled.getAsBoolean()) return cancelled(0);
             if (!bounds.contains(site.worldX(), site.worldZ())) continue;
+            if (!matchesProfile(site, query.label())) continue;
             var target = new NearestLandformSearch.Target("geolab:v5_s1/debris_receiver/"
                     + site.componentId() + "/" + site.worldX() + "/" + site.worldZ(), Set.of(query.label()),
                     site.worldX() + .5, site.surfaceY() + (site.snowLayers() > 0 ? 1 : 0), site.worldZ() + .5, 0);

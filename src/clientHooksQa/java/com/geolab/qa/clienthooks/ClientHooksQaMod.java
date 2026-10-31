@@ -12,6 +12,7 @@ public final class ClientHooksQaMod {
             throw new IllegalStateException("Client hook QA must never run in a player instance");
         bus.addListener(NativeRenderAllocationProbe::onGather);
         bus.addListener(ClientHooksQaMod::verifyReceivedChunkTransform);
+        bus.addListener(SodiumPackedStorageProbe::onGather);
     }
 
     private static void verifyReceivedChunkTransform(net.neoforged.neoforge.data.event.GatherDataEvent.Client event) {

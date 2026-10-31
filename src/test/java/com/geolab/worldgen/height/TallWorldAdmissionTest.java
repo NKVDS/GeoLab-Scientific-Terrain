@@ -15,11 +15,11 @@ public final class TallWorldAdmissionTest {
                 "each H1b requirement has a stable unique identifier");
         check(TallWorldProductionAdmission.REPORT_VERSION == 1
                         && TallWorldProductionAdmission.evidenceIds().keySet().containsAll(TallWorldCapabilities.requirements())
-                        && TallWorldProductionAdmission.capabilities().h1bReady(),
-                "versioned production report covers the pinned recipe and all nine capabilities");
-        check(TallWorldAdmission.canCommit(TallWorldSpec.SCIENTIFIC_REGION_PRESET,
+                        && !TallWorldProductionAdmission.capabilities().h1bReady(),
+                "historical evidence remains closed until runtime publication is installed");
+        check(!TallWorldAdmission.canCommit(TallWorldSpec.SCIENTIFIC_REGION_PRESET,
                         spec, TallWorldProductionAdmission.capabilities(), false),
-                "reported scientific recipe can commit a fresh world");
+                "unbound runtime publication cannot commit a fresh world");
         check(!TallWorldAdmission.canCommit(TallWorldSpec.SCIENTIFIC_REGION_PRESET,
                         spec, pending, false),
                 "contract-only evidence cannot commit a world");

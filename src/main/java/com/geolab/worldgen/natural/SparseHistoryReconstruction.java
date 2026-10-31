@@ -950,6 +950,18 @@ public final class SparseHistoryReconstruction {
         return List.copyOf(byId.values());
     }
 
+    /** Package-level admission for bounded consumers that need the same exact
+     * triangulation checks as reconstruction without minting a frozen field. */
+    static List<Triangle> admitTriangulation(SparseLandscapeEvolution.Mesh mesh,
+                                              List<Triangle> triangles, LongConsumer work) {
+        Objects.requireNonNull(mesh);
+        Objects.requireNonNull(triangles);
+        Objects.requireNonNull(work);
+        var canonical = canonicalTriangles(triangles, work);
+        validateTriangulation(mesh, canonical, work);
+        return canonical;
+    }
+
     private static void validateTriangulation(SparseLandscapeEvolution.Mesh mesh, List<Triangle> triangles, LongConsumer work) {
         var node = new TreeMap<String, SparseLandscapeEvolution.Node>();
         for (var n : mesh.nodes()) { work.accept(1); node.put(n.id(), n); }

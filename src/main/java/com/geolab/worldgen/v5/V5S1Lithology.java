@@ -1,5 +1,6 @@
 package com.geolab.worldgen.v5;
 
+import com.geolab.worldgen.natural.SparseDryBedrockSlopeFailure;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -9,21 +10,32 @@ import net.minecraft.world.level.block.state.BlockState;
  * the exposed native bedrock projection.
  */
 public enum V5S1Lithology {
-    RESISTANT_GRANITE(0.18, .00005),
-    WEAKER_SANDSTONE(0.42, .0001);
+    RESISTANT_GRANITE(0.18, .00005, 20_000, .015),
+    WEAKER_SANDSTONE(0.42, .0001, 10_000, .045);
 
-    private static final String MODEL = "v5-s1-inherited-lithology-bands-v1";
+    private static final String MODEL = "v5-s1-inherited-lithology-bands-v3";
     private final double streamErodibility;
     private final double bareRockProductionMetresPerYear;
+    private final SparseDryBedrockSlopeFailure.Strength dryFailureStrength;
+    // Local engineering transport proxy tied to inherited host lithology.
+    private final double sedimentDiffusivitySquareMetresPerYear;
 
-    V5S1Lithology(double streamErodibility, double bareRockProductionMetresPerYear) {
+    V5S1Lithology(double streamErodibility, double bareRockProductionMetresPerYear,
+                  double dryFailureCohesionPa, double sedimentDiffusivitySquareMetresPerYear) {
         this.streamErodibility = streamErodibility;
         this.bareRockProductionMetresPerYear = bareRockProductionMetresPerYear;
+        this.sedimentDiffusivitySquareMetresPerYear = sedimentDiffusivitySquareMetresPerYear;
+        this.dryFailureStrength = new SparseDryBedrockSlopeFailure.Strength(
+                dryFailureCohesionPa, 2_700, Math.toRadians(35));
     }
 
     public double streamErodibility() { return streamErodibility; }
     /** Engineering sensitivity values, not measured alpine weathering rates. */
     public double bareRockProductionMetresPerYear() { return bareRockProductionMetresPerYear; }
+    /** Local host-domain proxy, not a grain-mixture property or measured lithology rate. */
+    public double sedimentDiffusivitySquareMetresPerYear() { return sedimentDiffusivitySquareMetresPerYear; }
+    /** Uncalibrated engineering sensitivity: only cohesion differs between the inherited rock domains. */
+    public SparseDryBedrockSlopeFailure.Strength dryFailureStrength() { return dryFailureStrength; }
     /** Accesses the Minecraft registry only from a native block-realization path. */
     public BlockState nativeState() {
         return this == RESISTANT_GRANITE ? Blocks.GRANITE.defaultBlockState() : Blocks.SANDSTONE.defaultBlockState();

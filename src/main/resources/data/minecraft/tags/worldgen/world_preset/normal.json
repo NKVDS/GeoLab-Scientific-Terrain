@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "geolab:scientific_region_terrain_playable"
+    "geolab:scientific_region_terrain_playable",
+    "geolab:scientific_region_terrain_playable_finite_bedrock"
   ]
 }

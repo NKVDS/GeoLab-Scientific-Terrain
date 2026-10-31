@@ -235,7 +235,8 @@ public final class SparseLandscapeEvolution {
         }
     }
 
-    public enum Process { HILLSLOPE_DIFFUSION, STREAM_EROSION, GLACIER, RELICT, REGOLITH_PRODUCTION, TALUS_RELAXATION }
+    public enum Process { HILLSLOPE_DIFFUSION, STREAM_EROSION, GLACIER, RELICT, REGOLITH_PRODUCTION,
+        TALUS_RELAXATION, BEDROCK_SLOPE_FAILURE }
     public record Epoch(String id, double durationYears, double rainfallMultiplier, Set<Process> processes) {
         public Epoch {
             text(id); finite(durationYears); nonnegative(rainfallMultiplier);
@@ -285,8 +286,14 @@ public final class SparseLandscapeEvolution {
         public static ContinuationWaterRelease parked() { return new ContinuationWaterRelease(Map.of(), ""); }
         public String fingerprint() { return NaturalDigests.digest("finite-stored-water-release-v1", cubicMetresPerYearByNode.toString(), supportEvidence); }
     }
-    public enum WaterTransferKind { STORED_RELEASE, ROUTED_STORAGE, BOUNDARY_EXPORT }
+    public enum WaterTransferKind { STORED_RELEASE, ROUTED_STORAGE, BOUNDARY_EXPORT, RESERVOIR_CAPTURE, RESERVOIR_SPILL }
     public record WaterTransfer(String epochId, int step, WaterTransferKind kind, String fromId, String toId, double waterCubicMetres) {}
+    public record ReservoirStep(String epochId, int step, double intervalYears, double inputCubicMetres,
+                                double priorStoredCubicMetres, double storedCubicMetres, double spillCubicMetres,
+                                double headYMetres, double fillYears, double spillingYears,
+                                List<String> wetNodeIds, String receivingNodeId, String geometryFingerprint) {
+        public ReservoirStep { wetNodeIds = List.copyOf(wetNodeIds); }
+    }
     public record ContinuationWaterBalance(double initialStoredCubicMetres, double releasedStoredCubicMetres,
                                            double rainfallCubicMetres, double nonRunoffCubicMetres,
                                            double boundaryInflowCubicMetres, double exportedCubicMetres,
@@ -298,7 +305,7 @@ public final class SparseLandscapeEvolution {
         TIME_STEP_UNRESOLVED, ENVELOPE_EXCEEDED, NONFINITE_OR_UNBALANCED, MATERIAL_SUPPORT_UNKNOWN
     }
     public enum TransferKind {
-        HILLSLOPE, BEDROCK_DETACHMENT, SEDIMENT_ENTRAINMENT, STREAM_TRANSPORT,
+        HILLSLOPE, BEDROCK_DETACHMENT, BEDROCK_SLOPE_FAILURE, SEDIMENT_ENTRAINMENT, STREAM_TRANSPORT,
         DEPOSITION, BOUNDARY_IMPORT, BOUNDARY_EXPORT, REGOLITH_PRODUCTION, TALUS
     }
     public record Transfer(String epochId, int step, TransferKind kind, String fromId,
@@ -359,6 +366,9 @@ public final class SparseLandscapeEvolution {
         private final SparseRockModel geologicalRock;
         private final SparseRegolithProduction regolith;
         private final SparseTalusRelaxation talus;
+        private final SparseDryBedrockSlopeFailure dryFailure;
+        private final SparseSingleBasinReservoir.Configuration reservoir;
+        private final List<ReservoirStep> reservoirSteps;
         private final List<SparseRockModel.Withdrawal> geologicalWithdrawals;
         private Result(Mesh mesh, Plan plan, State state, List<Transfer> transfers,
                        List<EpochHistory> history, Work work, int steps, Status status,
@@ -367,6 +377,8 @@ public final class SparseLandscapeEvolution {
             geologicalRock = state.geologicalRock;
             regolith = state.regolith;
             talus = state.talus;
+            dryFailure = state.dryFailure;
+            reservoir = state.reservoir; reservoirSteps = List.copyOf(state.reservoirSteps);
             geologicalWithdrawals = geologicalRock == null ? List.of() : SparseRockModel.freeze(state.geologicalWithdrawals);
             sourceFingerprint = previousCheckpoint == null ? mesh.fingerprint() : previousCheckpoint.fingerprint();
             context = mesh.context(); meshFingerprint = mesh.fingerprint(); planFingerprint = plan.fingerprint();
@@ -395,8 +407,12 @@ public final class SparseLandscapeEvolution {
                     executedFingerprint, geologicalRock.fingerprint(), geologicalWithdrawals.toString());
             String regolithFingerprint = regolith == null ? materialFingerprint : NaturalDigests.digest(SparseRegolithProduction.VERSION,
                     materialFingerprint, regolith.fingerprint());
-            fingerprint = talus == null ? regolithFingerprint : NaturalDigests.digest(SparseTalusRelaxation.VERSION,
+            String constitutive = talus == null ? regolithFingerprint : NaturalDigests.digest(SparseTalusRelaxation.VERSION,
                     regolithFingerprint, talus.fingerprint());
+            String failureFingerprint = dryFailure == null ? constitutive : NaturalDigests.digest(
+                    SparseDryBedrockSlopeFailure.VERSION, constitutive, dryFailure.fingerprint());
+            fingerprint = reservoir == null ? failureFingerprint : NaturalDigests.digest("single-basin-wet-landscape-v1",
+                    failureFingerprint, reservoir.fingerprint(), reservoirSteps.toString(), waterTransfers.toString());
         }
         public Context context() { return context; }
         public String meshFingerprint() { return meshFingerprint; }
@@ -422,8 +438,16 @@ public final class SparseLandscapeEvolution {
         public java.util.Optional<SparseRockModel> geologicalRockModel() { return java.util.Optional.ofNullable(geologicalRock); }
         public java.util.Optional<SparseRegolithProduction> regolithModel() { return java.util.Optional.ofNullable(regolith); }
         public java.util.Optional<SparseTalusRelaxation> talusModel() { return java.util.Optional.ofNullable(talus); }
+        public java.util.Optional<SparseDryBedrockSlopeFailure> dryBedrockFailureModel() {
+            return java.util.Optional.ofNullable(dryFailure);
+        }
         public List<SparseRockModel.Withdrawal> geologicalWithdrawals() { return geologicalWithdrawals; }
-        public SparseProcessChronology.Checkpoint checkpoint() { return SparseProcessChronology.afterLandscape(mesh, plan, this); }
+        public java.util.Optional<SparseSingleBasinReservoir.Configuration> reservoirModel() { return java.util.Optional.ofNullable(reservoir); }
+        public List<ReservoirStep> reservoirSteps() { return reservoirSteps; }
+        public SparseProcessChronology.Checkpoint checkpoint() {
+            if (reservoir != null) throw new IllegalArgumentException("Reservoir identity is not supported by the legacy continuation checkpoint");
+            return SparseProcessChronology.afterLandscape(mesh, plan, this);
+        }
         SparseProcessChronology.Checkpoint previousCheckpoint() { return previousCheckpoint; }
         public void requireContext(Context expected) {
             if (!context.equals(expected)) throw new IllegalArgumentException("Foreign sparse parent/host/stage/boundary context");
@@ -444,6 +468,31 @@ public final class SparseLandscapeEvolution {
     public static Result evolve(Mesh mesh, Plan plan) {
         return execute(mesh, plan, new State(mesh));
     }
+    /**
+     * Fresh, opt-in single-basin history with finite rainfall storage and timed spill.
+     * End-step wet duals suppress stream incision/transport conservatively; bed
+     * operators remain first-order split. Fixed-capacity mode refuses geometry
+     * displacement; explicit linear-capacity mode uses experimental endpoint
+     * correction. Neither mode authorizes lake hydraulics publication or supports
+     * backwater or a second sink.
+     */
+    public static Result evolveWithReservoir(Mesh mesh, Plan plan, SparseSingleBasinReservoir.Configuration reservoir) {
+        Objects.requireNonNull(reservoir); reservoir.requireMesh(mesh);
+        State state = new State(mesh); state.reservoir = reservoir;
+        return execute(mesh, plan, state);
+    }
+    /** Same reservoir limits, retaining all three explicitly bound material models. */
+    public static Result evolveWithRegolithTalusDryFailureAndReservoir(Mesh mesh, Plan plan,
+            SparseRegolithProduction regolith, SparseTalusRelaxation talus,
+            SparseDryBedrockSlopeFailure dryFailure, SparseSingleBasinReservoir.Configuration reservoir) {
+        Objects.requireNonNull(regolith); regolith.requireMesh(mesh);
+        Objects.requireNonNull(talus); talus.requireMesh(mesh);
+        Objects.requireNonNull(dryFailure); dryFailure.requireMesh(mesh);
+        Objects.requireNonNull(reservoir); reservoir.requireMesh(mesh);
+        State state = new State(mesh); state.regolith = regolith; state.talus = talus;
+        state.dryFailure = dryFailure; state.reservoir = reservoir;
+        return execute(mesh, plan, state);
+    }
     /** Independent constitutive identity; legacy runs never acquire a new material source. */
     public static Result evolveWithRegolith(Mesh mesh, Plan plan, SparseRegolithProduction regolith) {
         Objects.requireNonNull(regolith); regolith.requireMesh(mesh);
@@ -460,6 +509,17 @@ public final class SparseLandscapeEvolution {
         Objects.requireNonNull(regolith); regolith.requireMesh(mesh);
         Objects.requireNonNull(talus); talus.requireMesh(mesh);
         State state = new State(mesh); state.regolith = regolith; state.talus = talus;
+        return execute(mesh, plan, state);
+    }
+    public static Result evolveWithRegolithTalusAndDryFailure(Mesh mesh, Plan plan,
+                                                               SparseRegolithProduction regolith,
+                                                               SparseTalusRelaxation talus,
+                                                               SparseDryBedrockSlopeFailure dryFailure) {
+        Objects.requireNonNull(regolith); regolith.requireMesh(mesh);
+        Objects.requireNonNull(talus); talus.requireMesh(mesh);
+        Objects.requireNonNull(dryFailure); dryFailure.requireMesh(mesh);
+        State state = new State(mesh); state.regolith = regolith; state.talus = talus;
+        state.dryFailure = dryFailure;
         return execute(mesh, plan, state);
     }
     /** Separate constitutive identity; never selected by the legacy overload. */
@@ -494,6 +554,9 @@ public final class SparseLandscapeEvolution {
         if (plan.epochs().stream().anyMatch(e -> e.processes().contains(Process.REGOLITH_PRODUCTION))
                 && initial.regolith == null)
             throw new IllegalArgumentException("Regolith production requires an explicitly bound material model");
+        if (plan.epochs().stream().anyMatch(e -> e.processes().contains(Process.BEDROCK_SLOPE_FAILURE))
+                && initial.dryFailure == null)
+            throw new IllegalArgumentException("Dry bedrock slope failure requires an explicitly bound constitutive model");
         State state = initial; Work work = new Work(plan.limits().maximumWork());
         var transfers = new ArrayList<Transfer>(); var history = new ArrayList<EpochHistory>();
         int steps = 0;
@@ -518,31 +581,84 @@ public final class SparseLandscapeEvolution {
                             throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED, "CFL step is below the declared time resolution");
                         if (!(dt > 0) || time + dt == time || (state.previousCheckpoint != null && dt < remaining && time + dt >= epoch.durationYears()))
                             throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED, "No representable physical time progress");
-                        State next = new State(state); var additions = new ArrayList<Transfer>();
-                        if (epoch.processes().contains(Process.REGOLITH_PRODUCTION))
-                            produceRegolith(mesh, next, dt, epoch.id(), steps, additions, work);
-                        if (epoch.processes().contains(Process.HILLSLOPE_DIFFUSION))
-                            diffuse(mesh, topology, next, dt, epoch.id(), steps, additions, work);
-                        if (epoch.processes().contains(Process.TALUS_RELAXATION))
-                            relaxTalus(mesh, next, epoch.id(), steps, additions, work);
-                        Flow flow = flow(mesh, topology, next, epoch, dt, work);
-                        double stable = channelStep(mesh, next, flow, epoch, plan.limits(), work);
-                        if (dt > stable * (state.previousCheckpoint == null ? 1 + 1e-12 : 1)) { dt = stable; continue; }
-                        if (epoch.processes().contains(Process.STREAM_EROSION))
-                            incise(mesh, next, flow, dt, epoch.id(), steps, additions, work);
-                        flow = flow(mesh, topology, next, epoch, dt, work);
-                        supply(mesh, next, dt, epoch.id(), steps, additions, work);
-                        routeSediment(mesh, next, flow, epoch, dt, epoch.id(), steps, additions, work);
-                        if (epoch.processes().contains(Process.TALUS_RELAXATION))
-                            relaxTalus(mesh, next, epoch.id(), steps, additions, work);
-                        // Deposits alter the contemporary surface. Recompute
-                        // routing once more before recording water evidence so
-                        // the final outlet/retained split never reuses a stale
-                        // pre-deposition route.
-                        Flow settledFlow = flow(mesh, topology, next, epoch, dt, work);
-                        accountWater(mesh, next, settledFlow, epoch, dt, steps, work);
-                        validateState(mesh, next, plan.limits(), work);
-                        accepted = new Trial(next, additions); break;
+                        if (state.reservoir != null)
+                            work.consume((long) state.reservoirSteps.size() + state.waterTransfers.size());
+                        SparseSingleBasinReservoir.Survey acceptedBed = null;
+                        boolean movingCapacity = state.reservoir != null && state.reservoir.linearCapacityEvolution();
+                        if (movingCapacity) {
+                            try {
+                                work.consume(mesh.nodes().size());
+                                acceptedBed = state.reservoir.survey(snapshot(mesh, state), work::consume);
+                            } catch (IllegalArgumentException | IllegalStateException unsupported) {
+                                throw new Halt(UnknownReason.MATERIAL_SUPPORT_UNKNOWN,
+                                        "Accepted reservoir bed refused: " + unsupported.getMessage());
+                            }
+                        }
+                        SparseSingleBasinReservoir.Preview forcing = null;
+                        boolean retrySmallerStep = false;
+                        // Rebuild every corrected trial from the accepted inventories. A
+                        // provisional water preview never funds the next correction.
+                        for (int correction = 0; correction < (movingCapacity ? 8 : 1); correction++) {
+                            if (correction > 0) {
+                                long copiedState = Math.addExact(Math.multiplyExact(4L, mesh.nodes().size()),
+                                        mesh.ports().size());
+                                copiedState = Math.addExact(copiedState,
+                                        Math.addExact((long) state.reservoirSteps.size(), state.waterTransfers.size()));
+                                work.consume(copiedState);
+                            }
+                            State next = new State(state); var additions = new ArrayList<Transfer>();
+                            next.reservoirAcceptedBed = acceptedBed;
+                            next.reservoirForcedPreview = forcing;
+                            if (epoch.processes().contains(Process.REGOLITH_PRODUCTION))
+                                produceRegolith(mesh, next, dt, epoch.id(), steps, additions, work);
+                            if (epoch.processes().contains(Process.HILLSLOPE_DIFFUSION))
+                                diffuse(mesh, topology, next, dt, epoch.id(), steps, additions, work);
+                            if (epoch.processes().contains(Process.TALUS_RELAXATION))
+                                relaxTalus(mesh, next, epoch.id(), steps, additions, work);
+                            if (epoch.processes().contains(Process.BEDROCK_SLOPE_FAILURE))
+                                releaseDryFailure(mesh, next, epoch.id(), steps, additions, work);
+                            Flow flow = flow(mesh, topology, next, epoch, dt, work);
+                            double stable = channelStep(mesh, next, flow, epoch, plan.limits(), work);
+                            if (dt > stable * (state.previousCheckpoint == null ? 1 + 1e-12 : 1)) {
+                                dt = stable; retrySmallerStep = true; break;
+                            }
+                            Flow incisionFlow = flow;
+                            if (epoch.processes().contains(Process.STREAM_EROSION))
+                                incise(mesh, next, flow, dt, epoch.id(), steps, additions, work);
+                            flow = flow(mesh, topology, next, epoch, dt, work);
+                            requireSameReservoirRouting(mesh, incisionFlow, flow, "after incision", work);
+                            supply(mesh, next, dt, epoch.id(), steps, additions, work);
+                            routeSediment(mesh, next, flow, epoch, dt, epoch.id(), steps, additions, work);
+                            if (epoch.processes().contains(Process.TALUS_RELAXATION))
+                                relaxTalus(mesh, next, epoch.id(), steps, additions, work);
+                            // Deposits alter the contemporary surface. Recompute
+                            // routing and endpoint forcing before recording water
+                            // evidence, without reusing the pre-deposition route or
+                            // the forcing that drove incision and sediment transport.
+                            next.reservoirForcedPreview = null;
+                            Flow settledFlow = flow(mesh, topology, next, epoch, dt, work);
+                            // First-order operator splitting: incision used the pre-cut
+                            // bed, while final accounting uses the settled bed. This is
+                            // not a simultaneous hydraulic solve; convergence in dt is
+                            // required, and changed routing/support is never accepted.
+                            requireSameReservoirRouting(mesh, incisionFlow, settledFlow, "after settlement", work);
+                            if (movingCapacity) work.consume(mesh.nodes().size());
+                            if (movingCapacity && (forcing == null || !forcing.sameForcing(settledFlow.reservoirPreview()))) {
+                                forcing = settledFlow.reservoirPreview();
+                                continue;
+                            }
+                            accountWater(mesh, next, settledFlow, epoch, dt, steps, work);
+                            validateState(mesh, next, plan.limits(), work);
+                            next.reservoirAcceptedBed = null;
+                            next.reservoirForcedPreview = null;
+                            accepted = new Trial(next, additions); break;
+                        }
+                        if (accepted != null) break;
+                        if (!retrySmallerStep && movingCapacity
+                                && dt <= plan.limits().minimumStepYears())
+                            throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED,
+                                    "Moving-capacity endpoint forcing did not converge at the declared minimum step");
+                        if (!retrySmallerStep) dt *= .5;
                     }
                     if (accepted == null)
                         throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED, "Split-step CFL iteration did not converge in 24 trials");
@@ -617,6 +733,12 @@ public final class SparseLandscapeEvolution {
         SparseRockModel geologicalRock;
         SparseRegolithProduction regolith;
         SparseTalusRelaxation talus;
+        SparseDryBedrockSlopeFailure dryFailure;
+        SparseSingleBasinReservoir.Configuration reservoir;
+        SparseSingleBasinReservoir.Survey reservoirAcceptedBed;
+        SparseSingleBasinReservoir.Preview reservoirForcedPreview;
+        String reservoirTopologySignature;
+        final List<ReservoirStep> reservoirSteps = new ArrayList<>();
         SparseRockModel.IdentitySession rockIdentities;
         SparseRockModel.Link geologicalWithdrawals;
         final double[] rock, sediment, mobile, retainedWater, remainingSources;
@@ -626,6 +748,9 @@ public final class SparseLandscapeEvolution {
         final List<WaterTransfer> waterTransfers;
         double releasedWater;
         double detached, entrained, supplied, deposited, diffused, exported;
+        java.math.BigDecimal exactEntrained = java.math.BigDecimal.ZERO;
+        java.math.BigDecimal exactDeposited = java.math.BigDecimal.ZERO;
+        java.math.BigDecimal exactDiffused = java.math.BigDecimal.ZERO;
         double rain, nonRunoff, runoff, boundaryInflow, waterExport;
         State(Mesh mesh) {
             this(mesh, null, ContinuationWaterRelease.parked());
@@ -650,6 +775,9 @@ public final class SparseLandscapeEvolution {
             geologicalRock = s.geologicalRock; geologicalWithdrawals = s.geologicalWithdrawals;
             regolith = s.regolith;
             talus = s.talus;
+            dryFailure = s.dryFailure;
+            reservoir = s.reservoir; reservoirSteps.addAll(s.reservoirSteps);
+            reservoirTopologySignature = s.reservoirTopologySignature;
             rockIdentities = s.rockIdentities;
             previousCheckpoint = s.previousCheckpoint; release = s.release; waterTransfers = new ArrayList<>(s.waterTransfers);
             releasedWater = s.releasedWater;
@@ -658,6 +786,7 @@ public final class SparseLandscapeEvolution {
             retainedWater = s.retainedWater.clone(); remainingSources = s.remainingSources.clone();
             detached = s.detached; entrained = s.entrained; supplied = s.supplied; deposited = s.deposited;
             diffused = s.diffused; exported = s.exported; rain = s.rain; nonRunoff = s.nonRunoff;
+            exactEntrained = s.exactEntrained; exactDeposited = s.exactDeposited; exactDiffused = s.exactDiffused;
             runoff = s.runoff; boundaryInflow = s.boundaryInflow; waterExport = s.waterExport;
         }
         double surface(Mesh mesh, int i) { return rock[i] + sediment[i] / solidArea(mesh.nodes().get(i)); }
@@ -670,6 +799,12 @@ public final class SparseLandscapeEvolution {
             if ((used & 1023) == 0) PlanningCancellation.checkpoint();
             if (used == maximum) throw new Halt(UnknownReason.WORK_EXHAUSTED, "Deterministic node/face visit budget exhausted");
             used++;
+        }
+        void consume(long count) {
+            PlanningCancellation.checkpoint();
+            if (count < 0 || count > maximum - used)
+                throw new Halt(UnknownReason.WORK_EXHAUSTED, "Deterministic reservoir visit budget exhausted");
+            used += count;
         }
     }
     private static final class Halt extends RuntimeException {
@@ -730,6 +865,27 @@ public final class SparseLandscapeEvolution {
             throw new Halt(UnknownReason.STEP_EXHAUSTED, exhausted.getMessage());
         }
     }
+    private static void releaseDryFailure(Mesh mesh, State state, String epoch, int step,
+                                          List<Transfer> transfers, Work work) {
+        try {
+            for (var event : state.dryFailure.apply(mesh, state.rock, state.sediment, work::tick)) {
+                var source = mesh.nodes().get(event.source());
+                var receiver = mesh.nodes().get(event.receiver());
+                state.detached = physicalAdd(state, state.detached, event.bedrockSolidCubicMetres(), "dry failure detached bedrock total");
+                transfer(transfers, epoch, step, TransferKind.BEDROCK_SLOPE_FAILURE,
+                        source.id(), receiver.id(), event.bedrockSolidCubicMetres());
+                if (event.strippedCoverSolidCubicMetres() > 0) {
+                    addDiagnostic(state, TransferKind.HILLSLOPE, event.strippedCoverSolidCubicMetres(), work);
+                    transfer(transfers, epoch, step, TransferKind.HILLSLOPE,
+                            source.id(), receiver.id(), event.strippedCoverSolidCubicMetres());
+                }
+            }
+        } catch (SparseDryBedrockSlopeFailure.Exhausted exhausted) {
+            throw new Halt(UnknownReason.STEP_EXHAUSTED, exhausted.getMessage());
+        } catch (ArithmeticException unresolved) {
+            throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED, unresolved.getMessage());
+        }
+    }
     private static void diffuse(Mesh mesh, Topology topology, State state, double dt,
                                 String epoch, int step, List<Transfer> transfers, Work work) {
         double[] flux = new double[topology.a.length], outgoing = new double[state.rock.length];
@@ -740,17 +896,28 @@ public final class SparseLandscapeEvolution {
             flux[k] = diffusivity(mesh.nodes().get(a), mesh.nodes().get(b)) * e.faceWidthMetres()
                     * drop / e.distanceMetres() * dt * (1 - mesh.nodes().get(donor).porosity());
             computedFinite(flux[k]);
-            if (state.previousCheckpoint != null && drop != 0 && state.sediment[donor] > 0
+            if ((state.previousCheckpoint != null || state.reservoir != null) && drop != 0 && state.sediment[donor] > 0
                     && diffusivity(mesh.nodes().get(a), mesh.nodes().get(b)) > 0 && flux[k] == 0)
                 throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED, "Positive continuation diffusion is below representable resolution");
-            outgoing[donor] = physicalAdd(state, outgoing[donor], Math.abs(flux[k])); computedFinite(outgoing[donor]);
+            outgoing[donor] = physicalAdd(state, outgoing[donor], Math.abs(flux[k]), "diffusion raw outgoing"); computedFinite(outgoing[donor]);
         }
         double[] scale = new double[state.rock.length], change = new double[state.rock.length];
-        for (int i = 0; i < scale.length; i++) { work.tick(); scale[i] = outgoing[i] > 0 ? Math.min(1, state.sediment[i] / outgoing[i]) : 1; }
+        for (int i = 0; i < scale.length; i++) {
+            work.tick(); scale[i] = outgoing[i] > 0 ? Math.min(1, state.sediment[i] / outgoing[i]) : 1;
+            if ((state.previousCheckpoint != null || state.reservoir != null)
+                    && state.sediment[i] > 0 && outgoing[i] > 0 && scale[i] == 0)
+                throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED,
+                        "Positive continuation diffusion scale underflowed: node=" + mesh.nodes().get(i).id()
+                                + " stock=" + state.sediment[i] + " outgoing=" + outgoing[i]);
+        }
+        if (state.previousCheckpoint != null || state.reservoir != null) {
+            diffuseFunded(mesh, topology, state, flux, scale, epoch, step, transfers, work);
+            return;
+        }
         for (int k = 0; k < flux.length; k++) {
             work.tick(); int donor = flux[k] >= 0 ? topology.a[k] : topology.b[k];
             int receiver = flux[k] >= 0 ? topology.b[k] : topology.a[k]; double volume = Math.abs(flux[k]) * scale[donor];
-            if (state.previousCheckpoint != null && flux[k] != 0 && scale[donor] > 0 && volume == 0)
+            if ((state.previousCheckpoint != null || state.reservoir != null) && flux[k] != 0 && scale[donor] > 0 && volume == 0)
                 throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED, "Positive continuation diffusion transfer underflowed");
             change[donor] = physicalAdd(state, change[donor], -volume); change[receiver] = physicalAdd(state, change[receiver], volume);
             state.diffused = physicalAdd(state, state.diffused, volume);
@@ -758,15 +925,81 @@ public final class SparseLandscapeEvolution {
         }
         for (int i = 0; i < change.length; i++) {
             work.tick(); double updated = physicalAdd(state, state.sediment[i], change[i]);
-            if (state.previousCheckpoint != null && updated < 0)
-                throw new Halt(UnknownReason.NONFINITE_OR_UNBALANCED, "Continuation diffusion overdraws finite donor sediment");
-            state.sediment[i] = state.previousCheckpoint == null ? nonnegativeRoundoff(updated) : updated;
+            if ((state.previousCheckpoint != null || state.reservoir != null) && updated < 0)
+                throw new Halt(UnknownReason.NONFINITE_OR_UNBALANCED,
+                        "Diffusion donor overdraw: node=" + mesh.nodes().get(i).id()
+                                + " stock=" + state.sediment[i] + " change=" + change[i] + " updated=" + updated);
+            state.sediment[i] = state.previousCheckpoint == null && state.reservoir == null ? nonnegativeRoundoff(updated) : updated;
         }
+    }
+
+    /** Exact binary-value funding, not decimal rounding or a final-stock clamp.
+     * Outgoing stock is reserved from the simultaneous snapshot; arrivals cannot
+     * finance another face in this step. Only an over-budget face is rounded down.
+     */
+    private static void diffuseFunded(Mesh mesh, Topology topology, State state, double[] flux, double[] scale,
+            String epoch, int step, List<Transfer> transfers, Work work) {
+        var remaining = new java.math.BigDecimal[state.sediment.length];
+        var incoming = new java.math.BigDecimal[state.sediment.length];
+        double[] funded = new double[flux.length], updated = new double[state.sediment.length];
+        for (int i = 0; i < remaining.length; i++) {
+            work.tick(); remaining[i] = new java.math.BigDecimal(state.sediment[i]);
+            incoming[i] = java.math.BigDecimal.ZERO;
+        }
+        for (int k = 0; k < flux.length; k++) {
+            work.tick();
+            int donor = flux[k] >= 0 ? topology.a[k] : topology.b[k];
+            int receiver = flux[k] >= 0 ? topology.b[k] : topology.a[k];
+            double volume = Math.abs(flux[k]) * scale[donor];
+            if (flux[k] != 0 && scale[donor] > 0 && volume == 0)
+                throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED, "Positive funded diffusion transfer underflowed");
+            computedFinite(volume);
+            var exactVolume = new java.math.BigDecimal(volume);
+            if (exactVolume.compareTo(remaining[donor]) > 0) {
+                work.tick();
+                double available = remaining[donor].doubleValue();
+                exactVolume = new java.math.BigDecimal(available);
+                if (exactVolume.compareTo(remaining[donor]) > 0) {
+                    available = Math.nextDown(available);
+                    exactVolume = new java.math.BigDecimal(available);
+                }
+                if (!(available > 0) || available > volume || exactVolume.compareTo(remaining[donor]) > 0)
+                    throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED,
+                            "Diffusion allocation cannot represent a funded positive face: node=" + mesh.nodes().get(donor).id()
+                                    + " requested=" + volume + " available=" + remaining[donor]);
+                volume = available;
+            }
+            remaining[donor] = remaining[donor].subtract(exactVolume);
+            incoming[receiver] = incoming[receiver].add(exactVolume);
+            funded[k] = volume;
+        }
+        // Separate exact reductions prevent a valid simultaneous arrival/departure
+        // from becoming a negative net change through mixed-sign accumulation.
+        for (int i = 0; i < updated.length; i++) {
+            work.tick(); var exactFinal = remaining[i].add(incoming[i]);
+            updated[i] = exactFinal.doubleValue(); computedFinite(updated[i]);
+            if (exactFinal.signum() < 0 || (exactFinal.signum() > 0 && updated[i] == 0)
+                    || (exactFinal.compareTo(new java.math.BigDecimal(state.sediment[i])) != 0
+                            && updated[i] == state.sediment[i]))
+                throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED,
+                        "Funded diffusion stock change is not representable: node=" + mesh.nodes().get(i).id()
+                                + " stock=" + state.sediment[i] + " exact_final=" + exactFinal);
+        }
+        for (int k = 0; k < funded.length; k++) {
+            work.tick(); int donor = flux[k] >= 0 ? topology.a[k] : topology.b[k];
+            int receiver = flux[k] >= 0 ? topology.b[k] : topology.a[k];
+            addDiagnostic(state, TransferKind.HILLSLOPE, funded[k], work);
+            transfer(transfers, epoch, step, TransferKind.HILLSLOPE,
+                    mesh.nodes().get(donor).id(), mesh.nodes().get(receiver).id(), funded[k]);
+        }
+        for (int i = 0; i < updated.length; i++) { work.tick(); state.sediment[i] = updated[i]; }
     }
 
     private record Flow(int[] next, int[] port, double[] slope, double[] drop, double[] discharge,
                         List<Integer> descending, double rainfallRate, double runoffRate, double boundaryInflowRate,
-                        double[] releasedWaterVolumes, double[] routedWaterVolumes) {}
+                        double[] releasedWaterVolumes, double[] routedWaterVolumes,
+                        double[] erosionDischargeFactor, boolean[] submerged,
+                        SparseSingleBasinReservoir.Preview reservoirPreview, String reservoirTopologySignature) {}
     private static Flow flow(Mesh mesh, Topology topology, State state, Epoch epoch, double dt, Work work) {
         int n = mesh.nodes().size(); int[] next = new int[n], port = new int[n];
         Arrays.fill(next, -1); Arrays.fill(port, -1);
@@ -822,9 +1055,195 @@ public final class SparseLandscapeEvolution {
                 volumes[next[i]] = physicalAdd(state, volumes[next[i]], volumes[i]);
             }
         }
-        return new Flow(next, port, slope, drop, q, order, rainfall, runoff, inflow, releases, volumes);
+        if (state.reservoir == null)
+            return new Flow(next, port, slope, drop, q, order, rainfall, runoff, inflow, releases, volumes, null, null, null, null);
+        return reservoirFlow(mesh, state, next, port, slope, drop, q, order, rainfall, runoff, inflow, releases, volumes, dt, work);
+    }
+    /** Pure trial preview: only accountWater commits inventory or accepted evidence. */
+    private static Flow reservoirFlow(Mesh mesh, State state, int[] next, int[] port, double[] slope,
+            double[] drop, double[] q, List<Integer> order, double rainfall, double runoff, double inflow,
+            double[] releases, double[] volumes, double dt, Work work) {
+        var model = state.reservoir;
+        int focus = model.focusIndex(), sill = model.spillIndex(), receiver = model.receiverIndex();
+        if (state.previousCheckpoint != null || !state.release.cubicMetresPerYearByNode().isEmpty())
+            throw new Halt(UnknownReason.MATERIAL_SUPPORT_UNKNOWN, "Reservoir execution requires a fresh physical history");
+        for (int i = 0; i < q.length; i++) {
+            work.tick();
+            if (i != focus && state.retainedWater[i] != 0)
+                throw new Halt(UnknownReason.MATERIAL_SUPPORT_UNKNOWN, "Only the declared reservoir may retain physical water");
+            if (next[i] < 0 && port[i] < 0 && i != focus && q[i] > 0)
+                throw new Halt(UnknownReason.MATERIAL_SUPPORT_UNKNOWN, "Positive runoff reaches an unsupported second sink");
+        }
+        if (next[focus] >= 0 || port[focus] >= 0)
+            throw new Halt(UnknownReason.MATERIAL_SUPPORT_UNKNOWN, "Declared reservoir focus is no longer an internal sink");
+        int sillDrain = sill, visits = 0; var sillRoute = new ArrayList<String>();
+        while (sillDrain != focus && next[sillDrain] >= 0 && visits++ < q.length) {
+            work.tick();
+            sillRoute.add(mesh.nodes().get(sillDrain).id());
+            sillDrain = next[sillDrain];
+        }
+        if (sillDrain != focus)
+            throw new Halt(UnknownReason.MATERIAL_SUPPORT_UNKNOWN,
+                    "Sill control runoff is not uniquely captured by the declared focus"
+                            + " sill=" + mesh.nodes().get(sill).id()
+                            + " path=" + sillRoute
+                            + " stopped_at=" + mesh.nodes().get(sillDrain).id()
+                            + " next=" + (next[sillDrain] < 0 ? "none" : mesh.nodes().get(next[sillDrain]).id())
+                            + " focus=" + mesh.nodes().get(focus).id());
+        SparseSingleBasinReservoir.Survey survey;
+        SparseSingleBasinReservoir.Preview preview;
+        try {
+            work.consume(mesh.nodes().size());
+            survey = model.survey(snapshot(mesh, state), work::consume);
+            for (int i = 0; i < next.length; i++) {
+                work.tick(); String expected = survey.naturalRouteTargetKey(i);
+                if (expected == null) continue;
+                String actual = next[i] >= 0 ? "node/" + mesh.nodes().get(next[i]).id()
+                        : port[i] >= 0 ? "port/" + mesh.ports().get(port[i]).id() : "none";
+                if (!expected.equals(actual))
+                    throw new IllegalArgumentException("Actual natural route differs from surveyed protected route: node="
+                            + mesh.nodes().get(i).id() + " expected=" + expected + " actual=" + actual);
+            }
+            if (model.linearCapacityEvolution()) {
+                if (state.reservoirAcceptedBed == null)
+                    throw new IllegalArgumentException("Moving capacity requires the actual accepted-bed survey");
+                preview = model.advanceLinearCapacity(state.reservoirAcceptedBed, survey,
+                        state.retainedWater[focus], q[focus], dt, work::consume);
+                if (state.reservoirForcedPreview != null) preview = state.reservoirForcedPreview;
+            } else {
+                preview = SparseSingleBasinReservoir.advance(survey, state.retainedWater[focus], q[focus], dt, work::consume);
+            }
+        } catch (IllegalArgumentException | IllegalStateException unsupported) {
+            throw new Halt(UnknownReason.MATERIAL_SUPPORT_UNKNOWN, "Reservoir preview refused: " + unsupported.getMessage());
+        }
+        boolean[] wet = preview.submergedNodes();
+        if (wet.length != q.length)
+            throw new Halt(UnknownReason.MATERIAL_SUPPORT_UNKNOWN, "Reservoir wet mask differs from exact trial node set");
+        computedFinite(preview.fillYears(), preview.spillingYears());
+        if (preview.fillYears() < 0 || preview.spillingYears() < 0
+                || Math.abs(preview.fillYears() + preview.spillingYears() - dt) > 4 * Math.ulp(dt))
+            throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED, "Reservoir fill/spill phases do not span the actual trial interval");
+        String routingIdentity = reservoirRoutingIdentity(mesh, survey, next, port, sill, work);
+        String signature = NaturalDigests.digest("single-reservoir-routing-support-v2", model.fingerprint(), routingIdentity);
+        if (state.reservoirTopologySignature != null && !state.reservoirTopologySignature.equals(signature))
+            throw new Halt(UnknownReason.MATERIAL_SUPPORT_UNKNOWN, "Reservoir support or drainage changed from the previous accepted bed");
+        double[] factors = new double[q.length];
+        for (int i = 0; i < q.length; i++) {
+            work.tick(); factors[i] = thresholdSqrt(mesh.nodes().get(i), q[i]);
+        }
+        q[focus] = 0; volumes[focus] = 0; factors[focus] = 0;
+        // Sill rainfall has already followed its natural route into captured inflow.
+        // Its only outgoing flow is the finite reservoir overflow.
+        double spill = preview.spillCubicMetres(), rate = preview.spillRateCubicMetresPerSecond();
+        q[sill] = spill / (dt * SECONDS_PER_YEAR); volumes[sill] = spill;
+        factors[sill] = thresholdSqrt(mesh.nodes().get(sill), rate) * preview.spillingYears() / dt;
+        next[sill] = receiver; port[sill] = -1;
+        double distance = Math.hypot(mesh.nodes().get(sill).xMetres() - mesh.nodes().get(receiver).xMetres(),
+                mesh.nodes().get(sill).zMetres() - mesh.nodes().get(receiver).zMetres());
+        drop[sill] = state.surface(mesh, sill) - state.surface(mesh, receiver);
+        slope[sill] = drop[sill] / distance;
+        if (!(slope[sill] > 0))
+            throw new Halt(UnknownReason.MATERIAL_SUPPORT_UNKNOWN, "Reservoir spill edge is not strictly descending to its receiver");
+        var seen = new boolean[q.length]; int at = receiver;
+        while (true) {
+            work.tick();
+            if (at == focus || at == sill || seen[at])
+                throw new Halt(UnknownReason.MATERIAL_SUPPORT_UNKNOWN, "Reservoir spill route re-enters its source or cycles");
+            seen[at] = true; double baseline = q[at];
+            factors[at] = (thresholdSqrt(mesh.nodes().get(at), baseline) * preview.fillYears()
+                    + thresholdSqrt(mesh.nodes().get(at), baseline + rate) * preview.spillingYears()) / dt;
+            q[at] = physicalAdd(state, baseline, spill / (dt * SECONDS_PER_YEAR));
+            volumes[at] = physicalAdd(state, volumes[at], spill);
+            if (port[at] >= 0) break;
+            if (next[at] < 0 || !(state.surface(mesh, at) > state.surface(mesh, next[at])))
+                throw new Halt(UnknownReason.MATERIAL_SUPPORT_UNKNOWN, "Reservoir spill lacks a supported downhill path to an actual port");
+            at = next[at];
+        }
+        return new Flow(next, port, slope, drop, q, order, rainfall, runoff, inflow, releases, volumes, factors, wet, preview, signature);
+    }
+    /**
+     * Freeze only the surveyed basin, its protected outlet route, and sources
+     * partitioned by their exact first basin-entry or overflow-route node.
+     * Distinct basin entries remain protected because intermediate baseline
+     * discharge and erosion factors can differ even with unchanged focus capture.
+     * This preserves reservoir support, not equivalence of upstream dry erosion
+     * or sediment histories under the first-order split material operators.
+     */
+    private static String reservoirRoutingIdentity(Mesh mesh, SparseSingleBasinReservoir.Survey survey,
+                                                   int[] next, int[] port, int sill, Work work) {
+        boolean[] basin = survey.basinNodes(), receiverRoute = survey.receiverRouteNodes();
+        int n = next.length, unclassified = Integer.MIN_VALUE;
+        int[] firstContact = new int[n], path = new int[n];
+        Arrays.fill(firstContact, unclassified);
+        for (int start = 0; start < n; start++) {
+            work.tick();
+            if (firstContact[start] != unclassified) continue;
+            int depth = 0, at = start, contact;
+            while (true) {
+                work.tick();
+                if (firstContact[at] != unclassified) {
+                    contact = firstContact[at]; break;
+                }
+                if (basin[at]) { contact = at + 1; break; }
+                if (receiverRoute[at]) { contact = -(at + 1); break; }
+                path[depth++] = at;
+                if (port[at] >= 0 || next[at] < 0) { contact = 0; break; }
+                at = next[at];
+                if (depth == n)
+                    throw new Halt(UnknownReason.MATERIAL_SUPPORT_UNKNOWN,
+                            "Reservoir source partition encountered a cycle in natural routing");
+            }
+            while (depth > 0) { work.tick(); firstContact[path[--depth]] = contact; }
+            if (firstContact[start] == unclassified) firstContact[start] = contact;
+        }
+        var identity = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            work.tick(); identity.append(basin[i]).append('/').append(receiverRoute[i])
+                    .append('/').append(firstContact[i]).append(',');
+            if (basin[i] || receiverRoute[i] || i == sill) {
+                identity.append(i).append('>')
+                        .append(next[i] < 0 ? "none" : next[i]).append('/')
+                        .append(port[i] < 0 ? "none" : port[i]).append(';');
+            }
+        }
+        return identity.toString();
+    }
+    private static void requireSameReservoirRouting(Mesh mesh, Flow before, Flow after, String phase, Work work) {
+        if (before.reservoirPreview() != null
+                && !Objects.equals(before.reservoirTopologySignature(), after.reservoirTopologySignature())) {
+            int changes = 0, first = -1;
+            for (int i = 0; i < before.next().length; i++) {
+                work.tick();
+                if (before.next()[i] != after.next()[i] || before.port()[i] != after.port()[i]) {
+                    changes++; if (first < 0) first = i;
+                }
+            }
+            String detail = "Reservoir support or receiver changed during the uncommitted material trial: phase=" + phase
+                    + " global_route_changes=" + changes;
+            if (first >= 0) {
+                String beforeReceiver = before.next()[first] < 0 ? "none" : mesh.nodes().get(before.next()[first]).id();
+                String afterReceiver = after.next()[first] < 0 ? "none" : mesh.nodes().get(after.next()[first]).id();
+                String beforePort = before.port()[first] < 0 ? "none" : mesh.ports().get(before.port()[first]).id();
+                String afterPort = after.port()[first] < 0 ? "none" : mesh.ports().get(after.port()[first]).id();
+                detail += " first_exposed_changed_node=" + mesh.nodes().get(first).id() + " before_receiver=" + beforeReceiver
+                        + " after_receiver=" + afterReceiver + " before_port=" + beforePort + " after_port=" + afterPort;
+                detail += "; exposed route change is not necessarily the signature mismatch cause";
+            } else {
+                detail += " no changed route in exposed final arrays; signature change not fully localized"
+                        + "; identity protects surveyed basin/receiver membership, natural targets, and source partitions";
+            }
+            throw new Halt(UnknownReason.MATERIAL_SUPPORT_UNKNOWN, detail);
+        }
+    }
+    private static double thresholdSqrt(Node node, double discharge) {
+        return discharge <= node.parameters().minimumChannelDischargeCubicMetresPerSecond() ? 0 : Math.sqrt(discharge);
     }
     private static double erosionRate(Node node, Flow flow, int i) {
+        if (flow.reservoirPreview() != null) {
+            if (flow.submerged()[i]) return 0;
+            double rate = node.parameters().streamErodibility() * flow.erosionDischargeFactor()[i] * flow.slope()[i];
+            computedFinite(rate); return rate;
+        }
         if (flow.discharge()[i] <= node.parameters().minimumChannelDischargeCubicMetresPerSecond()) return 0;
         double rate = node.parameters().streamErodibility() * Math.sqrt(flow.discharge()[i]) * flow.slope()[i];
         computedFinite(rate); return rate;
@@ -858,12 +1277,14 @@ public final class SparseLandscapeEvolution {
                 }
             }
             computedFinite(depth, entrained, cut);
-            if (state.previousCheckpoint != null && ((sedimentDepth > 0 && entrained == 0) || (depth > sedimentDepth && cut == 0)))
+            if ((state.previousCheckpoint != null || state.reservoir != null)
+                    && ((sedimentDepth > 0 && entrained == 0) || (depth > sedimentDepth && cut == 0)))
                 throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED, "Positive incision is below representable inventory/geometry resolution");
             state.sediment[i] = newSediment;
             state.rock[i] = newRock;
-            state.mobile[i] = physicalAdd(state, state.mobile[i], entrained + cut);
-            state.entrained = physicalAdd(state, state.entrained, entrained); state.detached = physicalAdd(state, state.detached, cut);
+            state.mobile[i] = physicalAdd(state, state.mobile[i], entrained + cut, "incision mobile storage");
+            addDiagnostic(state, TransferKind.SEDIMENT_ENTRAINMENT, entrained, work);
+            state.detached = physicalAdd(state, state.detached, cut, "incision detached bedrock total");
             transfer(transfers, epoch, step, TransferKind.SEDIMENT_ENTRAINMENT, node.id(), node.id() + "/mobile", entrained);
             transfer(transfers, epoch, step, TransferKind.BEDROCK_DETACHMENT, node.id(), node.id() + "/mobile", cut);
         }
@@ -876,7 +1297,8 @@ public final class SparseLandscapeEvolution {
             work.tick(); BoundaryPort port = mesh.ports().get(k);
             double oldInventory = state.remainingSources[k];
             double demand = port.sourceDeliveryCubicMetresPerYear() * dt;
-            if (state.previousCheckpoint != null && oldInventory > 0 && port.sourceDeliveryCubicMetresPerYear() > 0 && demand == 0)
+            if ((state.previousCheckpoint != null || state.reservoir != null)
+                    && oldInventory > 0 && port.sourceDeliveryCubicMetresPerYear() > 0 && demand == 0)
                 throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED, "Positive finite solid-source delivery underflowed");
             double remaining = physicalAdd(state, oldInventory, -Math.min(oldInventory, demand));
             double volume = oldInventory - remaining;
@@ -891,7 +1313,8 @@ public final class SparseLandscapeEvolution {
         for (int i : flow.descending()) {
             work.tick(); Node node = mesh.nodes().get(i); int next = flow.next()[i], portIndex = flow.port()[i];
             double capacity = 0;
-            if (epoch.processes().contains(Process.STREAM_EROSION)) {
+            if (epoch.processes().contains(Process.STREAM_EROSION)
+                    && (flow.submerged() == null || !flow.submerged()[i])) {
                 double concentration = node.parameters().transportConcentration();
                 if (portIndex >= 0) {
                     BoundaryPort p = mesh.ports().get(portIndex);
@@ -908,7 +1331,7 @@ public final class SparseLandscapeEvolution {
                 transfer(transfers, epochId, step, TransferKind.BOUNDARY_EXPORT, node.id(), mesh.ports().get(portIndex).id(), moved);
             }
             double deposited = state.mobile[i]; state.sediment[i] = physicalAdd(state, state.sediment[i], deposited); state.mobile[i] = 0;
-            state.deposited = physicalAdd(state, state.deposited, deposited);
+            addDiagnostic(state, TransferKind.DEPOSITION, deposited, work);
             transfer(transfers, epochId, step, TransferKind.DEPOSITION, node.id() + "/mobile", node.id(), deposited);
         }
     }
@@ -917,6 +1340,10 @@ public final class SparseLandscapeEvolution {
         state.rain = physicalAdd(state, state.rain, flow.rainfallRate() * seconds); state.runoff = physicalAdd(state, state.runoff, flow.runoffRate() * seconds);
         state.nonRunoff = physicalAdd(state, state.nonRunoff, (flow.rainfallRate() - flow.runoffRate()) * seconds);
         state.boundaryInflow = physicalAdd(state, state.boundaryInflow, flow.boundaryInflowRate() * seconds);
+        if (flow.reservoirPreview() != null) {
+            accountReservoirWater(mesh, state, flow, epoch, dt, step, work);
+            return;
+        }
         for (int i = 0; i < mesh.nodes().size(); i++) {
             double released = flow.releasedWaterVolumes()[i];
             if (released > 0) {
@@ -939,6 +1366,35 @@ public final class SparseLandscapeEvolution {
                         WaterTransferKind.ROUTED_STORAGE, mesh.nodes().get(i).id() + "/flow", mesh.nodes().get(i).id(), volume));
             }
         }
+    }
+    private static void accountReservoirWater(Mesh mesh, State state, Flow flow, Epoch epoch,
+                                               double dt, int step, Work work) {
+        var preview = flow.reservoirPreview(); int focus = state.reservoir.focusIndex();
+        int sill = state.reservoir.spillIndex(), receiver = state.reservoir.receiverIndex();
+        var wetIds = new ArrayList<String>();
+        for (int i = 0; i < mesh.nodes().size(); i++) {
+            work.tick();
+            if (flow.submerged()[i]) wetIds.add(mesh.nodes().get(i).id());
+            if (flow.port()[i] >= 0) {
+                double volume = flow.routedWaterVolumes()[i];
+                state.waterExport = physicalAdd(state, state.waterExport, volume);
+                if (volume > 0) state.waterTransfers.add(new WaterTransfer(epoch.id(), step,
+                        WaterTransferKind.BOUNDARY_EXPORT, mesh.nodes().get(i).id() + "/flow",
+                        mesh.ports().get(flow.port()[i]).id(), volume));
+            } else if (flow.next()[i] < 0 && i != focus && flow.routedWaterVolumes()[i] != 0)
+                throw new Halt(UnknownReason.MATERIAL_SUPPORT_UNKNOWN, "Unaccounted water reaches a second internal sink");
+        }
+        state.retainedWater[focus] = preview.storedCubicMetres();
+        state.reservoirTopologySignature = flow.reservoirTopologySignature();
+        if (preview.inputCubicMetres() > 0) state.waterTransfers.add(new WaterTransfer(epoch.id(), step,
+                WaterTransferKind.RESERVOIR_CAPTURE, mesh.nodes().get(focus).id() + "/flow",
+                mesh.nodes().get(focus).id(), preview.inputCubicMetres()));
+        if (preview.spillCubicMetres() > 0) state.waterTransfers.add(new WaterTransfer(epoch.id(), step,
+                WaterTransferKind.RESERVOIR_SPILL, mesh.nodes().get(sill).id(), mesh.nodes().get(receiver).id(), preview.spillCubicMetres()));
+        work.consume(1L + wetIds.size());
+        state.reservoirSteps.add(new ReservoirStep(epoch.id(), step, dt, preview.inputCubicMetres(), preview.priorStoredCubicMetres(),
+                preview.storedCubicMetres(), preview.spillCubicMetres(), preview.headYMetres(), preview.fillYears(), preview.spillingYears(),
+                wetIds, mesh.nodes().get(receiver).id(), preview.geometryFingerprint()));
     }
     private static void validateState(Mesh mesh, State state, Limits limits, Work work) {
         for (int i = 0; i < state.rock.length; i++) {
@@ -979,11 +1435,52 @@ public final class SparseLandscapeEvolution {
                 retained, sum(state.initialWater) + state.rain + state.boundaryInflow - state.nonRunoff - state.waterExport - retained);
     }
     private static double sum(double[] values) { double sum = 0; for (double value : values) sum += value; return sum; }
+    /** Derived transfer totals do not fund inventory or participate in balance closure. */
+    private static void addDiagnostic(State state, TransferKind kind, double delta, Work work) {
+        if (state.previousCheckpoint == null && state.reservoir == null) {
+            switch (kind) {
+                case SEDIMENT_ENTRAINMENT -> state.entrained = physicalAdd(state, state.entrained, delta);
+                case DEPOSITION -> state.deposited = physicalAdd(state, state.deposited, delta);
+                case HILLSLOPE -> state.diffused = physicalAdd(state, state.diffused, delta);
+                default -> throw new IllegalArgumentException("Not a derived diagnostic transfer kind");
+            }
+            return;
+        }
+        work.tick(); computedFinite(delta);
+        var previous = switch (kind) {
+            case SEDIMENT_ENTRAINMENT -> state.exactEntrained;
+            case DEPOSITION -> state.exactDeposited;
+            case HILLSLOPE -> state.exactDiffused;
+            default -> throw new IllegalArgumentException("Not a derived diagnostic transfer kind");
+        };
+        // Retain every represented transfer across accepted trials, including
+        // increments smaller than the current diagnostic double's ULP.
+        var exact = previous.add(new java.math.BigDecimal(delta));
+        double reported = exact.doubleValue();
+        if (!Double.isFinite(reported))
+            throw new Halt(UnknownReason.NONFINITE_OR_UNBALANCED, "Nonfinite cumulative diagnostic total: kind=" + kind);
+        switch (kind) {
+            case SEDIMENT_ENTRAINMENT -> { state.exactEntrained = exact; state.entrained = reported; }
+            case DEPOSITION -> { state.exactDeposited = exact; state.deposited = reported; }
+            case HILLSLOPE -> { state.exactDiffused = exact; state.diffused = reported; }
+            default -> throw new IllegalArgumentException("Not a derived diagnostic transfer kind");
+        }
+    }
     private static double physicalAdd(State state, double base, double delta) {
+        return physicalAdd(state, base, delta, "inventory");
+    }
+    private static double physicalAdd(State state, double base, double delta, String operation) {
         double value = base + delta;
-        if (state.previousCheckpoint != null) {
+        if (state.previousCheckpoint != null || state.reservoir != null) {
             computedFinite(value);
-            if (delta != 0 && value == base) throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED, "Continuation inventory change is below representable resolution");
+            if (delta != 0 && value == base) {
+                String caller = StackWalker.getInstance().walk(frames -> frames
+                        .filter(frame -> !frame.getMethodName().equals("physicalAdd"))
+                        .findFirst().map(frame -> frame.getMethodName() + ":" + frame.getLineNumber()).orElse("unknown"));
+                throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED,
+                        "Continuation inventory change is below representable resolution: operation=" + operation
+                                + " caller=" + caller + " base=" + base + " delta=" + delta);
+            }
         }
         return value;
     }

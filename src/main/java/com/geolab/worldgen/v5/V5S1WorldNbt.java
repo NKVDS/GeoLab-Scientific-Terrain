@@ -13,7 +13,9 @@ public final class V5S1WorldNbt {
 
     public static String requireGenerationIdentity(String identity) {
         if (!V5S1ChunkGenerator.GENERATION_IDENTITY.equals(identity)
-                && !V5S1PlayableChunkGenerator.GENERATION_IDENTITY.equals(identity))
+                && !V5S1PlayableChunkGenerator.GENERATION_IDENTITY.equals(identity)
+                && !("finite/" + V5S1SceneGenerator.FINITE_BEDROCK_MODEL_VERSION).equals(identity)
+                && !V5S1PlayableChunkGenerator.FINITE_BEDROCK_GENERATION_IDENTITY.equals(identity))
             throw new IllegalStateException("V5 generation identity is incompatible; no migration");
         return identity;
     }

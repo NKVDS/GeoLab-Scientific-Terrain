@@ -297,6 +297,26 @@ public final class SparseFinalHydrology {
                                              SparseLandscapeEvolution.Plan plan, SparseLandscapeEvolution.Result execution,
                                              SparseHistoryReconstruction.Frozen reconstruction, List<WaterReceipt> receipts,
                                              List<BoundarySupport> boundary, Limits limits, boolean scalarVolume) {
+        return solveBoundInternal(parentFingerprint, mesh, plan, execution, reconstruction, receipts, boundary,
+                limits, scalarVolume, null, List.of(), false, "");
+    }
+    record CarriedPool(String focusNodeId, double cubicMetres, List<String> wetTriangleIds) { }
+
+    /** Package-only explicit stock path; public historical-water semantics remain unchanged. */
+    static Result solveBoundCarried(String parentFingerprint, SparseLandscapeEvolution.Mesh mesh,
+                                   SparseLandscapeEvolution.Plan plan, SparseLandscapeEvolution.Result execution,
+                                   SparseHistoryReconstruction.Frozen reconstruction, List<WaterReceipt> receipts,
+                                   List<BoundarySupport> boundary, Limits limits, Map<String, Double> carried,
+                                   List<CarriedPool> pools, boolean changedBed, String lineage) {
+        return solveBoundInternal(parentFingerprint, mesh, plan, execution, reconstruction, receipts, boundary,
+                limits, true, carried, pools, changedBed, lineage);
+    }
+    private static Result solveBoundInternal(String parentFingerprint, SparseLandscapeEvolution.Mesh mesh,
+                                             SparseLandscapeEvolution.Plan plan, SparseLandscapeEvolution.Result execution,
+                                             SparseHistoryReconstruction.Frozen reconstruction, List<WaterReceipt> receipts,
+                                             List<BoundarySupport> boundary, Limits limits, boolean scalarVolume,
+                                             Map<String, Double> carried, List<CarriedPool> pools,
+                                             boolean changedBed, String lineage) {
         text(parentFingerprint); Objects.requireNonNull(mesh); Objects.requireNonNull(plan); Objects.requireNonNull(execution);
         Objects.requireNonNull(limits); Objects.requireNonNull(receipts); Objects.requireNonNull(boundary);
         var work = new Work(limits.maximumWork());
@@ -308,6 +328,10 @@ public final class SparseFinalHydrology {
             long inputWork = (long) mesh.nodes().size() + mesh.ports().size()
                     + (reconstruction == null ? 0 : reconstruction.triangles().size())
                     + receipts.size() + boundary.size();
+            if (carried != null) {
+                inputWork += carried.size() + pools.size();
+                for (var pool : pools) inputWork += pool.wetTriangleIds().size();
+            }
             work.requireAvailable(inputWork);
             if (mesh.nodes().size() > limits.maximumNodes()
                     || reconstruction != null && reconstruction.triangles().size() > limits.maximumTriangles())
@@ -327,7 +351,10 @@ public final class SparseFinalHydrology {
             receipts = receipts.stream().sorted(Comparator.comparing(WaterReceipt::id)).toList();
             boundary = boundary.stream().sorted(Comparator.comparing(BoundarySupport::a).thenComparing(BoundarySupport::b)).toList();
             inputs = NaturalDigests.digest(plan.fingerprint(), execution.fingerprint(), receipts.toString(), boundary.toString(), limits.toString());
-            var solver = new Solver(parentFingerprint, mesh, execution, reconstruction, receipts, boundary, limits, work, scalarVolume);
+            if (carried != null) inputs = NaturalDigests.digest("explicit-reservoir-carried-stock-v1", inputs,
+                    lineage, carried.toString(), pools.toString(), Boolean.toString(changedBed));
+            var solver = new Solver(parentFingerprint, mesh, execution, reconstruction, receipts, boundary,
+                    limits, work, scalarVolume, carried, pools, changedBed);
             return solver.run(inputs);
         } catch (Halt halted) {
             return unknown(parentFingerprint, field, work, halted.reason, halted.getMessage(), inputs, halted.gaps);
@@ -415,6 +442,8 @@ public final class SparseFinalHydrology {
         final List<BoundarySupport> boundary;
         final boolean scalarVolume;
         final String completionDetail;
+        List<CarriedPool> carriedPools = List.of();
+        boolean changedCarriedBed;
         final List<? extends SparseLandscapeEvolution.FinalBedVertex> vertices;
         final Map<String, Integer> vertexIndex = new TreeMap<>();
         final List<TerrainTriangle> triangles = new ArrayList<>();
@@ -429,13 +458,31 @@ public final class SparseFinalHydrology {
         Solver(String parent, SparseLandscapeEvolution.Mesh mesh, SparseLandscapeEvolution.Result execution,
                SparseHistoryReconstruction.Frozen frozen, List<WaterReceipt> receipts, List<BoundarySupport> boundary,
                Limits limits, Work work, boolean scalarVolume) {
+            this(parent, mesh, execution, frozen, receipts, boundary, limits, work, scalarVolume, null, List.of(), false);
+        }
+        Solver(String parent, SparseLandscapeEvolution.Mesh mesh, SparseLandscapeEvolution.Result execution,
+               SparseHistoryReconstruction.Frozen frozen, List<WaterReceipt> receipts, List<BoundarySupport> boundary,
+               Limits limits, Work work, boolean scalarVolume, Map<String, Double> carried,
+               List<CarriedPool> pools, boolean changedBed) {
             this.parent = parent; this.execution = execution; field = frozen.finalField();
             sourceTriangles = frozen.triangles(); boundaryPorts = mesh.ports();
-            expectedRetainedInput = execution.waterBalance().retainedRunoffCubicMetres();
+            expectedRetainedInput = carried == null ? execution.waterBalance().retainedRunoffCubicMetres()
+                    : carried.values().stream().mapToDouble(Double::doubleValue).sum();
             this.receipts = receipts; this.boundary = boundary; this.limits = limits; this.work = work;
             this.scalarVolume = scalarVolume;
             completionDetail = "Finite standing-water solve; no native/world approval";
-            vertices = execution.nodes().stream().sorted(Comparator.comparing(SparseLandscapeEvolution.NodeState::id)).toList();
+            if (carried == null) {
+                vertices = execution.nodes().stream().sorted(Comparator.comparing(SparseLandscapeEvolution.NodeState::id)).toList();
+            } else {
+                var known = new TreeSet<String>();
+                for (var node : execution.nodes()) known.add(node.id());
+                for (String id : carried.keySet()) if (!known.contains(id))
+                    throw halt(UnknownReason.FOREIGN_EVIDENCE, "Carried stock names a missing bed vertex");
+                vertices = execution.nodes().stream().map(n -> new BedVertex(n.id(), n.xMetres(), n.zMetres(),
+                        n.surfaceYMetres(), carried.getOrDefault(n.id(), 0.0)))
+                        .sorted(Comparator.comparing(BedVertex::id)).toList();
+                carriedPools = pools; changedCarriedBed = changedBed;
+            }
         }
         Solver(com.geolab.worldgen.causal.CausalFixedBedRunoffHistory.Inventory history, Limits limits, Work work) {
             parent = history.fingerprint(); execution = null; field = history.geometry().field();
@@ -452,6 +499,7 @@ public final class SparseFinalHydrology {
         Result run(String inputs) {
             geometry();
             buildTopology();
+            validateCarriedFootprints();
             inventories();
             finalBoundary();
             for (Basin basin : basins) {
@@ -493,6 +541,23 @@ public final class SparseFinalHydrology {
                 throw halt(UnknownReason.NONFINITE_OR_UNBALANCED, "Clipped continuous water storage/export does not close the finite input inventory: " + residual);
             return new Result(Status.COMPLETE, UnknownReason.NONE, completionDetail, parent,
                     field, work, lakes, wet, exports, new Ledger(retainedInput, receiptInput, stored, out, residual), inputs, List.of());
+        }
+
+        private void validateCarriedFootprints() {
+            if (!changedCarriedBed) return;
+            var byId = new TreeMap<String, TerrainTriangle>();
+            for (var triangle : triangles) { work.consume(1); byId.put(triangle.id, triangle); }
+            for (var pool : carriedPools) {
+                work.consume(1); Basin recipient = owner[index(pool.focusNodeId())];
+                if (!recipient.children.isEmpty() || !recipient.focus.nodeId().equals(pool.focusNodeId()))
+                    throw halt(UnknownReason.ROUTING_AMBIGUOUS, "Carried pool focus is no longer the same unique basin minimum");
+                for (String id : pool.wetTriangleIds()) {
+                    work.consume(4); var triangle = byId.get(id);
+                    if (triangle == null || owner[triangle.a] != recipient || owner[triangle.b] != recipient
+                            || owner[triangle.c] != recipient)
+                        throw halt(UnknownReason.ROUTING_AMBIGUOUS, "Changed bed cannot prove one recipient for the entire prior wet footprint");
+                }
+            }
         }
 
         private void geometry() {

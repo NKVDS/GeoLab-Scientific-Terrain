@@ -1,6 +1,7 @@
 package com.geolab.worldgen.natural;
 
 import com.geolab.worldgen.height.TallWorldSpec;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -15,8 +16,22 @@ public final class SparseLandscapeEvolutionTest {
         rainfallAndDurationDriveActualValleys();
         streamUnitsAndStepConvergence();
         diffusionAndPorosity();
+        continuationDiffusionFundedMultiEdge();
+        continuationDiffusionScaleUnderflow();
+        continuationExactDiagnosticCounters();
         regolithProductionAndAtomicCoupling();
         talusConservationAndAtomicFailure();
+        dryBedrockSlopeFailure();
+        dryFailureReceiverRounding();
+        dryFailureCoveredSource();
+        dryFailureUnresolvedCoverRetention();
+        dryFailureReceiverStorageCapacity();
+        dryFailureRejectedTrialRollback();
+        dryFailureNodewiseStrengths();
+        dryFailureContemporarySourceSweep();
+        dryFailureFiniteLayerInventory();
+        dryFailureFiniteLayerIdentity();
+        dryFailureFiniteLayerRollback();
         actualCutFundsSettlementAndExport();
         finiteExplicitInventories();
         waterClosureAndNoInventedDrain();
@@ -86,6 +101,186 @@ public final class SparseLandscapeEvolutionTest {
         complete(highD);
         check(highD.acceptedSteps() > 1, "diffusion CFL bound produces deterministic substeps");
         check(highD.node("a").sedimentBulkThicknessMetres() >= 0, "bounded transfer cannot overdraw donor soil");
+    }
+
+    private static void continuationDiffusionFundedMultiEdge() {
+        double scale = 1.0 / (3 + 7);
+        BigDecimal roundedAllocation = new BigDecimal(3 * scale).add(new BigDecimal(7 * scale));
+        check(roundedAllocation.compareTo(BigDecimal.ONE) > 0,
+                "raw 3/7 proportional allocation has a genuine exact represented-volume overdraw");
+        for (boolean incoming : List.of(false, true)) {
+            var forward = fundedDiffusionContinuation(incoming, false);
+            var reversed = fundedDiffusionContinuation(incoming, true);
+            double tolerance = 4 * Math.ulp(incoming ? 3.0 : 1.0);
+            for (var n : forward.nodes())
+                check(Math.abs(n.sedimentSolidCubicMetres() - reversed.node(n.id()).sedimentSolidCubicMetres()) <= tolerance,
+                        "changing physical face order preserves funded diffusion inventories within roundoff");
+        }
+    }
+
+    private static Result fundedDiffusionContinuation(boolean incoming, boolean reverseFaceOrder) {
+        var nodes = new ArrayList<Node>(List.of(
+                node("a", 0, 0, 9.99, .01, 0, 0, 1, 0, 0),
+                node("b", 10, 0, 7, 0, 0, 0, 1, 0, 0),
+                node("c", 0, 10, 3, 0, 0, 0, 1, 0, 0)));
+        var edges = new ArrayList<Edge>(List.of(
+                edge(reverseFaceOrder ? "face/2" : "face/1", nodes.get(0), nodes.get(1)),
+                edge(reverseFaceOrder ? "face/1" : "face/2", nodes.get(0), nodes.get(2))));
+        if (incoming) {
+            nodes.add(node("d", 0, -10, 11.98, .02, 0, 0, 1, 0, 0));
+            edges.add(edge(reverseFaceOrder ? "face/9" : "face/0", nodes.get(0), nodes.get(3)));
+        }
+        var ports = new ArrayList<BoundaryPort>(); var boundary = new java.util.TreeSet<String>();
+        for (var n : nodes) {
+            boundary.add(n.id());
+            ports.add(BoundaryPort.noFlux("wall/" + n.id(), "ports", n.endpoint(),
+                    new Endpoint("outside/" + n.id(), n.xMetres() + 20, n.zMetres() + 20)));
+        }
+        var input = mesh(nodes, edges, ports, boundary);
+        var outgoingFaces = input.edges().stream().filter(e -> !e.b().equals("d")).toList();
+        check(outgoingFaces.get(0).b().equals(reverseFaceOrder ? "c" : "b"),
+                "fixture actually reverses the canonical physical order of the unequal outgoing faces");
+        if (incoming)
+            check(input.edges().get(reverseFaceOrder ? input.edges().size() - 1 : 0).b().equals("d"),
+                    "mixed fixture places incoming transfer before or after both outgoing faces");
+
+        var bootstrap = evolve(input, new Plan(List.of(new Epoch("funded-dry-checkpoint", .25, 0,
+                Set.of(Process.STREAM_EROSION))), limits(1000000, 10000)));
+        complete(bootstrap);
+        var checkpoint = bootstrap.checkpoint(); String fingerprint = checkpoint.fingerprint();
+        var before = List.copyOf(checkpoint.nodes());
+        check(checkpoint.node("a").sedimentSolidCubicMetres() == 1 && bootstrap.node("a").surfaceYMetres() == 10,
+                "actual public checkpoint contains exactly one cubic metre at the three/seven-gradient donor");
+        if (incoming)
+            check(checkpoint.node("d").sedimentSolidCubicMetres() == 2 && bootstrap.node("d").surfaceYMetres() == 12,
+                    "mixed fixture has a separately funded two-cubic-metre upstream donor");
+        var plan = new Plan(List.of(new Epoch("finite-two-face-diffusion", 1, 0,
+                Set.of(Process.HILLSLOPE_DIFFUSION))), limits(1000000, 10000));
+        var result = evolve(input, checkpoint, fingerprint, plan);
+        check(checkpoint.fingerprint().equals(fingerprint) && checkpoint.nodes().equals(before),
+                "successful or refused diffusion never mutates the public input checkpoint");
+        complete(result);
+        check(result.acceptedSteps() == 1, "CFL permits the bounded whole-year multi-edge diffusion step");
+        var donorMoves = result.transfers().stream().filter(t -> t.kind() == TransferKind.HILLSLOPE && t.fromId().equals("a")).toList();
+        check(donorMoves.size() == 2 && donorMoves.stream().allMatch(t -> t.solidCubicMetres() > 0)
+                && donorMoves.stream().map(Transfer::toId).collect(java.util.stream.Collectors.toSet()).equals(Set.of("b", "c")),
+                "both unequal physical faces carry positive funded donor sediment");
+        // Exact decimal sums of the represented doubles expose overdraw that a rounded double sum can conceal.
+        for (var n : checkpoint.nodes()) {
+            BigDecimal debits = result.transfers().stream().filter(t -> t.kind() == TransferKind.HILLSLOPE && t.fromId().equals(n.id()))
+                    .map(t -> new BigDecimal(t.solidCubicMetres())).reduce(BigDecimal.ZERO, BigDecimal::add);
+            check(debits.compareTo(new BigDecimal(n.sedimentSolidCubicMetres())) <= 0,
+                    "exact gross represented face allocations cannot spend incoming sediment or exceed snapshot donor stock");
+        }
+        if (incoming)
+            check(result.transfers().stream().anyMatch(t -> t.kind() == TransferKind.HILLSLOPE
+                    && t.fromId().equals("d") && t.toId().equals("a") && t.solidCubicMetres() > 0),
+                    "mixed path executes real incoming stock without increasing a's same-step spending budget");
+        check(result.nodes().stream().allMatch(n -> n.sedimentSolidCubicMetres() >= 0),
+                "strict checkpoint diffusion leaves every actual solid inventory nonnegative");
+        double total = incoming ? 3 : 1;
+        BigDecimal finalStock = result.nodes().stream().map(n -> new BigDecimal(n.sedimentSolidCubicMetres()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        check(finalStock.subtract(new BigDecimal(total)).abs().compareTo(new BigDecimal(4 * Math.ulp(total))) <= 0,
+                "exact represented final inventories conserve finite sediment within a bounded rounding allowance");
+        check(result.solidBalance().detachedBedrockCubicMetres() == 0 && result.solidBalance().exportedCubicMetres() == 0,
+                "dry finite diffusion cannot manufacture bedrock stock or export through closed walls");
+        check(Math.abs(result.solidBalance().residualCubicMetres()) <= 4 * Math.ulp(total),
+                "multi-edge continuation solid balance closes at floating-point resolution");
+        check(result.solidBalance().hillslopeTransferredCubicMetres() == exactDiagnosticSum(result, TransferKind.HILLSLOPE),
+                "strict hillslope diagnostic equals the rounded exact represented transfer ledger");
+        balance(result);
+        return result;
+    }
+
+    private static void continuationDiffusionScaleUnderflow() {
+        var parameters = new Parameters(1, 0, 0, 0);
+        var nodes = List.of(
+                new Node("a", 0, 0, 1, 20, Double.MIN_VALUE, 0, 0, 1, parameters),
+                new Node("b", 1, 0, 1, 0, 0, 0, 0, 1, parameters));
+        var input = mesh(nodes, List.of(new Edge("ab", "a", "b", 1, 1)),
+                List.of(BoundaryPort.noFlux("left", "ports", nodes.get(0).endpoint(), new Endpoint("outside-left", -1, 0)),
+                        BoundaryPort.noFlux("right", "ports", nodes.get(1).endpoint(), new Endpoint("outside-right", 2, 0))),
+                Set.of("a", "b"));
+        var bootstrap = evolve(input, new Plan(List.of(new Epoch("scale-dry-checkpoint", .25, 0,
+                Set.of(Process.STREAM_EROSION))), limits(1000000, 10000)));
+        complete(bootstrap);
+        var checkpoint = bootstrap.checkpoint(); String fingerprint = checkpoint.fingerprint();
+        var before = List.copyOf(checkpoint.nodes());
+        check(checkpoint.node("a").sedimentSolidCubicMetres() == Double.MIN_VALUE
+                        && Double.MIN_VALUE / 4.0 == 0,
+                "positive finite donor stock divided by the four-cubic-metre raw outflow underflows the scale");
+        var plan = new Plan(List.of(new Epoch("unrepresentable-diffusion-scale", .2, 0,
+                Set.of(Process.HILLSLOPE_DIFFUSION))), limits(1000000, 10000));
+        var legacy = evolve(input, plan);
+        complete(legacy);
+        check(legacy.transfers().isEmpty() && legacy.node("a").sedimentSolidCubicMetres() == Double.MIN_VALUE,
+                "legacy diffusion retains its established scale-underflow behavior");
+        var result = evolve(input, checkpoint, fingerprint, plan);
+        check(result.status() == Status.UNKNOWN && result.unknownReason() == UnknownReason.TIME_STEP_UNRESOLVED,
+                "strict diffusion refuses positive donor funding whose proportional scale underflows");
+        check(result.acceptedSteps() == 0 && result.transfers().isEmpty() && result.nodes().equals(result.initialNodes()),
+                "scale-underflow refusal atomically preserves the entire physical trial");
+        check(checkpoint.fingerprint().equals(fingerprint) && checkpoint.nodes().equals(before),
+                "scale-underflow refusal leaves the public checkpoint unchanged");
+    }
+
+    private static void continuationExactDiagnosticCounters() {
+        var parameters = new Parameters(0, 1, 0, 0);
+        var nodes = new ArrayList<Node>(); var edges = new ArrayList<Edge>();
+        var ports = new ArrayList<BoundaryPort>(); var boundary = new java.util.TreeSet<String>();
+        for (int i = 0; i < 5; i++) {
+            String id = i == 0 ? "a-large" : "tiny/" + i;
+            var n = new Node(id, i * 10, 0, i == 0 ? 1 : 0x1.0p-54, 0, 1, 0, 0, 1, parameters);
+            nodes.add(n); boundary.add(id);
+            if (i > 0) edges.add(new Edge("face/" + i, nodes.get(i - 1).id(), id, 10, 1));
+            ports.add(new BoundaryPort("outlet/" + i, "ports", "independently prescribed test inflow", n.endpoint(),
+                    new Endpoint("outside/" + i, n.xMetres(), 1), BoundaryMode.SUPPORTED,
+                    0, 1, true, false, 0, 0, 0));
+        }
+        var input = mesh(nodes, edges, ports, boundary);
+        var bootstrap = evolve(input, new Plan(List.of(new Epoch("diagnostic-checkpoint", .25, 0,
+                Set.of(Process.HILLSLOPE_DIFFUSION))), limits(1000000, 10000)));
+        complete(bootstrap);
+        var checkpoint = bootstrap.checkpoint(); String fingerprint = checkpoint.fingerprint();
+        var before = List.copyOf(checkpoint.nodes());
+        var first = new Epoch("diagnostic-first", .2, 0, Set.of(Process.STREAM_EROSION));
+        var second = new Epoch("diagnostic-second", .2, 0, Set.of(Process.STREAM_EROSION));
+        var one = evolve(input, checkpoint, fingerprint, new Plan(List.of(first), limits(1000000, 10000)));
+        complete(one);
+        check(one.transfers().stream().filter(t -> t.kind() == TransferKind.SEDIMENT_ENTRAINMENT).count() == 5,
+                "every independently funded local donor executes positive entrainment");
+        double sequential = 0;
+        for (var t : one.transfers()) if (t.kind() == TransferKind.SEDIMENT_ENTRAINMENT) sequential += t.solidCubicMetres();
+        check(sequential != exactDiagnosticSum(one, TransferKind.SEDIMENT_ENTRAINMENT),
+                "fixture loses individually sub-ULP diagnostic increments whose exact sum changes rounded reporting");
+        var full = evolve(input, checkpoint, fingerprint, new Plan(List.of(first, second), limits(1000000, 10000)));
+        complete(full);
+        check(full.acceptedSteps() == 2 && full.transfers().stream().allMatch(t -> t.step() < 2),
+                "exact diagnostic state survives accepted trial copies across physical steps");
+        for (var result : List.of(one, full)) {
+            check(result.solidBalance().entrainedSedimentCubicMetres() == exactDiagnosticSum(result, TransferKind.SEDIMENT_ENTRAINMENT)
+                            && result.solidBalance().depositedCubicMetres() == exactDiagnosticSum(result, TransferKind.DEPOSITION),
+                    "strict entrainment and deposition diagnostics equal rounded exact represented source ledgers");
+            check(result.nodes().equals(result.initialNodes()) && result.solidBalance().detachedBedrockCubicMetres() == 0,
+                    "each positive tiny local withdrawal and redeposit is representable without bedrock detachment");
+            balance(result);
+        }
+        var partial = evolve(input, checkpoint, fingerprint,
+                new Plan(List.of(first, second), limits(full.workConsumed() - 1, 10000)));
+        check(partial.status() == Status.UNKNOWN && partial.unknownReason() == UnknownReason.WORK_EXHAUSTED
+                        && partial.acceptedSteps() == 1 && partial.transfers().equals(one.transfers()) && partial.nodes().equals(one.nodes()),
+                "late rejected trial rolls back all local changes and transfer records after one accepted step");
+        check(partial.solidBalance().entrainedSedimentCubicMetres() == one.solidBalance().entrainedSedimentCubicMetres()
+                        && partial.solidBalance().depositedCubicMetres() == one.solidBalance().depositedCubicMetres(),
+                "late rejection cannot mutate the accepted state's immutable exact diagnostic totals");
+        check(checkpoint.fingerprint().equals(fingerprint) && checkpoint.nodes().equals(before),
+                "diagnostic accumulation never mutates the public input checkpoint");
+    }
+
+    private static double exactDiagnosticSum(Result result, TransferKind kind) {
+        return result.transfers().stream().filter(t -> t.kind() == kind)
+                .map(t -> new BigDecimal(t.solidCubicMetres())).reduce(BigDecimal.ZERO, BigDecimal::add).doubleValue();
     }
 
     private static void regolithProductionAndAtomicCoupling() {
@@ -366,6 +561,400 @@ public final class SparseLandscapeEvolutionTest {
         check(!truncatedModel.fingerprint().equals(new SparseRegolithProduction(input, production, "explicit test bound").fingerprint()),
                 "truncation is part of constitutive identity; legacy behavior remains strict");
         rejects(() -> new SparseRegolithProduction(input, production, "bad bound", -1), "negative truncation rejected");
+    }
+
+    private static void dryBedrockSlopeFailure() {
+        var nodes = List.of(node("source", 0, 0, 100, 0, .25, 0, 0, 0, 0),
+                node("toe", 10, 0, 80, 0, .5, 0, 0, 0, 0));
+        var input = mesh(nodes, List.of(edge("source-toe", nodes.get(0), nodes.get(1))), List.of(), Set.of());
+        var model = new SparseDryBedrockSlopeFailure(input,
+                SparseDryBedrockSlopeFailure.Parameters.engineeringScenario(), "uncalibrated dry wedge test");
+        var plan = new Plan(List.of(new Epoch("dry-failure", 1, 0,
+                Set.of(Process.BEDROCK_SLOPE_FAILURE))), limits(10000, 10));
+        var result = SparseLandscapeEvolution.evolveWithRegolithTalusAndDryFailure(input, plan,
+                new SparseRegolithProduction(input, java.util.Map.of(
+                        "source", new SparseRegolithProduction.Parameters(0, .5),
+                        "toe", new SparseRegolithProduction.Parameters(0, .5)), "zero rate"),
+                new SparseTalusRelaxation(input, .7, 1e-7, 256, "closed exterior"), model);
+        complete(result); balance(result);
+        check(result.node("source").bedrockYMetres() < 100
+                        && result.node("toe").sedimentSolidCubicMetres() > 0,
+                "screened dry wedge changes source bedrock and funds downhill toe sediment");
+        check(result.transfers().stream().anyMatch(t -> t.kind() == TransferKind.BEDROCK_SLOPE_FAILURE
+                        && t.fromId().equals("source") && t.toId().equals("toe")),
+                "failure source-toe transfer has its own accountable kind");
+        double loss = (100 - result.node("source").bedrockYMetres()) * nodes.getFirst().areaSquareMetres();
+        check(close(loss, result.transfers().stream().filter(t -> t.kind() == TransferKind.BEDROCK_SLOPE_FAILURE)
+                .mapToDouble(Transfer::solidCubicMetres).sum()),
+                "bedrock loss equals independently identified failure source solid");
+        rejects(result::checkpoint, "legacy continuation cannot discard dry failure model identity");
+        var noFailureNodes = nodes.stream().map(n -> node(n.id(), n.xMetres(), n.zMetres(), n.bedrockYMetres(),
+                0, n.porosity(), 0, 0, 0, 0)).toList();
+        var noFailure = mesh(noFailureNodes, List.of(edge("source-toe", noFailureNodes.get(0), noFailureNodes.get(1))),
+                List.of(), Set.of());
+        var highStrength = new SparseDryBedrockSlopeFailure(noFailure,
+                SparseDryBedrockSlopeFailure.Parameters.highStrengthControl(), "high-strength negative control");
+        var quiet = SparseLandscapeEvolution.evolveWithRegolithTalusAndDryFailure(noFailure, plan,
+                new SparseRegolithProduction(noFailure, java.util.Map.of(
+                        "source", new SparseRegolithProduction.Parameters(0, .5),
+                        "toe", new SparseRegolithProduction.Parameters(0, .5)), "zero rate"),
+                new SparseTalusRelaxation(noFailure, .7, 1e-7, 256, "closed exterior"), highStrength);
+        complete(quiet);
+        check(quiet.transfers().isEmpty() && quiet.nodes().equals(quiet.initialNodes()),
+                "high-strength control has no release and no geometry mutation");
+        rejects(() -> evolve(input, plan), "legacy entrypoint rejects missing failure constitutive identity");
+    }
+
+    private static void dryFailureReceiverRounding() {
+        var nodes = List.of(node("source", 0, 0, 100, 0, .25, 0, 0, 0, 0),
+                node("toe", 10, 0, 80, 5.1, .5, 0, 0, 0, 0));
+        var input = mesh(nodes, List.of(edge("source-toe", nodes.get(0), nodes.get(1))), List.of(), Set.of());
+        double before = nodes.get(1).sedimentSolidCubicMetres();
+        double depth = 100 - (100 - (100 - (80 + 5.1)) * .2);
+        double requestedSolid = depth * nodes.getFirst().areaSquareMetres();
+        check(before > 0 && (before + requestedSolid) - before < requestedSolid,
+                "fixture exercises an ordinary receiver addition whose recovered increment rounds downward");
+        // Zero cohesion isolates inventory rounding from the engineering threshold.
+        var parameters = new SparseDryBedrockSlopeFailure.Parameters(0, 2700, Math.toRadians(35), 9.81, .2, 1);
+        var result = evolveDryFailure(input, limits(10000, 10), parameters);
+        complete(result); balance(result);
+        var releases = result.transfers().stream().filter(t -> t.kind() == TransferKind.BEDROCK_SLOPE_FAILURE).toList();
+        check(releases.size() == 1 && releases.getFirst().fromId().equals("source")
+                        && releases.getFirst().toId().equals("toe"),
+                "nonzero receiver accepts exactly one funded dry release despite harmless addition rounding");
+        check(close(releases.getFirst().solidCubicMetres(), requestedSolid)
+                        && close(result.node("toe").sedimentSolidCubicMetres(), before + requestedSolid)
+                        && result.node("source").sedimentSolidCubicMetres() == 0,
+                "rounded receiver credit retains existing stock and the measured bedrock release");
+    }
+
+    private static void dryFailureCoveredSource() {
+        var nodes = List.of(node("source", 0, 0, 100, 10, .25, 0, 0, 0, 0),
+                node("toe", 10, 0, 80, 0, .5, 0, 0, 0, 0));
+        var input = mesh(nodes, List.of(edge("source-toe", nodes.get(0), nodes.get(1))), List.of(), Set.of());
+        var result = evolveDryFailure(input, limits(10000, 10),
+                SparseDryBedrockSlopeFailure.Parameters.engineeringScenario());
+        complete(result); balance(result);
+        double depth = 100 - result.node("source").bedrockYMetres();
+        double rockSolid = depth * nodes.getFirst().areaSquareMetres();
+        double strippedCover = depth * nodes.getFirst().areaSquareMetres() * (1 - nodes.getFirst().porosity());
+        var releases = result.transfers().stream().filter(t -> t.kind() == TransferKind.BEDROCK_SLOPE_FAILURE).toList();
+        var coverTransfers = result.transfers().stream().filter(t -> t.kind() == TransferKind.HILLSLOPE).toList();
+        check(depth > 0 && strippedCover > 0 && strippedCover < nodes.getFirst().sedimentSolidCubicMetres(),
+                "covered fixture releases rock and only part of its finite source veneer");
+        check(releases.size() == 1 && coverTransfers.size() == 1
+                        && close(releases.getFirst().solidCubicMetres(), rockSolid)
+                        && close(coverTransfers.getFirst().solidCubicMetres(), strippedCover)
+                        && coverTransfers.getFirst().fromId().equals("source")
+                        && coverTransfers.getFirst().toId().equals("toe"),
+                "rock release and stripped cover retain distinct accountable source-to-toe transfers");
+        check(close(coverTransfers.stream().mapToDouble(Transfer::solidCubicMetres).sum(),
+                        result.solidBalance().hillslopeTransferredCubicMetres()),
+                "stripped-cover hillslope transfer is included in aggregate hillslope accounting");
+        check(close(result.node("source").sedimentSolidCubicMetres(),
+                            nodes.getFirst().sedimentSolidCubicMetres() - strippedCover)
+                        && close(result.node("toe").sedimentSolidCubicMetres(), rockSolid + strippedCover)
+                        && close(result.solidBalance().detachedBedrockCubicMetres(), rockSolid),
+                "source cover debit and porous receiver credit close without counting cover as new rock");
+        check(result.transfers().size() == 2 && result.solidBalance().exportedCubicMetres() == 0,
+                "isolated covered release has no hidden transport, external source, or export");
+    }
+
+    private static void dryFailureUnresolvedCoverRetention() {
+        double tinyCover = Math.scalb(1.0, -55);
+        var nodes = List.of(node("source", 0, 0, 100, tinyCover, .25, 0, 0, 0, 0),
+                node("toe", 10, 0, 80, 0, .5, 0, 0, 0, 0));
+        var input = mesh(nodes, List.of(edge("source-toe", nodes.get(0), nodes.get(1))), List.of(), Set.of());
+        var result = evolveDryFailure(input, limits(10000, 10),
+                SparseDryBedrockSlopeFailure.Parameters.engineeringScenario());
+        complete(result); balance(result);
+        double rockSolid = (100 - result.node("source").bedrockYMetres()) * nodes.getFirst().areaSquareMetres();
+        double initialCoverSolid = result.initialNodes().stream().filter(n -> n.id().equals("source"))
+                .findFirst().orElseThrow().sedimentSolidCubicMetres();
+        check(initialCoverSolid > 0 && rockSolid > 0 && rockSolid + initialCoverSolid == rockSolid,
+                "fixture cover would produce no representable receiver credit after rock deposition");
+        check(result.node("source").sedimentSolidCubicMetres() == initialCoverSolid
+                        && result.node("toe").sedimentSolidCubicMetres() == rockSolid
+                        && result.transfers().size() == 1
+                        && result.transfers().getFirst().kind() == TransferKind.BEDROCK_SLOPE_FAILURE
+                        && result.solidBalance().hillslopeTransferredCubicMetres() == 0,
+                "unresolved cover stays in source inventory rather than disappearing or inventing a hillslope credit");
+        check(result.node("source").surfaceYMetres() >= result.node("toe").surfaceYMetres(),
+                "retained-cover release preserves contemporary surface ordering");
+    }
+
+    private static void dryFailureReceiverStorageCapacity() {
+        for (double sourceCover : new double[]{10, .1}) {
+            var source = new Node("source", 0, 0, 400, 100, sourceCover, .25, 0, 1, new Parameters(0, 0, 0, 0));
+            var toe = new Node("toe", 10, 0, 20, 80, 0, .5, 0, 1, new Parameters(0, 0, 0, 0));
+            var input = mesh(List.of(source, toe), List.of(edge("source-toe", source, toe)), List.of(), Set.of());
+            var result = evolveDryFailure(input, limits(10000, 10),
+                    SparseDryBedrockSlopeFailure.Parameters.engineeringScenario());
+            complete(result); balance(result);
+            double depth = source.bedrockYMetres() - result.node("source").bedrockYMetres();
+            double sourceSolidArea = source.areaSquareMetres() * (1 - source.porosity());
+            double receiverSolidArea = toe.areaSquareMetres() * (1 - toe.porosity());
+            double cover = Math.min(source.sedimentSolidCubicMetres(), depth * sourceSolidArea);
+            double expectedCapacity = sourceCover == 10 ? 30.0 / 72
+                    : (20.1 - .1 - source.sedimentSolidCubicMetres() / receiverSolidArea) / 41;
+            check(depth > 0 && depth < (source.surfaceYMetres() - toe.surfaceYMetres()) * .2
+                            && close(depth, expectedCapacity),
+                    "unequal porous storage caps the scenario release at the appropriate cover branch equality");
+            check(result.node("source").surfaceYMetres() >= result.node("toe").surfaceYMetres(),
+                    "one dry release cannot reverse the contemporaneous source-to-receiver surface order");
+            check(close(result.node("source").sedimentSolidCubicMetres(), source.sedimentSolidCubicMetres() - cover)
+                            && close(result.node("toe").sedimentSolidCubicMetres(), depth * source.areaSquareMetres() + cover)
+                            && close(result.solidBalance().detachedBedrockCubicMetres(), depth * source.areaSquareMetres()),
+                    "storage-bounded release conserves measured rock, stripped cover, and unequal-area receiver stock");
+            check(sourceCover == 10 ? result.node("source").sedimentSolidCubicMetres() > 0
+                            : result.node("source").sedimentSolidCubicMetres() == 0,
+                    "capacity regression covers both retained veneer and complete cover exhaustion");
+        }
+    }
+
+    private static void dryFailureRejectedTrialRollback() {
+        var nodes = List.of(node("source", 0, 0, 100, 1, .25, 0, 0, 0, 0),
+                node("toe", 10, 0, 80, 0, .5, 0, 0, 0, 0));
+        var input = mesh(nodes, List.of(edge("source-toe", nodes.get(0), nodes.get(1))), List.of(), Set.of());
+        var parameters = SparseDryBedrockSlopeFailure.Parameters.engineeringScenario();
+        var model = new SparseDryBedrockSlopeFailure(input, parameters, "post-release rollback fixture");
+        double[] rock = input.nodes().stream().mapToDouble(Node::bedrockYMetres).toArray();
+        double[] sediment = input.nodes().stream().mapToDouble(Node::sedimentSolidCubicMetres).toArray();
+        int[] releaseWork = {0};
+        var events = model.apply(input, rock, sediment, () -> releaseWork[0]++);
+        check(events.size() == 1 && releaseWork[0] >= 2 && rock[0] < 100
+                        && sediment[0] < nodes.getFirst().sedimentSolidCubicMetres() && sediment[1] > 0,
+                "counted release work actually mutates source rock, source cover, and receiver before later flow work");
+        var failed = evolveDryFailure(input, limits(releaseWork[0], 10), parameters);
+        check(failed.status() == Status.UNKNOWN && failed.unknownReason() == UnknownReason.WORK_EXHAUSTED
+                        && failed.acceptedSteps() == 0 && failed.workConsumed() == releaseWork[0],
+                "work exhaustion after the release rejects the entire trial");
+        check(failed.nodes().equals(failed.initialNodes()) && failed.transfers().isEmpty()
+                        && failed.solidBalance().detachedBedrockCubicMetres() == 0
+                        && failed.solidBalance().finalSedimentCubicMetres() == failed.solidBalance().initialSedimentCubicMetres(),
+                "rejected post-release trial leaks neither scar, cover debit, receiver deposit, detachment nor transfer");
+        check(failed.history().size() == 1 && !failed.history().getFirst().complete()
+                        && failed.history().getFirst().before().equals(failed.history().getFirst().after())
+                        && failed.history().getFirst().executedYears() == 0,
+                "failed epoch records an unchanged executed prefix rather than the abandoned release");
+        balance(failed);
+    }
+
+    private static void dryFailureNodewiseStrengths() {
+        var nodes = List.of(node("left", -10, 0, 100, 0, 0, 0, 0, 0, 0),
+                node("right", 10, 0, 100, 0, 0, 0, 0, 0, 0),
+                node("toe", 0, 0, 80, 0, 0, 0, 0, 0, 0));
+        var input = mesh(nodes, List.of(edge("left-toe", nodes.get(0), nodes.get(2)),
+                edge("right-toe", nodes.get(1), nodes.get(2))), List.of(), Set.of());
+        var controls = new SparseDryBedrockSlopeFailure.Parameters(10_000, 2700, Math.toRadians(35), 9.81, .2, 3);
+        var weak = new SparseDryBedrockSlopeFailure.Strength(0, 2700, Math.toRadians(35));
+        var strong = new SparseDryBedrockSlopeFailure.Strength(1e9, 2700, Math.toRadians(35));
+        var strengths = new java.util.LinkedHashMap<String, SparseDryBedrockSlopeFailure.Strength>();
+        strengths.put("toe", strong); strengths.put("right", strong); strengths.put("left", weak);
+        var model = new SparseDryBedrockSlopeFailure(input, controls, strengths,
+                SparseDryBedrockSlopeFailure.ReleasePolicy.ALL_ELIGIBLE_SOURCES, "material sweep");
+        var result = evolveDryFailure(input, limits(10000, 10), model);
+        complete(result); balance(result);
+        check(result.transfers().size() == 1 && result.transfers().getFirst().fromId().equals("left")
+                        && result.node("right").bedrockYMetres() == 100,
+                "identical slopes release weak source but preserve strong source");
+        strengths.put("left", strong); strengths.put("right", weak);
+        check(model.strengthsByNodeId().get("left").equals(weak), "strength input map is defensively copied");
+        rejects(() -> model.strengthsByNodeId().put("left", strong), "strength accessor is immutable");
+        var swappedModel = new SparseDryBedrockSlopeFailure(input, controls, strengths,
+                SparseDryBedrockSlopeFailure.ReleasePolicy.ALL_ELIGIBLE_SOURCES, "material sweep");
+        var swapped = evolveDryFailure(input, limits(10000, 10), swappedModel);
+        complete(swapped); balance(swapped);
+        check(swapped.transfers().size() == 1 && swapped.transfers().getFirst().fromId().equals("right")
+                        && swapped.node("left").bedrockYMetres() == 100
+                        && !model.fingerprint().equals(swappedModel.fingerprint()),
+                "swapping only materials swaps actual source and constitutive identity");
+        var reordered = new java.util.TreeMap<>(strengths);
+        check(swappedModel.fingerprint().equals(new SparseDryBedrockSlopeFailure(input, controls, reordered,
+                        SparseDryBedrockSlopeFailure.ReleasePolicy.ALL_ELIGIBLE_SOURCES, "material sweep").fingerprint()),
+                "strength map identity is canonical rather than insertion ordered");
+        reordered.remove("toe");
+        rejects(() -> new SparseDryBedrockSlopeFailure(input, controls, reordered, "missing"),
+                "missing node strength cannot inherit a global default");
+        reordered.put("foreign", strong);
+        rejects(() -> new SparseDryBedrockSlopeFailure(input, controls, reordered, "foreign"),
+                "same-size foreign strength entry is rejected");
+        strengths.put("left", weak); strengths.put("right", weak); strengths.put("toe", weak);
+        var homogeneous = new SparseDryBedrockSlopeFailure.Parameters(0, 2700, Math.toRadians(35), 9.81, .2, 3);
+        var legacy = new SparseDryBedrockSlopeFailure(input, homogeneous, "homogeneous");
+        var mapped = new SparseDryBedrockSlopeFailure(input, homogeneous, strengths, "homogeneous");
+        check(legacy.fingerprint().equals(mapped.fingerprint()), "homogeneous overload has identical physical identity");
+        var legacyResult = evolveDryFailure(input, limits(10000, 10), legacy);
+        var mappedResult = evolveDryFailure(input, limits(10000, 10), mapped);
+        complete(legacyResult); complete(mappedResult); balance(mappedResult);
+        check(legacyResult.nodes().equals(mappedResult.nodes()) && legacyResult.transfers().equals(mappedResult.transfers()),
+                "homogeneous map reproduces bounded legacy geometry and transfers");
+        var all = evolveDryFailure(input, limits(10000, 10), new SparseDryBedrockSlopeFailure(input, controls, strengths,
+                SparseDryBedrockSlopeFailure.ReleasePolicy.ALL_ELIGIBLE_SOURCES, "two weak sources"));
+        complete(all); balance(all);
+        check(all.transfers().size() == 2 && all.transfers().stream().map(Transfer::fromId).distinct().count() == 2,
+                "all-eligible policy releases both material-supported sources once without a source quota");
+    }
+
+    private static void dryFailureContemporarySourceSweep() {
+        var nodes = List.of(node("a", 0, 0, 100, 0, 0, 0, 0, 0, 0),
+                node("b", 10, 0, 80, 0, 0, 0, 0, 0, 0),
+                node("c", 20, 0, 75, 0, 0, 0, 0, 0, 0));
+        var input = mesh(nodes, List.of(edge("ab", nodes.get(0), nodes.get(1)),
+                edge("bc", nodes.get(1), nodes.get(2))), List.of(), Set.of());
+        var strengths = new java.util.TreeMap<String, SparseDryBedrockSlopeFailure.Strength>();
+        nodes.forEach(n -> strengths.put(n.id(), new SparseDryBedrockSlopeFailure.Strength(0, 2700, Math.toRadians(35))));
+        var controls = new SparseDryBedrockSlopeFailure.Parameters(1e9, 1, 0, 9.81, .2, 3);
+        var model = new SparseDryBedrockSlopeFailure(input, controls, strengths,
+                SparseDryBedrockSlopeFailure.ReleasePolicy.ALL_ELIGIBLE_SOURCES, "contemporary sweep");
+        var result = evolveDryFailure(input, limits(10000, 10), model);
+        complete(result); balance(result);
+        var releases = result.transfers().stream().filter(t -> t.kind() == TransferKind.BEDROCK_SLOPE_FAILURE).toList();
+        check(Math.atan2(5, 10) < strengths.get("b").frictionAngleRadians()
+                        && releases.size() == 2
+                        && releases.get(0).fromId().equals("a")
+                        && releases.get(1).fromId().equals("b"),
+                "deposition activates an initially ineligible source found only by contemporary rescan");
+        check(result.node("a").surfaceYMetres() >= result.node("b").surfaceYMetres()
+                        && result.node("b").surfaceYMetres() >= result.node("c").surfaceYMetres(),
+                "multiple release sweep retains non-reversed surfaces");
+        var capped = new SparseDryBedrockSlopeFailure.Parameters(0, 2700, Math.toRadians(35), 9.81, .2, 1);
+        var failed = evolveDryFailure(input, limits(10000, 10), new SparseDryBedrockSlopeFailure(input, capped, strengths,
+                SparseDryBedrockSlopeFailure.ReleasePolicy.ALL_ELIGIBLE_SOURCES, "exhausted source sweep"));
+        check(failed.status() == Status.UNKNOWN && failed.unknownReason() == UnknownReason.STEP_EXHAUSTED
+                        && failed.detail().contains("eligible-source sweep") && failed.acceptedSteps() == 0
+                        && failed.nodes().equals(failed.initialNodes()) && failed.transfers().isEmpty()
+                        && failed.solidBalance().detachedBedrockCubicMetres() == 0,
+                "event cap with an eligible unused source rejects and rolls back the entire trial");
+        balance(failed);
+        var bounded = evolveDryFailure(input, limits(10000, 10), new SparseDryBedrockSlopeFailure(input, capped, strengths,
+                SparseDryBedrockSlopeFailure.ReleasePolicy.BOUNDED_SCENARIO, "legacy bounded scenario"));
+        complete(bounded); balance(bounded);
+        check(bounded.transfers().size() == 1, "explicit bounded scenario preserves legacy event-cap completion");
+        var singleNodes = nodes.subList(0, 2);
+        var single = mesh(singleNodes, List.of(edge("ab", nodes.get(0), nodes.get(1))), List.of(), Set.of());
+        var singleStrengths = java.util.Map.of("a", strengths.get("a"), "b", strengths.get("b"));
+        var exactBudget = evolveDryFailure(single, limits(10000, 10), new SparseDryBedrockSlopeFailure(single, capped, singleStrengths,
+                SparseDryBedrockSlopeFailure.ReleasePolicy.ALL_ELIGIBLE_SOURCES, "exact budget"));
+        complete(exactBudget); balance(exactBudget);
+        check(exactBudget.transfers().size() == 1, "exact event cap completes when no unused eligible source remains");
+        rejects(() -> model.requireMesh(single), "nodewise strength identity remains bound to its original mesh");
+    }
+
+    private static void dryFailureFiniteLayerInventory() {
+        var nodes = List.of(node("source", 0, 0, 100, 0, 0, 0, 0, 0, 0),
+                node("toe", 10, 0, 80, 0, 0, 0, 0, 0, 0));
+        var input = mesh(nodes, List.of(edge("source-toe", nodes.get(0), nodes.get(1))), List.of(), Set.of());
+        var parameters = new SparseDryBedrockSlopeFailure.Parameters(0, 2700, 0, 9.81, 1, 2);
+        var strengths = java.util.Map.of("source", new SparseDryBedrockSlopeFailure.Strength(0, 2700, 0),
+                "toe", new SparseDryBedrockSlopeFailure.Strength(0, 2700, 0));
+        var zero = new SparseDryBedrockSlopeFailure(input, parameters, strengths,
+                SparseDryBedrockSlopeFailure.ReleasePolicy.ALL_ELIGIBLE_SOURCES,
+                java.util.Map.of("source", 100.0, "toe", 80.0), "finite stock test");
+        double[] rock = {100, 80}, sediment = {0, 0};
+        check(zero.apply(input, rock, sediment, () -> {}).isEmpty()
+                        && rock[0] == 100 && rock[1] == 80 && sediment[0] == 0 && sediment[1] == 0,
+                "zero-thickness layer completes without a release or invented debris despite an unstable slope");
+        var finite = new SparseDryBedrockSlopeFailure(input, parameters, strengths,
+                SparseDryBedrockSlopeFailure.ReleasePolicy.ALL_ELIGIBLE_SOURCES,
+                java.util.Map.of("source", 99.0, "toe", 80.0), "finite stock test");
+        var first = finite.apply(input, rock, sediment, () -> {});
+        check(first.size() == 1 && first.getFirst().releaseDepthMetres() == 1
+                        && first.getFirst().bedrockSolidCubicMetres() == 100
+                        && rock[0] == 99 && rock[1] == 80 && sediment[1] == 100,
+                "finite source debits only its one-metre layer and transfers the exact solid volume");
+        for (int sweep = 0; sweep < 4; sweep++)
+            check(finite.apply(input, rock, sediment, () -> {}).isEmpty()
+                            && rock[0] == 99 && rock[1] == 80 && sediment[1] == 100,
+                    "later sweeps neither replenish exhausted bedrock nor deposit extra debris");
+        double[] atBase = {99, 80}, bare = {0, 0};
+        check(finite.apply(input, atBase, bare, () -> {}).isEmpty() && bare[1] == 0,
+                "already-at-base trial is a no-op even with a still-steep bare source");
+        var result = evolveDryFailure(input, limits(10000, 10), finite);
+        complete(result); balance(result);
+        check(result.node("source").bedrockYMetres() == 99
+                        && result.solidBalance().detachedBedrockCubicMetres() == 100,
+                "direct trial sweeps do not consume hidden model stock before an independent solver execution");
+    }
+
+    private static void dryFailureFiniteLayerIdentity() {
+        var nodes = List.of(node("source", 0, 0, 100, 0, 0, 0, 0, 0, 0),
+                node("toe", 10, 0, 80, 0, 0, 0, 0, 0, 0));
+        var input = mesh(nodes, List.of(edge("source-toe", nodes.get(0), nodes.get(1))), List.of(), Set.of());
+        var parameters = SparseDryBedrockSlopeFailure.Parameters.engineeringScenario();
+        var legacy = new SparseDryBedrockSlopeFailure(input, parameters, "finite identity test");
+        var basal = new java.util.LinkedHashMap<String, Double>();
+        basal.put("toe", 80.0); basal.put("source", 99.0);
+        var finite = new SparseDryBedrockSlopeFailure(input, parameters, legacy.strengthsByNodeId(),
+                legacy.releasePolicy(), basal, "finite identity test");
+        var reordered = new java.util.TreeMap<>(basal);
+        check(finite.fingerprint().equals(new SparseDryBedrockSlopeFailure(input, parameters,
+                        legacy.strengthsByNodeId(), legacy.releasePolicy(), reordered, "finite identity test").fingerprint()),
+                "absolute layer bases have canonical node ordering in constitutive identity");
+        basal.put("source", 98.0);
+        check(finite.basalYByNodeId().get("source") == 99
+                        && !finite.fingerprint().equals(new SparseDryBedrockSlopeFailure(input, parameters,
+                        legacy.strengthsByNodeId(), legacy.releasePolicy(), basal, "finite identity test").fingerprint()),
+                "layer bases are defensively copied and a changed stock changes identity");
+        rejects(() -> finite.basalYByNodeId().put("source", 98.0), "layer-base accessor is immutable");
+        check(legacy.basalYByNodeId().isEmpty() && !legacy.fingerprint().equals(finite.fingerprint()),
+                "legacy and finite inventory models retain distinct explicit identities");
+        reordered.remove("toe");
+        rejects(() -> new SparseDryBedrockSlopeFailure(input, parameters, legacy.strengthsByNodeId(),
+                        legacy.releasePolicy(), reordered, "finite identity test"), "missing layer base has no world-floor fallback");
+        reordered.put("foreign", 80.0);
+        rejects(() -> new SparseDryBedrockSlopeFailure(input, parameters, legacy.strengthsByNodeId(),
+                        legacy.releasePolicy(), reordered, "finite identity test"), "same-size foreign layer-base map is rejected");
+        for (double invalid : new double[]{Double.NaN, Double.POSITIVE_INFINITY, 101,
+                input.context().world().naturalMinY() - 1})
+            rejects(() -> new SparseDryBedrockSlopeFailure(input, parameters, legacy.strengthsByNodeId(),
+                            legacy.releasePolicy(), java.util.Map.of("source", invalid, "toe", 80.0), "finite identity test"),
+                    "nonfinite, above-initial, and outside-world layer bases cannot authorize a stock");
+    }
+
+    private static void dryFailureFiniteLayerRollback() {
+        var nodes = List.of(node("source", 0, 0, 100, 1, .25, 0, 0, 0, 0),
+                node("toe", 10, 0, 80, 0, .5, 0, 0, 0, 0));
+        var input = mesh(nodes, List.of(edge("source-toe", nodes.get(0), nodes.get(1))), List.of(), Set.of());
+        var parameters = SparseDryBedrockSlopeFailure.Parameters.engineeringScenario();
+        var strengths = new SparseDryBedrockSlopeFailure(input, parameters, "finite rollback test").strengthsByNodeId();
+        var model = new SparseDryBedrockSlopeFailure(input, parameters, strengths,
+                SparseDryBedrockSlopeFailure.ReleasePolicy.ALL_ELIGIBLE_SOURCES,
+                java.util.Map.of("source", 99.0, "toe", 80.0), "finite rollback test");
+        double[] rock = input.nodes().stream().mapToDouble(Node::bedrockYMetres).toArray();
+        double[] sediment = input.nodes().stream().mapToDouble(Node::sedimentSolidCubicMetres).toArray();
+        int[] work = {0};
+        check(model.apply(input, rock, sediment, () -> work[0]++).size() == 1 && rock[0] == 99 && sediment[1] > 0,
+                "finite rollback fixture reaches its layer base and credits the receiver before failure");
+        var failed = evolveDryFailure(input, limits(work[0], 10), model);
+        check(failed.status() == Status.UNKNOWN && failed.unknownReason() == UnknownReason.WORK_EXHAUSTED
+                        && failed.acceptedSteps() == 0 && failed.nodes().equals(failed.initialNodes())
+                        && failed.transfers().isEmpty() && failed.solidBalance().detachedBedrockCubicMetres() == 0
+                        && failed.history().getFirst().before().equals(failed.history().getFirst().after()),
+                "failure after finite release rolls back scar, cover, receipt, detachment and transfer history atomically");
+        balance(failed);
+        var retry = evolveDryFailure(input, limits(10000, 10), model);
+        var fresh = evolveDryFailure(input, limits(10000, 10), new SparseDryBedrockSlopeFailure(input,
+                parameters, strengths, SparseDryBedrockSlopeFailure.ReleasePolicy.ALL_ELIGIBLE_SOURCES,
+                java.util.Map.of("source", 99.0, "toe", 80.0), "finite rollback test"));
+        complete(retry); balance(retry); complete(fresh);
+        check(retry.fingerprint().equals(fresh.fingerprint()) && retry.transfers().equals(fresh.transfers())
+                        && retry.node("source").bedrockYMetres() == 99,
+                "rejected trials leave no hidden spent layer inventory when the same model is retried");
+    }
+
+    private static Result evolveDryFailure(Mesh input, Limits limits, SparseDryBedrockSlopeFailure.Parameters parameters) {
+        return evolveDryFailure(input, limits, new SparseDryBedrockSlopeFailure(input, parameters, "focused dry release regressions"));
+    }
+
+    private static Result evolveDryFailure(Mesh input, Limits limits, SparseDryBedrockSlopeFailure model) {
+        var production = new java.util.TreeMap<String, SparseRegolithProduction.Parameters>();
+        input.nodes().forEach(n -> production.put(n.id(), new SparseRegolithProduction.Parameters(0, .5)));
+        var plan = new Plan(List.of(new Epoch("dry-failure", 1, 0, Set.of(Process.BEDROCK_SLOPE_FAILURE))), limits);
+        return evolveWithRegolithTalusAndDryFailure(input, plan,
+                new SparseRegolithProduction(input, production, "zero rate"),
+                new SparseTalusRelaxation(input, .7, 1e-7, 256, "closed exterior"),
+                model);
     }
 
     private static void unsupportedProcessesAndEnvelope() {

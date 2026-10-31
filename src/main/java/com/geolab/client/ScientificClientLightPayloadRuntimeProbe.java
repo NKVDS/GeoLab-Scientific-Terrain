@@ -150,9 +150,12 @@ public final class ScientificClientLightPayloadRuntimeProbe {
                 "Native consumption data preserves the entire serialized packet");
         require(Arrays.equals(before, wire(data)), "Capture leaves wire payload and masks untouched");
         require(nativeReturns(listener) == 0, "Capture does not notify native RETURN hooks early");
+        verifySodiumLightStatus(actual, false);
         action.run();
         require(nativeReturns(listener) == 1, "Scientific queued action must invoke native RETURN hooks exactly once");
+        verifySodiumLightStatus(actual, true);
         nativeApply(listener(oracle), oracleData, combined, oracle);
+        verifySodiumLightStatus(oracle, true);
         compare(actual, oracle);
     }
 
@@ -294,7 +297,42 @@ public final class ScientificClientLightPayloadRuntimeProbe {
         level.cache = allocate(Cache.class); level.cache.engine = allocate(Engine.class); level.cache.engine.events = level.events;
         level.cache.engine.layers = new ArrayList<>(); level.cache.chunk = allocate(Chunk.class);
         Section section = allocate(Section.class); Section empty = allocate(Section.class); empty.empty = true;
-        level.cache.chunk.sections = new LevelChunkSection[] {section, empty, section}; return level;
+        level.cache.chunk.sections = new LevelChunkSection[] {section, empty, section};
+        initializeSodiumTracker(level);
+        return level;
+    }
+    private static void initializeSodiumTracker(Fixture level) throws Exception {
+        Method getter = sodiumTrackerGetter();
+        if (getter == null) return;
+        Class<?> trackerType = getter.getReturnType();
+        require(trackerType.getName().equals("net.caffeinemc.mods.sodium.client.render.chunk.map.ChunkTracker"),
+                "Loaded Sodium tracker must match the inspected fixture contract");
+        List<Field> fields = Arrays.stream(ClientLevel.class.getDeclaredFields())
+                .filter(field -> !Modifier.isStatic(field.getModifiers()) && field.getType() == trackerType).toList();
+        require(fields.size() == 1, "Exactly one real Sodium tracker field must be initialized");
+        Field field = fields.getFirst();
+        field.setAccessible(true);
+        require(field.get(level) == null, "Allocated fixture bypasses Sodium field initialization");
+        // Unsafe bypasses Sodium's field initializer; restore its real, CPU-only constructor.
+        Object tracker = trackerType.getConstructor().newInstance();
+        field.set(level, tracker);
+        require(getter.invoke(level) == tracker, "Real Sodium accessor returns the fixture-owned tracker");
+    }
+    private static Method sodiumTrackerGetter() throws NoSuchMethodException {
+        try { return ClientLevel.class.getMethod("sodium$getTracker"); }
+        catch (NoSuchMethodException absent) { return null; }
+    }
+    private static void verifySodiumLightStatus(Fixture level, boolean applied) throws Exception {
+        Method getter = sodiumTrackerGetter();
+        if (getter == null) return;
+        Object tracker = getter.invoke(level);
+        Field field = tracker.getClass().getDeclaredField("chunkStatus");
+        field.setAccessible(true);
+        var statuses = (java.util.Map<?, ?>) field.get(tracker);
+        Object value = statuses.get(ChunkPos.pack(-2, 3));
+        int flags = value == null ? 0 : ((Number) value).intValue();
+        require(flags == (applied ? 2 : 0),
+                "Real Sodium light RETURN hook records light readiness only after native application");
     }
     @SuppressWarnings("unchecked")
     private static Deque<Runnable> queue(Fixture level) throws Exception {

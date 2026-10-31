@@ -18,7 +18,7 @@ public final class V5S1LiveObservation {
         if (level.getChunkSource().getGenerator() != generator
                 || !V5S1ObservationSearch.matches(generator.requireScene(), x, z, label, witness)
                 || !surfaceMatches(level, generator, x, z)) return false;
-        if (label.equals("geolab:debris_receiver")) {
+        if (V5S1ObservationSearch.isDebrisLabel(label)) {
             var site = generator.column(x, z).orElseThrow();
             return level.getBlockState(new BlockPos(x, site.surfaceY(), z)).is(Blocks.GRAVEL);
         }

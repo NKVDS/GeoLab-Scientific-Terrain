@@ -35,7 +35,7 @@ public final class V5S1IdentityProbe {
 
     private void verify() {
         long seed = active.requireScene().request().seed();
-        var capabilities = TallWorldProductionAdmission.capabilities();
+        var capabilities = V5S1ProductionAdmission.capabilities();
         var candidate = generator();
         rejected(candidate::requireScene, "unprepared generator");
         rejected(() -> V5S1WorldLifecycle.prepareFresh(candidate, seed, TallWorldCapabilities.contractOnly()),
@@ -59,10 +59,10 @@ public final class V5S1IdentityProbe {
                 ScientificPlanningLifecycle.planning("v4/recipe", "pending/approval")), "V4 planning on V5");
 
         CompoundTag tag = data.createTag(null);
-        check(V5S1WorldNbt.read(tag).orElseThrow().fingerprint().equals(active.requireScene().fingerprint()),
+        check(V5S1WorldNbt.read(tag).orElseThrow().fingerprint().equals(candidate.requireScene().fingerprint()),
                 "actual save hook writes V5 recipe");
         var loaded = parse(tag);
-        var savedGenerator = new V5S1ChunkGenerator(active.getBiomeSource(), V5S1SceneGenerator.MODEL_VERSION,
+        V5S1ChunkGenerator savedGenerator = new V5S1ChunkGenerator(active.getBiomeSource(), active.modelVersion(),
                 Optional.of(seed), Optional.of(active.requireScene().fingerprint()));
         V5S1WorldLifecycle.beforeLevels(dimensions(savedGenerator), loaded, seed);
         check(savedGenerator.isPrepared() && V5S1WorldLifecycle.matches(loaded, savedGenerator), "saved restore");
@@ -135,10 +135,15 @@ public final class V5S1IdentityProbe {
         rejected(() -> V5S1WorldLifecycle.beforeLevels(dimensions(swapped), parse(tag), seed),
                 "finite save cannot become playable");
         CompoundTag legacy = tag.copy(); legacy.remove(V5S1WorldNbt.GENERATION_KEY);
-        var legacyFinite = new V5S1ChunkGenerator(active.getBiomeSource(), V5S1SceneGenerator.MODEL_VERSION,
+        V5S1ChunkGenerator legacyFinite = new V5S1ChunkGenerator(active.getBiomeSource(), active.modelVersion(),
                 Optional.of(seed), Optional.of(active.requireScene().fingerprint()));
-        V5S1WorldLifecycle.beforeLevels(dimensions(legacyFinite), parse(legacy), seed);
-        check(legacyFinite.isPrepared(), "legacy finite fixture remains compatible");
+        if (V5S1SceneGenerator.MODEL_VERSION.equals(active.modelVersion())) {
+            V5S1WorldLifecycle.beforeLevels(dimensions(legacyFinite), parse(legacy), seed);
+            check(legacyFinite.isPrepared(), "legacy finite fixture remains compatible");
+        } else {
+            rejected(() -> V5S1WorldLifecycle.beforeLevels(dimensions(legacyFinite), parse(legacy), seed),
+                    "F07 legacy finite fixture requires its explicit generation identity");
+        }
         rejected(() -> V5S1WorldLifecycle.beforeLevels(dimensions(swapped), parse(legacy), seed),
                 "legacy finite identity cannot admit playable");
 
@@ -158,6 +163,31 @@ public final class V5S1IdentityProbe {
         check(playableDecoded.column(512, 0).equals(playable.column(512, 0)), "outer column survives codec restore");
         rejected(() -> V5S1WorldLifecycle.beforeLevels(dimensions(legacyFinite), parse(playableTag), seed),
                 "playable save cannot become finite");
+
+        var finitePlayable = new V5S1PlayableChunkGenerator(active.getBiomeSource(),
+                V5S1SceneGenerator.FINITE_BEDROCK_MODEL_VERSION, Optional.empty(), Optional.empty());
+        var finiteData = fresh();
+        V5S1WorldLifecycle.prepareFresh(finitePlayable, seed, capabilities)
+                .commit(finitePlayable, finiteData, seed, capabilities);
+        CompoundTag finiteTag = finiteData.createTag(null);
+        check(V5S1WorldNbt.readGenerationIdentity(finiteTag).orElseThrow()
+                        .equals(V5S1PlayableChunkGenerator.FINITE_BEDROCK_GENERATION_IDENTITY),
+                "actual save hook writes the independent F07 playable identity");
+        CompoundTag finiteEncoded = (CompoundTag) dispatch.encodeStart(ops, finitePlayable).getOrThrow();
+        var finiteDecodedPlayable = (V5S1PlayableChunkGenerator) dispatch.parse(ops, finiteEncoded).getOrThrow();
+        var finiteLoaded = parse(finiteTag);
+        V5S1WorldLifecycle.beforeLevels(dimensions(finiteDecodedPlayable), finiteLoaded, seed);
+        check(V5S1WorldLifecycle.matches(finiteLoaded, finiteDecodedPlayable)
+                        && finiteDecodedPlayable.isFiniteBedrockLayer(),
+                "F07 codec archive and separate-JVM-style restore preserve finite-bedrock model identity");
+        rejected(() -> V5S1WorldLifecycle.beforeLevels(dimensions(playableDecoded), finiteLoaded, seed),
+                "v17 playable generator cannot load F07 candidate save");
+        CompoundTag finiteAsV17 = finiteEncoded.copy();
+        finiteAsV17.putString("model", V5S1SceneGenerator.MODEL_VERSION);
+        var finiteIdentityV17Generator = (V5S1PlayableChunkGenerator) dispatch.parse(ops, finiteAsV17).getOrThrow();
+        rejected(() -> V5S1WorldLifecycle.beforeLevels(dimensions(finiteIdentityV17Generator), parse(finiteTag), seed),
+                "v17 world codec cannot impersonate an F07 world save");
+
         CompoundTag noMode = playableTag.copy(); noMode.remove(V5S1WorldNbt.GENERATION_KEY);
         rejected(() -> V5S1WorldLifecycle.beforeLevels(dimensions(playableDecoded), parse(noMode), seed),
                 "playable save requires independent generation identity");
@@ -176,7 +206,7 @@ public final class V5S1IdentityProbe {
     }
 
     private V5S1ChunkGenerator generator() {
-        return new V5S1ChunkGenerator(active.getBiomeSource(), V5S1SceneGenerator.MODEL_VERSION,
+        return new V5S1ChunkGenerator(active.getBiomeSource(), active.modelVersion(),
                 Optional.empty(), Optional.empty());
     }
     private PrimaryLevelData fresh() {

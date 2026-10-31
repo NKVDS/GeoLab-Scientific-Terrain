@@ -36,6 +36,83 @@ tasks.register('verifyV5S1Scene', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.v5.V5S1SceneTest'
 }
+tasks.register('verifyV5S1ProductionAdmission', JavaExec) {
+    group = 'verification'
+    description = 'Checks that V5 S1 uses its admitted engine path while V4 publication stays fail-closed.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1ProductionAdmissionTest'
+}
+tasks.register('verifyV5S1FiniteBedrockLayer', JavaExec) {
+    group = 'verification'
+    description = 'Runs the explicit, non-default F07 finite-bedrock-layer counterfactual.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1FiniteBedrockLayerTest'
+}
+tasks.register('verifyV5S1InheritedWeakBand', JavaExec) {
+    group = 'verification'
+    description = 'Checks the bounded inherited weak-band field used by V5 S1 stream incision.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1InheritedWeakBandTest'
+}
+
+tasks.register('verifyV5S1InheritedTributaries', JavaExec) {
+    group = 'verification'
+    description = 'Checks inherited side-valley routing, confluences and evolved terrain controls.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1InheritedTributariesTest'
+}
+
+tasks.register('verifyV5S1MaterialTransport', JavaExec) {
+    group = 'verification'
+    description = 'Checks material-controlled sediment transport against a uniform-coefficient history.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1MaterialTransportTest'
+}
+
+tasks.register('verifyV5S1WeakBandFailure', JavaExec) {
+    group = 'verification'
+    description = 'Checks weak-band cohesion modulation against an otherwise identical host-strength history.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1WeakBandFailureTest'
+}
+
+tasks.register('verifyV5S1FacetTalusExperiment', JavaExec) {
+    group = 'verification'
+    description = 'Checks bounded refusal and rollback of the experimental facet solver; not terrain acceptance.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1FacetTalusTest'
+}
+
+tasks.register('verifyV5S1InheritedRockSill', JavaExec) {
+    group = 'verification'
+    description = 'Checks the inherited open rock sill, drainage and evolved integer terrain against a no-sill control.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1InheritedRockSillTest'
+}
+
+tasks.register('verifyV5S1InheritedOpenHollow', JavaExec) {
+    group = 'verification'
+    description = 'Checks inherited open hollow drainage and evolved integer terrain against a no-hollow control.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1InheritedOpenHollowTest'
+}
+
+tasks.register('verifyV5S1PostFailureReworking', JavaExec) {
+    group = 'verification'
+    description = 'Checks the S18 post-failure reworking chronology against exact-prefix and stream-disabled controls.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1PostFailureReworkingTest'
+}
 tasks.register('verifyV5S1DebrisFeatureWitness', JavaExec) {
     group = 'verification'
     description = 'Checks bounded M06/F08 debris transport and wall-foot witness.'
@@ -71,8 +148,72 @@ tasks.register('verifyV5S2PaleoGlacier', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.v5.V5S2PaleoGlacierSceneTest'
 }
+tasks.register('verifyV5S2PaleoGlacierNativeResolution', JavaExec) {
+    group = 'verification'
+    description = 'Measures exact-prefix S2 glacial changes at native resolution without world approval.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S2PaleoGlacierNativeResolutionTest'
+}
+
+tasks.register('verifySparseReservoirContinuation', JavaExec) {
+    group = 'verification'
+    description = 'Checks finite reservoir continuation without landscape-flow coupling or world approval.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.natural.SparseReservoirContinuationTest'
+}
+
+tasks.register('verifySparseSingleBasinReservoir', JavaExec) {
+    group = 'verification'
+    description = 'Checks opt-in rainfall, single-reservoir storage, timed spill and submerged erosion controls.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.natural.SparseSingleBasinReservoirTest'
+}
+tasks.register('verifySparseFootSlopeAccumulation', JavaExec) {
+    group = 'verification'
+    description = 'Checks the explicit, inventory-conserving wall-foot deposition transaction; not production-connected.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.natural.SparseFootSlopeAccumulationTest'
+}
+tasks.register('verifySparseFootSlopeColumnAllocation', JavaExec) {
+    group = 'verification'
+    description = 'Checks finite wall-foot column allocation and explicit omission accounting; not production-connected.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.natural.SparseFootSlopeColumnAllocationTest'
+}
+tasks.register('verifySparseFootSlopeNativeProjection', JavaExec) {
+    group = 'verification'
+    description = 'Checks bounded native F08 projection, support masks and explicit projection omissions; not production-connected.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.natural.SparseFootSlopeNativeProjectionTest'
+}
+tasks.register('verifyV5S1FootSlopePostprocess', JavaExec) {
+    group = 'verification'
+    description = 'Checks scene-bound, read-only V5 S1 F08 postprocessing and explicit native omissions; not production-connected.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1FootSlopePostprocessTest'
+}
+
 tasks.named('check') {
-    dependsOn tasks.named('verifySeededV4'), tasks.named('verifyScientificGenerationOptions'), tasks.named('verifyV5S1Scene'), tasks.named('verifyV5S1Snow'), tasks.named('verifyV5S1DebrisFeatureWitness'), tasks.named('verifyV5S1DebrisObservation')
+    dependsOn tasks.named('verifyV5S1ProductionAdmission')
+    dependsOn tasks.named('verifyV5S1FiniteBedrockLayer')
+    dependsOn tasks.named('verifySparseFootSlopeAccumulation')
+    dependsOn tasks.named('verifySparseFootSlopeColumnAllocation')
+    dependsOn tasks.named('verifySparseFootSlopeNativeProjection')
+    dependsOn tasks.named('verifyV5S1FootSlopePostprocess')
+    dependsOn tasks.named('verifySparseSingleBasinReservoir')
+    dependsOn tasks.named('verifyV5S2PaleoGlacierNativeResolution'), tasks.named('verifySparseReservoirContinuation')
+    dependsOn tasks.named('verifyV5S1InheritedOpenHollow')
+    dependsOn tasks.named('verifyV5S1InheritedRockSill')
+    dependsOn tasks.named('verifyV5S1PostFailureReworking')
+    dependsOn tasks.named('verifyV5S1WeakBandFailure')
+    dependsOn tasks.named('verifySeededV4'), tasks.named('verifyScientificGenerationOptions'), tasks.named('verifyV5S1Scene'), tasks.named('verifyV5S1InheritedWeakBand'), tasks.named('verifyV5S1InheritedTributaries'), tasks.named('verifyV5S1MaterialTransport'), tasks.named('verifyV5S1Snow'), tasks.named('verifyV5S1DebrisFeatureWitness'), tasks.named('verifyV5S1DebrisObservation')
 }
 
 tasks.register('benchmarkNativeNoiseSectionPlan', JavaExec) {
@@ -306,6 +447,7 @@ def naturalContractTests = [
     verifySpatialNaturalSoftTarget: 'com.geolab.worldgen.metre.SpatialNaturalSoftTargetTest',
     verifyNativeEffectCompiler: 'com.geolab.worldgen.natural.NativeEffectCompilerTest',
     verifySparseLandscapeEvolution: 'com.geolab.worldgen.natural.SparseLandscapeEvolutionTest',
+    verifySparseTalusFacetRelaxation: 'com.geolab.worldgen.natural.SparseTalusFacetRelaxationTest',
     verifySparseProcessChronology: 'com.geolab.worldgen.natural.SparseProcessChronologyTest',
     verifySparseHistoryReconstruction: 'com.geolab.worldgen.natural.SparseHistoryReconstructionTest',
     verifySparseHistoryReconstructionWork: 'com.geolab.worldgen.natural.SparseHistoryReconstructionWorkTest',
@@ -866,6 +1008,7 @@ neoForge {
             gameDirectory = project.file("run-v5-s1-world-verification/trials/${runId}")
             programArgument '--nogui'
             systemProperty 'geolab.v5S1WorldVerification', 'true'
+            systemProperty 'geolab.v5S1FiniteBedrockWorld', providers.gradleProperty('v5WorldFiniteBedrock').getOrElse('false')
             systemProperty 'geolab.v5S1SectionStorage', providers.gradleProperty('v5WorldSectionStorage').getOrElse('false')
             systemProperty 'geolab.v5S1Exploration', providers.gradleProperty('v5WorldExploration').getOrElse('false')
             systemProperty 'geolab.v5S1Streaming', providers.gradleProperty('v5WorldStreaming').getOrElse('false')
@@ -878,6 +1021,7 @@ neoForge {
             programArgument '--nogui'
             systemProperty 'geolab.v5S1WorldVerification', 'true'
             systemProperty 'geolab.v5S1WorldReopen', 'true'
+            systemProperty 'geolab.v5S1FiniteBedrockWorld', providers.gradleProperty('v5WorldFiniteBedrock').getOrElse('false')
             systemProperty 'geolab.v5S1SectionStorage', providers.gradleProperty('v5WorldSectionStorage').getOrElse('false')
             systemProperty 'geolab.v5S1Exploration', providers.gradleProperty('v5WorldExploration').getOrElse('false')
             systemProperty 'geolab.v5S1Streaming', providers.gradleProperty('v5WorldStreaming').getOrElse('false')
@@ -1071,13 +1215,30 @@ neoForge {
             loadedMods = []
             gameDirectory = project.file('run-tall-client-class-probe')
             systemProperty 'geolab.tallClientClassProbe', 'true'
+            systemProperty 'geolab.sodiumExpected', providers.gradleProperty('sodiumCompatibilityJar').isPresent().toString()
             programArguments.addAll '--mod', project.mod_id, '--mod', 'geolab_client_hooks_qa', '--all', '--output', file('run-tall-client-class-probe/generated').absolutePath
             taskBefore tasks.register('stageTallClientClassCandidate', Copy) {
+                // Optional fixture removal must also run when the product JAR is unchanged.
+                outputs.upToDateWhen { false }
                 from tasks.named('jar')
                 from tasks.named('clientHooksQaJar')
                 into layout.projectDirectory.dir('run-tall-client-class-probe/mods')
                 doFirst {
                     def mods = file('run-tall-client-class-probe/mods')
+                    mods.mkdirs()
+                    ['sodium', 'iris'].each { compatibilityMod ->
+                        def fixture = new File(mods, "compatibility-${compatibilityMod}.jar")
+                        def source = providers.gradleProperty("${compatibilityMod}CompatibilityJar")
+                        if (source.isPresent()) {
+                            def input = file(source.get())
+                            if (!input.isFile()) throw new GradleException('Missing compatibility fixture: ' + input)
+                            java.nio.file.Files.copy(input.toPath(), fixture.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                        } else if (fixture.isFile()) {
+                            def retired = file('run-tall-client-class-probe/prior-products/' + System.nanoTime())
+                            retired.mkdirs()
+                            java.nio.file.Files.move(fixture.toPath(), new File(retired, fixture.name).toPath())
+                        }
+                    }
                     def current = tasks.named('jar', Jar).get().archiveFileName.get()
                     def prior = mods.listFiles()?.findAll { it.name.startsWith('geolab-0.') && it.name.endsWith('.jar') && it.name != current } ?: []
                     if (!prior.isEmpty()) {
@@ -1242,13 +1403,16 @@ tasks.register('prepareV5S1WorldProbe') {
         }
         def props = new Properties()
         def playable = providers.gradleProperty('v5WorldPlayable').map { it.toBoolean() }.getOrElse(false)
+        def finiteBedrock = providers.gradleProperty('v5WorldFiniteBedrock').map { it.toBoolean() }.getOrElse(false)
+        if (finiteBedrock && !playable) throw new GradleException('Finite-bedrock candidate verification requires the playable fixture')
         if (providers.gradleProperty('v5WorldExploration').map { it.toBoolean() }.getOrElse(false) && !playable)
             throw new GradleException('Exploration diagnostic requires a fresh playable fixture')
         if (providers.gradleProperty('v5WorldStreaming').map { it.toBoolean() }.getOrElse(false)
                 && !providers.gradleProperty('v5WorldExploration').map { it.toBoolean() }.getOrElse(false))
             throw new GradleException('Streaming diagnostic requires the exploration fixture')
         ['level-name':'v5-s1-world', 'level-seed':'73',
-         'level-type': playable ? 'geolab:scientific_region_terrain_playable' : 'geolab:scientific_region_terrain',
+         'level-type': finiteBedrock ? 'geolab:scientific_region_terrain_playable_finite_bedrock'
+                : playable ? 'geolab:scientific_region_terrain_playable' : 'geolab:scientific_region_terrain',
          'server-ip':'127.0.0.1', 'server-port':'0', 'enable-rcon':'false', 'enable-query':'false',
          'management-server-enabled':'false', 'sync-chunk-writes':'true', 'generate-structures':'false',
          'view-distance':'2', 'simulation-distance':'2', 'max-tick-time':'120000'].each { k, v -> props.setProperty(k, v) }
@@ -1288,15 +1452,16 @@ tasks.named('runV5S1WorldReopen') { dependsOn tasks.named('runV5S1WorldVerificat
             def hash = java.security.MessageDigest.getInstance('SHA-256').digest(materialsSectionProduct.get().asFile.bytes).encodeHex().toString()
             def receipt = new File(root, reopen ? 'reopen.properties' : 'fresh.properties')
             if (!log.contains('V5_S1_WORLD_OK reopen=' + reopen) || !log.contains('V5_S1_WORLD_SAVED reopen=' + reopen)
-                    || !log.contains('V5_S1_TALUS_WORLD_OK reopen=' + reopen)
+                    || !log.contains('V5_S1_FAILURE_INTERVAL_WORLD_OK reopen=' + reopen)
                     || !log.contains('V5_S1_WORLD_PACKAGE_OK sha256=' + hash) || log.contains('V5_S1_WORLD_FAILED')
                     || !receipt.isFile() || !receipt.getText('UTF-8').contains('product_sha256=' + hash))
                 throw new GradleException('V5 real world lifecycle failed; inspect ' + logFile)
             def result = new Properties()
             receipt.withInputStream { result.load(it) }
             def playable = providers.gradleProperty('v5WorldPlayable').map { it.toBoolean() }.getOrElse(false)
+            def finiteBedrock = providers.gradleProperty('v5WorldFiniteBedrock').map { it.toBoolean() }.getOrElse(false)
             if (result.getProperty('gravity_changed_columns', '0').toInteger() < 1)
-                throw new GradleException('V5 gravity stage has no observed native voxel effect')
+                throw new GradleException('V5 failure-to-final interval has no observed native voxel effect')
             if (!log.contains('V5_S1_DEBRIS_WORLD_OK reopen=' + reopen)
                     || result.getProperty('debris_native_sites', '0').toInteger() < 1
                     || result.getProperty('debris_altered_surface_rejections') != '1'
@@ -1304,6 +1469,94 @@ tasks.named('runV5S1WorldReopen') { dependsOn tasks.named('runV5S1WorldVerificat
                     || !(result.getProperty('debris_sites_sha256', '') ==~ /[0-9a-f]{64}/)
                     || !new File(root, reopen ? 'debris-sites-reopen.tsv' : 'debris-sites-fresh.tsv').isFile())
                 throw new GradleException('V5 actual debris receiver or altered-surface evidence missing')
+            if (!log.contains('V5_S1_FAILURE_WORLD_OK reopen=' + reopen)
+                    || result.getProperty('failure_native_sources', '0').toInteger() < 2
+                    || result.getProperty('failure_native_receivers', '0').toInteger() < 2
+                    || result.getProperty('failure_altered_source_rejections') != result.getProperty('failure_native_sources')
+                    || result.getProperty('failure_altered_receiver_rejections') != result.getProperty('failure_native_receivers')
+                    || result.getProperty('failure_actual_release_origins', '0').toInteger() < result.getProperty('failure_native_sources', '0').toInteger()
+                    || result.getProperty('failure_native_receiver_origins') != result.getProperty('failure_native_sources')
+                    || result.getProperty('failure_origin_receiver_pairs', '0').toInteger() < result.getProperty('failure_native_sources', '0').toInteger()
+                    || result.getProperty('failure_tracer_assumption') != 'well_mixed_passive_per_source'
+                    || result.getProperty('failure_strong_control_releases') != '0'
+                    || result.getProperty('failure_exact_prefailure_prefix') != 'true'
+                    || result.getProperty('failure_no_failure_equal_strong_final') != 'true'
+                    || !(result.getProperty('failure_strong_control_fingerprint', '') ==~ /[0-9a-f]{64}/)
+                    || result.getProperty('failure_voxel_exclusive') != 'false'
+                    || !(result.getProperty('failure_sites_sha256', '') ==~ /[0-9a-f]{64}/)
+                    || result.getProperty('failure_released_solid_m3', '0').toDouble() <= 0
+                    || result.getProperty('failure_retained_origin_solid_m3', '0').toDouble() <= 0
+                    || !result.getProperty('failure_source_tp', '').startsWith('/tp @s ')
+                    || !result.getProperty('failure_receiver_tp', '').startsWith('/tp @s ')
+                    || result.getProperty('failure_source_tp') == result.getProperty('failure_receiver_tp')
+                    || !new File(root, reopen ? 'failure-sites-reopen.tsv' : 'failure-sites-fresh.tsv').isFile())
+                throw new GradleException('V5 actual failure source/retained receiver or negative-control evidence missing')
+            def released = result.getProperty('failure_released_solid_m3', 'NaN').toDouble()
+            def retained = result.getProperty('failure_retained_origin_solid_m3', 'NaN').toDouble()
+            def mobile = result.getProperty('failure_mobile_origin_solid_m3', 'NaN').toDouble()
+            def exported = result.getProperty('failure_exported_origin_solid_m3', 'NaN').toDouble()
+            def remainder = result.getProperty('failure_origin_remainder_solid_m3', 'NaN').toDouble()
+            def originTolerance = 1e-7 + Math.abs(released) * 1e-9
+            if (![released, retained, mobile, exported, remainder].every { Double.isFinite(it) }
+                    || retained < 0 || mobile < 0 || exported < 0
+                    || Math.abs(released - retained - mobile - exported) > originTolerance
+                    || Math.abs(remainder) > originTolerance)
+                throw new GradleException('V5 retained/mobile/exported failure-origin reservoirs do not close')
+            if (!finiteBedrock && (!log.contains('V5_S1_REWORKING_WORLD_OK reopen=' + reopen)
+                    || result.getProperty('reworking_native_sites', '0').toInteger() < 3
+                    || result.getProperty('reworking_altered_rejections') != result.getProperty('reworking_native_sites')
+                    || result.getProperty('reworking_lower_columns', '0').toInteger() < 1
+                    || result.getProperty('reworking_raised_columns', '0').toInteger() < 1
+                    || result.getProperty('reworking_rock_lower_columns', '0').toInteger() < 1
+                    || result.getProperty('reworking_exact_failure_prefix') != 'true'
+                    || result.getProperty('reworking_stream_disabled_control') != 'true'
+                    || !(result.getProperty('reworking_sites_sha256', '') ==~ /[0-9a-f]{64}/)
+                    || !result.getProperty('reworking_source_tp', '').startsWith('/tp @s ')
+                    || !result.getProperty('reworking_receiver_tp', '').startsWith('/tp @s ')
+                    || !['reworking_post_entrainment_m3', 'reworking_post_transport_m3',
+                         'reworking_post_incision_m3', 'reworking_post_export_m3'].every {
+                             def volume = result.getProperty(it, 'NaN').toDouble()
+                             Double.isFinite(volume) && volume > 0
+                         }
+                    || !new File(root, reopen ? 'reworking-sites-reopen.tsv' : 'reworking-sites-fresh.tsv').isFile()))
+                throw new GradleException('V5 actual post-failure reworking or stream-disabled control evidence missing')
+            if (!finiteBedrock) {
+            def sillSites = result.getProperty('rock_sill_native_sites', '0').toInteger()
+            def sillIncision = result.getProperty('rock_sill_minimum_local_incision_m', 'NaN').toDouble()
+            def sillManifest = new File(root, reopen ? 'rock-sill-sites-reopen.tsv' : 'rock-sill-sites-fresh.tsv')
+            if (!log.contains('V5_S1_ROCK_SILL_WORLD_OK reopen=' + reopen)
+                    || sillSites < 2 || sillSites > 4
+                    || result.getProperty('rock_sill_altered_rejections') != sillSites.toString()
+                    || !Double.isFinite(sillIncision) || sillIncision <= 0
+                    || result.getProperty('rock_sill_no_sill_control') != 'true'
+                    || result.getProperty('rock_sill_glacial_origin') != 'false'
+                    || !(result.getProperty('rock_sill_sites_sha256', '') ==~ /[0-9a-f]{64}/)
+                    || !(result.getProperty('rock_sill_no_sill_history', '') ==~ /[0-9a-f]{64}/)
+                    || !result.getProperty('rock_sill_tp', '').startsWith('/tp @s ')
+                    || !sillManifest.isFile())
+                throw new GradleException('V5 native rock sill or exact no-sill control evidence missing')
+            if (java.security.MessageDigest.getInstance('SHA-256').digest(sillManifest.bytes).encodeHex().toString()
+                    != result.getProperty('rock_sill_sites_sha256'))
+                throw new GradleException('V5 rock sill manifest digest differs')
+            def hollowSites = result.getProperty('open_hollow_native_sites', '0').toInteger()
+            def hollowLowering = result.getProperty('open_hollow_minimum_lowering_m', 'NaN').toDouble()
+            def hollowManifest = new File(root, reopen ? 'open-hollow-sites-reopen.tsv' : 'open-hollow-sites-fresh.tsv')
+            if (!log.contains('V5_S1_OPEN_HOLLOW_WORLD_OK reopen=' + reopen)
+                    || hollowSites < 2 || hollowSites > 4
+                    || result.getProperty('open_hollow_altered_rejections') != hollowSites.toString()
+                    || !Double.isFinite(hollowLowering) || hollowLowering <= 0
+                    || result.getProperty('open_hollow_no_hollow_control') != 'true'
+                    || result.getProperty('open_hollow_origin_claim') != 'false'
+                    || result.getProperty('open_hollow_pond_claim') != 'false'
+                    || !(result.getProperty('open_hollow_sites_sha256', '') ==~ /[0-9a-f]{64}/)
+                    || !(result.getProperty('open_hollow_no_hollow_history', '') ==~ /[0-9a-f]{64}/)
+                    || !result.getProperty('open_hollow_tp', '').startsWith('/tp @s ')
+                    || !hollowManifest.isFile())
+                throw new GradleException('V5 native open hollow or exact no-hollow control evidence missing')
+            if (java.security.MessageDigest.getInstance('SHA-256').digest(hollowManifest.bytes).encodeHex().toString()
+                    != result.getProperty('open_hollow_sites_sha256'))
+                throw new GradleException('V5 open hollow manifest digest differs')
+            }
             if (reopen) {
                 def freshDebris = new Properties()
                 new File(root, 'fresh.properties').withInputStream { freshDebris.load(it) }
@@ -1311,6 +1564,54 @@ tasks.named('runV5S1WorldReopen') { dependsOn tasks.named('runV5S1WorldVerificat
                              'debris_outside_border', 'debris_projection_omissions'])
                     if (result.getProperty(key) != freshDebris.getProperty(key))
                         throw new GradleException('V5 reopened debris receipt differs: ' + key)
+                for (key in ['failure_sites_sha256', 'failure_native_sources', 'failure_native_receivers',
+                             'failure_projection_omissions', 'failure_released_solid_m3',
+                             'failure_retained_origin_solid_m3', 'failure_mobile_origin_solid_m3',
+                             'failure_exported_origin_solid_m3', 'failure_origin_remainder_solid_m3',
+                             'failure_maximum_sediment_residual_m3', 'failure_maximum_origin_residual_m3',
+                             'failure_actual_release_origins', 'failure_native_receiver_origins', 'failure_origin_receiver_pairs',
+                             'failure_altered_source_rejections', 'failure_altered_receiver_rejections',
+                             'failure_strong_control_fingerprint', 'failure_strong_control_releases',
+                             'failure_exact_prefailure_prefix', 'failure_no_failure_equal_strong_final',
+                             'failure_source_tp', 'failure_receiver_tp'])
+                    if (result.getProperty(key) != freshDebris.getProperty(key))
+                        throw new GradleException('V5 reopened failure receipt differs: ' + key)
+                def failureFresh = new File(root, 'failure-sites-fresh.tsv').bytes
+                def failureReopen = new File(root, 'failure-sites-reopen.tsv').bytes
+                if (!java.util.Arrays.equals(failureFresh, failureReopen)
+                        || java.security.MessageDigest.getInstance('SHA-256').digest(failureReopen).encodeHex().toString()
+                                != result.getProperty('failure_sites_sha256'))
+                    throw new GradleException('V5 reopened failure site manifest digest differs')
+                if (!finiteBedrock) for (key in ['reworking_native_sites', 'reworking_altered_rejections',
+                             'reworking_lower_columns', 'reworking_raised_columns', 'reworking_rock_lower_columns',
+                             'reworking_exact_failure_prefix', 'reworking_stream_disabled_control', 'reworking_sites_sha256',
+                             'reworking_source_tp', 'reworking_receiver_tp', 'reworking_post_entrainment_m3',
+                             'reworking_post_transport_m3', 'reworking_post_incision_m3', 'reworking_post_export_m3'])
+                    if (result.getProperty(key) != freshDebris.getProperty(key))
+                        throw new GradleException('V5 reopened reworking receipt differs: ' + key)
+                if (!finiteBedrock) {
+                def reworkingFresh = new File(root, 'reworking-sites-fresh.tsv').bytes
+                def reworkingReopen = new File(root, 'reworking-sites-reopen.tsv').bytes
+                if (!java.util.Arrays.equals(reworkingFresh, reworkingReopen)
+                        || java.security.MessageDigest.getInstance('SHA-256').digest(reworkingReopen).encodeHex().toString()
+                                != result.getProperty('reworking_sites_sha256'))
+                    throw new GradleException('V5 reopened reworking site manifest digest differs')
+                for (key in ['rock_sill_native_sites', 'rock_sill_altered_rejections',
+                             'rock_sill_minimum_local_incision_m', 'rock_sill_sites_sha256',
+                             'rock_sill_no_sill_control', 'rock_sill_no_sill_history', 'rock_sill_tp'])
+                    if (result.getProperty(key) != freshDebris.getProperty(key))
+                        throw new GradleException('V5 reopened rock sill receipt differs: ' + key)
+                if (!java.util.Arrays.equals(new File(root, 'rock-sill-sites-fresh.tsv').bytes, sillManifest.bytes))
+                    throw new GradleException('V5 reopened rock sill site manifest differs')
+                for (key in ['open_hollow_native_sites', 'open_hollow_altered_rejections',
+                             'open_hollow_minimum_lowering_m', 'open_hollow_sites_sha256',
+                             'open_hollow_no_hollow_history', 'open_hollow_tp',
+                             'open_hollow_no_hollow_control', 'open_hollow_origin_claim', 'open_hollow_pond_claim'])
+                    if (result.getProperty(key) != freshDebris.getProperty(key))
+                        throw new GradleException('V5 reopened open hollow receipt differs: ' + key)
+                if (!java.util.Arrays.equals(new File(root, 'open-hollow-sites-fresh.tsv').bytes, hollowManifest.bytes))
+                    throw new GradleException('V5 reopened open hollow site manifest differs')
+                }
             }
             if (result.getProperty('playable') != playable.toString()
                     || result.getProperty('client') != 'false' || result.getProperty('actual_world') != 'true'
@@ -1567,6 +1868,8 @@ tasks.named('runTallClientClassProbe') {
                   || !text.contains('GEOLAB_NATIVE_RENDER_ALLOCATION_OK')
                   || !text.contains('V5_PACKED_CLIENT_TRANSFORM_OK')
                   || !text.contains('V5_PACKED_WIRE_CLIENT_TRANSFORM_OK')
+                  || !text.contains(providers.gradleProperty('sodiumCompatibilityJar').isPresent()
+                        ? 'V5_SODIUM_PACKED_COMPAT_OK' : 'V5_SODIUM_PACKED_ABSENT_OK')
                   || !text.contains('GEOLAB_TALL_CLIENT_POSITION_STATE_PROBE_OK')
                   || !text.contains('GEOLAB_CLIENT_LIGHT_DATA_TRANSFORM_OK')
                   || !text.contains('GEOLAB_CLIENT_LIGHT_PAYLOAD_PROBE_OK')

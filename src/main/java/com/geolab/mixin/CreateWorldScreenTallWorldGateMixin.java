@@ -5,6 +5,7 @@ import com.geolab.worldgen.height.TallWorldAdmission;
 import com.geolab.worldgen.height.TallWorldProductionAdmission;
 import com.geolab.worldgen.height.TallWorldRecipeGate;
 import com.geolab.worldgen.height.TallWorldSpec;
+import com.geolab.worldgen.v5.V5S1ProductionAdmission;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.AlertScreen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
@@ -39,6 +40,10 @@ abstract class CreateWorldScreenTallWorldGateMixin {
         Registries.WORLD_PRESET,
         Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_playable")
     );
+    @Unique private static final ResourceKey<WorldPreset> SCIENTIFIC_FINITE_BEDROCK_PRESET = ResourceKey.create(
+        Registries.WORLD_PRESET,
+        Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_playable_finite_bedrock")
+    );
     @Unique private static final ResourceKey<DimensionType> SCIENTIFIC_TALL_DIMENSION = ResourceKey.create(
         Registries.DIMENSION_TYPE,
         Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_tall_overworld")
@@ -55,14 +60,19 @@ abstract class CreateWorldScreenTallWorldGateMixin {
     private void geolab$requireTallWorldBeforeCreation(CallbackInfo callback) {
         Holder<WorldPreset> selectedPreset = this.uiState.getWorldType().preset();
         boolean scientificPreset = selectedPreset != null
-                && (selectedPreset.is(SCIENTIFIC_PRESET) || selectedPreset.is(SCIENTIFIC_PLAYABLE_PRESET));
+                && (selectedPreset.is(SCIENTIFIC_PRESET) || selectedPreset.is(SCIENTIFIC_PLAYABLE_PRESET)
+                    || selectedPreset.is(SCIENTIFIC_FINITE_BEDROCK_PRESET));
         boolean recreatedScientificWorld = this.recreated && geolab$hasScientificTallDimensions(
             this.uiState.getSettings().selectedDimensions());
         if (!scientificPreset && !recreatedScientificWorld) return;
 
         TallWorldSpec recipe = TallWorldRecipeGate.require(TallWorldSpec.SCIENTIFIC_REGION_PRESET);
+        boolean v5Preset = selectedPreset != null && (selectedPreset.is(SCIENTIFIC_PLAYABLE_PRESET)
+                || selectedPreset.is(SCIENTIFIC_FINITE_BEDROCK_PRESET));
+        var capabilities = v5Preset ? V5S1ProductionAdmission.capabilities()
+                : TallWorldProductionAdmission.capabilities();
         if (TallWorldAdmission.canCommit(TallWorldSpec.SCIENTIFIC_REGION_PRESET,
-                recipe, TallWorldProductionAdmission.capabilities(), false)) return;
+                recipe, capabilities, false)) return;
 
         callback.cancel();
         GeoLab.LOGGER.warn("Scientific region world creation blocked: H1b tall-world engine adapter is not admitted");

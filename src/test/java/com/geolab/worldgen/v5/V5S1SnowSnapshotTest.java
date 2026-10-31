@@ -90,9 +90,10 @@ public final class V5S1SnowSnapshotTest {
         boolean immutable = false;
         try { snow.cells().clear(); } catch (UnsupportedOperationException expected) { immutable = true; }
         check(immutable, "published cells are immutable");
-        check(snow.layers(256, 0) == 0 && snow.layers(0, 256) == 0, "solid hull nodes are not exterior snow footprints");
+        int max = V5S1BlockMapper.extentBlocks(scene.request().width(), scene.request().cellSizeMetres());
+        check(snow.layers(max, 0) == 0 && snow.layers(0, max) == 0, "solid hull nodes are not exterior snow footprints");
         rejects(() -> snow.layers(-1, 0), "outside queries refuse extrapolation");
-        rejects(() -> snow.layers(257, 0), "outside east queries refuse extrapolation");
+        rejects(() -> snow.layers(max + 1, 0), "outside east queries refuse extrapolation");
         rejects(() -> snow.requireBound(scene.request(), "foreign", scene.reconstruction().finalField().fingerprint()), "foreign parent");
         rejects(() -> snow.requireBound(scene.request(), scene.history().fingerprint(), "foreign"), "foreign geometry");
         reversed.requireBound(scene.request(), scene.history().fingerprint(), scene.reconstruction().finalField().fingerprint());

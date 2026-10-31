@@ -7,6 +7,7 @@ import com.geolab.worldgen.height.ScientificPlanningAccess;
 import com.geolab.worldgen.ScientificFreshWorldPreparation;
 import com.geolab.worldgen.v5.V5S1ChunkGenerator;
 import com.geolab.worldgen.v5.V5S1WorldLifecycle;
+import com.geolab.worldgen.v5.V5S1ProductionAdmission;
 import com.geolab.client.ScientificWorldPreparationScreen;
 import net.minecraft.client.Minecraft;
 import com.geolab.worldgen.ScientificChunkMapRuntimeBinder;
@@ -49,8 +50,8 @@ abstract class ClientNewWorldIdentityMixin {
                     && (overworld == null || overworld.generator() != requested))
                 throw new IllegalStateException("A data pack replaced the selected V5 development generator");
             long seed = context.options().seed();
-            var capabilities = TallWorldProductionAdmission.capabilities();
             if (overworld != null && overworld.generator() instanceof V5S1ChunkGenerator v5) {
+                var capabilities = V5S1ProductionAdmission.capabilities();
                 minecraft.setScreenAndShow(new ScientificWorldPreparationScreen<>(parent,
                         () -> V5S1WorldLifecycle.prepareFresh(v5, seed, capabilities), prepared -> {
                     geolab$v5Prepared = prepared;
@@ -63,6 +64,7 @@ abstract class ClientNewWorldIdentityMixin {
                 throw new IllegalStateException("Scientific preset requires its final baked overworld noise generator");
             String profile = ScientificChunkMapRuntimeBinder.profileFor(generator);
             ScientificGenerationOptions.fromProfile(profile).requireFreshWorldCreation();
+            var capabilities = TallWorldProductionAdmission.capabilities();
             minecraft.setScreenAndShow(new ScientificWorldPreparationScreen<>(parent,
                     () -> ScientificFreshWorldPreparation.prepare(seed, profile, capabilities), prepared -> {
                 geolab$prepared = prepared;
@@ -85,7 +87,7 @@ abstract class ClientNewWorldIdentityMixin {
                 .dimensions().getValue(LevelStem.OVERWORLD);
         if (overworld != null && overworld.generator() instanceof V5S1ChunkGenerator v5) {
             if (geolab$v5Prepared == null) throw new IllegalStateException("V5 fresh-world preparation is missing");
-            geolab$v5Prepared.commit(v5, data, context.options().seed(), TallWorldProductionAdmission.capabilities());
+            geolab$v5Prepared.commit(v5, data, context.options().seed(), V5S1ProductionAdmission.capabilities());
             return data;
         }
         if (overworld == null || !(overworld.generator() instanceof NoiseBasedChunkGenerator generator))

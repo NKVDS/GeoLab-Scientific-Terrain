@@ -25,6 +25,9 @@ public record TallWorldSpec(
     public static final String SCIENTIFIC_REGION_PRESET = "geolab:scientific_region_terrain";
     /** Explicit PCL2/client preset for the continuous V5 S1 development world. */
     public static final String SCIENTIFIC_REGION_PLAYABLE_PRESET = "geolab:scientific_region_terrain_playable";
+    /** Explicit opt-in F07 candidate; it shares the tall-world envelope but has a distinct V5 identity. */
+    public static final String SCIENTIFIC_REGION_FINITE_BEDROCK_PRESET =
+            "geolab:scientific_region_terrain_playable_finite_bedrock";
     public static final int MIN_Y = -2048;
     public static final int HEIGHT = 8192;
     public static final int MAX_BLOCK_Y = MIN_Y + HEIGHT - 1;
@@ -92,7 +95,8 @@ public record TallWorldSpec(
 
     public static boolean isScientificRegionPreset(String selectedPresetId) {
         return SCIENTIFIC_REGION_PRESET.equals(selectedPresetId)
-                || SCIENTIFIC_REGION_PLAYABLE_PRESET.equals(selectedPresetId);
+                || SCIENTIFIC_REGION_PLAYABLE_PRESET.equals(selectedPresetId)
+                || SCIENTIFIC_REGION_FINITE_BEDROCK_PRESET.equals(selectedPresetId);
     }
 
     public boolean containsBlockY(int y) {

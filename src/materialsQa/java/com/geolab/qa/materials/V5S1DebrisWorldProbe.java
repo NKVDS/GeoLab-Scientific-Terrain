@@ -26,14 +26,14 @@ final class V5S1DebrisWorldProbe {
     static Result run(ServerLevel level, V5S1ChunkGenerator generator, Path root, boolean reopen) throws Exception {
         var witness = V5S1DebrisFeatureWitness.compile(generator.requireScene());
         var rows = new StringBuilder("# witness=" + witness.fingerprint() + "\n"
-                + "node\tcorridor\tlocal_x\tlocal_z\tworld_x\tsurface_y\tworld_z\tnet_input_solid_m3\tobservation\n");
+                + "node\tcorridor\tlocal_x\tlocal_z\tworld_x\tsurface_y\tworld_z\tnet_input_solid_m3\tmodel_before_y\tmodel_after_y\tinteger_surface_change\tobservation\n");
         int checked = 0, outside = 0, alteredRejections = 0;
         var savedChunks = new java.util.HashSet<ChunkPos>();
         for (var site : witness.projectionSites()) {
             var pos = new BlockPos(site.worldX(), site.surfaceY(), site.worldZ());
             boolean inside = level.getWorldBorder().isWithinBounds(pos);
             if (inside) {
-                var chunkPos = new ChunkPos(pos);
+                var chunkPos = new ChunkPos(Math.floorDiv(pos.getX(), 16), Math.floorDiv(pos.getZ(), 16));
                 if (reopen && savedChunks.add(chunkPos)) {
                     var saved = V5S1WorldProbe.savedChunk(root.resolve("v5-s1-world"), chunkPos);
                     if (saved == null || saved.read("Status", ChunkStatus.CODEC).orElseThrow() != ChunkStatus.FULL)
@@ -52,6 +52,15 @@ final class V5S1DebrisWorldProbe {
                 if (!chunk.getBlockState(new BlockPos(site.worldX(), projected.bedrockTopY(), site.worldZ()))
                         .equals(projected.lithology().nativeState()))
                     throw new IllegalStateException("Native TALUS receiver lost its rock contact: " + pos);
+                for (String label : java.util.List.of("geolab:debris_receiver", "geolab:debris_uplift", "geolab:debris_control")) {
+                    boolean expected = switch (label) {
+                        case "geolab:debris_uplift" -> site.profile().integerSurfaceChange() > 0;
+                        case "geolab:debris_control" -> site.profile().integerSurfaceChange() == 0;
+                        default -> true;
+                    };
+                    if (V5S1LiveObservation.matches(level, generator, site.worldX(), site.worldZ(), label, witness) != expected)
+                        throw new IllegalStateException("Native debris label disagrees with bound profile: " + label + " at " + pos);
+                }
                 checked++;
                 // A bounded fault injection exercises the same final live
                 // predicate used by locate/teleport, then restores the world.
@@ -60,8 +69,9 @@ final class V5S1DebrisWorldProbe {
                     var original = level.getBlockState(pos);
                     try {
                         level.setBlock(pos, Blocks.GRANITE.defaultBlockState(), 2);
-                        if (V5S1LiveObservation.matches(level, generator, site.worldX(), site.worldZ(), "geolab:debris_receiver", witness))
-                            throw new IllegalStateException("Live debris observation accepted altered native gravel");
+                        for (String label : java.util.List.of("geolab:debris_receiver", "geolab:debris_uplift", "geolab:debris_control"))
+                            if (V5S1LiveObservation.matches(level, generator, site.worldX(), site.worldZ(), label, witness))
+                                throw new IllegalStateException("Live debris observation accepted altered native gravel: " + label);
                         alteredRejections++;
                     } finally {
                         level.setBlock(pos, original, 2);
@@ -74,6 +84,9 @@ final class V5S1DebrisWorldProbe {
                     .append(site.localX()).append('\t').append(site.localZ()).append('\t')
                     .append(site.worldX()).append('\t').append(site.surfaceY()).append('\t').append(site.worldZ()).append('\t')
                     .append(witness.ledger().get(site.nodeId()).netInputSolidCubicMetres()).append('\t')
+                    .append(site.profile().beforeSurfaceYMetres()).append('\t')
+                    .append(site.profile().afterSurfaceYMetres()).append('\t')
+                    .append(site.profile().integerSurfaceChange()).append('\t')
                     .append(inside ? "native_gravel" : "outside_world_border").append('\n');
         }
         if (checked == 0 || alteredRejections != 1)

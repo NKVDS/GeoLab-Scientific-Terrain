@@ -106,6 +106,8 @@ public final class SparseRockProvenance {
                             detachedSolid += particle.solidM3(); detachedMass += particle.massKg();
                         }
                     }
+                    case BEDROCK_SLOPE_FAILURE -> throw new Halt("UNSOURCED_FAILURE",
+                            "Dry failure requires a particle-resolved geological withdrawal model");
                     case SEDIMENT_ENTRAINMENT -> move(sediment.get(transfer.fromId()), mobile.get(transfer.fromId()), transfer.solidCubicMetres());
                     case HILLSLOPE -> move(sediment.get(transfer.fromId()), sediment.get(transfer.toId()), transfer.solidCubicMetres());
                     case STREAM_TRANSPORT -> move(mobile.get(transfer.fromId()), mobile.get(transfer.toId()), transfer.solidCubicMetres());

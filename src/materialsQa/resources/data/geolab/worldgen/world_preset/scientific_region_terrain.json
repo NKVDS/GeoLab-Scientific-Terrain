@@ -4,7 +4,7 @@
       "type": "geolab:scientific_tall_overworld",
       "generator": {
         "type": "geolab:v5_s1_finite",
-        "model": "v5-s1-gravity-reworked-regolith-history-v7",
+        "model": "v5-s1-inherited-open-hollow-history-v17",
         "biome_source": { "type": "minecraft:fixed", "biome": "geolab:alpine_bare_rock" }
       }
     },

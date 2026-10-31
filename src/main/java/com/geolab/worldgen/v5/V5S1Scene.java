@@ -30,7 +30,7 @@ public record V5S1Scene(V5S1SceneRequest request, List<Column> columns,
         return columns.get(request.width() * request.depth() + z * (request.width() - 1) + x);
     }
     public String fingerprint() {
-        return com.geolab.worldgen.geology.GeologicalHistory.digest(V5S1SceneGenerator.MODEL_VERSION,
+        return com.geolab.worldgen.geology.GeologicalHistory.digest(history.context().parentId(),
                 history.fingerprint(), snow.fingerprint());
     }
     public double detachedBedrockCubicMetres() { return history.solidBalance().detachedBedrockCubicMetres(); }

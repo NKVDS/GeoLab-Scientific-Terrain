@@ -9,6 +9,7 @@ import com.geolab.worldgen.ScientificFreshWorldPreparation;
 import com.geolab.worldgen.height.TallWorldProductionAdmission;
 import com.geolab.worldgen.height.TallWorldIdentityAccess;
 import com.geolab.worldgen.height.TallWorldSpec;
+import com.geolab.worldgen.v5.V5S1ProductionAdmission;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.Main;

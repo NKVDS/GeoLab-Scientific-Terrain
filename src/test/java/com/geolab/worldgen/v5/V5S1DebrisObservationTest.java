@@ -5,7 +5,7 @@ import java.util.Comparator;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Finite receiver-site search; actual native state and reopen belong to the world probe. */
+/** Final-history receiver search; actual native state and reopen belong to the world probe. */
 public final class V5S1DebrisObservationTest {
     private static final String LABEL = "geolab:debris_receiver";
     private static int checks;
@@ -16,7 +16,83 @@ public final class V5S1DebrisObservationTest {
         var witness = V5S1DebrisFeatureWitness.compile(scene);
         var sites = witness.projectionSites();
         check(!sites.isEmpty(), "executed TALUS has discrete receiver observation sites");
+        check(sites.stream().allMatch(s -> witness.ledger().get(s.nodeId()).retainedFailureSolidCubicMetres()
+                        > witness.toleranceMetres()),
+                "all final observation sites retain a conservative failure-debris balance after reworking");
         var bounds = new V5S1ObservationSearch.Bounds(-128, -128, 128, 128);
+        check(V5S1ObservationSearch.LABELS.keySet().containsAll(
+                        java.util.Set.of("debris_receiver", "debris_uplift", "debris_control")),
+                "list and command suggestions include all three debris observation labels");
+        var upliftSites = sites.stream().filter(s -> s.profile().integerSurfaceChange() > 0).toList();
+        var controlSites = sites.stream().filter(s -> s.profile().integerSurfaceChange() == 0).toList();
+        var negativeSites = sites.stream().filter(s -> s.profile().integerSurfaceChange() < 0).toList();
+        check(!upliftSites.isEmpty(), "default seed 73 contains integer uplift sites");
+        var basis = java.util.List.of(new com.geolab.worldgen.natural.SparseHistoryReconstruction.BasisWeight("a", 1.0),
+                new com.geolab.worldgen.natural.SparseHistoryReconstruction.BasisWeight("b", 0.0),
+                new com.geolab.worldgen.natural.SparseHistoryReconstruction.BasisWeight("c", 0.0));
+        var positiveProfile = new V5S1DebrisFeatureWitness.SurfaceProfile("triangle", basis, 12, 13);
+        var positiveSite = new V5S1DebrisFeatureWitness.ProjectionSite(
+                "a", 0, 0, 0, 0, 0, 13, 0, positiveProfile);
+        check(positiveProfile.integerSurfaceChange() == 1
+                        && V5S1ObservationSearch.matchesProfile(positiveSite, "geolab:debris_uplift")
+                        && !V5S1ObservationSearch.matchesProfile(positiveSite, "geolab:debris_control"),
+                "positive integer surface change is uplift, not unchanged-height control");
+        var zeroProfile = new V5S1DebrisFeatureWitness.SurfaceProfile("triangle", basis, 12.2, 12.8);
+        var zeroSite = new V5S1DebrisFeatureWitness.ProjectionSite(
+                "a", 0, 0, 0, 0, 0, 12, 0, zeroProfile);
+        check(zeroProfile.surfaceChangeMetres() > 0 && zeroProfile.integerSurfaceChange() == 0
+                        && !V5S1ObservationSearch.matchesProfile(zeroSite, "geolab:debris_uplift")
+                        && V5S1ObservationSearch.matchesProfile(zeroSite, "geolab:debris_control"),
+                "sub-block positive change with unchanged integer height is control, not uplift");
+        var negativeProfile = new V5S1DebrisFeatureWitness.SurfaceProfile("triangle", basis, 12, 11);
+        var negativeSite = new V5S1DebrisFeatureWitness.ProjectionSite(
+                "a", 0, 0, 0, 0, 0, 11, 0, negativeProfile);
+        check(negativeProfile.integerSurfaceChange() == -1
+                        && !V5S1ObservationSearch.matchesProfile(negativeSite, "geolab:debris_uplift")
+                        && !V5S1ObservationSearch.matchesProfile(negativeSite, "geolab:debris_control"),
+                "negative integer surface change is neither uplift nor unchanged-height control");
+        for (var candidate : sites) {
+            long change = candidate.profile().integerSurfaceChange();
+            check(V5S1ObservationSearch.matches(scene, candidate.worldX(), candidate.worldZ(),
+                            "geolab:debris_receiver", witness),
+                    "receiver preserves every projected site");
+            check(V5S1ObservationSearch.matches(scene, candidate.worldX(), candidate.worldZ(),
+                            "geolab:debris_uplift", witness) == (change > 0),
+                    "uplift predicate selects only positive integer surface change");
+            check(V5S1ObservationSearch.matches(scene, candidate.worldX(), candidate.worldZ(),
+                            "geolab:debris_control", witness) == (change == 0),
+                    "control predicate selects unchanged integer height, not negative change");
+            for (String alias : new String[]{"geolab:debris_receiver", "geolab:debris_uplift", "geolab:debris_control"})
+                check(!V5S1ObservationSearch.matches(scene, candidate.worldX(), candidate.worldZ(), alias),
+                        "live candidate gate refuses missing invocation witness: " + alias);
+        }
+        check(negativeSites.stream().allMatch(s ->
+                        !V5S1ObservationSearch.matches(scene, s.worldX(), s.worldZ(), "geolab:debris_uplift", witness)
+                                && !V5S1ObservationSearch.matches(scene, s.worldX(), s.worldZ(),
+                                        "geolab:debris_control", witness)),
+                "negative integer changes are excluded from uplift and unchanged-height control");
+        for (String alias : new String[]{"geolab:debris_receiver", "geolab:debris_uplift", "geolab:debris_control"}) {
+            var eligible = switch (alias) {
+                case "geolab:debris_uplift" -> upliftSites;
+                case "geolab:debris_control" -> controlSites;
+                default -> sites;
+            };
+            var expectedNearest = eligible.stream().min(Comparator
+                    .comparingDouble((V5S1DebrisFeatureWitness.ProjectionSite s) -> squared(s, 4.5, 10.5))
+                    .thenComparing(V5S1DebrisObservationTest::id));
+            var filtered = V5S1ObservationSearch.find(scene,
+                    new NearestLandformSearch.Query(4.5, 10.5, 512, alias, 4096), bounds, () -> false, witness);
+            if (expectedNearest.isEmpty()) {
+                check(filtered.status() == NearestLandformSearch.Status.NOT_FOUND_IN_RADIUS
+                                && filtered.target().isEmpty(),
+                        "empty eligible subset exposes no target for " + alias);
+            } else {
+                check(filtered.status() == NearestLandformSearch.Status.FOUND
+                                && filtered.target().orElseThrow().id().equals(id(expectedNearest.get()))
+                                && filtered.target().orElseThrow().labels().equals(java.util.Set.of(alias)),
+                        "bounded nearest search indexes the exact subset for " + alias);
+            }
+        }
         var site = sites.getFirst();
         var exact = find(scene, site.worldX() + .5, site.worldZ() + .5, 1, bounds, () -> false);
         check(exact.status() == NearestLandformSearch.Status.FOUND && exact.distance() == 0,
@@ -47,6 +123,12 @@ public final class V5S1DebrisObservationTest {
         var absent = find(scene, 1024.5, 1024.5, 16, empty, () -> false);
         check(absent.status() == NearestLandformSearch.Status.NOT_FOUND_IN_RADIUS && absent.target().isEmpty(),
                 "analytic outer-world gravel cannot become a finite TALUS receiver");
+        var absentControl = V5S1ObservationSearch.find(scene,
+                new NearestLandformSearch.Query(1024.5, 1024.5, 16, "geolab:debris_control", 4096),
+                empty, () -> false, witness);
+        check(absentControl.status() == NearestLandformSearch.Status.NOT_FOUND_IN_RADIUS
+                        && absentControl.target().isEmpty(),
+                "empty bounded unchanged-height subset returns no target even if the scene has controls");
         check(!V5S1ObservationSearch.matches(scene, 129, 0, LABEL)
                         && !V5S1ObservationSearch.matches(scene, 0, -129, LABEL),
                 "outside-support final candidates are rejected");
@@ -110,6 +192,10 @@ public final class V5S1DebrisObservationTest {
                     "existing observation remains usable: " + label);
         }
         System.out.println("V5_S1_DEBRIS_OBSERVATION_OK checks=" + checks + " sites=" + sites.size()
+                + " uplift=" + upliftSites.size() + " control=" + controlSites.size()
+                + " negative=" + negativeSites.size()
+                + " seed73_uplift=" + upliftSites.stream().map(V5S1DebrisObservationTest::location).findFirst().orElse("none")
+                + " seed73_control=" + controlSites.stream().map(V5S1DebrisObservationTest::location).findFirst().orElse("none")
                 + " witness=" + witness.fingerprint() + " native_world=false candidate_only=true");
     }
 
@@ -121,6 +207,10 @@ public final class V5S1DebrisObservationTest {
     }
     private static String id(V5S1DebrisFeatureWitness.ProjectionSite s) {
         return "geolab:v5_s1/debris_receiver/" + s.componentId() + "/" + s.worldX() + "/" + s.worldZ();
+    }
+    private static String location(V5S1DebrisFeatureWitness.ProjectionSite s) {
+        return s.worldX() + "," + s.worldZ() + ":" + s.profile().beforeSurfaceY() + "->"
+                + s.profile().afterSurfaceY() + "(" + s.profile().integerSurfaceChange() + ")";
     }
     private static double squared(V5S1DebrisFeatureWitness.ProjectionSite s, double x, double z) {
         double dx = s.worldX() + .5 - x, dz = s.worldZ() + .5 - z;

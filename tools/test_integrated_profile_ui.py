@@ -10,17 +10,16 @@ class IntegratedProfileUiTest(unittest.TestCase):
     def test_only_integrated_and_done_buttons_are_constructed(self):
         source = (ROOT / "src/main/java/com/geolab/client/ScientificTerrainPresetScreen.java").read_text(encoding="utf-8")
         init = source.split("protected void init() {", 1)[1].split("@Override public void onClose()", 1)[0]
-        self.assertEqual(init.count("Button.builder("), 2)
-        self.assertIn("Component.translatable(INTEGRATED_PROFILE.titleKey)", init)
+        self.assertEqual(init.count("Button.builder("), 5)
+        self.assertIn("geolab.terrain_config.directory.", init)
         self.assertIn('Component.translatable("geolab.terrain_config.done")', init)
-        self.assertIn("applyProfile(INTEGRATED_PROFILE.id, INTEGRATED_PROFILE.biomeId)", init)
-        self.assertNotIn("KNOWN_PROFILES", init)
+        self.assertIn("ScientificTerrainSettingsScreen", init)
         self.assertNotIn("for (", init)
 
     def test_opening_screen_does_not_apply_or_migrate_generator(self):
         source = (ROOT / "src/main/java/com/geolab/client/ScientificTerrainPresetScreen.java").read_text(encoding="utf-8")
         constructor = source.split("public ScientificTerrainPresetScreen(", 1)[1].split("protected void init()", 1)[0]
-        self.assertIn("KNOWN_PROFILES", constructor)
+        self.assertIn("readOptions(settings)", constructor)
         self.assertNotIn("applyProfile(", constructor)
         self.assertNotIn("updateDimensions(", constructor)
 
@@ -30,15 +29,15 @@ class IntegratedProfileUiTest(unittest.TestCase):
         self.assertIn("TallWorldRecipeGate.require(TallWorldSpec.SCIENTIFIC_REGION_PRESET)", screen)
         self.assertNotIn("TallWorldSpec.scientificBareRock()", screen)
         self.assertIn("public static TallWorldSpec forPreset(String selectedPresetId)", spec)
-        self.assertIn("if (!SCIENTIFIC_REGION_PRESET.equals(selectedPresetId))", spec)
+        self.assertIn("if (!isScientificRegionPreset(selectedPresetId))", spec)
         self.assertIn("Tall-world recipe requires the scientific-region terrain preset", spec)
 
     def test_unverified_engine_cannot_commit_generator(self):
         screen = (ROOT / "src/main/java/com/geolab/client/ScientificTerrainPresetScreen.java").read_text(encoding="utf-8")
         self.assertIn("TallWorldAdmission.canCommit(", screen)
         gate = screen.split("if (!TallWorldAdmission.canCommit(", 1)[1].split("ResourceKey<Biome>", 1)[0]
-        self.assertIn("return;", gate)
-        self.assertIn("TallWorldCapabilities.contractOnly()", gate)
+        self.assertIn("return false;", gate)
+        self.assertIn("TallWorldProductionAdmission.capabilities()", gate)
 
     def test_scientific_preset_remains_visible_and_targets_isolated_tall_resources(self):
         data = ROOT / "src/main/resources/data"
@@ -46,7 +45,8 @@ class IntegratedProfileUiTest(unittest.TestCase):
         normal_tag = data / "minecraft/tags/worldgen/world_preset/normal.json"
         tag = json.loads(normal_tag.read_text(encoding="utf-8"))
         self.assertFalse(tag["replace"])
-        self.assertIn("geolab:scientific_region_terrain", tag["values"])
+        self.assertIn("geolab:scientific_region_terrain_playable", tag["values"])
+        self.assertIn("geolab:scientific_region_terrain_playable_finite_bedrock", tag["values"])
         overworld = preset["dimensions"]["minecraft:overworld"]
         self.assertEqual(overworld["type"], "geolab:scientific_tall_overworld")
         self.assertEqual(overworld["generator"]["settings"], "geolab:scientific_tall_bare_rock")
@@ -59,10 +59,10 @@ class IntegratedProfileUiTest(unittest.TestCase):
         self.assertEqual((dimension["min_y"], dimension["height"], dimension["logical_height"]), (-2048, 8192, 8192))
         self.assertEqual((noise["noise"]["min_y"], noise["noise"]["height"]), (-2048, 8192))
         self.assertEqual(dimension["min_y"] + dimension["height"] - 1, 6143)
-        self.assertEqual(noise["sea_level"], 0)
+        self.assertEqual(noise["sea_level"], -1024)
         density = noise["noise_router"]["final_density"]
-        self.assertEqual(density["profile"], "typical_landscape")
-        self.assertEqual(density["generation_revision"], 3)
+        self.assertTrue(density["profile"].startswith("seeded-world/v4:"))
+        self.assertEqual(density["generation_revision"], 4)
         # Resource declarations are a candidate contract only. Separate creation
         # guard tests must continue to deny entry while engine evidence is absent.
 
@@ -91,7 +91,7 @@ class IntegratedProfileUiTest(unittest.TestCase):
 
     def test_cancellation_returns_without_switching_world_type(self):
         source = (ROOT / "src/main/java/com/geolab/client/ScientificTerrainPresetScreen.java").read_text(encoding="utf-8")
-        self.assertIn('button -> this.onClose()', source)
+        self.assertIn('button -> onClose()', source)
         self.assertIn("@Override public void onClose()", source)
         self.assertNotIn("setWorldType(", source)
         self.assertNotIn("profileCommitted", source)
@@ -103,9 +103,9 @@ class IntegratedProfileUiTest(unittest.TestCase):
         self.assertIn("CreateWorldScreenTallWorldGateMixin", config["client"])
         self.assertIn('@Inject(method = "onCreate", at = @At("HEAD"), cancellable = true)', mixin)
         self.assertIn("this.uiState.getWorldType().preset()", mixin)
-        self.assertIn("boolean scientificPreset = selectedPreset != null && selectedPreset.is(SCIENTIFIC_PRESET);", mixin)
+        self.assertIn("boolean scientificPreset = selectedPreset != null", mixin)
         self.assertIn("TallWorldAdmission.canCommit(", mixin)
-        self.assertIn("TallWorldCapabilities.contractOnly()", mixin)
+        self.assertIn("TallWorldProductionAdmission.capabilities()", mixin)
         self.assertIn("callback.cancel();", mixin)
         self.assertIn("new AlertScreen(", mixin)
         self.assertIn("@Shadow private boolean recreated;", mixin)
@@ -134,7 +134,7 @@ class IntegratedProfileUiTest(unittest.TestCase):
         self.assertIn('DedicatedServerProperties$WorldDimensionData', mixin)
         self.assertIn('if (!TallWorldRecipeGate.permits(this.levelType)) return;', mixin)
         self.assertIn('TallWorldAdmission.requireCommit(', mixin)
-        self.assertIn('TallWorldCapabilities.contractOnly(), false', mixin)
+        self.assertIn('TallWorldProductionAdmission.capabilities(), false', mixin)
 
     def test_production_has_no_all_true_capability_factory(self):
         source = (ROOT / "src/main/java/com/geolab/worldgen/height/TallWorldCapabilities.java").read_text(encoding="utf-8")

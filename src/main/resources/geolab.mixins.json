@@ -58,6 +58,7 @@
     "ScientificBeeRetryMixin"
   ],
   "client": [
+    "ScientificSodiumPackedStorageMixin",
     "ScientificClientLightQueueAccessor",
     "ScientificClientLightBudgetMixin",
     "ScientificClientLightDataMixin",

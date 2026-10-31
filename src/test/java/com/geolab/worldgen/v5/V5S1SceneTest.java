@@ -1,6 +1,7 @@
 package com.geolab.worldgen.v5;
 
 import com.geolab.worldgen.metre.StagedMetrePatch;
+import com.geolab.worldgen.natural.SparseDryBedrockSlopeFailure;
 import com.geolab.worldgen.natural.SparseFinalHydrology;
 import com.geolab.worldgen.natural.SparseFinalWaterVoxelPlan;
 import com.geolab.worldgen.performance.PlanningCancellation;
@@ -13,13 +14,85 @@ public final class V5S1SceneTest {
         long start = System.nanoTime();
         var request = V5S1SceneRequest.defaultScene(73);
         var mesh = V5S1SceneGenerator.initialMesh(request);
-        check(mesh.nodes().size() == 545 && mesh.edges().size() == 1024,
+        int cells = (request.width() - 1) * (request.depth() - 1);
+        check(mesh.nodes().size() == request.width() * request.depth() + cells
+                        && mesh.edges().size() == 4 * cells,
                 "square-centre fans connect all control volumes with positive interior FE conductances");
-        check(mesh.routingOnlyEdges().size() == 544, "zero-cotangent square sides retain complete primal flow routing");
-        check(V5S1SceneGenerator.triangles(request).size() == 1024,
+        check(mesh.routingOnlyEdges().size() == 2 * cells + request.width() - 1 + request.depth() - 1,
+                "zero-cotangent square sides retain complete primal flow routing");
+        check(V5S1SceneGenerator.triangles(request).size() == 4 * cells,
                 "v2 publication topology has four oriented triangles per square");
-        check(mesh.nodes().stream().filter(n -> n.id().endsWith(":centre")).count() == 256,
+        check(mesh.nodes().stream().filter(n -> n.id().endsWith(":centre")).count() == cells,
                 "v2 mesh includes one physical centre node per square");
+        double relief = 140 + 40 * unit(request.seed());
+        double midX = (request.width() - 1) * .45;
+        double centreZ = request.outletZ();
+        double initialShoulder = V5S1SceneGenerator.inheritedRidgeNetworkElevation(request, midX,
+                centreZ - request.outletZ() * .48, relief);
+        double initialTrunk = V5S1SceneGenerator.inheritedRidgeNetworkElevation(request, midX, centreZ, relief);
+        check(initialShoulder > initialTrunk + 20,
+                "inherited ridge shoulder bounds a lower common trunk without painting the evolved surface");
+        var initialById = new java.util.HashMap<String, com.geolab.worldgen.natural.SparseLandscapeEvolution.Node>();
+        for (var node : mesh.nodes()) initialById.put(node.id(), node);
+        double steepestInitialEdge = 0;
+        for (var edge : mesh.edges()) {
+            var a = initialById.get(edge.a());
+            var b = initialById.get(edge.b());
+            steepestInitialEdge = Math.max(steepestInitialEdge,
+                    Math.abs(a.bedrockYMetres() - b.bedrockYMetres()) / edge.distanceMetres());
+        }
+        check(steepestInitialEdge < 2.0, "inherited terrain excludes near-vertical adjacent faces (max slope="
+                + steepestInitialEdge + ")");
+        var weakBand = V5S1InheritedWeakBand.create(request);
+        var noBandMesh = V5S1SceneGenerator.initialMesh(request, null);
+        check(mesh.nodes().size() == noBandMesh.nodes().size()
+                        && mesh.edges().equals(noBandMesh.edges())
+                        && mesh.routingOnlyEdges().equals(noBandMesh.routingOnlyEdges()),
+                "weak-band control retains identical physical nodes and routing topology");
+        int strengthenedErodibilityNodes = 0;
+        for (int i = 0; i < mesh.nodes().size(); i++) {
+            var withBand = mesh.nodes().get(i);
+            var withoutBand = noBandMesh.nodes().get(i);
+            check(withBand.id().equals(withoutBand.id())
+                            && withBand.bedrockYMetres() == withoutBand.bedrockYMetres()
+                            && withBand.areaSquareMetres() == withoutBand.areaSquareMetres(),
+                    "weak band changes no inherited elevation, identity, or control volume");
+            double expectedMultiplier = weakBand.streamMultiplierAt(withBand.xMetres(), withBand.zMetres());
+            check(withBand.parameters().streamErodibility()
+                            == withoutBand.parameters().streamErodibility() * expectedMultiplier,
+                    "weak-band multiplier affects only the declared stream-erodibility coefficient");
+            if (expectedMultiplier > 1) strengthenedErodibilityNodes++;
+        }
+        check(strengthenedErodibilityNodes > 0 && strengthenedErodibilityNodes < mesh.nodes().size(),
+                "finite weak-band footprint intersects only part of the production mesh");
+        var materialFailure = V5S1SceneGenerator.dryFailure(request, mesh);
+        var graniteStrength = V5S1Lithology.RESISTANT_GRANITE.dryFailureStrength();
+        var sandstoneStrength = V5S1Lithology.WEAKER_SANDSTONE.dryFailureStrength();
+        check(graniteStrength.cohesionPa() > sandstoneStrength.cohesionPa()
+                        && graniteStrength.densityKgPerM3() == sandstoneStrength.densityKgPerM3()
+                        && graniteStrength.frictionAngleRadians() == sandstoneStrength.frictionAngleRadians(),
+                "uncalibrated granite/sandstone dry-strength contrast changes cohesion only");
+        check(materialFailure.strengthsByNodeId().size() == mesh.nodes().size()
+                        && mesh.nodes().stream().allMatch(n -> {
+                            var actual = materialFailure.strengthsByNodeId().get(n.id());
+                            var host = V5S1Lithology.at(request.seed(), n.xMetres(), n.zMetres()).dryFailureStrength();
+                            return actual.cohesionPa() == host.cohesionPa()
+                                    * weakBand.cohesionMultiplierAt(n.xMetres(), n.zMetres())
+                                    && actual.densityKgPerM3() == host.densityKgPerM3()
+                                    && actual.frictionAngleRadians() == host.frictionAngleRadians();
+                        }),
+                "dry failure binds inherited lithology and compact weak-band cohesion at every node");
+        check(materialFailure.releasePolicy() == SparseDryBedrockSlopeFailure.ReleasePolicy.ALL_ELIGIBLE_SOURCES
+                        && materialFailure.parameters().maximumEventsPerSweep() == 256,
+                "dry failure exhaustively considers eligible sources under an explicit resource bound");
+        var changedStrengths = new java.util.TreeMap<>(materialFailure.strengthsByNodeId());
+        var graniteNode = mesh.nodes().stream().filter(n -> changedStrengths.get(n.id()).equals(graniteStrength))
+                .findFirst().orElseThrow();
+        changedStrengths.put(graniteNode.id(), sandstoneStrength);
+        var changedFailure = new SparseDryBedrockSlopeFailure(mesh, materialFailure.parameters(), changedStrengths,
+                materialFailure.releasePolicy(), materialFailure.parameterEvidence());
+        check(!changedFailure.fingerprint().equals(materialFailure.fingerprint()),
+                "dry constitutive identity binds each node strength rather than only the band label");
         check(mesh.edges().stream().allMatch(e -> Math.abs(e.distanceMetres() - 16 / Math.sqrt(2)) < 1e-10
                         && e.faceWidthMetres() == e.distanceMetres()),
                 "square-centre cotangent conductances equal one, not barycentric face lengths");
@@ -44,55 +117,227 @@ public final class V5S1SceneTest {
         var first = V5S1SceneGenerator.generate(request);
         var second = V5S1SceneGenerator.generate(request);
         check(first.fingerprint().equals(second.fingerprint()), "repeatable frozen history");
+        var noRainRequest = new V5S1SceneRequest(request.seed(), request.width(), request.depth(),
+                request.cellSizeMetres(), request.baseElevationMetres(), 0, request.durationYears(),
+                request.outletX(), request.outletZ());
+        var noRain = V5S1SceneGenerator.generate(noRainRequest);
+        boolean sameInitialCorners = true;
+        for (int z = 0; z < request.depth(); z++) for (int x = 0; x < request.width(); x++)
+            sameInitialCorners &= first.column(x, z).initialElevationMetres()
+                    == noRain.column(x, z).initialElevationMetres();
+        for (int z = 0; z < request.depth() - 1; z++) for (int x = 0; x < request.width() - 1; x++)
+            sameInitialCorners &= first.centreColumn(x, z).initialElevationMetres()
+                    == noRain.centreColumn(x, z).initialElevationMetres();
+        check(sameInitialCorners,
+                "rainfall counterfactual retains the exact inherited ridge-network initial surface");
+        var wetWarm = first.history().history().getFirst().after().stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        com.geolab.worldgen.natural.SparseLandscapeEvolution.NodeState::id,
+                        java.util.function.Function.identity()));
+        var dryWarm = noRain.history().history().getFirst().after().stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        com.geolab.worldgen.natural.SparseLandscapeEvolution.NodeState::id,
+                        java.util.function.Function.identity()));
+        long rainDrivenWarmRockNodes = wetWarm.entrySet().stream().filter(entry ->
+                Math.abs(entry.getValue().bedrockYMetres() - dryWarm.get(entry.getKey()).bedrockYMetres()) > 1e-9).count();
+        int rainDrivenIntegerColumns = 0;
+        var rainNative = V5S1BlockMapper.map(first);
+        var dryNative = V5S1BlockMapper.map(noRain);
+        for (int i = 0; i < rainNative.size(); i++) {
+            if (rainNative.get(i).surfaceY() != dryNative.get(i).surfaceY()
+                    || rainNative.get(i).bedrockTopY() != dryNative.get(i).bedrockTopY())
+                rainDrivenIntegerColumns++;
+        }
+        check(first.detachedBedrockCubicMetres() > 0 && rainDrivenWarmRockNodes > 0 && rainDrivenIntegerColumns > 0,
+                "executed rainfall history changes full one-metre native columns against same-initial-state dry control");
+        var profileTrunk = first.column(request.width() / 2, request.outletZ()).surfaceElevationMetres();
+        var northDivide = first.column(request.width() / 2,
+                (int) Math.round(request.outletZ() * (1 - .48))).surfaceElevationMetres();
+        var southDivide = first.column(request.width() / 2,
+                (int) Math.round(request.outletZ() * (1 + .48))).surfaceElevationMetres();
+        check(northDivide > profileTrunk + 10 && southDivide > profileTrunk + 10,
+                "executed warm history retains two higher inherited divides around the lower trunk");
+        System.out.println("V5_S1_RIDGE_NETWORK_CONTRAST_OK warm_rock_nodes=" + rainDrivenWarmRockNodes
+                + " native_integer_columns=" + rainDrivenIntegerColumns + " profile_trunk_m=" + profileTrunk
+                + " north_divide_m=" + northDivide + " south_divide_m=" + southDivide
+                + " calibrated=false actual_terrain=" + (rainDrivenIntegerColumns > 0));
         var coupledPlan = V5S1SceneGenerator.plan(request);
+        check(coupledPlan.epochs().size() == 4 && first.history().history().size() == 4
+                        && first.history().history().stream().allMatch(e -> e.complete()),
+                "production completes warm, failure, post-failure reworking, and final settlement epochs");
+        var noBandHistory = com.geolab.worldgen.natural.SparseLandscapeEvolution.evolveWithRegolithTalusAndDryFailure(
+                noBandMesh, coupledPlan, V5S1SceneGenerator.regolith(request, noBandMesh),
+                V5S1SceneGenerator.talus(noBandMesh), V5S1SceneGenerator.dryFailure(request, noBandMesh));
+        noBandHistory.requireComplete();
+        var warmAfter = first.history().history().getFirst().after();
+        var noBandWarmAfter = noBandHistory.history().getFirst().after();
+        int weakBandWarmRockChanges = 0;
+        double weakBandWarmRockChangeVolume = 0;
+        for (var node : mesh.nodes()) {
+            double change = warmAfter.stream().filter(s -> s.id().equals(node.id())).findFirst().orElseThrow().bedrockYMetres()
+                    - noBandWarmAfter.stream().filter(s -> s.id().equals(node.id())).findFirst().orElseThrow().bedrockYMetres();
+            if (change != 0) weakBandWarmRockChanges++;
+            weakBandWarmRockChangeVolume += Math.abs(change) * node.areaSquareMetres();
+        }
+        check(weakBandWarmRockChanges > 0 && weakBandWarmRockChangeVolume > 0,
+                "band-only warm stream-erodibility contrast changes computed bedrock, not a painted groove");
+        double solidTolerance = Math.max(1e-6, first.history().solidBalance().detachedBedrockCubicMetres() * 1e-8);
+        double noBandSolidTolerance = Math.max(1e-6,
+                noBandHistory.solidBalance().detachedBedrockCubicMetres() * 1e-8);
+        check(Math.abs(first.history().solidBalance().residualCubicMetres()) <= solidTolerance
+                        && Math.abs(noBandHistory.solidBalance().residualCubicMetres()) <= noBandSolidTolerance,
+                "weak-band and no-band histories independently conserve solid material (residual="
+                        + first.history().solidBalance().residualCubicMetres() + "/"
+                        + noBandHistory.solidBalance().residualCubicMetres() + " m3)");
+        check(!first.history().fingerprint().equals(noBandHistory.fingerprint()),
+                "weak-band constitutive change is frozen into the executed history identity");
+        var noBandReconstruction = com.geolab.worldgen.natural.SparseHistoryReconstruction.freeze(noBandMesh,
+                coupledPlan, noBandHistory, V5S1SceneGenerator.triangles(request));
+        var noBandSnow = V5S1SnowSnapshot.compile(request, noBandHistory.fingerprint(),
+                noBandReconstruction.finalField(), V5S1SnowSnapshot.Forcing.development(request),
+                V5S1SnowSnapshot.Limits.development());
+        var noBandScene = new V5S1Scene(request, java.util.List.of(), noBandHistory, noBandReconstruction, noBandSnow);
+        var bandBlocks = V5S1BlockMapper.map(first);
+        var noBandBlocks = V5S1BlockMapper.map(noBandScene);
+        long weakBandNativeTerrainColumnChanges = 0;
+        long weakBandNativeSnowColumnChanges = 0;
+        for (int i = 0; i < bandBlocks.size(); i++) {
+            var withBand = bandBlocks.get(i);
+            var withoutBand = noBandBlocks.get(i);
+            if (withBand.surfaceY() != withoutBand.surfaceY()
+                    || withBand.bedrockTopY() != withoutBand.bedrockTopY()) weakBandNativeTerrainColumnChanges++;
+            if (withBand.snowLayers() != withoutBand.snowLayers()) weakBandNativeSnowColumnChanges++;
+        }
+        check(weakBandNativeTerrainColumnChanges > 0,
+                "weak-band erosion changes actual one-metre terrain columns against no-band control");
+        int localCenterX = (int) Math.floor(weakBand.support().centerXMetres());
+        int localCenterZ = (int) Math.floor(weakBand.support().centerZMetres());
+        var centerColumn = V5S1BlockMapper.column(first, localCenterX, localCenterZ);
+        double controlX = weakBand.support().centerXMetres() - weakBand.support().axisZ()
+                * (weakBand.support().radiusMetres() + 8);
+        double controlZ = weakBand.support().centerZMetres() + weakBand.support().axisX()
+                * (weakBand.support().radiusMetres() + 8);
+        var controlColumn = V5S1BlockMapper.column(first, (int) Math.floor(controlX), (int) Math.floor(controlZ));
+        int offsetX = V5S1BlockMapper.extentBlocks(request.width(), request.cellSizeMetres()) / 2;
+        int offsetZ = V5S1BlockMapper.extentBlocks(request.depth(), request.cellSizeMetres()) / 2;
+        System.out.println("V5_S1_WEAK_BAND_CONTRAST_OK support_nodes=" + strengthenedErodibilityNodes
+                + " warm_bedrock_nodes=" + weakBandWarmRockChanges + " warm_absolute_rock_change_m3="
+                + weakBandWarmRockChangeVolume + " native_terrain_columns=" + weakBandNativeTerrainColumnChanges
+                + " native_snow_columns=" + weakBandNativeSnowColumnChanges
+                + " solid_residual_m3=" + first.history().solidBalance().residualCubicMetres() + "/"
+                + noBandHistory.solidBalance().residualCubicMetres() + " support_center_m="
+                + weakBand.support().centerXMetres() + "," + weakBand.support().centerZMetres()
+                + " center_tp=/tp @s " + (localCenterX - offsetX) + " " + (centerColumn.highestOccupiedY() + 8)
+                + " " + (localCenterZ - offsetZ) + " outside_tp=/tp @s "
+                + ((int) Math.floor(controlX) - offsetX) + " " + (controlColumn.highestOccupiedY() + 8)
+                + " " + ((int) Math.floor(controlZ) - offsetZ) + " calibrated=false");
         var rainOnlyPlan = new com.geolab.worldgen.natural.SparseLandscapeEvolution.Plan(
                 java.util.List.of(coupledPlan.epochs().getFirst()), coupledPlan.limits());
         var rainOnly = com.geolab.worldgen.natural.SparseLandscapeEvolution.evolveWithRegolith(mesh,
                 rainOnlyPlan, V5S1SceneGenerator.regolith(request, mesh));
         rainOnly.requireComplete();
-        var gravityHistory = first.history().history().getLast();
-        var gravityMoves = first.history().transfers().stream().filter(t -> t.kind()
+        var gravityHistory = first.history().history().stream()
+                .filter(e -> e.epochId().equals("terminal-dry-debris-adjustment")).findFirst().orElseThrow();
+        var terminalTransfers = first.history().transfers().stream().filter(t -> t.epochId()
+                .equals("terminal-dry-debris-adjustment")).toList();
+        var gravityMoves = terminalTransfers.stream().filter(t -> t.kind()
                 == com.geolab.worldgen.natural.SparseLandscapeEvolution.TransferKind.TALUS).toList();
-        check(gravityHistory.before().equals(rainOnly.nodes()) && !gravityMoves.isEmpty(),
-                "dry gravity stage starts from the identical executed rain prefix, with real moves");
-        check(gravityMoves.stream().allMatch(t -> t.epochId().equals("terminal-dry-debris-adjustment")),
-                "gravity is not silently claimed during the rainfall interval");
-        var localGravity = new java.util.HashMap<String, Double>();
+        var failureMoves = terminalTransfers.stream().filter(t -> t.kind()
+                == com.geolab.worldgen.natural.SparseLandscapeEvolution.TransferKind.BEDROCK_SLOPE_FAILURE).toList();
+        var highStrengths = new java.util.TreeMap<String, SparseDryBedrockSlopeFailure.Strength>();
+        materialFailure.strengthsByNodeId().forEach((id, strength) -> highStrengths.put(id,
+                new SparseDryBedrockSlopeFailure.Strength(1_000_000_000, strength.densityKgPerM3(),
+                        strength.frictionAngleRadians())));
+        var highFailure = new SparseDryBedrockSlopeFailure(mesh, materialFailure.parameters(), highStrengths,
+                materialFailure.releasePolicy(), materialFailure.parameterEvidence());
+        var highStrengthHistory = com.geolab.worldgen.natural.SparseLandscapeEvolution.evolveWithRegolithTalusAndDryFailure(
+                mesh, coupledPlan, V5S1SceneGenerator.regolith(request, mesh), V5S1SceneGenerator.talus(mesh), highFailure);
+        highStrengthHistory.requireComplete();
+        check(highStrengthHistory.history().stream()
+                        .filter(e -> e.epochId().equals("terminal-dry-debris-adjustment"))
+                        .findFirst().orElseThrow().before().equals(rainOnly.nodes())
+                        && highStrengthHistory.transfers().stream().noneMatch(t -> t.kind()
+                                == com.geolab.worldgen.natural.SparseLandscapeEvolution.TransferKind.BEDROCK_SLOPE_FAILURE),
+                "cohesion-only high-strength control shares the executed rain prefix and suppresses dry rock failure");
+        var coverMoves = terminalTransfers.stream().filter(t -> t.kind()
+                == com.geolab.worldgen.natural.SparseLandscapeEvolution.TransferKind.HILLSLOPE).toList();
+        check(gravityHistory.before().equals(rainOnly.nodes()) && !gravityMoves.isEmpty() && !failureMoves.isEmpty(),
+                "dry gravity stage starts from the identical executed rain prefix with TALUS and bedrock-failure events");
+        check(terminalTransfers.stream().allMatch(t -> t.epochId().equals("terminal-dry-debris-adjustment")),
+                "gravity transfer evidence is scoped to the terminal dry epoch");
+        var sedimentNet = new java.util.HashMap<String, Double>();
+        var failureCut = new java.util.HashMap<String, Double>();
         for (var t : gravityMoves) {
-            localGravity.merge(t.fromId(), -t.solidCubicMetres(), Double::sum);
-            localGravity.merge(t.toId(), t.solidCubicMetres(), Double::sum);
+            sedimentNet.merge(t.fromId(), -t.solidCubicMetres(), Double::sum);
+            sedimentNet.merge(t.toId(), t.solidCubicMetres(), Double::sum);
         }
-        for (var n : first.history().nodes()) {
+        for (var t : coverMoves) {
+            sedimentNet.merge(t.fromId(), -t.solidCubicMetres(), Double::sum);
+            sedimentNet.merge(t.toId(), t.solidCubicMetres(), Double::sum);
+        }
+        for (var t : failureMoves) {
+            failureCut.merge(t.fromId(), t.solidCubicMetres(), Double::sum);
+            sedimentNet.merge(t.toId(), t.solidCubicMetres(), Double::sum);
+        }
+        for (var n : gravityHistory.after()) {
             var prior = rainOnly.node(n.id());
-            check(n.bedrockYMetres() == prior.bedrockYMetres()
+            double observedCut = (prior.bedrockYMetres() - n.bedrockYMetres()) * n.areaSquareMetres();
+            check(Math.abs(observedCut - failureCut.getOrDefault(n.id(), 0.0)) < 1e-7
                             && Math.abs(n.sedimentSolidCubicMetres() - prior.sedimentSolidCubicMetres()
-                                    - localGravity.getOrDefault(n.id(), 0.0)) < 1e-7,
-                    "each final gravity stock is funded by its actual prefix and net path");
+                                    - sedimentNet.getOrDefault(n.id(), 0.0)) < 1e-7,
+                    "bedrock cut and sediment inventory close independently against dry failure event paths");
         }
-        long changedVoxelNodes = first.history().nodes().stream().filter(n -> Math.floor(n.surfaceYMetres())
+        long changedVoxelNodes = gravityHistory.after().stream().filter(n -> Math.floor(n.surfaceYMetres())
                 != Math.floor(rainOnly.node(n.id()).surfaceYMetres())).count();
         check(changedVoxelNodes > 0, "gravity changes one-metre solid elevations, not just history metadata");
-        System.out.println("V5_S1_TALUS_OK moves=" + gravityMoves.size() + " solid_m3="
+        System.out.println("V5_S1_DRY_GRAVITY_OK talus_moves=" + gravityMoves.size()
+                + " failure_moves=" + failureMoves.size() + " cover_moves=" + coverMoves.size() + " solid_m3="
                 + gravityMoves.stream().mapToDouble(t -> t.solidCubicMetres()).sum()
                 + " changed_voxel_nodes=" + changedVoxelNodes + " calibrated=false");
-        var diffusionTransfers = first.history().transfers().stream().filter(t -> t.kind()
+        var hillslopeTransfers = first.history().transfers().stream().filter(t -> t.kind()
                 == com.geolab.worldgen.natural.SparseLandscapeEvolution.TransferKind.HILLSLOPE).toList();
+        var diffusionTransfers = hillslopeTransfers.stream().filter(t -> t.epochId()
+                .equals("warm-rainfall-interval")).toList();
+        var reworkingDiffusionTransfers = hillslopeTransfers.stream().filter(t -> t.epochId()
+                .equals("post-failure-warm-reworking")).toList();
         check(!diffusionTransfers.isEmpty() && first.history().solidBalance().hillslopeTransferredCubicMetres() > 0,
                 "actual rock-funded sediment moves on the coupled hillslope operator");
-        check(Math.abs(diffusionTransfers.stream().mapToDouble(t -> t.solidCubicMetres()).sum()
+        check(Math.abs(hillslopeTransfers.stream().mapToDouble(t -> t.solidCubicMetres()).sum()
                         - first.history().solidBalance().hillslopeTransferredCubicMetres()) < 1e-7,
-                "observed face transfers close the hillslope transport ledger");
+                "observed diffusion and stripped-cover transfers close the hillslope transport ledger");
+        check(Math.abs(diffusionTransfers.stream().mapToDouble(t -> t.solidCubicMetres()).sum()
+                        + reworkingDiffusionTransfers.stream().mapToDouble(t -> t.solidCubicMetres()).sum()
+                        + coverMoves.stream().mapToDouble(t -> t.solidCubicMetres()).sum()
+                        - first.history().solidBalance().hillslopeTransferredCubicMetres()) < 1e-7,
+                "warm and post-failure diffusion plus dry failure cover paths partition hillslope transport");
         var noDiffusionPlan = new com.geolab.worldgen.natural.SparseLandscapeEvolution.Plan(
-                java.util.List.of(new com.geolab.worldgen.natural.SparseLandscapeEvolution.Epoch(
-                        "warm-rainfall-interval", request.durationYears(), 1, java.util.Set.of(
-                        com.geolab.worldgen.natural.SparseLandscapeEvolution.Process.STREAM_EROSION,
-                        com.geolab.worldgen.natural.SparseLandscapeEvolution.Process.REGOLITH_PRODUCTION)),
-                        coupledPlan.epochs().getLast()), coupledPlan.limits());
-        var noDiffusion = com.geolab.worldgen.natural.SparseLandscapeEvolution.evolveWithRegolithAndTalus(mesh,
-                noDiffusionPlan, V5S1SceneGenerator.regolith(request, mesh), V5S1SceneGenerator.talus(mesh));
+                coupledPlan.epochs().stream().map(e -> {
+                    var processes = new java.util.HashSet<>(e.processes());
+                    processes.remove(com.geolab.worldgen.natural.SparseLandscapeEvolution.Process.HILLSLOPE_DIFFUSION);
+                    return new com.geolab.worldgen.natural.SparseLandscapeEvolution.Epoch(
+                            e.id(), e.durationYears(), e.rainfallMultiplier(), processes);
+                }).toList(), coupledPlan.limits());
+        var noDiffusion = com.geolab.worldgen.natural.SparseLandscapeEvolution.evolveWithRegolithTalusAndDryFailure(mesh,
+                noDiffusionPlan, V5S1SceneGenerator.regolith(request, mesh), V5S1SceneGenerator.talus(mesh),
+                V5S1SceneGenerator.dryFailure(request, mesh));
         noDiffusion.requireComplete();
-        check(noDiffusion.solidBalance().hillslopeTransferredCubicMetres() == 0,
-                "disabled hillslope process has zero transport");
+        var noDiffusionHillslope = noDiffusion.transfers().stream().filter(t -> t.kind()
+                == com.geolab.worldgen.natural.SparseLandscapeEvolution.TransferKind.HILLSLOPE).toList();
+        check(noDiffusionHillslope.stream().noneMatch(t -> t.epochId().equals("warm-rainfall-interval")
+                        || t.epochId().equals("post-failure-warm-reworking")),
+                "disabled hillslope diffusion emits no transfers in either wet epoch");
+        var noDiffusionCover = noDiffusionHillslope.stream().filter(t -> t.epochId()
+                .equals("terminal-dry-debris-adjustment")).toList();
+        check(noDiffusionHillslope.equals(noDiffusionCover)
+                        && noDiffusionCover.stream().allMatch(cover -> noDiffusion.transfers().stream().anyMatch(
+                                failure -> failure.kind()
+                                        == com.geolab.worldgen.natural.SparseLandscapeEvolution.TransferKind.BEDROCK_SLOPE_FAILURE
+                                        && failure.epochId().equals(cover.epochId()) && failure.step() == cover.step()
+                                        && failure.fromId().equals(cover.fromId()) && failure.toId().equals(cover.toId()))),
+                "retained terminal hillslope transfers are cover paths paired with actual bedrock-failure events");
+        check(Math.abs(noDiffusionCover.stream().mapToDouble(t -> t.solidCubicMetres()).sum()
+                        - noDiffusion.solidBalance().hillslopeTransferredCubicMetres()) < 1e-7,
+                "no-diffusion aggregate hillslope ledger closes against terminal stripped cover only");
         check(first.history().nodes().stream().anyMatch(n -> Math.abs(n.sedimentBulkThicknessMetres()
                         - noDiffusion.node(n.id()).sedimentBulkThicknessMetres()) > 1e-8),
                 "coupled sediment transport changes the actual modern field, not only process labels");
@@ -104,13 +349,15 @@ public final class V5S1SceneTest {
                 "default finite support contains both inherited lithologies");
         for (var node : V5S1SceneGenerator.initialMesh(request).nodes())
             check(node.parameters().streamErodibility() == V5S1Lithology.at(request.seed(),
-                    node.xMetres(), node.zMetres()).streamErodibility(),
-                    "executed initial node erosion follows its inherited lithology");
-        var defaultWest = V5S1BlockMapper.worldColumn(first, -128, 0).orElseThrow();
-        var defaultEast = V5S1BlockMapper.worldColumn(first, 128, 0).orElseThrow();
-        check(defaultWest.x() == 0 && defaultEast.x() == 256
-                        && V5S1BlockMapper.worldColumn(first, -129, 0).isEmpty()
-                        && V5S1BlockMapper.worldColumn(first, 129, 0).isEmpty(),
+                    node.xMetres(), node.zMetres()).streamErodibility()
+                    * weakBand.streamMultiplierAt(node.xMetres(), node.zMetres()),
+                    "executed initial node erosion follows its inherited lithology and finite weak-band scenario");
+        int halfExtent = V5S1BlockMapper.extentBlocks(request.width(), request.cellSizeMetres()) / 2;
+        var defaultWest = V5S1BlockMapper.worldColumn(first, -halfExtent, 0).orElseThrow();
+        var defaultEast = V5S1BlockMapper.worldColumn(first, halfExtent, 0).orElseThrow();
+        check(defaultWest.x() == 0 && defaultEast.x() == 2 * halfExtent
+                        && V5S1BlockMapper.worldColumn(first, -halfExtent - 1, 0).isEmpty()
+                        && V5S1BlockMapper.worldColumn(first, halfExtent + 1, 0).isEmpty(),
                 "default world projection retains its exact centred finite support");
         var alternateRequest = new V5S1SceneRequest(75, 9, 11, 8.0, 1000.0, .8, 1000.0, 8, 5);
         var projectedScene = V5S1SceneGenerator.generate(alternateRequest);
@@ -139,15 +386,19 @@ public final class V5S1SceneTest {
         var thawWater = V5S1FinalWater.solve(thawScene);
         double snowLiquidInput = thawSnow.ledger().rainWaterEquivalentCubicMetres()
                 + thawSnow.ledger().meltWaterEquivalentCubicMetres();
-        check(snowLiquidInput > 0 && thawWater.status() == SparseFinalHydrology.Status.UNKNOWN
-                        && thawWater.reason() == SparseFinalHydrology.UnknownReason.BOUNDARY_UNKNOWN,
-                "snow-event water reaching the unsupported outer perimeter is withheld as boundary-unknown (input="
+        check(snowLiquidInput > 0 && thawWater.status() == SparseFinalHydrology.Status.COMPLETE
+                        && Math.abs(thawWater.ledger().newReceiptInputCubicMetres() - snowLiquidInput) < 1e-8
+                        && Math.abs(thawWater.ledger().finalExportCubicMetres() - snowLiquidInput) < 1e-8
+                        && thawWater.ledger().continuousTriangleStorageCubicMetres() == 0
+                        && thawWater.lakes().isEmpty(),
+                "finite snow-event liquid drains through the physically crossed east outlet edges (input="
                         + snowLiquidInput + ", status=" + thawWater.status() + ", reason=" + thawWater.reason()
                         + ", detail=" + thawWater.detail() + ")");
-        check(SparseFinalWaterVoxelPlan.compile(thawWater, new StagedMetrePatch.Bounds(0, 0, 256, 256),
-                        new SparseFinalWaterVoxelPlan.Limits(100_000, 2_000_000, 12_000_000)).reason()
-                        == SparseFinalWaterVoxelPlan.Reason.WATER_UNKNOWN,
-                "unknown snow-event boundary cannot publish a partial native-water voxel plan");
+        var thawPlan = SparseFinalWaterVoxelPlan.compile(thawWater, new StagedMetrePatch.Bounds(0, 0, 256, 256),
+                new SparseFinalWaterVoxelPlan.Limits(100_000, 2_000_000, 12_000_000)).requireComplete();
+        check(thawPlan.accounting().observedContinuousWaterCubicMetres() == 0
+                        && thawPlan.accounting().fullUnitVoxelCubes() == 0,
+                "fully exported snow-event liquid cannot fabricate standing-water voxels");
         check(V5S1FinalWater.snowRunoffReceipts(thawScene).size() <= mesh.nodes().size(),
                 "unit snow footprints aggregate into physical solver dual controls before hydrology");
         check(V5S1FinalWater.snowRunoffReceipts(thawScene).stream()
@@ -157,9 +408,21 @@ public final class V5S1SceneTest {
         var supports = V5S1FinalWater.boundarySupports(first, mesh);
         long outletCount = supports.stream().filter(s -> s.kind()
                         == com.geolab.worldgen.natural.SparseFinalHydrology.BoundaryKind.SUPPORTED_OUTLET).count();
-        check(supports.size() == 64 && outletCount == 1,
-                "every final exterior triangle edge has evidence and exactly one outlet (edges="
+        check(supports.size() == 64 && outletCount == 2,
+                "every final exterior triangle edge has evidence and both physical east outlet crossings (edges="
                         + supports.size() + ", outlets=" + outletCount + ")");
+        var expectedOutletEdges = java.util.Set.of(
+                java.util.Set.of(V5S1SceneGenerator.nodeId(request.outletX(), request.outletZ() - 1),
+                        V5S1SceneGenerator.nodeId(request.outletX(), request.outletZ())),
+                java.util.Set.of(V5S1SceneGenerator.nodeId(request.outletX(), request.outletZ()),
+                        V5S1SceneGenerator.nodeId(request.outletX(), request.outletZ() + 1)));
+        var actualOutletEdges = supports.stream()
+                .filter(s -> s.kind() == SparseFinalHydrology.BoundaryKind.SUPPORTED_OUTLET)
+                .map(s -> java.util.Set.of(s.a(), s.b())).collect(java.util.stream.Collectors.toSet());
+        check(actualOutletEdges.equals(expectedOutletEdges)
+                        && supports.stream().filter(s -> s.kind() == SparseFinalHydrology.BoundaryKind.SUPPORTED_OUTLET)
+                        .allMatch(s -> s.portId().equals("outlet")),
+                "the single supported east port witnesses both incident physical boundary edges only");
         var finalField = first.reconstruction().finalField();
         var nodeById = new java.util.HashMap<String, com.geolab.worldgen.natural.SparseLandscapeEvolution.Node>();
         for (var node : mesh.nodes()) nodeById.put(node.id(), node);
@@ -195,10 +458,11 @@ public final class V5S1SceneTest {
                         + beyondTerrainBoundary.status() + ", reason=" + beyondTerrainBoundary.reason() + ")");
         // Solid G2 exposes the 257x257 node columns; water footprints are
         // unit cells [x,x+1] and therefore stop at the finite-domain edge.
-        var fullBounds = new StagedMetrePatch.Bounds(0, 0, 256, 256);
+        int maxExtent = V5S1BlockMapper.extentBlocks(request.width(), request.cellSizeMetres());
+        var fullBounds = new StagedMetrePatch.Bounds(0, 0, maxExtent, maxExtent);
         var voxelLimits = new SparseFinalWaterVoxelPlan.Limits(100_000, 2_000_000, 12_000_000);
         var dryPlan = V5S1FinalWater.compile(first, java.util.List.of(), fullBounds, voxelLimits).requireComplete();
-        check(dryPlan.columns().size() == 256 * 256 && dryPlan.accounting().observedContinuousWaterCubicMetres() == 0
+        check(dryPlan.columns().size() == maxExtent * maxExtent && dryPlan.accounting().observedContinuousWaterCubicMetres() == 0
                         && dryPlan.accounting().fullUnitVoxelCubes() == 0
                         && dryPlan.accounting().unrepresentedContinuousWaterCubicMetres() == 0,
                 "default S1 dry state quantizes to no fabricated native water");
@@ -213,12 +477,28 @@ public final class V5S1SceneTest {
         var receiptWater = com.geolab.worldgen.natural.SparseFinalHydrology.solveBound(first.fingerprint(), mesh,
                 V5S1SceneGenerator.plan(request), first.history(), first.reconstruction(), java.util.List.of(receipt),
                 supports, com.geolab.worldgen.natural.SparseFinalHydrology.Limits.conservative());
-        check(receiptWater.status() == SparseFinalHydrology.Status.UNKNOWN
-                        && receiptWater.reason() == SparseFinalHydrology.UnknownReason.BOUNDARY_UNKNOWN,
-                "finite water inventory is withheld where the final perimeter lacks hydraulic support");
-        check(V5S1FinalWater.compile(first, java.util.List.of(receipt), fullBounds, voxelLimits).reason()
-                        == SparseFinalWaterVoxelPlan.Reason.WATER_UNKNOWN,
-                "unsupported finite-water boundary cannot publish a native-water plan");
+        check(receiptWater.status() == SparseFinalHydrology.Status.COMPLETE
+                        && receiptWater.ledger().newReceiptInputCubicMetres() == receipt.deliveredCubicMetres()
+                        && receiptWater.ledger().finalExportCubicMetres() == receipt.deliveredCubicMetres()
+                        && receiptWater.ledger().continuousTriangleStorageCubicMetres() == 0
+                        && receiptWater.lakes().isEmpty(),
+                "finite water inventory drains through both physical edges of its actual east outlet");
+        check(V5S1FinalWater.compile(first, java.util.List.of(receipt), fullBounds, voxelLimits)
+                        .requireComplete().accounting().fullUnitVoxelCubes() == 0,
+                "complete drainage cannot publish fabricated standing-water cubes");
+        for (var crossing : supports.stream()
+                .filter(s -> s.kind() == SparseFinalHydrology.BoundaryKind.SUPPORTED_OUTLET).toList()) {
+            var missingCrossing = supports.stream()
+                    .filter(s -> !s.a().equals(crossing.a()) || !s.b().equals(crossing.b())).toList();
+            var unclosedCrossingWater = SparseFinalHydrology.solveBound(first.fingerprint(), mesh,
+                    V5S1SceneGenerator.plan(request), first.history(), first.reconstruction(), java.util.List.of(receipt),
+                    missingCrossing, SparseFinalHydrology.Limits.conservative());
+            check(unclosedCrossingWater.status() == SparseFinalHydrology.Status.UNKNOWN
+                            && unclosedCrossingWater.reason() == SparseFinalHydrology.UnknownReason.BOUNDARY_UNKNOWN
+                            && unclosedCrossingWater.boundaryGaps().stream().anyMatch(g ->
+                                    java.util.Set.of(g.a(), g.b()).equals(java.util.Set.of(crossing.a(), crossing.b()))),
+                    "omitting either real outlet crossing preserves its specific unknown boundary terminal");
+        }
         var syntheticClosedBoundary = supports.stream().map(s -> s.kind() == SparseFinalHydrology.BoundaryKind.SUPPORTED_OUTLET
                 ? s : new SparseFinalHydrology.BoundarySupport(s.a(), s.b(), s.parentFingerprint(),
                         s.finalGeometryFingerprint(), SparseFinalHydrology.BoundaryKind.CONTAINED_THROUGH_HEAD,
@@ -305,7 +585,12 @@ public final class V5S1SceneTest {
                 + " cubes=" + receiptPlan.accounting().fullUnitVoxelCubes()
                 + " unrepresented_m3=" + receiptPlan.accounting().unrepresentedContinuousWaterCubicMetres()
                 + " native_sections=false actual_world=false client=false");
-        System.out.println("V5_S1_WATER_BOUNDARY_UNKNOWN_OK reason=" + receiptWater.reason()
+        System.out.println("V5_S1_WATER_BOUNDARY_UNKNOWN_OK reason=" + beyondTerrainBoundary.reason()
+                + " missing_outlet_reason=" + missingWater.reason()
+                + " native_sections=false actual_world=false client=false");
+        System.out.println("V5_S1_WATER_OUTLET_CROSSINGS_OK boundary_edges=" + supports.size()
+                + " outlet_edges=" + outletCount + " finite_containment_edges=" + (supports.size() - outletCount)
+                + " supplied_export_m3=" + receiptWater.ledger().finalExportCubicMetres()
                 + " native_sections=false actual_world=false client=false");
         System.out.println("V5_S1_SNOW_WATER_COUPLING_OK receipts=" + V5S1FinalWater.snowRunoffReceipts(thawScene).size()
                 + " liquid_input_m3=" + snowLiquidInput
@@ -316,7 +601,7 @@ public final class V5S1SceneTest {
         check(first.depositedSedimentCubicMetres() > 0, "real cut supplies real sediment");
         check(first.exportedSedimentCubicMetres() > 0, "declared outlet exports sediment");
         double area = first.history().nodes().stream().mapToDouble(n -> n.areaSquareMetres()).sum();
-        check(Math.abs(area - 65536) < 1e-7, "control volumes exactly cover the published 256m square");
+        check(Math.abs(area - maxExtent * (double) maxExtent) < 1e-7, "control volumes exactly cover the published square");
         check(Math.abs(first.reconstruction().finalField().integratedSolidVolumeCubicMetres()
                 - first.depositedSedimentCubicMetres()) < 1e-6, "PL sediment integral equals the executed solid inventory");
         check(Math.abs(first.history().waterBalance().rainfallCubicMetres() - area * .8 * 1000) < 1e-5,
@@ -339,7 +624,7 @@ public final class V5S1SceneTest {
         rejects(() -> V5S1Checks.requireC2(first, alteredLithology),
                 "C2 rejects a forged inherited lithology projection");
         rejects(() -> V5S1BlockMapper.column(first, -1, 0), "no extrapolation west of finite support");
-        rejects(() -> V5S1BlockMapper.column(first, 257, 0), "no extrapolation east of finite support");
+        rejects(() -> V5S1BlockMapper.column(first, maxExtent + 1, 0), "no extrapolation east of finite support");
         rejects(() -> V5S1Checks.requireC1(new V5S1Scene(V5S1SceneRequest.defaultScene(74),
                 first.columns(), first.history())), "C1 binds input seed to history");
         var changedInitial = new ArrayList<>(first.columns());
@@ -357,6 +642,31 @@ public final class V5S1SceneTest {
         duplicate.set(0, duplicate.get(1));
         rejects(() -> V5S1Checks.requireC2(first, duplicate), "C2 rejects missing/duplicate output");
         var dry = V5S1SceneGenerator.generate(new V5S1SceneRequest(73, 17, 17, 16, 1000, 0, 1000, 16, 8));
+        var dryFailureTransfers = dry.history().transfers().stream().filter(t -> t.kind()
+                == com.geolab.worldgen.natural.SparseLandscapeEvolution.TransferKind.BEDROCK_SLOPE_FAILURE).toList();
+        check(!dryFailureTransfers.isEmpty(), "seed 73 deterministic dry scenario selects at least one Coulomb-screened release");
+        var dryFailureEpoch = dry.history().history().stream()
+                .filter(e -> e.epochId().equals("terminal-dry-debris-adjustment"))
+                .findFirst().orElseThrow();
+        var dryTerminalBefore = dryFailureEpoch.before().stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        com.geolab.worldgen.natural.SparseLandscapeEvolution.NodeState::id,
+                        java.util.function.Function.identity()));
+        var dryFailureAfter = dryFailureEpoch.after().stream().collect(java.util.stream.Collectors.toMap(
+                com.geolab.worldgen.natural.SparseLandscapeEvolution.NodeState::id,
+                java.util.function.Function.identity()));
+        var failureCutBySource = new java.util.HashMap<String, Double>();
+        for (var transfer : dryFailureTransfers)
+            failureCutBySource.merge(transfer.fromId(), transfer.solidCubicMetres(), Double::sum);
+        check(failureCutBySource.entrySet().stream().allMatch(entry -> {
+                    var beforeSource = dryTerminalBefore.get(entry.getKey());
+                    var finalSource = dryFailureAfter.get(entry.getKey());
+                    double cut = (beforeSource.bedrockYMetres() - finalSource.bedrockYMetres())
+                            * finalSource.areaSquareMetres();
+                    return finalSource.bedrockYMetres() < beforeSource.bedrockYMetres()
+                            && Math.abs(cut - entry.getValue()) < 1e-7;
+                }),
+                "seed 73 release closes each source rock cut against the terminal pre-failure state");
         check(dry.detachedBedrockCubicMetres() > 0 && dry.depositedSedimentCubicMetres() > 0,
                 "dry slopes acquire real regolith through rock loss");
         check(dry.history().solidBalance().hillslopeTransferredCubicMetres() > 0
@@ -391,6 +701,18 @@ public final class V5S1SceneTest {
         rejects(() -> V5S1Archive.read(badMagic), "reject incompatible framing");
         var badVersion = archive.clone(); badVersion[6] ^= 1;
         rejects(() -> V5S1Archive.read(badVersion), "reject incompatible model version");
+        var legacyArchiveBytes = new java.io.ByteArrayOutputStream();
+        try (var out = new java.io.DataOutputStream(legacyArchiveBytes)) {
+            out.writeInt(0x47563531);
+            out.writeUTF("v5-s1-weak-band-cohesion-inherited-tributaries-history-v14");
+        }
+        boolean rejectedLegacyModel = false;
+        try { V5S1Archive.read(legacyArchiveBytes.toByteArray()); }
+        catch (java.io.IOException expected) {
+            rejectedLegacyModel = expected.getMessage().equals(
+                    "Incompatible V5 model; use its original version, no migration");
+        }
+        check(rejectedLegacyModel, "real v14 UTF model header is rejected before input reconstruction, no silent migration");
         var badHistory = archive.clone(); badHistory[badHistory.length - 1] ^= 1;
         rejects(() -> V5S1Archive.read(badHistory), "reject changed history identity");
         rejects(() -> V5S1Archive.read(java.util.Arrays.copyOf(archive, archive.length - 1)), "reject truncated archive");
@@ -406,7 +728,7 @@ public final class V5S1SceneTest {
                 + " cut=" + first.detachedBedrockCubicMetres() + " sediment=" + first.depositedSedimentCubicMetres()
                 + " export=" + first.exportedSedimentCubicMetres() + " sedimentColumns=" + sedimentColumns
                 + " hillslopeTransferred=" + first.history().solidBalance().hillslopeTransferredCubicMetres()
-                + " hillslopeTransfers=" + diffusionTransfers.size()
+                + " hillslopeTransfers=" + hillslopeTransfers.size()
                 + " regolithProduced=" + first.history().transfers().stream().filter(t -> t.kind()
                         == com.geolab.worldgen.natural.SparseLandscapeEvolution.TransferKind.REGOLITH_PRODUCTION)
                         .mapToDouble(t -> t.solidCubicMetres()).sum()
@@ -474,5 +796,10 @@ public final class V5S1SceneTest {
         try { action.run(); } catch (IllegalArgumentException | IllegalStateException
                 | com.geolab.worldgen.performance.PlanningCancellation.Cancelled | java.io.IOException expected) { return; }
         throw new AssertionError(label);
+    }
+    private static double unit(long seed) {
+        long h = (seed ^ (seed >>> 30)) * 0xBF58476D1CE4E5B9L;
+        h = (h ^ (h >>> 27)) * 0x94D049BB133111EBL;
+        return ((h ^ (h >>> 31)) >>> 11) * 0x1.0p-53;
     }
 }

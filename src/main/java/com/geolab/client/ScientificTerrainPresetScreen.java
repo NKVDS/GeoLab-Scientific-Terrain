@@ -46,14 +46,21 @@ public final class ScientificTerrainPresetScreen extends Screen {
     private boolean bareRockSelected;
     private final boolean v5Development;
     private final boolean v5Playable;
+    private final String v5ModelVersion;
 
     public ScientificTerrainPresetScreen(CreateWorldScreen parent, WorldCreationContext settings) {
         super(Component.translatable("geolab.terrain_config.title"));
         this.parent = parent;
         this.v5Development = settings.selectedDimensions().overworld() instanceof V5S1ChunkGenerator
                 || Boolean.getBoolean("geolab.v5S1Development");
-        this.v5Playable = settings.selectedDimensions().overworld() instanceof V5S1ChunkGenerator generator
-                && generator.isPlayable() || Boolean.getBoolean("geolab.v5S1Playable");
+        var selectedGenerator = settings.selectedDimensions().overworld() instanceof V5S1ChunkGenerator generator
+                ? generator : null;
+        this.v5Playable = selectedGenerator != null && selectedGenerator.isPlayable()
+                || Boolean.getBoolean("geolab.v5S1Playable");
+        this.v5ModelVersion = selectedGenerator == null
+                ? (Boolean.getBoolean("geolab.v5S1FiniteBedrock")
+                    ? V5S1SceneGenerator.FINITE_BEDROCK_MODEL_VERSION : V5S1SceneGenerator.MODEL_VERSION)
+                : selectedGenerator.modelVersion();
         this.options = readOptions(settings);
         this.selection = new ScientificTerrainSelectionModel(options, NaturalExtensionRegistry.registry(),
                 NaturalExtensionRegistry.defaults().naturalSelections());
@@ -125,8 +132,9 @@ public final class ScientificTerrainPresetScreen extends Screen {
     private int sidebarWidth() { return Math.max(88, Math.min(156, this.width / 3)); }
 
     private Component currentModelLabel() {
-        if (v5Development) return Component.translatable(v5Playable
-                ? "geolab.terrain_config.v5_s1_playable" : "geolab.terrain_config.v5_s1_development");
+        if (v5Development) return Component.translatable(V5S1SceneGenerator.FINITE_BEDROCK_MODEL_VERSION.equals(v5ModelVersion)
+                ? "geolab.terrain_config.v5_s1_finite_bedrock"
+                : v5Playable ? "geolab.terrain_config.v5_s1_playable" : "geolab.terrain_config.v5_s1_development");
         return Component.translatable(options.isTerrainRemediation() ? "geolab.terrain_config.terrain_remediation"
                 : options.usesDedicatedRocks() ? "geolab.terrain_config.materials_v3"
                 : options.isRegionalAlpineMaterials() ? "geolab.terrain_config.materials"
@@ -196,7 +204,7 @@ public final class ScientificTerrainPresetScreen extends Screen {
     private boolean applyV5Development() {
         var spec = TallWorldRecipeGate.require(TallWorldSpec.SCIENTIFIC_REGION_PRESET);
         if (!TallWorldAdmission.canCommit(TallWorldSpec.SCIENTIFIC_REGION_PRESET, spec,
-                TallWorldProductionAdmission.capabilities(), false)) {
+                com.geolab.worldgen.v5.V5S1ProductionAdmission.capabilities(), false)) {
             platformStatus = Component.translatable("geolab.terrain_config.unavailable");
             return false;
         }
@@ -207,14 +215,15 @@ public final class ScientificTerrainPresetScreen extends Screen {
             return dimensions.replaceOverworldGenerator(registryAccess,
                             v5Playable
                             ? new com.geolab.worldgen.v5.V5S1PlayableChunkGenerator(
-                                    new FixedBiomeSource(biome), V5S1SceneGenerator.MODEL_VERSION,
+                                    new FixedBiomeSource(biome), v5ModelVersion,
                                     java.util.Optional.empty(), java.util.Optional.empty())
                             : new V5S1ChunkGenerator(
-                                    new FixedBiomeSource(biome), V5S1SceneGenerator.MODEL_VERSION,
+                                    new FixedBiomeSource(biome), v5ModelVersion,
                                     java.util.Optional.empty(), java.util.Optional.empty()));
         });
         GeoLab.LOGGER.info("Selected V5 S1 {} development scene; full Part 1 is incomplete",
-                v5Playable ? "playable" : "finite");
+                V5S1SceneGenerator.FINITE_BEDROCK_MODEL_VERSION.equals(v5ModelVersion)
+                        ? "finite-bedrock candidate" : v5Playable ? "playable" : "finite");
         return true;
     }
 

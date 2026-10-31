@@ -134,13 +134,27 @@ public final class V5S1NativeProbe {
                 scene.reconstruction().finalField().fingerprint(), "independent-modern-surface-water-test",
                 receiver, 1_000_000, 1_000_000, "bounded test inventory only");
         var suppliedWater = V5S1FinalWater.solve(scene, List.of(receipt));
-        if (suppliedWater.status() != SparseFinalHydrology.Status.UNKNOWN
-                || suppliedWater.reason() != SparseFinalHydrology.UnknownReason.BOUNDARY_UNKNOWN)
-            throw new AssertionError("Finite water at unsupported S1 perimeter must remain boundary-unknown");
-        var rejectedPlan = V5S1FinalWater.compile(scene, List.of(receipt), new StagedMetrePatch.Bounds(0, 112, 16, 16),
+        if (suppliedWater.status() != SparseFinalHydrology.Status.COMPLETE
+                || suppliedWater.ledger().newReceiptInputCubicMetres() != receipt.deliveredCubicMetres()
+                || suppliedWater.ledger().finalExportCubicMetres() != receipt.deliveredCubicMetres()
+                || suppliedWater.ledger().retainedFiniteVolumeInputCubicMetres() != 0
+                || suppliedWater.ledger().continuousTriangleStorageCubicMetres() != 0
+                || suppliedWater.ledger().residualCubicMetres() != 0 || !suppliedWater.lakes().isEmpty())
+            throw new AssertionError("Finite S1 water must completely export through its physical outlet crossings");
+        var suppliedPlan = V5S1FinalWater.compile(scene, List.of(receipt), new StagedMetrePatch.Bounds(0, 112, 16, 16),
+                new SparseFinalWaterVoxelPlan.Limits(256, 100_000, 1_000_000)).requireComplete();
+        if (suppliedPlan.accounting().observedContinuousWaterCubicMetres() != 0
+                || suppliedPlan.accounting().fullUnitVoxelCubes() != 0
+                || suppliedPlan.accounting().unrepresentedContinuousWaterCubicMetres() != 0)
+            throw new AssertionError("Fully exported finite S1 input fabricated standing-water cubes");
+        var replayedWater = V5S1FinalWater.solve(scene, List.of(receipt, receipt));
+        if (replayedWater.status() != SparseFinalHydrology.Status.UNKNOWN
+                || replayedWater.reason() != SparseFinalHydrology.UnknownReason.REPLAYED_STOCK)
+            throw new AssertionError("Replayed finite S1 water source must remain independently unknown");
+        var rejectedPlan = SparseFinalWaterVoxelPlan.compile(replayedWater, new StagedMetrePatch.Bounds(0, 112, 16, 16),
                 new SparseFinalWaterVoxelPlan.Limits(256, 100_000, 1_000_000));
-        if (rejectedPlan.reason() != SparseFinalWaterVoxelPlan.Reason.WATER_UNKNOWN)
-            throw new AssertionError("Unknown S1 boundary must not publish a water plan");
+        if (rejectedPlan.reason() != SparseFinalWaterVoxelPlan.Reason.WATER_UNKNOWN || rejectedPlan.plan().isPresent())
+            throw new AssertionError("Unknown replayed S1 source must not publish a water plan");
         var dryWater = V5S1FinalWater.solve(scene);
         dryWater.requireComplete();
         if (!dryWater.lakes().isEmpty() || dryWater.ledger().continuousTriangleStorageCubicMetres() != 0
@@ -200,7 +214,8 @@ public final class V5S1NativeProbe {
                 NbtIo.write(saved, out);
             }
         }
-        GeoLab.LOGGER.info("V5_S1_WATER_NATIVE_OK reopen={} sections=3 block_reads={} cubes=0 dry_plan={} finite_receipt_rejected={} boundary_reason={} detached_layer_only=true positive_water_fixture=false actual_world=false client=false",
-                reopen, reads, plan.fingerprint(), rejectedPlan.reason(), suppliedWater.reason());
+        GeoLab.LOGGER.info("V5_S1_WATER_NATIVE_OK reopen={} sections=3 block_reads={} cubes=0 dry_plan={} finite_receipt_status={} finite_receipt_export_m3={} finite_receipt_storage_m3={} replayed_receipt_rejected={} replayed_receipt_reason={} detached_layer_only=true positive_water_fixture=false actual_world=false client=false",
+                reopen, reads, plan.fingerprint(), suppliedWater.status(), suppliedWater.ledger().finalExportCubicMetres(),
+                suppliedWater.ledger().continuousTriangleStorageCubicMetres(), rejectedPlan.reason(), replayedWater.reason());
     }
 }

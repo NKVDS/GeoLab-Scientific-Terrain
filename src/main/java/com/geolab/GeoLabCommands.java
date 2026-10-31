@@ -75,7 +75,7 @@ public final class GeoLabCommands {
                     try {
                         if (c.getSource().getLevel().getChunkSource().getGenerator() instanceof V5S1ChunkGenerator) {
                             var labels = V5S1ObservationSearch.LABELS;
-                            c.getSource().sendSuccess(() -> Component.literal("V5 S1 frozen-column candidates:\n"
+                            c.getSource().sendSuccess(() -> Component.literal("V5 S1 冻结投影观测点候选：\n"
                                     + labels.entrySet().stream().map(e -> e.getKey() + " - " + e.getValue())
                                     .reduce((a, b) -> a + "\n" + b).orElse("")), false);
                             return labels.size();
@@ -200,12 +200,12 @@ public final class GeoLabCommands {
         String label = canonicalLabel(text);
         if (!V5S1ObservationSearch.LABELS.containsKey(label.substring(label.indexOf(':') + 1))
                 || !label.startsWith("geolab:")) {
-            source.sendFailure(Component.literal("Unknown S1 candidate. Use /geolab list."));
+            source.sendFailure(Component.literal("未知的 S1 观测标签，请使用 /geolab list 查看。"));
             return 0;
         }
         MinecraftServer server = source.getServer();
         if (!V5S1WorldLifecycle.matches(server.getWorldData(), generator)) {
-            source.sendFailure(Component.literal("V5 saved scene identity does not match; search refused."));
+            source.sendFailure(Component.literal("V5 保存场景身份不匹配，已拒绝搜索。"));
             return 0;
         }
         var scene = generator.requireScene();
@@ -217,13 +217,13 @@ public final class GeoLabCommands {
                 searchRadius, label, 4096);
         Pending pending = new Pending(server, player, new AtomicBoolean());
         if (PENDING.size() >= 8 || PENDING.putIfAbsent(player.getUUID(), pending) != null) {
-            source.sendFailure(Component.literal("Search already active or queue full. Use /geolab cancel."));
+            source.sendFailure(Component.literal("已有搜索正在进行或队列已满，可用 /geolab cancel 取消。"));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("Searching frozen S1 columns; only the final candidate loads chunks."), false);
+        source.sendSuccess(() -> Component.literal("正在查找最近的 S1 观测点；仅最终候选会加载区块。"), false);
         SEARCH.execute(() -> {
             try {
-                var witness = label.equals("geolab:debris_receiver")
+                var witness = V5S1ObservationSearch.isDebrisLabel(label)
                         ? PlanningCancellation.run(pending.cancelled::get, () -> V5S1DebrisFeatureWitness.compile(scene)) : null;
                 var result = V5S1ObservationSearch.find(scene, query, bounds, pending.cancelled::get, witness);
                 server.execute(() -> {
@@ -231,34 +231,39 @@ public final class GeoLabCommands {
                         if (pending.cancelled.get() || server.getPlayerList().getPlayer(player.getUUID()) != player
                                 || player.level() != level) return;
                         if (!V5S1WorldLifecycle.matches(server.getWorldData(), generator)
-                                || generator.requireScene() != scene) throw new IllegalStateException("Scene identity changed");
-                        if (witness != null && !witness.sceneFingerprint().equals(scene.fingerprint()))
-                            throw new IllegalStateException("Debris observation witness belongs to another scene");
+                                || generator.requireScene() != scene) throw new IllegalStateException("场景身份已变化");
+                        if (V5S1ObservationSearch.isDebrisLabel(label)
+                                && (witness == null || !witness.sceneFingerprint().equals(scene.fingerprint())
+                                || !witness.historyFingerprint().equals(scene.history().fingerprint())))
+                            throw new IllegalStateException("岩屑观察证据缺失或不属于当前场景");
                         if (result.status() != NearestLandformSearch.Status.FOUND) {
-                            source.sendFailure(Component.literal("S1 search: " + result.status()
-                                    + "; radius=" + searchRadius + ", cells=" + result.visitedCells() + ". No teleport."));
+                            source.sendFailure(Component.literal("S1 搜索未找到可验证候选：" + result.status()
+                                    + "；半径=" + searchRadius + " 格，检查单元=" + result.visitedCells() + "。未传送。"));
                             return;
                         }
                         var target = result.target().orElseThrow();
                         int x = (int) Math.floor(target.x()), z = (int) Math.floor(target.z());
                         if (!V5S1LiveObservation.matches(level, generator, x, z, label, witness)) {
-                            source.sendFailure(Component.literal("Nearest frozen candidate differs from live blocks or border; no teleport."));
+                            source.sendFailure(Component.literal("最近的冻结投影候选与实时方块或世界边界不符，未传送。"));
                             return;
                         }
+                        String evidence = V5S1ObservationSearch.isDebrisLabel(label)
+                                ? debrisEvidence(witness, x, z) : "";
                         if (!teleport) {
                             source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
-                                    "Nearest frozen S1 candidate (target blocks verified): %.1f %.0f %.1f; horizontal distance %.1f.",
-                                    target.x(), target.groundY(), target.z(), result.distance())), false);
+                                    "最近 S1 冻结投影候选（目标方块已核验）：%.1f %.0f %.1f；水平距离 %.1f 格。%s",
+                                    target.x(), target.groundY(), target.z(), result.distance(), evidence)), false);
                             return;
                         }
                         TeleportResult moved = teleportToTarget(player, target, 8, (px, pz) ->
                                 generator.column(px, pz).isPresent()
                                         && Math.hypot(px - x, pz - z) <= 8);
                         if (moved.moved()) source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
-                                "Arrived near verified S1 candidate: %.1f %.1f %.1f.", moved.x(), moved.y(), moved.z())), false);
+                                "已到达并核验 S1 候选附近：%.1f %.1f %.1f。%s",
+                                moved.x(), moved.y(), moved.z(), evidence)), false);
                         else source.sendFailure(Component.literal(moved.message()));
                     } catch (IllegalArgumentException | IllegalStateException error) {
-                        source.sendFailure(Component.literal("S1 search refused: " + error.getMessage()));
+                        source.sendFailure(Component.literal("S1 搜索已拒绝：" + error.getMessage()));
                     } finally { PENDING.remove(player.getUUID(), pending); }
                 });
             } catch (PlanningCancellation.Cancelled stopped) {
@@ -268,11 +273,26 @@ public final class GeoLabCommands {
                 server.execute(() -> {
                     PENDING.remove(player.getUUID(), pending);
                     if (!pending.cancelled.get() && server.getPlayerList().getPlayer(player.getUUID()) == player)
-                        source.sendFailure(Component.literal("S1 search failed; no teleport. See log."));
+                        source.sendFailure(Component.literal("S1 搜索失败，未传送；详情见日志。"));
                 });
             }
         });
         return 1;
+    }
+
+    private static String debrisEvidence(V5S1DebrisFeatureWitness witness, int x, int z) {
+        var site = witness.projectionSites().stream()
+                .filter(value -> value.worldX() == x && value.worldZ() == z).findFirst()
+                .orElseThrow(() -> new IllegalStateException("岩屑候选缺少投影剖面"));
+        var profile = site.profile();
+        long change = profile.integerSurfaceChange();
+        String signedChange = change > 0 ? "+" + change : Long.toString(change);
+        return String.format(Locale.ROOT,
+                "观测列 %d/%d；节点 %s，走廊 #%d；终端投影点地表 %d→%d 格（整数变化 %s 格）。%s"
+                        + "这不是实时搬运动画，也不是经科学标定的岩屑锥；离散点不证明整个堆积体形态。",
+                site.worldX(), site.worldZ(), site.nodeId(), site.componentId(),
+                profile.beforeSurfaceY(), profile.afterSurfaceY(), signedChange,
+                change == 0 ? "整数高度不变不等于没有输送。" : "");
     }
 
     public static void onStopping(ServerStoppingEvent event) {

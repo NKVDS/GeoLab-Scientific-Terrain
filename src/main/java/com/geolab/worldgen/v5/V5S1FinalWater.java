@@ -34,7 +34,8 @@ public final class V5S1FinalWater {
         Objects.requireNonNull(receipts);
         scene.snow().requireBound(scene.request(), scene.history().fingerprint(),
                 scene.reconstruction().finalField().fingerprint());
-        var mesh = V5S1SceneGenerator.initialMesh(scene.request());
+        String model = scene.history().context().parentId();
+        var mesh = V5S1SceneGenerator.initialMeshForModel(model, scene.request());
         var supports = boundarySupports(scene, mesh);
         var inputs = new ArrayList<SparseFinalHydrology.WaterReceipt>(receipts.size() + 256);
         inputs.addAll(receipts);
@@ -176,29 +177,22 @@ public final class V5S1FinalWater {
         }
         String parent = scene.fingerprint();
         String geometry = scene.reconstruction().finalField().fingerprint();
-        var chosenOutletEdges = new HashMap<String, EdgeKey>();
-        for (var port : mesh.ports()) {
-            if (port.mode() != SparseLandscapeEvolution.BoundaryMode.SUPPORTED || !port.allowWaterExport()) continue;
-            incidence.keySet().stream().sorted()
-                    .filter(edge -> incidence.get(edge).size() == 1
-                            && crosses(edge, incidence.get(edge).getFirst(), port, nodes))
-                    .findFirst().ifPresent(edge -> chosenOutletEdges.put(port.id(), edge));
-        }
         var result = new ArrayList<SparseFinalHydrology.BoundarySupport>();
         for (var entry : incidence.entrySet()) {
             if (entry.getValue().size() != 1) continue;
             var edge = entry.getKey();
             var triangle = entry.getValue().getFirst();
-            var outlet = mesh.ports().stream()
-                    .filter(p -> p.mode() == SparseLandscapeEvolution.BoundaryMode.SUPPORTED
-                            && p.allowWaterExport()
-                            && edge.equals(chosenOutletEdges.get(p.id()))
-                            && crosses(edge, triangle, p, nodes))
-                    .findFirst();
-            if (outlet.isPresent()) {
-                var port = outlet.get();
+            SparseLandscapeEvolution.BoundaryPort outlet = null;
+            for (var port : mesh.ports()) {
+                if (port.mode() == SparseLandscapeEvolution.BoundaryMode.SUPPORTED
+                        && port.allowWaterExport() && crosses(edge, triangle, port, nodes)) {
+                    outlet = port;
+                    break;
+                }
+            }
+            if (outlet != null) {
                 result.add(new SparseFinalHydrology.BoundarySupport(edge.a(), edge.b(), parent, geometry,
-                        SparseFinalHydrology.BoundaryKind.SUPPORTED_OUTLET, 0, port.id(),
+                        SparseFinalHydrology.BoundaryKind.SUPPORTED_OUTLET, 0, outlet.id(),
                         "V5 S1 east outlet crosses the actual final boundary triangle"));
             } else {
                 double aSurface = scene.reconstruction().finalField().sample(

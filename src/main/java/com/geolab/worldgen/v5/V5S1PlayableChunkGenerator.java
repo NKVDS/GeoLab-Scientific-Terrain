@@ -10,13 +10,22 @@ import net.minecraft.world.level.biome.BiomeSource;
 public final class V5S1PlayableChunkGenerator extends V5S1ChunkGenerator {
     public static final String GENERATION_IDENTITY = "playable/" + V5S1SceneGenerator.MODEL_VERSION
             + "/" + V5S1PlayableContinuation.MODEL_VERSION;
+    public static final String FINITE_BEDROCK_GENERATION_IDENTITY = "playable/"
+            + V5S1SceneGenerator.FINITE_BEDROCK_MODEL_VERSION + "/" + V5S1PlayableContinuation.MODEL_VERSION;
     public static final MapCodec<V5S1PlayableChunkGenerator> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(V5S1PlayableChunkGenerator::getBiomeSource),
-            Codec.STRING.fieldOf("model").forGetter(g -> V5S1SceneGenerator.MODEL_VERSION),
+            Codec.STRING.fieldOf("model").forGetter(V5S1PlayableChunkGenerator::modelVersion),
             Codec.STRING.fieldOf("continuation").forGetter(g -> V5S1PlayableContinuation.MODEL_VERSION),
             Codec.LONG.optionalFieldOf("seed").forGetter(V5S1PlayableChunkGenerator::savedSeed),
             Codec.STRING.optionalFieldOf("history").forGetter(V5S1PlayableChunkGenerator::savedHistory)
     ).apply(i, V5S1PlayableChunkGenerator::new));
+
+    /*
+     * Minecraft asks the same columns through noise, heightmap and base-column
+     * queries while completing one chunk. Keep only that small working set per
+     * generation thread; the scene remains the sole source of truth.
+     */
+    private final ThreadLocal<ColumnCache> columnCache = ThreadLocal.withInitial(ColumnCache::new);
 
     public V5S1PlayableChunkGenerator(BiomeSource biomes, String model, Optional<Long> seed, Optional<String> history) {
         this(biomes, model, V5S1PlayableContinuation.MODEL_VERSION, seed, history);
@@ -30,11 +39,39 @@ public final class V5S1PlayableChunkGenerator extends V5S1ChunkGenerator {
     }
 
     @Override public boolean isPlayable() { return true; }
-    @Override public String generationIdentity() { return GENERATION_IDENTITY; }
+    @Override public String generationIdentity() {
+        return isFiniteBedrockLayer() ? FINITE_BEDROCK_GENERATION_IDENTITY : GENERATION_IDENTITY;
+    }
 
     @Override public Optional<V5S1BlockColumn> column(int x, int z) {
-        return Optional.of(V5S1PlayableContinuation.column(requireScene(), x, z));
+        var scene = requireScene();
+        return Optional.of(columnCache.get().get(scene, x, z));
     }
 
     @Override protected MapCodec<? extends net.minecraft.world.level.chunk.ChunkGenerator> codec() { return CODEC; }
+
+    private static final class ColumnCache {
+        private V5S1Scene scene;
+        private int chunkX;
+        private int chunkZ;
+        private final V5S1BlockColumn[] columns = new V5S1BlockColumn[16 * 16];
+        private final boolean[] present = new boolean[columns.length];
+
+        private V5S1BlockColumn get(V5S1Scene requestedScene, int x, int z) {
+            int cx = Math.floorDiv(x, 16);
+            int cz = Math.floorDiv(z, 16);
+            if (scene != requestedScene || cx != chunkX || cz != chunkZ) {
+                scene = requestedScene;
+                chunkX = cx;
+                chunkZ = cz;
+                java.util.Arrays.fill(present, false);
+            }
+            int index = Math.floorMod(z, 16) * 16 + Math.floorMod(x, 16);
+            if (!present[index]) {
+                columns[index] = V5S1PlayableContinuation.column(requestedScene, x, z);
+                present[index] = true;
+            }
+            return columns[index];
+        }
+    }
 }

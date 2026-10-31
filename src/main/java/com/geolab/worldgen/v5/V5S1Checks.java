@@ -7,14 +7,46 @@ public final class V5S1Checks {
     private V5S1Checks() {}
 
     public static void requireC1(V5S1Scene scene) {
+        String model = scene.history().context().parentId();
+        if (!V5S1SceneGenerator.isSupportedModel(model))
+            fail("C1: unsupported V5 model identity");
+        requireC1(scene, model);
+    }
+
+    static void requireC1(V5S1Scene scene, String model) {
+        var initial = V5S1SceneGenerator.initialMeshForModel(model, scene.request());
+        requireC1(scene, initial, V5S1SceneGenerator.plan(scene.request()),
+                V5S1SceneGenerator.dryFailureForModel(model, scene.request(), initial));
+    }
+
+    /** Compatibility alias for the promoted production chronology. */
+    public static void requireC1PostFailureReworking(V5S1Scene scene) {
+        requireC1(scene);
+    }
+
+    static void requireC1LegacyV14(V5S1Scene scene) {
+        requireC1(scene, V5S1SceneGenerator.initialMeshLegacyV14(scene.request()),
+                V5S1SceneGenerator.planLegacyV14(scene.request()));
+    }
+
+    static void requireC1(V5S1Scene scene,
+                                  com.geolab.worldgen.natural.SparseLandscapeEvolution.Mesh initial,
+                                  com.geolab.worldgen.natural.SparseLandscapeEvolution.Plan plan) {
+        requireC1(scene, initial, plan, V5S1SceneGenerator.dryFailure(scene.request(), initial));
+    }
+
+    static void requireC1(V5S1Scene scene,
+                          com.geolab.worldgen.natural.SparseLandscapeEvolution.Mesh initial,
+                          com.geolab.worldgen.natural.SparseLandscapeEvolution.Plan plan,
+                          com.geolab.worldgen.natural.SparseDryBedrockSlopeFailure expectedFailure) {
         var request = scene.request();
         var history = scene.history();
         history.requireComplete();
         scene.snow().requireBound(request, history.fingerprint(), scene.reconstruction().finalField().fingerprint());
-        var initial = V5S1SceneGenerator.initialMesh(request);
+        var weakBand = V5S1InheritedWeakBand.create(request);
         history.requireContext(initial.context());
         if (!history.meshFingerprint().equals(initial.fingerprint())
-                || !history.planFingerprint().equals(V5S1SceneGenerator.plan(request).fingerprint()))
+                || !history.planFingerprint().equals(plan.fingerprint()))
             fail("C1: history does not execute this model/input/plan");
         if (history.regolithModel().isEmpty() || !history.regolithModel().orElseThrow().fingerprint()
                 .equals(V5S1SceneGenerator.regolith(request, initial).fingerprint()))
@@ -22,6 +54,9 @@ public final class V5S1Checks {
         if (history.talusModel().isEmpty() || !history.talusModel().orElseThrow().fingerprint()
                 .equals(V5S1SceneGenerator.talus(initial).fingerprint()))
             fail("C1: history has a foreign or missing talus constitutive model");
+        if (history.dryBedrockFailureModel().isEmpty() || !history.dryBedrockFailureModel().orElseThrow().fingerprint()
+                .equals(expectedFailure.fingerprint()))
+            fail("C1: history has a foreign or missing dry bedrock failure constitutive model");
         var talus = history.talusModel().orElseThrow();
         // Observe the final primal graph independently of the relaxation loop.
         for (var edge : initial.edges()) requireStableDebris(history.node(edge.a()), history.node(edge.b()),
@@ -45,6 +80,7 @@ public final class V5S1Checks {
         var depositedByNode = new java.util.HashMap<String, Double>();
         var mobileByNode = new java.util.HashMap<String, Double>();
         var cutByNode = new java.util.HashMap<String, Double>();
+        var failureCutByNode = new java.util.HashMap<String, Double>();
         for (var t : history.transfers()) {
             double v = t.solidCubicMetres();
             switch (t.kind()) {
@@ -55,6 +91,11 @@ public final class V5S1Checks {
                 case HILLSLOPE, TALUS -> {
                     depositedByNode.merge(t.fromId(), -v, Double::sum);
                     depositedByNode.merge(t.toId(), v, Double::sum);
+                }
+                case BEDROCK_SLOPE_FAILURE -> {
+                    depositedByNode.merge(t.toId(), v, Double::sum);
+                    cutByNode.merge(t.fromId(), v, Double::sum);
+                    failureCutByNode.merge(t.fromId(), v, Double::sum);
                 }
                 case SEDIMENT_ENTRAINMENT -> {
                     depositedByNode.merge(t.fromId(), -v, Double::sum);
@@ -102,11 +143,13 @@ public final class V5S1Checks {
                     || node.zMetres() != (z + (centre ? .5 : 0)) * request.cellSizeMetres())
                 fail("C1: foreign initial condition or control volume");
             if (initialParameters.get(node.id()).streamErodibility() != V5S1Lithology.at(request.seed(),
-                    node.xMetres(), node.zMetres()).streamErodibility())
-                fail("C1: initial node incision parameter differs from inherited lithology");
+                    node.xMetres(), node.zMetres()).streamErodibility()
+                    * weakBand.streamMultiplierAt(node.xMetres(), node.zMetres()))
+                fail("C1: initial node incision parameter differs from inherited lithology and weak-band scenario");
             if (initialParameters.get(node.id()).diffusivitySquareMetresPerYear()
-                    != V5S1SceneGenerator.SEDIMENT_DIFFUSIVITY_SQUARE_METRES_PER_YEAR)
-                fail("C1: sediment transport coefficient differs from this generation version");
+                    != V5S1Lithology.at(request.seed(), node.xMetres(), node.zMetres())
+                            .sedimentDiffusivitySquareMetresPerYear())
+                fail("C1: sediment transport coefficient differs from inherited host lithology");
             if (column.bedrockElevationMetres() != node.bedrockYMetres()
                     || column.sedimentThicknessMetres() != node.sedimentBulkThicknessMetres()) fail("C1: foreign history column");
             var reconstructed = scene.reconstruction().finalField().sample(node.xMetres(), node.zMetres());
@@ -118,16 +161,27 @@ public final class V5S1Checks {
             stock += column.sedimentThicknessMetres() * area * (1 - node.porosity());
             if (node.retainedRunoffCubicMetres() != 0) fail("C1: ponding requires unsupported lake hydraulics");
         }
+        if (!expectedFailure.basalYByNodeId().isEmpty()) {
+            for (var node : history.initialNodes()) {
+                double availableDepth = node.bedrockYMetres()
+                        - expectedFailure.basalYByNodeId().get(node.id());
+                double releasedDepth = failureCutByNode.getOrDefault(node.id(), 0.0) / node.areaSquareMetres();
+                double rounding = Math.max(1e-9, 16 * Math.ulp(Math.max(1, availableDepth)));
+                if (!Double.isFinite(releasedDepth) || releasedDepth > availableDepth + rounding)
+                    fail("C1: cumulative dry failure debit exceeds its fixed layer inventory at " + node.id());
+            }
+        }
         var solid = history.solidBalance();
         double tolerance = Math.max(1e-6, cut * 1e-8);
         double produced = history.transfers().stream().filter(t -> t.kind()
                 == com.geolab.worldgen.natural.SparseLandscapeEvolution.TransferKind.REGOLITH_PRODUCTION)
                 .mapToDouble(t -> t.solidCubicMetres()).sum();
         double incised = history.transfers().stream().filter(t -> t.kind()
-                == com.geolab.worldgen.natural.SparseLandscapeEvolution.TransferKind.BEDROCK_DETACHMENT)
+                == com.geolab.worldgen.natural.SparseLandscapeEvolution.TransferKind.BEDROCK_DETACHMENT
+                || t.kind() == com.geolab.worldgen.natural.SparseLandscapeEvolution.TransferKind.BEDROCK_SLOPE_FAILURE)
                 .mapToDouble(t -> t.solidCubicMetres()).sum();
         if (!(produced > 0) || Math.abs(cut - produced - incised) > tolerance)
-            fail("C1: rock loss must be funded by observed production and incision transfers");
+            fail("C1: rock loss must be funded by observed production, incision and slope-failure transfers");
         if (Math.abs(cut - solid.detachedBedrockCubicMetres()) > tolerance
                 || Math.abs(stock - solid.finalSedimentCubicMetres()) > tolerance
                 || Math.abs(cut - stock - solid.exportedCubicMetres() - solid.mobileStorageCubicMetres()) > tolerance)

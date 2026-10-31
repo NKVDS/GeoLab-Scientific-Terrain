@@ -4,6 +4,7 @@ import com.geolab.worldgen.height.TallWorldAdmission;
 import com.geolab.worldgen.height.TallWorldProductionAdmission;
 import com.geolab.worldgen.height.TallWorldRecipeGate;
 import com.geolab.worldgen.height.TallWorldSpec;
+import com.geolab.worldgen.v5.V5S1ProductionAdmission;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.world.level.levelgen.WorldDimensions;
 import org.spongepowered.asm.mixin.Final;
@@ -28,7 +29,10 @@ abstract class DedicatedScientificWorldCreationMixin {
                                                         CallbackInfoReturnable<WorldDimensions> callback) {
         if (!TallWorldRecipeGate.permits(this.levelType)) return;
         TallWorldSpec recipe = TallWorldRecipeGate.require(this.levelType);
-        TallWorldAdmission.requireCommit(recipe.presetId(), recipe,
-            TallWorldProductionAdmission.capabilities(), false);
+        var capabilities = TallWorldSpec.SCIENTIFIC_REGION_PLAYABLE_PRESET.equals(this.levelType)
+                || TallWorldSpec.SCIENTIFIC_REGION_FINITE_BEDROCK_PRESET.equals(this.levelType)
+                ? V5S1ProductionAdmission.capabilities()
+                : TallWorldProductionAdmission.capabilities();
+        TallWorldAdmission.requireCommit(recipe.presetId(), recipe, capabilities, false);
     }
 }

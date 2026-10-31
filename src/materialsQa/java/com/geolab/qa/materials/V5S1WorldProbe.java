@@ -6,6 +6,7 @@ import com.geolab.worldgen.height.ScientificPlanningAccess;
 import com.geolab.worldgen.height.TallTransportNetworkRegistration;
 import com.geolab.worldgen.height.TallWorldIdentityAccess;
 import com.geolab.worldgen.StaticClimateControl;
+import com.geolab.worldgen.v3.NearestLandformSearch;
 import com.geolab.worldgen.v5.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,11 +46,16 @@ public final class V5S1WorldProbe {
     private static long graniteBedrockColumns, sandstoneBedrockColumns;
     private static String history;
     private static boolean playable;
+    private static boolean finiteBedrock;
     private static String generationIdentity;
     private static int checkedChunks;
     private static int sendBudgetChecks;
     private static int gravityChangedColumns;
     private static V5S1DebrisWorldProbe.Result debrisSites;
+    private static V5S1FailureWorldProbe.Result failureSites;
+    private static V5S1ReworkingWorldProbe.Result reworkingSites;
+    private static V5S1RockSillWorldProbe.Result rockSillSites;
+    private static V5S1OpenHollowWorldProbe.Result openHollowSites;
     private static V5S1SavePressureProbe.Result savePressure;
     private static V5S1ExplorationProbe exploration;
     private V5S1WorldProbe() {}
@@ -66,9 +72,11 @@ public final class V5S1WorldProbe {
             if (!(level.getChunkSource().getGenerator() instanceof V5S1ChunkGenerator generator))
                 throw new IllegalStateException("V5 QA fixture did not select the real V5 generator");
             playable = generator.isPlayable();
+            finiteBedrock = generator.isFiniteBedrockLayer();
             generationIdentity = generator.generationIdentity();
             history = generator.requireScene().fingerprint();
             debrisSites = V5S1DebrisWorldProbe.run(level, generator, root, reopen);
+            failureSites = V5S1FailureWorldProbe.run(level, generator, root, reopen);
             verifyGravityOutput(level, generator, reopen);
             sendBudgetChecks = GenerationMechanismProbe.verifyScientificSendBudget(level, server.getLevel(Level.NETHER));
             int identityChecks = V5S1IdentityProbe.run(server, generator);
@@ -93,10 +101,22 @@ public final class V5S1WorldProbe {
                 throw new IllegalStateException("V5 reopen lost the saved player-style edit");
             var snowCell = generator.requireScene().snow().cells().stream()
                     .filter(c -> c.layers() > 0 && c.x() >= 16 && c.x() < 240 && c.z() >= 16 && c.z() < 240)
+                    .filter(c -> {
+                        int candidateX = c.x(), candidateZ = c.z();
+                        return generator.requireScene().history().history().getLast().before().stream()
+                                .noneMatch(node -> (node.xMetres() == candidateX && node.zMetres() == candidateZ)
+                                        || (node.xMetres() == candidateX + 3 && node.zMetres() == candidateZ));
+                    })
                     .findFirst().orElseThrow(() -> new IllegalStateException("V5 scene has no positive native snow sample"));
             int sx = snowCell.x() - 128, sz = snowCell.z() - 128;
             var snowColumn = generator.column(sx, sz).orElseThrow();
             editedSnow = new BlockPos(sx, snowColumn.surfaceY() + 1, sz);
+            reworkingSites = finiteBedrock ? V5S1ReworkingWorldProbe.empty("finite-bedrock-control-not-applicable")
+                    : V5S1ReworkingWorldProbe.run(level, generator, root, reopen, marker, editedSnow);
+            rockSillSites = finiteBedrock ? V5S1RockSillWorldProbe.empty("finite-bedrock-control-not-applicable")
+                    : V5S1RockSillWorldProbe.run(level, generator, root, reopen, marker, editedSnow);
+            openHollowSites = finiteBedrock ? V5S1OpenHollowWorldProbe.empty("finite-bedrock-control-not-applicable")
+                    : V5S1OpenHollowWorldProbe.run(level, generator, root, reopen, marker, editedSnow);
             var snowChunk = level.getChunkAt(editedSnow);
             var snowState = level.getBlockState(editedSnow);
             boolean managed = StaticClimateControl.isManaged(level, editedSnow);
@@ -114,26 +134,51 @@ public final class V5S1WorldProbe {
                         + " biome=" + level.getBiome(editedSnow).unwrapKey().map(Object::toString).orElse("direct"));
             if (reopen && !snowState.isAir())
                 throw new IllegalStateException("V5 static climate restored a player-removed snow layer");
+            int locatedLabels = 0, absentLabels = 0;
             if (!reopen) {
                 var bounds = new V5S1ObservationSearch.Bounds(-120, -120, 119, 119);
                 for (String label : V5S1ObservationSearch.LABELS.keySet()) {
-                    var witness = label.equals("debris_receiver")
+                    var witness = V5S1ObservationSearch.isDebrisLabel("geolab:" + label)
                             ? V5S1DebrisFeatureWitness.compile(generator.requireScene()) : null;
-                    var result = V5S1ObservationSearch.find(generator.requireScene(),
-                            new com.geolab.worldgen.v3.NearestLandformSearch.Query(4.5, 10.5, 512,
-                                    "geolab:" + label, 4096), bounds, () -> false, witness);
+                    var query = new NearestLandformSearch.Query(4.5, 10.5, 512, "geolab:" + label, 4096);
+                    boolean emptyDebrisSubset = witness != null && witness.projectionSites().stream().noneMatch(site -> {
+                        if (!bounds.contains(site.worldX(), site.worldZ())) return false;
+                        long change = site.profile().integerSurfaceChange();
+                        boolean matches = switch (label) {
+                            case "debris_uplift" -> change > 0;
+                            case "debris_control" -> change == 0;
+                            case "debris_receiver" -> true;
+                            default -> throw new IllegalStateException("Unexpected debris label: " + label);
+                        };
+                        double dx = site.worldX() + .5 - query.x(), dz = site.worldZ() + .5 - query.z();
+                        return matches && dx * dx + dz * dz <= query.radius() * query.radius();
+                    });
+                    var result = V5S1ObservationSearch.find(generator.requireScene(), query,
+                            bounds, () -> false, witness);
+                    if (emptyDebrisSubset) {
+                        if (result.status() != NearestLandformSearch.Status.NOT_FOUND_IN_RADIUS || result.target().isPresent())
+                            throw new IllegalStateException("V5 empty debris subset must return no target: " + label
+                                    + " status=" + result.status());
+                        absentLabels++;
+                        GeoLab.LOGGER.info("V5_S1_OBSERVATION_WORLD_ABSENT label={} empty_bounded_radius_subset=true", label);
+                        continue;
+                    }
+                    if (result.status() != NearestLandformSearch.Status.FOUND || result.target().isEmpty())
+                        throw new IllegalStateException("V5 required observation target is absent: " + label
+                                + " status=" + result.status());
                     var target = result.target().orElseThrow();
                     if (!V5S1LiveObservation.matches(level, generator, (int) Math.floor(target.x()),
                             (int) Math.floor(target.z()), "geolab:" + label, witness))
                         throw new IllegalStateException("V5 located candidate does not match native blocks: " + label);
+                    locatedLabels++;
                 }
             }
             if (!playable && (V5S1LiveObservation.matches(level, generator, sx, sz, "geolab:snow") == reopen
                     || V5S1LiveObservation.matches(level, generator, 128, 0, "geolab:bare_rock")
                     || V5S1LiveObservation.matches(level, generator, 129, 0, "geolab:snow")))
                 throw new IllegalStateException("V5 observation accepted edited snow, border exterior or unsupported column");
-            GeoLab.LOGGER.info("V5_S1_OBSERVATION_WORLD_OK reopen={} located_labels={} removed_snow_rejected={} player_commands=false",
-                    reopen, reopen ? 0 : V5S1ObservationSearch.LABELS.size(), reopen);
+            GeoLab.LOGGER.info("V5_S1_OBSERVATION_WORLD_OK reopen={} located_labels={} absent_labels={} removed_snow_rejected={} player_commands=false",
+                    reopen, locatedLabels, absentLabels, reopen);
             if (!reopen) {
                 var icePos = editedSnow.offset(3, 0, 0);
                 level.getChunkAt(icePos);
@@ -250,7 +295,12 @@ public final class V5S1WorldProbe {
         var scene = generator.requireScene();
         V5S1Checks.requireC1(scene);
         var before = new java.util.HashMap<String, com.geolab.worldgen.natural.SparseLandscapeEvolution.NodeState>();
-        scene.history().history().getLast().before().forEach(n -> before.put(n.id(), n));
+        String failureEpoch = scene.history().transfers().stream()
+                .filter(t -> t.kind() == com.geolab.worldgen.natural.SparseLandscapeEvolution.TransferKind.BEDROCK_SLOPE_FAILURE)
+                .map(com.geolab.worldgen.natural.SparseLandscapeEvolution.Transfer::epochId).findFirst()
+                .orElseThrow(() -> new IllegalStateException("No executed bedrock failure epoch in QA scene"));
+        scene.history().history().stream().filter(epoch -> epoch.epochId().equals(failureEpoch)).findFirst().orElseThrow()
+                .before().forEach(n -> before.put(n.id(), n));
         var cursor = new BlockPos.MutableBlockPos();
         for (var n : scene.history().nodes()) {
             var prior = before.get(n.id());
@@ -264,12 +314,12 @@ public final class V5S1WorldProbe {
             for (int y = low; y <= high; y++) {
                 cursor.set(x, y, z);
                 if (!chunk.getBlockState(cursor).equals(generator.expectedState(x, y, z)))
-                    throw new IllegalStateException("Gravity-changed native column mismatch: " + cursor);
+                    throw new IllegalStateException("Failure-interval native column mismatch: " + cursor);
             }
             gravityChangedColumns++;
         }
-        if (gravityChangedColumns == 0) throw new IllegalStateException("No voxel-visible gravity output in QA scene");
-        GeoLab.LOGGER.info("V5_S1_TALUS_WORLD_OK reopen={} changed_columns={} actual_world=true client=false calibrated=false",
+        if (gravityChangedColumns == 0) throw new IllegalStateException("No voxel-visible output since the first failure epoch in QA scene");
+        GeoLab.LOGGER.info("V5_S1_FAILURE_INTERVAL_WORLD_OK reopen={} changed_columns={} includes_post_failure_reworking=true actual_world=true client=false calibrated=false",
                 reopen, gravityChangedColumns);
     }
 
@@ -363,6 +413,63 @@ public final class V5S1WorldProbe {
                     + "\ndebris_outside_border=" + debrisSites.outsideBorder()
                     + "\ndebris_projection_omissions=" + debrisSites.projectionOmissions()
                     + "\ndebris_altered_surface_rejections=" + debrisSites.alteredSurfaceRejections()
+                    + "\nfailure_sites_sha256=" + failureSites.sitesSha256()
+                    + "\nfailure_native_sources=" + failureSites.sources()
+                    + "\nfailure_native_receivers=" + failureSites.receivers()
+                    + "\nfailure_projection_omissions=" + failureSites.omissions()
+                    + "\nfailure_altered_source_rejections=" + failureSites.alteredSourceRejections()
+                    + "\nfailure_altered_receiver_rejections=" + failureSites.alteredReceiverRejections()
+                    + "\nfailure_released_solid_m3=" + failureSites.released()
+                    + "\nfailure_retained_origin_solid_m3=" + failureSites.retained()
+                    + "\nfailure_exported_origin_solid_m3=" + failureSites.exported()
+                    + "\nfailure_mobile_origin_solid_m3=" + failureSites.mobile()
+                    + "\nfailure_origin_remainder_solid_m3=" + failureSites.remainder()
+                    + "\nfailure_maximum_sediment_residual_m3=" + failureSites.maximumSedimentResidual()
+                    + "\nfailure_maximum_origin_residual_m3=" + failureSites.maximumOriginResidual()
+                    + "\nfailure_actual_release_origins=" + failureSites.releaseOrigins()
+                    + "\nfailure_native_receiver_origins=" + failureSites.receiverOrigins()
+                    + "\nfailure_origin_receiver_pairs=" + failureSites.originReceiverPairs()
+                    + "\nfailure_strong_control_fingerprint=" + failureSites.strongControlFingerprint()
+                    + "\nfailure_strong_control_releases=0"
+                    + "\nfailure_exact_prefailure_prefix=true"
+                    + "\nfailure_no_failure_equal_strong_final=true"
+                    + "\nfailure_source_tp=" + failureSites.sourceTp()
+                    + "\nfailure_receiver_tp=" + failureSites.receiverTp()
+                    + "\nfailure_tracer_assumption=well_mixed_passive_per_source"
+                    + "\nfailure_voxel_exclusive=false"
+                    + "\nreworking_native_sites=" + reworkingSites.nativeSites()
+                    + "\nreworking_altered_rejections=" + reworkingSites.alteredRejections()
+                    + "\nreworking_lower_columns=" + reworkingSites.lowerColumns()
+                    + "\nreworking_raised_columns=" + reworkingSites.raisedColumns()
+                    + "\nreworking_rock_lower_columns=" + reworkingSites.rockLowerColumns()
+                    + "\nreworking_sites_sha256=" + reworkingSites.sitesSha256()
+                    + "\nreworking_source_tp=" + reworkingSites.sourceTp()
+                    + "\nreworking_receiver_tp=" + reworkingSites.receiverTp()
+                    + "\nreworking_exact_failure_prefix=true"
+                    + "\nreworking_stream_disabled_control=true"
+                    + "\nreworking_post_entrainment_m3=" + reworkingSites.postEntrainment()
+                    + "\nreworking_post_transport_m3=" + reworkingSites.postTransport()
+                    + "\nreworking_post_incision_m3=" + reworkingSites.postIncision()
+                    + "\nreworking_post_export_m3=" + reworkingSites.postExport()
+                    + "\nrock_sill_native_sites=" + rockSillSites.nativeSites()
+                    + "\nrock_sill_altered_rejections=" + rockSillSites.alteredRejections()
+                    + "\nrock_sill_minimum_local_incision_m=" + rockSillSites.minimumLocalIncisionMetres()
+                    + "\nrock_sill_sites_sha256=" + rockSillSites.sitesSha256()
+                    + "\nrock_sill_no_sill_history=" + rockSillSites.noSillHistory()
+                    + "\nrock_sill_tp=" + rockSillSites.tp()
+                    + "\nrock_sill_no_sill_control=true"
+                    + "\nrock_sill_glacial_origin=false"
+                    + "\nopen_hollow_native_sites=" + openHollowSites.nativeSites()
+                    + "\nopen_hollow_altered_rejections=" + openHollowSites.alteredRejections()
+                    + "\nopen_hollow_minimum_lowering_m=" + openHollowSites.minimumLoweringMetres()
+                    + "\nopen_hollow_sites_sha256=" + openHollowSites.sitesSha256()
+                    + "\nopen_hollow_no_hollow_history=" + openHollowSites.noHollowHistory()
+                    + "\nopen_hollow_tp=" + openHollowSites.tp()
+                    + "\nopen_hollow_no_hollow_control=true"
+                    + "\nopen_hollow_origin_claim=false"
+                    + "\nopen_hollow_pond_claim=false"
+                    + "\nfinite_bedrock_model=" + finiteBedrock
+                    + "\nfinite_bedrock_v17_controls_skipped=" + finiteBedrock
                     + "\nsave_peak_snapshots_after_stop=" + io.geolab$peakChunkWrites()
                     + "\nsave_active_after_stop=" + io.geolab$activeChunkWrites()
                     + "\nsave_pressure=" + (savePressure != null)

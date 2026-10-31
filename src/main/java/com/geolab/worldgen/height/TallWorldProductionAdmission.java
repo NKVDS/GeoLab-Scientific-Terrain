@@ -18,20 +18,9 @@ public final class TallWorldProductionAdmission {
     private TallWorldProductionAdmission() {}
 
     public static TallWorldCapabilities capabilities() {
-        // Any recipe change needs a new report. The QA companion's admission
-        // bypass is not an input to this decision; only its engine observations are.
-        if (!RECIPE_FINGERPRINT.equals(TallWorldSpec.scientificBareRock().fingerprint()))
-            return TallWorldCapabilities.contractOnly();
-        return new TallWorldCapabilities(
-                covered(TallWorldCapabilities.Requirement.FULL_BLOCK_COORDINATES),
-                covered(TallWorldCapabilities.Requirement.WIDE_POSITION_NETWORK),
-                covered(TallWorldCapabilities.Requirement.WIDE_SECTION_STORAGE),
-                covered(TallWorldCapabilities.Requirement.DIMENSION_BOUNDS),
-                covered(TallWorldCapabilities.Requirement.LIGHTING_QUEUES),
-                covered(TallWorldCapabilities.Requirement.COLLISION_AND_RAYCAST),
-                covered(TallWorldCapabilities.Requirement.CLIENT_VIEW_AREA),
-                covered(TallWorldCapabilities.Requirement.SAVE_RELOAD),
-                covered(TallWorldCapabilities.Requirement.OLD_WORLD_ISOLATION));
+        // Runtime publication is not installed in this build. The historical
+        // engine evidence cannot authorize a fresh world without that binder.
+        return TallWorldCapabilities.contractOnly();
     }
 
     public static Map<TallWorldCapabilities.Requirement, String> evidenceIds() {

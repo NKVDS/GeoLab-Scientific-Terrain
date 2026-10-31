@@ -4,7 +4,6 @@ import com.geolab.worldgen.height.ScientificPlanningAccess;
 import com.geolab.worldgen.height.TallWorldAdmission;
 import com.geolab.worldgen.height.TallWorldCapabilities;
 import com.geolab.worldgen.height.TallWorldIdentityAccess;
-import com.geolab.worldgen.height.TallWorldProductionAdmission;
 import com.geolab.worldgen.height.TallWorldSpec;
 import net.minecraft.core.Registry;
 import net.minecraft.world.level.biome.FixedBiomeSource;
@@ -16,8 +15,8 @@ public final class V5S1WorldLifecycle {
     private V5S1WorldLifecycle() {}
 
     public static void attachFresh(V5S1ChunkGenerator generator, WorldData data, long seed) {
-        prepareFresh(generator, seed, TallWorldProductionAdmission.capabilities())
-                .commit(generator, data, seed, TallWorldProductionAdmission.capabilities());
+        prepareFresh(generator, seed, V5S1ProductionAdmission.capabilities())
+                .commit(generator, data, seed, V5S1ProductionAdmission.capabilities());
     }
 
     /** Detached work only: cancellation or changed UI settings cannot stamp world data. */
@@ -27,7 +26,8 @@ public final class V5S1WorldLifecycle {
         requireBiome(generator);
         TallWorldAdmission.requireCommit(TallWorldSpec.SCIENTIFIC_REGION_PRESET,
                 TallWorldSpec.scientificBareRock(), capabilities, false);
-        return new Prepared(generator, V5S1SceneGenerator.generate(V5S1SceneRequest.defaultScene(seed)));
+        return new Prepared(generator, V5S1SceneGenerator.generateModel(generator.modelVersion(),
+                V5S1SceneRequest.defaultScene(seed)));
     }
 
     public record Prepared(V5S1ChunkGenerator generator, V5S1Scene scene) {
@@ -43,7 +43,7 @@ public final class V5S1WorldLifecycle {
             requireBiome(generator);
             TallWorldAdmission.requireCommit(TallWorldSpec.SCIENTIFIC_REGION_PRESET,
                     TallWorldSpec.scientificBareRock(), capabilities, false);
-            V5S1Checks.requireC1(scene);
+            V5S1Checks.requireC1(scene, generator.modelVersion());
             generator.acceptFresh(scene);
             tall.geolab$identifyNewScientificWorld(TallWorldSpec.SCIENTIFIC_REGION_PRESET, capabilities);
             v5.geolab$attachFreshV5Scene(scene, generator.generationIdentity());
