@@ -12,6 +12,7 @@ import java.util.Objects;
  * Temperature-index/SWE sources and uncalibrated wind closure: docs/v5/S1-SNOW-MODEL.md. */
 public final class V5S1SnowSnapshot {
     public static final String MODEL = "v5-s1-finite-storm-snow-v2-solar-horizon";
+    public static final String SHELTERED_MODEL = "v5-s1-finite-storm-snow-v3-upwind-shelter";
     private V5S1SnowSnapshot() {}
 
     public record Forcing(double precipitationWaterEquivalentMetres, double stormTemperatureCelsius,
@@ -72,20 +73,31 @@ public final class V5S1SnowSnapshot {
                          double residualWaterEquivalentCubicMetres) {}
 
     public static final class Result {
-        private final String parent, geometry, fingerprint;
+        private final String parent, geometry, fingerprint, modelVersion;
         private final Forcing forcing;
         private final int width, depth;
         private final List<Cell> cells;
         private final Ledger ledger;
         private final long work;
+        private final double[] shelter;
         private Result(String parent, SparseHistoryReconstruction.FrozenField field, Forcing forcing,
-                       int width, int depth, List<Cell> cells, Ledger ledger, long work) {
+                       int width, int depth, List<Cell> cells, Ledger ledger, long work, double[] shelter) {
             this.parent = parent; geometry = field.fingerprint(); this.forcing = forcing;
             this.width = width; this.depth = depth; this.cells = List.copyOf(cells); this.ledger = ledger; this.work = work;
-            fingerprint = GeologicalHistory.digest(MODEL, parent, geometry, forcing.toString(),
-                    width + "/" + depth, cellFingerprint(this.cells), ledger.toString());
+            this.shelter = shelter == null ? null : shelter.clone();
+            modelVersion = shelter == null ? MODEL : SHELTERED_MODEL;
+            fingerprint = shelter == null ? GeologicalHistory.digest(MODEL, parent, geometry, forcing.toString(),
+                    width + "/" + depth, cellFingerprint(this.cells), ledger.toString())
+                    : GeologicalHistory.digest(SHELTERED_MODEL, parent, geometry, forcing.toString(),
+                    width + "/" + depth, cellFingerprint(this.cells), ledger.toString(), shelterFingerprint(this.shelter));
         }
         public String fingerprint() { return fingerprint; }
+        public String modelVersion() { return modelVersion; }
+        public double shelterRadians(int x, int z) {
+            if (shelter == null) throw new IllegalStateException("Shelter is not computed by the legacy model");
+            if (x < 0 || z < 0 || x >= width || z >= depth) throw new IllegalArgumentException("Shelter query outside finite support");
+            return shelter[z * width + x];
+        }
         public String parentFingerprint() { return parent; }
         public String finalGeometryFingerprint() { return geometry; }
         public Forcing forcing() { return forcing; }
@@ -107,6 +119,16 @@ public final class V5S1SnowSnapshot {
                     || ledger.realizedSnowCubicMetres() < 0 || ledger.unrepresentedSnowCubicMetres() < 0)
                 throw new IllegalStateException("Snow snapshot ledger is not closed");
         }
+    }
+    private static String shelterFingerprint(double[] values) {
+        try {
+            var digest = java.security.MessageDigest.getInstance("SHA-256");
+            var bytes = java.nio.ByteBuffer.allocate(Double.BYTES);
+            for (double value : values) {
+                PlanningCancellation.checkpoint(); bytes.clear(); bytes.putDouble(value); digest.update(bytes.array());
+            }
+            return java.util.HexFormat.of().formatHex(digest.digest());
+        } catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
     }
     private static String cellFingerprint(List<Cell> cells) {
         try {
@@ -137,6 +159,17 @@ public final class V5S1SnowSnapshot {
 
     public static Result compile(V5S1SceneRequest request, String history,
                                  SparseHistoryReconstruction.FrozenField field, Forcing forcing, Limits limits) {
+        return compileEvent(request, history, field, forcing, limits, false);
+    }
+
+    public static Result compileSheltered(V5S1SceneRequest request, String history,
+                                 SparseHistoryReconstruction.FrozenField field, Forcing forcing, Limits limits) {
+        return compileEvent(request, history, field, forcing, limits, true);
+    }
+
+    private static Result compileEvent(V5S1SceneRequest request, String history,
+                                 SparseHistoryReconstruction.FrozenField field, Forcing forcing, Limits limits,
+                                 boolean sheltered) {
         Objects.requireNonNull(request); Objects.requireNonNull(field); Objects.requireNonNull(forcing); Objects.requireNonNull(limits);
         if (history == null || history.isBlank()) throw new IllegalArgumentException("Missing snow parent identity");
         var work = new Work(limits.maximumWork()); work.add(1);
@@ -144,7 +177,8 @@ public final class V5S1SnowSnapshot {
         double spanZ = (request.depth() - 1) * request.cellSizeMetres();
         if (spanX != Math.rint(spanX) || spanZ != Math.rint(spanZ)
                 || spanX * spanZ > limits.maximumCells()
-                || spanX * spanZ * (6L + forcing.fetchMetres() + forcing.horizonDistanceMetres()) > limits.maximumWork() - work.used)
+                || spanX * spanZ * (6L + forcing.fetchMetres() + forcing.horizonDistanceMetres()
+                        + (sheltered ? 2L + forcing.fetchMetres() : 0)) > limits.maximumWork() - work.used)
             throw new IllegalArgumentException("Snow unit-cell domain exceeds admission or lacks whole-metre support");
         int width = (int) spanX, depth = (int) spanZ, count = Math.multiplyExact(width, depth);
         var heights = new double[count]; var local = new double[count]; var incoming = new double[count];
@@ -155,6 +189,22 @@ public final class V5S1SnowSnapshot {
             work.add(1); heights[z * width + x] = field.sample(x + .5, z + .5).surfaceYMetres();
         }
         double wx = Math.cos(forcing.windAzimuthRadians()), wz = Math.sin(forcing.windAzimuthRadians());
+        double[] shelter = sheltered ? new double[count] : null;
+        if (sheltered) for (int z = 0; z < depth; z++) for (int x = 0; x < width; x++) {
+            work.add(1); int i = z * width + x, previous = i;
+            double maximum = Double.NEGATIVE_INFINITY;
+            for (int distance = 1; distance <= forcing.fetchMetres(); distance++) {
+                work.add(1);
+                int hx = x - (int) Math.round(wx * distance), hz = z - (int) Math.round(wz * distance);
+                if (Math.hypot(hx - x, hz - z) > forcing.fetchMetres()) continue;
+                if (hx < 0 || hz < 0 || hx >= width || hz >= depth) break;
+                int next = hz * width + hx;
+                if (next == previous) continue;
+                previous = next;
+                maximum = Math.max(maximum, Math.atan2(heights[next] - heights[i], Math.hypot(hx - x, hz - z)));
+            }
+            shelter[i] = maximum == Double.NEGATIVE_INFINITY ? 0 : maximum;
+        }
         for (int z = 0; z < depth; z++) for (int x = 0; x < width; x++) {
             work.add(1); int i = z * width + x;
             int left = Math.max(0, x - 1), right = Math.min(width - 1, x + 1);
@@ -194,6 +244,7 @@ public final class V5S1SnowSnapshot {
         for (int z = 0; z < depth; z++) for (int x = 0; x < width; x++) {
             work.add(1); int i = z * width + x;
             double mobility = forcing.mobileFraction() * clamp(.5 + windSlope[i] + slope[i] / 2);
+            if (sheltered) mobility *= 1 - clamp(Math.max(shelter[i], 0) / Math.atan(.5));
             double mobile = snowfall[i] * mobility;
             local[i] = snowfall[i] - mobile;
             if (mobile == 0) continue;
@@ -201,13 +252,15 @@ public final class V5S1SnowSnapshot {
             for (int step = 1; step <= forcing.fetchMetres(); step++) {
                 work.add(1);
                 int nx = x + (int) Math.round(wx * step), nz = z + (int) Math.round(wz * step);
+                if (sheltered && Math.hypot(nx - x, nz - z) > forcing.fetchMetres()) continue;
                 if (nx < 0 || nz < 0 || nx >= width || nz >= depth) {
                     boundary += mobile; resolved = true; break;
                 }
                 int next = nz * width + nx;
                 if (next == previous) continue;
                 previous = next;
-                if (windSlope[next] < -.05 && slope[next] < .7 && heights[i] - heights[next] > .25) {
+                if ((sheltered ? shelter[next] > Math.atan(.05) : windSlope[next] < -.05)
+                        && slope[next] < .7 && heights[i] - heights[next] > .25) {
                     incoming[next] += mobile; resolved = true; break;
                 }
             }
@@ -237,7 +290,8 @@ public final class V5S1SnowSnapshot {
                     > Math.max(1, precipitation) * 1e-9)
             throw new IllegalStateException("Finite snow precipitation/transport/melt/native accounting does not close");
         var ledger = new Ledger(precipitation, rain, melted, boundary, suspended, retained, cubes, remainder, residual);
-        var result = new Result(history, field, forcing, width, depth, cells, ledger, work.used);
+        if (sheltered) work.add(count);
+        var result = new Result(history, field, forcing, width, depth, cells, ledger, work.used, shelter);
         PlanningCancellation.checkpoint(); return result;
     }
     private static double clamp(double v) { return Math.max(0, Math.min(1, v)); }

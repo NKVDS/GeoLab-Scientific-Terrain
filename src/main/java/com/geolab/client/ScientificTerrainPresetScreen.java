@@ -138,6 +138,14 @@ public final class ScientificTerrainPresetScreen extends Screen {
                         ? "geolab.terrain_config.v5_s1_finite_bedrock"
                         : V5S1SceneGenerator.MAIN_TRUNK_PROFILE_MODEL_VERSION.equals(v5ModelVersion)
                                 ? "geolab.terrain_config.v5_s1_main_trunk_profile"
+                        : V5S1SceneGenerator.HANGING_VALLEY_MODEL_VERSION.equals(v5ModelVersion)
+                                ? "geolab.terrain_config.v5_s1_hanging_valley"
+                        : V5S1SceneGenerator.VALLEY_FILL_MODEL_VERSION.equals(v5ModelVersion)
+                                ? "geolab.terrain_config.v5_s1_valley_fill"
+                        : V5S1SceneGenerator.EXPERIMENTAL_FINITE_SOURCE_FILL_MODEL_VERSION.equals(v5ModelVersion)
+                                ? "geolab.terrain_config.v5_s1_finite_source_fill"
+                        : V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION.equals(v5ModelVersion)
+                                ? "geolab.terrain_config.v5_s1_sheltered_snow"
                         : V5S1SceneGenerator.VARIABLE_TRIBUTARY_WIDTH_MODEL_VERSION.equals(v5ModelVersion)
                                 ? "geolab.terrain_config.v5_s1_variable_width"
                                 : v5Playable ? "geolab.terrain_config.v5_s1_playable"
@@ -233,6 +241,14 @@ public final class ScientificTerrainPresetScreen extends Screen {
                         ? "finite-bedrock candidate"
                         : V5S1SceneGenerator.MAIN_TRUNK_PROFILE_MODEL_VERSION.equals(v5ModelVersion)
                                 ? "main-trunk profile"
+                        : V5S1SceneGenerator.HANGING_VALLEY_MODEL_VERSION.equals(v5ModelVersion)
+                                ? "single-tributary hanging-valley mouth profile"
+                        : V5S1SceneGenerator.VALLEY_FILL_MODEL_VERSION.equals(v5ModelVersion)
+                                ? "local valley-floor fill"
+                        : V5S1SceneGenerator.EXPERIMENTAL_FINITE_SOURCE_FILL_MODEL_VERSION.equals(v5ModelVersion)
+                                ? "finite-source valley-floor fill engineering prototype"
+                        : V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION.equals(v5ModelVersion)
+                                ? "upwind-sheltered snow"
                         : V5S1SceneGenerator.VARIABLE_TRIBUTARY_WIDTH_MODEL_VERSION.equals(v5ModelVersion)
                                 ? "variable tributary width" : v5Playable ? "playable" : "finite");
         return true;

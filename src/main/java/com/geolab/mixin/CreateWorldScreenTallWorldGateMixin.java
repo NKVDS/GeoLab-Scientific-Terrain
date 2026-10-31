@@ -6,6 +6,8 @@ import com.geolab.worldgen.height.TallWorldProductionAdmission;
 import com.geolab.worldgen.height.TallWorldRecipeGate;
 import com.geolab.worldgen.height.TallWorldSpec;
 import com.geolab.worldgen.v5.V5S1ProductionAdmission;
+import com.geolab.worldgen.v5.V5S1ChunkGenerator;
+import com.geolab.worldgen.v5.V5S1SceneGenerator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.AlertScreen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
@@ -44,10 +46,38 @@ abstract class CreateWorldScreenTallWorldGateMixin {
         Registries.WORLD_PRESET,
         Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_playable_finite_bedrock")
     );
+    @Unique private static final ResourceKey<WorldPreset> SCIENTIFIC_HANGING_VALLEY_PRESET = ResourceKey.create(
+        Registries.WORLD_PRESET,
+        Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_playable_hanging_valley")
+    );
+    @Unique private static final ResourceKey<WorldPreset> SCIENTIFIC_HANGING_VALLEY_FINITE_PRESET = ResourceKey.create(
+        Registries.WORLD_PRESET,
+        Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_hanging_valley_finite")
+    );
+    @Unique private static final ResourceKey<WorldPreset> SCIENTIFIC_VALLEY_FILL_PRESET = ResourceKey.create(
+        Registries.WORLD_PRESET,
+        Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_playable_valley_fill")
+    );
+    @Unique private static final ResourceKey<WorldPreset> SCIENTIFIC_VALLEY_FILL_FINITE_PRESET = ResourceKey.create(
+        Registries.WORLD_PRESET,
+        Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_valley_fill_finite")
+    );
+    @Unique private static final ResourceKey<WorldPreset> SCIENTIFIC_FINITE_SOURCE_FILL_PRESET = ResourceKey.create(
+        Registries.WORLD_PRESET,
+        Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_playable_finite_source_fill")
+    );
+    @Unique private static final ResourceKey<WorldPreset> SCIENTIFIC_FINITE_SOURCE_FILL_FINITE_PRESET = ResourceKey.create(
+        Registries.WORLD_PRESET,
+        Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_finite_source_fill")
+    );
     @Unique private static final ResourceKey<DimensionType> SCIENTIFIC_TALL_DIMENSION = ResourceKey.create(
         Registries.DIMENSION_TYPE,
         Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_tall_overworld")
     );
+    @Unique private static final ResourceKey<WorldPreset> SHELTERED_SNOW = ResourceKey.create(
+        Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_playable_sheltered_snow"));
+    @Unique private static final ResourceKey<WorldPreset> SHELTERED_SNOW_FINITE = ResourceKey.create(
+        Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_sheltered_snow_finite"));
     @Unique private static final ResourceKey<NoiseGeneratorSettings> SCIENTIFIC_TALL_NOISE = ResourceKey.create(
         Registries.NOISE_SETTINGS,
         Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_tall_bare_rock")
@@ -61,21 +91,41 @@ abstract class CreateWorldScreenTallWorldGateMixin {
         Holder<WorldPreset> selectedPreset = this.uiState.getWorldType().preset();
         boolean scientificPreset = selectedPreset != null
                 && (selectedPreset.is(SCIENTIFIC_PRESET) || selectedPreset.is(SCIENTIFIC_PLAYABLE_PRESET)
-                    || selectedPreset.is(SCIENTIFIC_FINITE_BEDROCK_PRESET));
+                    || selectedPreset.is(SCIENTIFIC_FINITE_BEDROCK_PRESET)
+                    || selectedPreset.is(SCIENTIFIC_HANGING_VALLEY_PRESET)
+                    || selectedPreset.is(SCIENTIFIC_HANGING_VALLEY_FINITE_PRESET)
+                    || selectedPreset.is(SCIENTIFIC_VALLEY_FILL_PRESET)
+                    || selectedPreset.is(SCIENTIFIC_VALLEY_FILL_FINITE_PRESET)
+                    || selectedPreset.is(SCIENTIFIC_FINITE_SOURCE_FILL_PRESET)
+                    || selectedPreset.is(SCIENTIFIC_FINITE_SOURCE_FILL_FINITE_PRESET)
+                    || selectedPreset.is(SHELTERED_SNOW) || selectedPreset.is(SHELTERED_SNOW_FINITE));
         boolean recreatedScientificWorld = this.recreated && geolab$hasScientificTallDimensions(
             this.uiState.getSettings().selectedDimensions());
         if (!scientificPreset && !recreatedScientificWorld) return;
 
         TallWorldSpec recipe = TallWorldRecipeGate.require(TallWorldSpec.SCIENTIFIC_REGION_PRESET);
         boolean v5Preset = selectedPreset != null && (selectedPreset.is(SCIENTIFIC_PLAYABLE_PRESET)
-                || selectedPreset.is(SCIENTIFIC_FINITE_BEDROCK_PRESET));
+                || selectedPreset.is(SCIENTIFIC_FINITE_BEDROCK_PRESET)
+                || selectedPreset.is(SCIENTIFIC_HANGING_VALLEY_PRESET)
+                || selectedPreset.is(SCIENTIFIC_HANGING_VALLEY_FINITE_PRESET)
+                || selectedPreset.is(SCIENTIFIC_VALLEY_FILL_PRESET)
+                || selectedPreset.is(SCIENTIFIC_VALLEY_FILL_FINITE_PRESET)
+                || selectedPreset.is(SCIENTIFIC_FINITE_SOURCE_FILL_PRESET)
+                || selectedPreset.is(SCIENTIFIC_FINITE_SOURCE_FILL_FINITE_PRESET)
+                || selectedPreset.is(SHELTERED_SNOW) || selectedPreset.is(SHELTERED_SNOW_FINITE));
+        boolean snowPlayable = selectedPreset != null && selectedPreset.is(SHELTERED_SNOW);
+        boolean snowFinite = selectedPreset != null && selectedPreset.is(SHELTERED_SNOW_FINITE);
+        boolean snowMatches = !(snowPlayable || snowFinite) || this.uiState.getSettings().selectedDimensions()
+                .get(LevelStem.OVERWORLD).map(stem -> stem.generator() instanceof V5S1ChunkGenerator generator
+                        && V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION.equals(generator.modelVersion())
+                        && generator.isPlayable() == snowPlayable).orElse(false);
         var capabilities = v5Preset ? V5S1ProductionAdmission.capabilities()
                 : TallWorldProductionAdmission.capabilities();
-        if (TallWorldAdmission.canCommit(TallWorldSpec.SCIENTIFIC_REGION_PRESET,
+        if (snowMatches && TallWorldAdmission.canCommit(TallWorldSpec.SCIENTIFIC_REGION_PRESET,
                 recipe, capabilities, false)) return;
 
         callback.cancel();
-        GeoLab.LOGGER.warn("Scientific region world creation blocked: H1b tall-world engine adapter is not admitted");
+        GeoLab.LOGGER.warn("Scientific region world creation blocked: preset identity mismatch or engine not admitted");
         CreateWorldScreen createScreen = (CreateWorldScreen) (Object) this;
         Minecraft minecraft = Minecraft.getInstance();
         minecraft.setScreenAndShow(new AlertScreen(

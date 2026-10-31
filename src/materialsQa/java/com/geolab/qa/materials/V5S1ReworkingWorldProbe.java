@@ -151,7 +151,9 @@ final class V5S1ReworkingWorldProbe {
 
     private static Controls controls(V5S1Scene scene) throws ReflectiveOperationException {
         var request = scene.request();
-        var mesh = invoke(Mesh.class, "initialMesh", new Class<?>[]{V5S1SceneRequest.class}, request);
+        String model = scene.history().context().parentId();
+        var mesh = invoke(Mesh.class, "initialMeshForModel",
+                new Class<?>[]{String.class, V5S1SceneRequest.class}, model, request);
         var plan = invoke(Plan.class, "plan", new Class<?>[]{V5S1SceneRequest.class}, request);
         scene.history().requireComplete();
         if (!scene.history().meshFingerprint().equals(mesh.fingerprint())
@@ -171,8 +173,8 @@ final class V5S1ReworkingWorldProbe {
         var regolith = invoke(SparseRegolithProduction.class, "regolith",
                 new Class<?>[]{V5S1SceneRequest.class, Mesh.class}, request, mesh);
         var talus = invoke(SparseTalusRelaxation.class, "talus", new Class<?>[]{Mesh.class}, mesh);
-        var failure = invoke(SparseDryBedrockSlopeFailure.class, "dryFailure",
-                new Class<?>[]{V5S1SceneRequest.class, Mesh.class}, request, mesh);
+        var failure = invoke(SparseDryBedrockSlopeFailure.class, "dryFailureForModel",
+                new Class<?>[]{String.class, V5S1SceneRequest.class, Mesh.class}, model, request, mesh);
         var prefixPlan = new Plan(plan.epochs().subList(0, 2), plan.limits());
         var prefix = SparseLandscapeEvolution.evolveWithRegolithTalusAndDryFailure(mesh, prefixPlan, regolith, talus, failure);
         prefix.requireComplete();

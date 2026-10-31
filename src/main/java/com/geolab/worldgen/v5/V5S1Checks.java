@@ -42,6 +42,12 @@ public final class V5S1Checks {
         var request = scene.request();
         var history = scene.history();
         history.requireComplete();
+        String expectedSnow = V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION.equals(history.context().parentId())
+                ? V5S1SnowSnapshot.SHELTERED_MODEL : V5S1SnowSnapshot.MODEL;
+        if (!expectedSnow.equals(scene.snow().modelVersion())) fail("C1: snow model differs from scene identity");
+        if (V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION.equals(history.context().parentId())
+                && !scene.snow().forcing().equals(V5S1SnowSnapshot.Forcing.development(request)))
+            fail("C1: sheltered snow forcing differs from reconstructible scene identity");
         scene.snow().requireBound(request, history.fingerprint(), scene.reconstruction().finalField().fingerprint());
         var weakBand = V5S1InheritedWeakBand.create(request);
         history.requireContext(initial.context());
@@ -150,6 +156,17 @@ public final class V5S1Checks {
                     != V5S1Lithology.at(request.seed(), node.xMetres(), node.zMetres())
                             .sedimentDiffusivitySquareMetresPerYear())
                 fail("C1: sediment transport coefficient differs from inherited host lithology");
+            double expectedConcentration = V5S1SceneGenerator.VALLEY_FILL_MODEL_VERSION
+                    .equals(history.context().parentId())
+                    || V5S1SceneGenerator.VALLEY_SHOULDERS_MODEL_VERSION.equals(history.context().parentId())
+                    || V5S1SceneGenerator.EXPERIMENTAL_FINITE_SOURCE_FILL_MODEL_VERSION
+                            .equals(history.context().parentId())
+                    || V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION.equals(history.context().parentId())
+                    || V5S1SceneGenerator.EXPERIMENTAL_RIDGE_SADDLE_MODEL_VERSION
+                            .equals(history.context().parentId())
+                    ? V5S1ValleyFillTransport.concentration(request, node.xMetres(), node.zMetres()) : .00001;
+            if (initialParameters.get(node.id()).transportConcentration() != expectedConcentration)
+                fail("C1: stream transport capacity differs from the declared model scenario");
             if (column.bedrockElevationMetres() != node.bedrockYMetres()
                     || column.sedimentThicknessMetres() != node.sedimentBulkThicknessMetres()) fail("C1: foreign history column");
             var reconstructed = scene.reconstruction().finalField().sample(node.xMetres(), node.zMetres());

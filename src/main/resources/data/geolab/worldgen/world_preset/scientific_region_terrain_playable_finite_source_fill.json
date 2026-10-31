@@ -1,0 +1,21 @@
+{
+  "dimensions": {
+    "minecraft:overworld": {
+      "type": "geolab:scientific_tall_overworld",
+      "generator": {
+        "type": "geolab:v5_s1_playable",
+        "biome_source": { "type": "minecraft:fixed", "biome": "geolab:alpine_bare_rock" },
+        "model": "v5-s1-experimental-finite-source-valley-floor-fill-history-v26",
+        "continuation": "v5-s1-provisional-analytic-continuation-v2"
+      }
+    },
+    "minecraft:the_end": {
+      "type": "minecraft:the_end",
+      "generator": { "type": "minecraft:noise", "biome_source": { "type": "minecraft:the_end" }, "settings": "minecraft:end" }
+    },
+    "minecraft:the_nether": {
+      "type": "minecraft:the_nether",
+      "generator": { "type": "minecraft:noise", "biome_source": { "type": "minecraft:multi_noise", "preset": "minecraft:nether" }, "settings": "minecraft:nether" }
+    }
+  }
+}

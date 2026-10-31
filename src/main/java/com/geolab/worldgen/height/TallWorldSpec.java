@@ -28,6 +28,28 @@ public record TallWorldSpec(
     /** Explicit opt-in F07 candidate; it shares the tall-world envelope but has a distinct V5 identity. */
     public static final String SCIENTIFIC_REGION_FINITE_BEDROCK_PRESET =
             "geolab:scientific_region_terrain_playable_finite_bedrock";
+    /** Explicit opt-in v23 candidate with a bounded single-tributary mouth profile. */
+    public static final String SCIENTIFIC_REGION_HANGING_VALLEY_PRESET =
+            "geolab:scientific_region_terrain_playable_hanging_valley";
+    /** Finite v23 fixture; retained for bounded tests rather than the normal preset list. */
+    public static final String SCIENTIFIC_REGION_HANGING_VALLEY_FINITE_PRESET =
+            "geolab:scientific_region_terrain_hanging_valley_finite";
+    /** Explicit opt-in v24 candidate with local valley-floor fill. */
+    public static final String SCIENTIFIC_REGION_VALLEY_FILL_PRESET =
+            "geolab:scientific_region_terrain_playable_valley_fill";
+    /** Finite v24 fixture; retained for bounded tests rather than the normal preset list. */
+    public static final String SCIENTIFIC_REGION_VALLEY_FILL_FINITE_PRESET =
+            "geolab:scientific_region_terrain_valley_fill_finite";
+    /** Explicit opt-in v26 engineering prototype with finite source fill. */
+    public static final String SCIENTIFIC_REGION_FINITE_SOURCE_FILL_PRESET =
+            "geolab:scientific_region_terrain_playable_finite_source_fill";
+    /** Finite v26 fixture; retained for bounded tests rather than the normal preset list. */
+    public static final String SCIENTIFIC_REGION_FINITE_SOURCE_FILL_FINITE_PRESET =
+            "geolab:scientific_region_terrain_finite_source_fill";
+    public static final String SCIENTIFIC_REGION_SHELTERED_SNOW_PRESET =
+            "geolab:scientific_region_terrain_playable_sheltered_snow";
+    public static final String SCIENTIFIC_REGION_SHELTERED_SNOW_FINITE_PRESET =
+            "geolab:scientific_region_terrain_sheltered_snow_finite";
     public static final int MIN_Y = -2048;
     public static final int HEIGHT = 8192;
     public static final int MAX_BLOCK_Y = MIN_Y + HEIGHT - 1;
@@ -96,7 +118,29 @@ public record TallWorldSpec(
     public static boolean isScientificRegionPreset(String selectedPresetId) {
         return SCIENTIFIC_REGION_PRESET.equals(selectedPresetId)
                 || SCIENTIFIC_REGION_PLAYABLE_PRESET.equals(selectedPresetId)
-                || SCIENTIFIC_REGION_FINITE_BEDROCK_PRESET.equals(selectedPresetId);
+                || SCIENTIFIC_REGION_FINITE_BEDROCK_PRESET.equals(selectedPresetId)
+                || SCIENTIFIC_REGION_HANGING_VALLEY_PRESET.equals(selectedPresetId)
+                || SCIENTIFIC_REGION_HANGING_VALLEY_FINITE_PRESET.equals(selectedPresetId)
+                || SCIENTIFIC_REGION_VALLEY_FILL_PRESET.equals(selectedPresetId)
+                || SCIENTIFIC_REGION_VALLEY_FILL_FINITE_PRESET.equals(selectedPresetId)
+                || SCIENTIFIC_REGION_FINITE_SOURCE_FILL_PRESET.equals(selectedPresetId)
+                || SCIENTIFIC_REGION_FINITE_SOURCE_FILL_FINITE_PRESET.equals(selectedPresetId)
+                || SCIENTIFIC_REGION_SHELTERED_SNOW_PRESET.equals(selectedPresetId)
+                || SCIENTIFIC_REGION_SHELTERED_SNOW_FINITE_PRESET.equals(selectedPresetId);
+    }
+
+    /** Explicit V5 S1 presets use their own admitted identity/engine path. */
+    public static boolean isV5S1Preset(String selectedPresetId) {
+        return SCIENTIFIC_REGION_PLAYABLE_PRESET.equals(selectedPresetId)
+                || SCIENTIFIC_REGION_FINITE_BEDROCK_PRESET.equals(selectedPresetId)
+                || SCIENTIFIC_REGION_HANGING_VALLEY_PRESET.equals(selectedPresetId)
+                || SCIENTIFIC_REGION_HANGING_VALLEY_FINITE_PRESET.equals(selectedPresetId)
+                || SCIENTIFIC_REGION_VALLEY_FILL_PRESET.equals(selectedPresetId)
+                || SCIENTIFIC_REGION_VALLEY_FILL_FINITE_PRESET.equals(selectedPresetId)
+                || SCIENTIFIC_REGION_FINITE_SOURCE_FILL_PRESET.equals(selectedPresetId)
+                || SCIENTIFIC_REGION_FINITE_SOURCE_FILL_FINITE_PRESET.equals(selectedPresetId)
+                || SCIENTIFIC_REGION_SHELTERED_SNOW_PRESET.equals(selectedPresetId)
+                || SCIENTIFIC_REGION_SHELTERED_SNOW_FINITE_PRESET.equals(selectedPresetId);
     }
 
     public boolean containsBlockY(int y) {

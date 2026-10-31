@@ -7,8 +7,6 @@ import com.geolab.worldgen.v5.V5S1ChunkGenerator;
 import com.geolab.worldgen.v5.V5S1InheritedOpenHollow;
 import com.geolab.worldgen.v5.V5S1NativeChunk;
 import com.geolab.worldgen.v5.V5S1Scene;
-import com.geolab.worldgen.v5.V5S1SceneGenerator;
-import com.geolab.worldgen.v5.V5S1SceneRequest;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,12 +37,9 @@ final class V5S1OpenHollowWorldProbe {
     static Result run(ServerLevel level, V5S1ChunkGenerator generator, Path root, boolean reopen,
                       BlockPos marker, BlockPos editedSnow) throws Exception {
         var scene = generator.requireScene();
-        if (scene.request().seed() != 73
-                || !V5S1SceneGenerator.MODEL_VERSION.equals("v5-s1-inherited-open-hollow-history-v17"))
-            throw new IllegalStateException("Open-hollow native probe is bounded to v17 delivery seed 73");
-        var method = V5S1SceneGenerator.class.getDeclaredMethod("generateWithoutInheritedHollow", V5S1SceneRequest.class);
-        method.setAccessible(true);
-        var noHollow = (V5S1Scene) method.invoke(null, scene.request());
+        if (scene.request().seed() != 73)
+            throw new IllegalStateException("Open-hollow native probe is bounded to delivery seed 73");
+        var noHollow = V5S1InheritedFeatureControl.withoutOpenHollow(scene);
         scene.history().requireComplete();
         noHollow.history().requireComplete();
         if (!scene.request().equals(noHollow.request())
@@ -66,7 +61,8 @@ final class V5S1OpenHollowWorldProbe {
             if (!actual.id().equals(control.id()) || actual.xMetres() != control.xMetres()
                     || actual.zMetres() != control.zMetres() || actual.areaSquareMetres() != control.areaSquareMetres()
                     || actual.sedimentBulkThicknessMetres() != control.sedimentBulkThicknessMetres()
-                    || actual.porosity() != control.porosity() || !(depth >= 0) || !Double.isFinite(depth)
+                    || actual.porosity() != control.porosity()
+                    || !(depth >= 0) || !Double.isFinite(depth)
                     || Math.abs(control.bedrockYMetres() - actual.bedrockYMetres() - depth) > 1e-9)
                 throw new IllegalStateException("Open-hollow initial control changed more than the supplied negative relief: " + actual.id());
             changedInitialRock |= depth > 0;

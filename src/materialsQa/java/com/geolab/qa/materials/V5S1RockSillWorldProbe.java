@@ -7,8 +7,6 @@ import com.geolab.worldgen.v5.V5S1ChunkGenerator;
 import com.geolab.worldgen.v5.V5S1InheritedRockSill;
 import com.geolab.worldgen.v5.V5S1NativeChunk;
 import com.geolab.worldgen.v5.V5S1Scene;
-import com.geolab.worldgen.v5.V5S1SceneGenerator;
-import com.geolab.worldgen.v5.V5S1SceneRequest;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -40,17 +38,35 @@ final class V5S1RockSillWorldProbe {
         var scene = generator.requireScene();
         if (scene.request().seed() != 73)
             throw new IllegalStateException("Rock-sill native probe is bounded to delivery seed 73");
-        var method = V5S1SceneGenerator.class.getDeclaredMethod("generateWithoutInheritedSill", V5S1SceneRequest.class);
-        method.setAccessible(true);
-        var noSill = (V5S1Scene) method.invoke(null, scene.request());
+        var noSill = V5S1InheritedFeatureControl.withoutRockSill(scene);
         scene.history().requireComplete();
         noSill.history().requireComplete();
         if (!scene.request().equals(noSill.request())
+                || !scene.history().context().equals(noSill.history().context())
                 || !scene.history().planFingerprint().equals(noSill.history().planFingerprint())
                 || scene.history().history().size() != 4 || noSill.history().history().size() != 4
                 || scene.history().meshFingerprint().equals(noSill.history().meshFingerprint())
                 || !scene.reconstruction().triangles().equals(noSill.reconstruction().triangles()))
             throw new IllegalStateException("Rock-sill control must change inherited relief only, with the same four-epoch plan/topology");
+        var initial = scene.history().initialNodes();
+        var controlInitial = noSill.history().initialNodes();
+        if (initial.size() != controlInitial.size())
+            throw new IllegalStateException("Rock-sill control changed initial node count");
+        boolean changedInitialRock = false;
+        for (int i = 0; i < initial.size(); i++) {
+            var actual = initial.get(i);
+            var control = controlInitial.get(i);
+            double relief = V5S1InheritedRockSill.reliefMetres(scene.request(), actual.xMetres(), actual.zMetres());
+            if (!actual.id().equals(control.id()) || actual.xMetres() != control.xMetres()
+                    || actual.zMetres() != control.zMetres() || actual.areaSquareMetres() != control.areaSquareMetres()
+                    || actual.sedimentBulkThicknessMetres() != control.sedimentBulkThicknessMetres()
+                    || actual.porosity() != control.porosity()
+                    || !(relief >= 0) || !Double.isFinite(relief)
+                    || Math.abs(actual.bedrockYMetres() - control.bedrockYMetres() - relief) > 1e-9)
+                throw new IllegalStateException("Rock-sill initial control changed more than supplied positive relief: " + actual.id());
+            changedInitialRock |= relief > 0;
+        }
+        if (!changedInitialRock) throw new IllegalStateException("Rock-sill control has no supplied positive relief difference");
         int extentX = (int) ((scene.request().width() - 1) * scene.request().cellSizeMetres());
         int extentZ = (int) ((scene.request().depth() - 1) * scene.request().cellSizeMetres());
         var candidates = new ArrayList<Site>();

@@ -56,6 +56,10 @@ public final class V5S1WorldProbe {
     private static V5S1ReworkingWorldProbe.Result reworkingSites;
     private static V5S1RockSillWorldProbe.Result rockSillSites;
     private static V5S1OpenHollowWorldProbe.Result openHollowSites;
+    private static V5S1HangingValleyWorldProbe.Result hangingValleySite;
+    private static V5S1ValleyFillWorldProbe.Result valleyFillSite;
+    private static V5S1FiniteSourceFillWorldProbe.Result finiteSourceFillSite;
+    private static V5S1ShelteredSnowWorldProbe.Result shelteredSnowSite;
     private static V5S1SavePressureProbe.Result savePressure;
     private static V5S1ExplorationProbe exploration;
     private V5S1WorldProbe() {}
@@ -111,12 +115,27 @@ public final class V5S1WorldProbe {
             int sx = snowCell.x() - 128, sz = snowCell.z() - 128;
             var snowColumn = generator.column(sx, sz).orElseThrow();
             editedSnow = new BlockPos(sx, snowColumn.surfaceY() + 1, sz);
+            var snowCellForTick = generator.requireScene().snow().cells().stream()
+                    .filter(c -> c.layers() > 0 && c.x() >= 16 && c.x() < 240 && c.z() >= 16 && c.z() < 240
+                            && (c.x() != snowCell.x() || c.z() != snowCell.z()))
+                    .findFirst().orElseThrow(() -> new IllegalStateException("V5 scene has no second native snow sample"));
+            int tickX = snowCellForTick.x() - 128, tickZ = snowCellForTick.z() - 128;
+            var witnessExclusions = new java.util.HashSet<>(java.util.List.of(new BlockPos(sx, 0, sz),
+                    new BlockPos(tickX, 0, tickZ), new BlockPos(1, 0, 1)));
             reworkingSites = finiteBedrock ? V5S1ReworkingWorldProbe.empty("finite-bedrock-control-not-applicable")
                     : V5S1ReworkingWorldProbe.run(level, generator, root, reopen, marker, editedSnow);
             rockSillSites = finiteBedrock ? V5S1RockSillWorldProbe.empty("finite-bedrock-control-not-applicable")
                     : V5S1RockSillWorldProbe.run(level, generator, root, reopen, marker, editedSnow);
             openHollowSites = finiteBedrock ? V5S1OpenHollowWorldProbe.empty("finite-bedrock-control-not-applicable")
                     : V5S1OpenHollowWorldProbe.run(level, generator, root, reopen, marker, editedSnow);
+            if (V5S1SceneGenerator.HANGING_VALLEY_MODEL_VERSION.equals(generator.modelVersion()))
+                hangingValleySite = V5S1HangingValleyWorldProbe.run(level, generator, root, reopen);
+            if (V5S1SceneGenerator.VALLEY_FILL_MODEL_VERSION.equals(generator.modelVersion()))
+                valleyFillSite = V5S1ValleyFillWorldProbe.run(level, generator, root, reopen);
+            if (V5S1SceneGenerator.EXPERIMENTAL_FINITE_SOURCE_FILL_MODEL_VERSION.equals(generator.modelVersion()))
+                finiteSourceFillSite = V5S1FiniteSourceFillWorldProbe.run(level, generator, root, reopen);
+            if (V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION.equals(generator.modelVersion()))
+                shelteredSnowSite = V5S1ShelteredSnowWorldProbe.run(level, generator, root, reopen, witnessExclusions);
             var snowChunk = level.getChunkAt(editedSnow);
             var snowState = level.getBlockState(editedSnow);
             boolean managed = StaticClimateControl.isManaged(level, editedSnow);
@@ -231,10 +250,6 @@ public final class V5S1WorldProbe {
             if (!reopen) {
                 level.setBlock(staticIce, Blocks.ICE.defaultBlockState(), 3);
                 iceTickPending = true;
-                var snowCellForTick = generator.requireScene().snow().cells().stream()
-                        .filter(c -> c.layers() > 0 && c.x() >= 16 && c.x() < 240 && c.z() >= 16 && c.z() < 240
-                                && (c.x() != snowCell.x() || c.z() != snowCell.z()))
-                        .findFirst().orElseThrow(() -> new IllegalStateException("V5 scene has no second native snow sample"));
                 var tickColumn = generator.column(snowCellForTick.x() - 128, snowCellForTick.z() - 128).orElseThrow();
                 staticSnow = new BlockPos(snowCellForTick.x() - 128, tickColumn.surfaceY() + 1,
                         snowCellForTick.z() - 128);
@@ -468,7 +483,30 @@ public final class V5S1WorldProbe {
                     + "\nopen_hollow_no_hollow_control=true"
                     + "\nopen_hollow_origin_claim=false"
                     + "\nopen_hollow_pond_claim=false"
+                    + "\nhanging_valley_native_witness=" + (hangingValleySite != null)
+                    + (hangingValleySite == null ? "" : "\nhanging_valley_sites_sha256=" + hangingValleySite.sitesSha256()
+                            + "\nhanging_valley_surface_difference=" + hangingValleySite.surfaceDifference()
+                            + "\nhanging_valley_tp=" + hangingValleySite.tp())
                     + "\nfinite_bedrock_model=" + finiteBedrock
+                    + "\nvalley_fill_native_witness=" + (valleyFillSite != null)
+                    + (valleyFillSite == null ? "" : "\nvalley_fill_sites_sha256=" + valleyFillSite.sitesSha256()
+                            + "\nvalley_fill_extra_sediment_blocks=" + valleyFillSite.extraSedimentBlocks()
+                            + "\nvalley_fill_candidate_columns=" + valleyFillSite.candidateColumns()
+                            + "\nvalley_fill_physical_thickness_gain_m=" + valleyFillSite.physicalThicknessGainMetres()
+                            + "\nvalley_fill_tp=" + valleyFillSite.tp())
+                    + "\nfinite_source_fill_native_witness=" + (finiteSourceFillSite != null)
+                    + (finiteSourceFillSite == null ? "" : "\nfinite_source_fill_sites_sha256=" + finiteSourceFillSite.sitesSha256()
+                            + "\nfinite_source_fill_continuous_retained_bedrock_m="
+                            + finiteSourceFillSite.continuousRetainedBedrockMetres()
+                            + "\nfinite_source_fill_mapped_retained_bedrock_blocks="
+                            + finiteSourceFillSite.mappedRetainedBedrockBlocks()
+                            + "\nfinite_source_fill_tp=" + finiteSourceFillSite.tp())
+                    + "\nsheltered_snow_native_witness=" + (shelteredSnowSite != null)
+                    + (shelteredSnowSite == null ? "" : "\nsheltered_snow_sites_sha256=" + shelteredSnowSite.sitesSha256()
+                            + "\nsheltered_snow_changed_cells=" + shelteredSnowSite.changedCells()
+                            + "\nsheltered_snow_connected_area_m2=" + shelteredSnowSite.connectedAreaSquareMetres()
+                            + "\nsheltered_snow_witness_layer_delta=" + shelteredSnowSite.witnessLayerDelta()
+                            + "\nsheltered_snow_tp=" + shelteredSnowSite.tp())
                     + "\nfinite_bedrock_v17_controls_skipped=" + finiteBedrock
                     + "\nsave_peak_snapshots_after_stop=" + io.geolab$peakChunkWrites()
                     + "\nsave_active_after_stop=" + io.geolab$activeChunkWrites()

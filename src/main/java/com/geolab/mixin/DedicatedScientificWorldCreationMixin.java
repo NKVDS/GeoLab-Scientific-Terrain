@@ -5,7 +5,10 @@ import com.geolab.worldgen.height.TallWorldProductionAdmission;
 import com.geolab.worldgen.height.TallWorldRecipeGate;
 import com.geolab.worldgen.height.TallWorldSpec;
 import com.geolab.worldgen.v5.V5S1ProductionAdmission;
+import com.geolab.worldgen.v5.V5S1ChunkGenerator;
+import com.geolab.worldgen.v5.V5S1SceneGenerator;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.WorldDimensions;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -29,10 +32,22 @@ abstract class DedicatedScientificWorldCreationMixin {
                                                         CallbackInfoReturnable<WorldDimensions> callback) {
         if (!TallWorldRecipeGate.permits(this.levelType)) return;
         TallWorldSpec recipe = TallWorldRecipeGate.require(this.levelType);
-        var capabilities = TallWorldSpec.SCIENTIFIC_REGION_PLAYABLE_PRESET.equals(this.levelType)
-                || TallWorldSpec.SCIENTIFIC_REGION_FINITE_BEDROCK_PRESET.equals(this.levelType)
+        var capabilities = TallWorldSpec.isV5S1Preset(this.levelType)
                 ? V5S1ProductionAdmission.capabilities()
                 : TallWorldProductionAdmission.capabilities();
         TallWorldAdmission.requireCommit(recipe.presetId(), recipe, capabilities, false);
+    }
+
+    @Inject(method = "create", at = @At("RETURN"))
+    private void geolab$requireShelteredSnowIdentity(HolderLookup.Provider registries,
+                                                   CallbackInfoReturnable<WorldDimensions> callback) {
+        boolean playable = TallWorldSpec.SCIENTIFIC_REGION_SHELTERED_SNOW_PRESET.equals(this.levelType);
+        boolean finite = TallWorldSpec.SCIENTIFIC_REGION_SHELTERED_SNOW_FINITE_PRESET.equals(this.levelType);
+        if (!playable && !finite) return;
+        boolean matches = callback.getReturnValue().get(LevelStem.OVERWORLD)
+                .map(stem -> stem.generator() instanceof V5S1ChunkGenerator generator
+                        && V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION.equals(generator.modelVersion())
+                        && generator.isPlayable() == playable).orElse(false);
+        if (!matches) throw new IllegalStateException("Sheltered snow preset has incompatible generator identity");
     }
 }

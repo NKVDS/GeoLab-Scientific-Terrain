@@ -10,6 +10,26 @@ public final class TallWorldContractTest {
                 "selected scientific preset resolves the canonical recipe");
         check(TallWorldSpec.forPreset(TallWorldSpec.SCIENTIFIC_REGION_PLAYABLE_PRESET).equals(spec),
                 "playable preset alias keeps the canonical recipe identity");
+        check(TallWorldSpec.forPreset(TallWorldSpec.SCIENTIFIC_REGION_HANGING_VALLEY_PRESET).equals(spec),
+                "hanging-valley preset alias keeps the canonical recipe identity");
+        check(TallWorldSpec.forPreset(TallWorldSpec.SCIENTIFIC_REGION_HANGING_VALLEY_FINITE_PRESET).equals(spec),
+                "finite hanging-valley fixture keeps the canonical recipe identity");
+        check(TallWorldSpec.forPreset(TallWorldSpec.SCIENTIFIC_REGION_VALLEY_FILL_PRESET).equals(spec),
+                "playable valley-fill preset keeps the canonical recipe identity");
+        check(TallWorldSpec.forPreset(TallWorldSpec.SCIENTIFIC_REGION_VALLEY_FILL_FINITE_PRESET).equals(spec),
+                "finite valley-fill fixture keeps the canonical recipe identity");
+        check(TallWorldSpec.forPreset(TallWorldSpec.SCIENTIFIC_REGION_FINITE_SOURCE_FILL_PRESET).equals(spec),
+                "playable finite-source-fill preset keeps the canonical recipe identity");
+        check(TallWorldSpec.forPreset(TallWorldSpec.SCIENTIFIC_REGION_FINITE_SOURCE_FILL_FINITE_PRESET).equals(spec),
+                "finite finite-source-fill fixture keeps the canonical recipe identity");
+        check(TallWorldSpec.SCIENTIFIC_REGION_SHELTERED_SNOW_PRESET.equals(
+                "geolab:scientific_region_terrain_playable_sheltered_snow"), "playable sheltered-snow preset ID");
+        check(TallWorldSpec.SCIENTIFIC_REGION_SHELTERED_SNOW_FINITE_PRESET.equals(
+                "geolab:scientific_region_terrain_sheltered_snow_finite"), "finite sheltered-snow preset ID");
+        check(TallWorldSpec.forPreset(TallWorldSpec.SCIENTIFIC_REGION_SHELTERED_SNOW_PRESET).equals(spec),
+                "playable sheltered-snow preset keeps the canonical recipe identity");
+        check(TallWorldSpec.forPreset(TallWorldSpec.SCIENTIFIC_REGION_SHELTERED_SNOW_FINITE_PRESET).equals(spec),
+                "finite sheltered-snow fixture keeps the canonical recipe identity");
         check(spec.minY() == -2048 && spec.maxBlockY() == 6143, "8192 block interval is fixed");
         check(spec.maxYExclusive() == 6144 && spec.logicalHeight() == 8192, "exclusive and logical bounds");
         check(spec.naturalMinY() == -1500 && spec.naturalMaxY() == 4000, "natural envelope remains below capacity");

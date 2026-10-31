@@ -16,6 +16,7 @@ import java.util.Objects;
 public final class SparseTalusRelaxation {
     public static final String VERSION = "sparse-dry-talus-relaxation-v1";
     public static final String FACET_VERSION = "sparse-dry-talus-pl-facet-v3";
+    public static final String ALTERNATING_EDGE_VERSION = "sparse-dry-talus-alternating-edge-v1";
     public record Move(int donor, int receiver, double solidCubicMetres) {}
     record Link(int a, int b, double distance) {}
     private record Facet(int[] vertices, double[] gradientX, double[] gradientZ,
@@ -31,6 +32,7 @@ public final class SparseTalusRelaxation {
     private final int maximumSweeps;
     private final List<Link> links;
     private final List<Facet> facets;
+    private final boolean alternating;
 
     public SparseTalusRelaxation(SparseLandscapeEvolution.Mesh mesh, double criticalSlope,
                                  double excessDropToleranceMetres, int maximumSweeps,
@@ -51,7 +53,22 @@ public final class SparseTalusRelaxation {
                                  List<SparseHistoryReconstruction.Triangle> triangles,
                                  double criticalSlope, double excessDropToleranceMetres,
                                  int maximumSweeps, String parameterAndClosedExteriorEvidence) {
+        this(mesh, triangles, criticalSlope, excessDropToleranceMetres, maximumSweeps,
+                parameterAndClosedExteriorEvidence, false);
+    }
+
+    public static SparseTalusRelaxation alternatingEdges(SparseLandscapeEvolution.Mesh mesh, double criticalSlope,
+                                 double excessDropToleranceMetres, int maximumSweeps, String evidence) {
+        return new SparseTalusRelaxation(mesh, List.of(), criticalSlope, excessDropToleranceMetres,
+                maximumSweeps, evidence, true);
+    }
+
+    private SparseTalusRelaxation(SparseLandscapeEvolution.Mesh mesh,
+                                 List<SparseHistoryReconstruction.Triangle> triangles,
+                                 double criticalSlope, double excessDropToleranceMetres,
+                                 int maximumSweeps, String parameterAndClosedExteriorEvidence, boolean alternating) {
         Objects.requireNonNull(mesh);
+        this.alternating = alternating;
         if (!Double.isFinite(criticalSlope) || criticalSlope <= 0
                 || !Double.isFinite(excessDropToleranceMetres) || excessDropToleranceMetres <= 0
                 || maximumSweeps < 1 || maximumSweeps > 4096
@@ -103,8 +120,8 @@ public final class SparseTalusRelaxation {
         facets = List.copyOf(resolved);
         String edgeFingerprint = NaturalDigests.digest(VERSION, meshFingerprint, Double.toHexString(criticalSlope),
                 Double.toHexString(excessDropToleranceMetres), Integer.toString(maximumSweeps), evidence);
-        fingerprint = facets.isEmpty() ? edgeFingerprint
-                : NaturalDigests.digest(FACET_VERSION, edgeFingerprint, ordered.toString());
+        fingerprint = alternating ? NaturalDigests.digest(ALTERNATING_EDGE_VERSION, edgeFingerprint)
+                : facets.isEmpty() ? edgeFingerprint : NaturalDigests.digest(FACET_VERSION, edgeFingerprint, ordered.toString());
     }
 
     public String fingerprint() { return fingerprint; }
@@ -120,7 +137,8 @@ public final class SparseTalusRelaxation {
         var moves = new ArrayList<Move>();
         for (int sweep = 0; sweep < maximumSweeps; sweep++) {
             boolean changed = false;
-            for (var link : links) {
+            for (int index = 0; index < links.size(); index++) {
+                var link = links.get(alternating && (sweep & 1) != 0 ? links.size() - 1 - index : index);
                 work.run();
                 var a = mesh.nodes().get(link.a()); var b = mesh.nodes().get(link.b());
                 double sa = a.areaSquareMetres() * (1 - a.porosity());
