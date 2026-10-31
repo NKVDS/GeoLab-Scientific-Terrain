@@ -14,6 +14,17 @@ public final class SparseFootSlopeNativeProjectionTest {
         var transaction = SparseFootSlopeColumnAllocationTest.SparseFootSlopeAccumulationTestFixture.transaction();
         var frozen = frozen(0.20);
         var samples = frozen.finalField().sampleNativeFootprints(0, 0, 2, 2);
+        var integrated = samples.at(0, 0);
+        check(integrated.supported() && integrated.column().xMetres() == 0.5
+                        && integrated.column().zMetres() == 0.5,
+                "native footprint sample represents the complete cell at its centre");
+        close(integrated.column().bulkSedimentThicknessMetres(), .20,
+                "complete metre footprint preserves the constant physical field");
+        close(integrated.column().solidPerAreaMetres(), .16,
+                "footprint integral preserves solid mass independently of bulk porosity");
+        var exterior = frozen.finalField().sampleNativeFootprints(-1, 0, 1, 1).at(-1, 0);
+        check(!exterior.supported() && exterior.column() == null,
+                "unsupported metre footprint remains explicit instead of becoming zero capacity");
         var ownership = Map.of("foot", List.of(
                 new SparseFootSlopeNativeProjection.NativeCoordinate(1, 0),
                 new SparseFootSlopeNativeProjection.NativeCoordinate(0, 0)));
@@ -101,6 +112,10 @@ public final class SparseFootSlopeNativeProjectionTest {
     private static void check(boolean ok, String message) {
         checks++;
         if (!ok) throw new AssertionError(message);
+    }
+
+    private static void close(double actual, double expected, String message) {
+        check(Math.abs(actual - expected) <= 1e-12, message);
     }
 
     private static void rejects(Runnable action, String message) {

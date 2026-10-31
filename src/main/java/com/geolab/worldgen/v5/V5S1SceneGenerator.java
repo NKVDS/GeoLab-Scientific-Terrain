@@ -16,6 +16,14 @@ import static com.geolab.worldgen.natural.SparseLandscapeEvolution.*;
 public final class V5S1SceneGenerator {
     public static final String MODEL_VERSION = "v5-s1-inherited-open-hollow-history-v17";
     public static final String FINITE_BEDROCK_MODEL_VERSION = "v5-s1-inherited-open-hollow-finite-bedrock-history-v18";
+    public static final String VARIABLE_TRIBUTARY_WIDTH_MODEL_VERSION =
+            "v5-s1-inherited-open-hollow-variable-tributary-width-history-v19";
+    public static final String SECOND_ORDER_TRIBUTARY_MODEL_VERSION =
+            "v5-s1-inherited-open-hollow-second-order-tributary-history-v20";
+    public static final String CURVED_CENTRAL_TRUNK_MODEL_VERSION =
+            "v5-s1-inherited-open-hollow-second-order-tributary-curved-trunk-history-v21";
+    public static final String MAIN_TRUNK_PROFILE_MODEL_VERSION =
+            "v5-s1-inherited-open-hollow-main-trunk-sill-chain-history-v22";
     static final String LEGACY_V14_MODEL_VERSION = "v5-s1-weak-band-cohesion-inherited-tributaries-history-v14";
     public static final String POST_FAILURE_REWORKING_MODEL_VERSION = "v5-s1-post-failure-fluvial-reworking-history-v15";
     /** Uncalibrated finite F07 erodible bedrock thickness for the V5 S1 scenario. */
@@ -37,7 +45,43 @@ public final class V5S1SceneGenerator {
 
     public static V5S1Scene generateFiniteBedrockLayer(V5S1SceneRequest request,
                                                        java.util.function.BooleanSupplier cancelled) {
-        return generate(request, cancelled, false, true, true, true);
+        return generate(request, cancelled, false, true, true, true, false);
+    }
+
+    public static V5S1Scene generateVariableTributaryWidth(V5S1SceneRequest request) {
+        return generateVariableTributaryWidth(request, () -> false);
+    }
+
+    public static V5S1Scene generateVariableTributaryWidth(V5S1SceneRequest request,
+                                                            java.util.function.BooleanSupplier cancelled) {
+        return generate(request, cancelled, false, false, true, true, true);
+    }
+
+    public static V5S1Scene generateSecondOrderTributary(V5S1SceneRequest request) {
+        return generateSecondOrderTributary(request, () -> false);
+    }
+
+    public static V5S1Scene generateSecondOrderTributary(V5S1SceneRequest request,
+                                                         java.util.function.BooleanSupplier cancelled) {
+        return generate(request, cancelled, false, false, true, true, true, true);
+    }
+
+    public static V5S1Scene generateCurvedCentralTrunk(V5S1SceneRequest request) {
+        return generateCurvedCentralTrunk(request, () -> false);
+    }
+
+    public static V5S1Scene generateCurvedCentralTrunk(V5S1SceneRequest request,
+                                                       java.util.function.BooleanSupplier cancelled) {
+        return generate(request, cancelled, false, false, true, true, true, true, true);
+    }
+
+    public static V5S1Scene generateMainTrunkProfile(V5S1SceneRequest request) {
+        return generateMainTrunkProfile(request, () -> false);
+    }
+
+    public static V5S1Scene generateMainTrunkProfile(V5S1SceneRequest request,
+                                                     java.util.function.BooleanSupplier cancelled) {
+        return generate(request, cancelled, false, false, true, true, true, true, true, true);
     }
 
     /** Select a reviewed V5 model by its serialized world identity. */
@@ -49,11 +93,22 @@ public final class V5S1SceneGenerator {
                                           java.util.function.BooleanSupplier cancelled) {
         if (MODEL_VERSION.equals(model)) return generate(request, cancelled);
         if (FINITE_BEDROCK_MODEL_VERSION.equals(model)) return generateFiniteBedrockLayer(request, cancelled);
+        if (VARIABLE_TRIBUTARY_WIDTH_MODEL_VERSION.equals(model))
+            return generateVariableTributaryWidth(request, cancelled);
+        if (SECOND_ORDER_TRIBUTARY_MODEL_VERSION.equals(model))
+            return generateSecondOrderTributary(request, cancelled);
+        if (CURVED_CENTRAL_TRUNK_MODEL_VERSION.equals(model))
+            return generateCurvedCentralTrunk(request, cancelled);
+        if (MAIN_TRUNK_PROFILE_MODEL_VERSION.equals(model)) return generateMainTrunkProfile(request, cancelled);
         throw new IllegalArgumentException("Unsupported V5 scene model; no automatic migration: " + model);
     }
 
     static boolean isSupportedModel(String model) {
-        return MODEL_VERSION.equals(model) || FINITE_BEDROCK_MODEL_VERSION.equals(model);
+        return MODEL_VERSION.equals(model) || FINITE_BEDROCK_MODEL_VERSION.equals(model)
+                || VARIABLE_TRIBUTARY_WIDTH_MODEL_VERSION.equals(model)
+                || SECOND_ORDER_TRIBUTARY_MODEL_VERSION.equals(model)
+                || CURVED_CENTRAL_TRUNK_MODEL_VERSION.equals(model)
+                || MAIN_TRUNK_PROFILE_MODEL_VERSION.equals(model);
     }
 
     /** Compatibility entry point for the promoted post-failure chronology. */
@@ -73,36 +128,68 @@ public final class V5S1SceneGenerator {
 
     /** Exact production constitutive/chronology control; only the sill is absent, hollow retained. */
     static V5S1Scene generateWithoutInheritedSill(V5S1SceneRequest request) {
-        return generate(request, () -> false, false, false, false, true);
+        return generate(request, () -> false, false, false, false, true, false);
     }
 
     static V5S1Scene generateFiniteBedrockLayerWithoutInheritedSill(V5S1SceneRequest request) {
-        return generate(request, () -> false, false, true, false, true);
+        return generate(request, () -> false, false, true, false, true, false);
     }
 
     /** Exact production control; only the initial inherited hollow is absent, sill retained. */
     static V5S1Scene generateWithoutInheritedHollow(V5S1SceneRequest request) {
-        return generate(request, () -> false, false, false, true, false);
+        return generate(request, () -> false, false, false, true, false, false);
     }
 
     static V5S1Scene generateFiniteBedrockLayerWithoutInheritedHollow(V5S1SceneRequest request) {
-        return generate(request, () -> false, false, true, true, false);
+        return generate(request, () -> false, false, true, true, false, false);
     }
 
     private static V5S1Scene generate(V5S1SceneRequest request, java.util.function.BooleanSupplier cancelled,
                                      boolean legacyV14) {
-        return generate(request, cancelled, legacyV14, false, !legacyV14, !legacyV14);
+        return generate(request, cancelled, legacyV14, false, !legacyV14, !legacyV14, false);
     }
 
     private static V5S1Scene generate(V5S1SceneRequest request, java.util.function.BooleanSupplier cancelled,
                                      boolean legacyV14, boolean finiteBedrockLayer,
-                                     boolean inheritedSill, boolean inheritedHollow) {
+                                     boolean inheritedSill, boolean inheritedHollow,
+                                     boolean variableTributaryWidth) {
+        return generate(request, cancelled, legacyV14, finiteBedrockLayer, inheritedSill, inheritedHollow,
+                variableTributaryWidth, false);
+    }
+
+    private static V5S1Scene generate(V5S1SceneRequest request, java.util.function.BooleanSupplier cancelled,
+                                     boolean legacyV14, boolean finiteBedrockLayer,
+                                     boolean inheritedSill, boolean inheritedHollow,
+                                     boolean variableTributaryWidth, boolean secondOrderBranch) {
+        return generate(request, cancelled, legacyV14, finiteBedrockLayer, inheritedSill, inheritedHollow,
+                variableTributaryWidth, secondOrderBranch, false);
+    }
+
+    private static V5S1Scene generate(V5S1SceneRequest request, java.util.function.BooleanSupplier cancelled,
+                                     boolean legacyV14, boolean finiteBedrockLayer,
+                                     boolean inheritedSill, boolean inheritedHollow,
+                                     boolean variableTributaryWidth, boolean secondOrderBranch,
+                                     boolean curvedCentralTrunk) {
+        return generate(request, cancelled, legacyV14, finiteBedrockLayer, inheritedSill, inheritedHollow,
+                variableTributaryWidth, secondOrderBranch, curvedCentralTrunk, false);
+    }
+
+    private static V5S1Scene generate(V5S1SceneRequest request, java.util.function.BooleanSupplier cancelled,
+                                     boolean legacyV14, boolean finiteBedrockLayer,
+                                     boolean inheritedSill, boolean inheritedHollow,
+                                     boolean variableTributaryWidth, boolean secondOrderBranch,
+                                     boolean curvedCentralTrunk, boolean mainTrunkProfile) {
         return com.geolab.worldgen.performance.PlanningCancellation.run(cancelled, () -> {
-            String modelVersion = finiteBedrockLayer ? FINITE_BEDROCK_MODEL_VERSION
+            String modelVersion = mainTrunkProfile ? MAIN_TRUNK_PROFILE_MODEL_VERSION
+                    : finiteBedrockLayer ? FINITE_BEDROCK_MODEL_VERSION
+                    : curvedCentralTrunk ? CURVED_CENTRAL_TRUNK_MODEL_VERSION
+                    : secondOrderBranch ? SECOND_ORDER_TRIBUTARY_MODEL_VERSION
+                    : variableTributaryWidth ? VARIABLE_TRIBUTARY_WIDTH_MODEL_VERSION
                     : (legacyV14 ? LEGACY_V14_MODEL_VERSION : MODEL_VERSION);
             Mesh mesh = legacyV14 ? initialMeshLegacyV14(request)
                     : initialMesh(request, V5S1InheritedWeakBand.create(request), true, true,
-                            modelVersion, inheritedSill, inheritedHollow);
+                            modelVersion, inheritedSill, inheritedHollow, variableTributaryWidth,
+                            secondOrderBranch, curvedCentralTrunk, mainTrunkProfile);
             Plan executionPlan = legacyV14 ? planLegacyV14(request) : plan(request);
             Result history = SparseLandscapeEvolution.evolveWithRegolithTalusAndDryFailure(mesh, executionPlan,
                     regolith(request, mesh), talus(mesh), dryFailure(request, mesh, true, finiteBedrockLayer));
@@ -234,13 +321,29 @@ public final class V5S1SceneGenerator {
         if (MODEL_VERSION.equals(model)) return initialMesh(request);
         if (FINITE_BEDROCK_MODEL_VERSION.equals(model))
             return initialMesh(request, V5S1InheritedWeakBand.create(request), true, true,
-                    FINITE_BEDROCK_MODEL_VERSION, true, true);
+                    FINITE_BEDROCK_MODEL_VERSION, true, true, false);
+        if (VARIABLE_TRIBUTARY_WIDTH_MODEL_VERSION.equals(model))
+            return initialMesh(request, V5S1InheritedWeakBand.create(request), true, true,
+                    VARIABLE_TRIBUTARY_WIDTH_MODEL_VERSION, true, true, true);
+        if (SECOND_ORDER_TRIBUTARY_MODEL_VERSION.equals(model))
+            return initialMesh(request, V5S1InheritedWeakBand.create(request), true, true,
+                    SECOND_ORDER_TRIBUTARY_MODEL_VERSION, true, true, true, true);
+        if (CURVED_CENTRAL_TRUNK_MODEL_VERSION.equals(model))
+            return initialMesh(request, V5S1InheritedWeakBand.create(request), true, true,
+                    CURVED_CENTRAL_TRUNK_MODEL_VERSION, true, true, true, true, true);
+        if (MAIN_TRUNK_PROFILE_MODEL_VERSION.equals(model))
+            return initialMesh(request, V5S1InheritedWeakBand.create(request), true, true,
+                    MAIN_TRUNK_PROFILE_MODEL_VERSION, true, true, true, true, true, true);
         throw new IllegalArgumentException("Unsupported V5 scene model; no automatic migration: " + model);
     }
 
     static SparseDryBedrockSlopeFailure dryFailureForModel(String model, V5S1SceneRequest request, Mesh mesh) {
         if (MODEL_VERSION.equals(model)) return dryFailure(request, mesh);
         if (FINITE_BEDROCK_MODEL_VERSION.equals(model)) return dryFailure(request, mesh, true, true);
+        if (VARIABLE_TRIBUTARY_WIDTH_MODEL_VERSION.equals(model)) return dryFailure(request, mesh, true, false);
+        if (SECOND_ORDER_TRIBUTARY_MODEL_VERSION.equals(model)) return dryFailure(request, mesh, true, false);
+        if (CURVED_CENTRAL_TRUNK_MODEL_VERSION.equals(model)) return dryFailure(request, mesh, true, false);
+        if (MAIN_TRUNK_PROFILE_MODEL_VERSION.equals(model)) return dryFailure(request, mesh, true, false);
         throw new IllegalArgumentException("Unsupported V5 scene model; no automatic migration: " + model);
     }
 
@@ -250,17 +353,17 @@ public final class V5S1SceneGenerator {
 
     static Mesh initialMeshLegacyV14(V5S1SceneRequest request) {
         return initialMesh(request, V5S1InheritedWeakBand.create(request), true, true,
-                LEGACY_V14_MODEL_VERSION, false, false);
+                LEGACY_V14_MODEL_VERSION, false, false, false);
     }
 
     /** Identical production inputs, without the sill but retaining the inherited hollow. */
     public static Mesh initialMeshWithoutInheritedSill(V5S1SceneRequest request) {
-        return initialMesh(request, V5S1InheritedWeakBand.create(request), true, true, MODEL_VERSION, false, true);
+        return initialMesh(request, V5S1InheritedWeakBand.create(request), true, true, MODEL_VERSION, false, true, false);
     }
 
     /** Identical production inputs, without the hollow but retaining the inherited sill. */
     public static Mesh initialMeshWithoutInheritedHollow(V5S1SceneRequest request) {
-        return initialMesh(request, V5S1InheritedWeakBand.create(request), true, true, MODEL_VERSION, true, false);
+        return initialMesh(request, V5S1InheritedWeakBand.create(request), true, true, MODEL_VERSION, true, false, false);
     }
 
     static Mesh initialMesh(V5S1SceneRequest request, V5S1InheritedWeakBand weakBand) {
@@ -273,12 +376,37 @@ public final class V5S1SceneGenerator {
 
     static Mesh initialMesh(V5S1SceneRequest request, V5S1InheritedWeakBand weakBand, boolean includeSwales,
                             boolean materialTransport) {
-        return initialMesh(request, weakBand, includeSwales, materialTransport, MODEL_VERSION, true, true);
+        return initialMesh(request, weakBand, includeSwales, materialTransport, MODEL_VERSION, true, true, false);
     }
 
     private static Mesh initialMesh(V5S1SceneRequest request, V5S1InheritedWeakBand weakBand, boolean includeSwales,
                                      boolean materialTransport, String modelVersion, boolean inheritedSill,
-                                     boolean inheritedHollow) {
+                                     boolean inheritedHollow, boolean variableTributaryWidth) {
+        return initialMesh(request, weakBand, includeSwales, materialTransport, modelVersion, inheritedSill,
+                inheritedHollow, variableTributaryWidth, false);
+    }
+
+    private static Mesh initialMesh(V5S1SceneRequest request, V5S1InheritedWeakBand weakBand, boolean includeSwales,
+                                     boolean materialTransport, String modelVersion, boolean inheritedSill,
+                                     boolean inheritedHollow, boolean variableTributaryWidth,
+                                     boolean secondOrderBranch) {
+        return initialMesh(request, weakBand, includeSwales, materialTransport, modelVersion, inheritedSill,
+                inheritedHollow, variableTributaryWidth, secondOrderBranch, false);
+    }
+
+    private static Mesh initialMesh(V5S1SceneRequest request, V5S1InheritedWeakBand weakBand, boolean includeSwales,
+                                     boolean materialTransport, String modelVersion, boolean inheritedSill,
+                                     boolean inheritedHollow, boolean variableTributaryWidth,
+                                     boolean secondOrderBranch, boolean curvedCentralTrunk) {
+        return initialMesh(request, weakBand, includeSwales, materialTransport, modelVersion, inheritedSill,
+                inheritedHollow, variableTributaryWidth, secondOrderBranch, curvedCentralTrunk, false);
+    }
+
+    private static Mesh initialMesh(V5S1SceneRequest request, V5S1InheritedWeakBand weakBand, boolean includeSwales,
+                                     boolean materialTransport, String modelVersion, boolean inheritedSill,
+                                     boolean inheritedHollow, boolean variableTributaryWidth,
+                                     boolean secondOrderBranch, boolean curvedCentralTrunk,
+                                     boolean mainTrunkProfile) {
         List<Node> nodes = new ArrayList<>();
         List<Edge> edges = new ArrayList<>();
         List<RoutingEdge> routing = new ArrayList<>();
@@ -316,16 +444,23 @@ public final class V5S1SceneGenerator {
                 edges.add(new Edge(id, face.a(), face.b(), face.distance(), face.distance() * face.conductance()));
             else routing.add(new RoutingEdge(id, face.a(), face.b(), face.distance()));
         }
-        double relief = 140 + 40 * unit(request.seed());
+        double relief = inheritedRidgeNetworkRelief(request);
+        final java.util.Map<String, Double> referenceCatchmentArea = variableTributaryWidth
+                ? V5S1InheritedTributaries.referenceCatchmentArea(initialMesh(request, weakBand,
+                        false, materialTransport, modelVersion, inheritedSill, inheritedHollow, false))
+                : java.util.Map.of();
         for (String id : new java.util.TreeSet<>(areas.keySet())) {
             var point = coordinates(id, step);
             double x = point[0] / step, z = point[1] / step;
             // Broad ridge shoulders and compact side-valley swales are inherited structure;
             // the executed history then evolves that supplied surface.
             double initial = inheritedRidgeNetworkElevation(request, x, z, relief)
-                    - (includeSwales ? V5S1InheritedTributaries.incisionsMetres(request, x, z) : 0)
+                    - (includeSwales ? V5S1InheritedTributaries.incisionsMetres(request, x, z,
+                            variableTributaryWidth ? referenceCatchmentArea : null, secondOrderBranch,
+                            curvedCentralTrunk) : 0)
                     + (inheritedSill ? V5S1InheritedRockSill.reliefMetres(request, point[0], point[1]) : 0)
-                    - (inheritedHollow ? V5S1InheritedOpenHollow.depthMetres(request, point[0], point[1]) : 0);
+                    - (inheritedHollow ? V5S1InheritedOpenHollow.depthMetres(request, point[0], point[1]) : 0)
+                    - (mainTrunkProfile ? V5S1InheritedMainProfile.loweringMetres(request, x, z) : 0);
             var lithology = V5S1Lithology.at(request.seed(), x * step, z * step);
             double streamErodibility = lithology.streamErodibility()
                     * (weakBand == null ? 1 : weakBand.streamMultiplierAt(x * step, z * step));
@@ -366,6 +501,10 @@ public final class V5S1SceneGenerator {
         double northShoulder = gaussian(lateral + .48, .19);
         double southShoulder = gaussian(lateral - .48, .19);
         return base + convergence * (32 * northShoulder + 28 * southShoulder);
+    }
+
+    static double inheritedRidgeNetworkRelief(V5S1SceneRequest request) {
+        return 140 + 40 * unit(request.seed());
     }
 
     private static double gaussian(double distance, double scale) {

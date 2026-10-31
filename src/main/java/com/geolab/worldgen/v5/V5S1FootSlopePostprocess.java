@@ -12,7 +12,7 @@ import java.util.TreeMap;
 
 /** Read-only, hypothetical F08 transaction on a verified final S1 state. */
 public final class V5S1FootSlopePostprocess {
-    private static final String VERSION = "v5-s1-foot-slope-postprocess-v1";
+    private static final String VERSION = "v5-s1-foot-slope-postprocess-v2-footprint";
     private static final int MAX_SAMPLES = 65536;
 
     public record Result(String sceneFingerprint, String historyFingerprint, String meshFingerprint,
@@ -66,14 +66,21 @@ public final class V5S1FootSlopePostprocess {
                 mesh.completeBoundaryEvidence(), mesh.routingOnlyEdges());
         var transaction = SparseFootSlopeAccumulation.settle(finalMesh, stock, routes, capacities,
                 criticalSlope, heightTolerance, volumeTolerance, maximumMoves);
-        var samples = reconstruction.finalField().sampleNative(minX, minZ, width, depth);
+        // Receiver capacity is a property of the complete one-metre footprint,
+        // not of the value at its south-west corner. Use the exact clipped
+        // piecewise-linear integral so sloping triangles cannot create or lose
+        // solid capacity through point-sample aliasing.
+        var samples = reconstruction.finalField().sampleNativeFootprints(minX, minZ, width, depth);
         var ownership = new TreeMap<String, java.util.List<SparseFootSlopeNativeProjection.NativeCoordinate>>();
         transaction.finalSolidByNode().forEach((id, value) -> {
             if (value > transaction.initialSolidByNode().get(id)) ownership.put(id, new ArrayList<>());
         });
         for (var sample : samples.samples()) {
             if (!sample.supported()) continue;
-            var basis = reconstruction.finalField().pointBasis(sample.x(), sample.z(), count -> {});
+            // Footprint samples represent [x,x+1]x[z,z+1]; ownership follows
+            // the physical centre, with the existing deterministic tie-break.
+            var basis = reconstruction.finalField().pointBasis(sample.column().xMetres(),
+                    sample.column().zMetres(), count -> {});
             var owner = basis.weights().stream().max(java.util.Comparator
                     .comparingDouble(SparseHistoryReconstruction.BasisWeight::weight)
                     .thenComparing(SparseHistoryReconstruction.BasisWeight::nodeId, java.util.Comparator.reverseOrder()))

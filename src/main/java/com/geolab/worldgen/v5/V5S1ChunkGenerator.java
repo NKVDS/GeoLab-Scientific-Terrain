@@ -31,6 +31,14 @@ import net.minecraft.world.level.levelgen.structure.StructureSet;
 /** Pinned MC 26.2 ChunkGenerator/FlatLevelSource lifecycle; finite development scene only. */
 public class V5S1ChunkGenerator extends ChunkGenerator {
     public static final String GENERATION_IDENTITY = "finite/" + V5S1SceneGenerator.MODEL_VERSION;
+    public static final String VARIABLE_TRIBUTARY_WIDTH_GENERATION_IDENTITY = "finite/"
+            + V5S1SceneGenerator.VARIABLE_TRIBUTARY_WIDTH_MODEL_VERSION;
+    public static final String SECOND_ORDER_TRIBUTARY_GENERATION_IDENTITY = "finite/"
+            + V5S1SceneGenerator.SECOND_ORDER_TRIBUTARY_MODEL_VERSION;
+    public static final String CURVED_CENTRAL_TRUNK_GENERATION_IDENTITY = "finite/"
+            + V5S1SceneGenerator.CURVED_CENTRAL_TRUNK_MODEL_VERSION;
+    public static final String MAIN_TRUNK_PROFILE_GENERATION_IDENTITY = "finite/"
+            + V5S1SceneGenerator.MAIN_TRUNK_PROFILE_MODEL_VERSION;
     public static final MapCodec<V5S1ChunkGenerator> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(V5S1ChunkGenerator::getBiomeSource),
             Codec.STRING.fieldOf("model").forGetter(V5S1ChunkGenerator::modelVersion),
@@ -103,7 +111,16 @@ public class V5S1ChunkGenerator extends ChunkGenerator {
     public boolean isFiniteBedrockLayer() {
         return V5S1SceneGenerator.FINITE_BEDROCK_MODEL_VERSION.equals(modelVersion);
     }
-    public String generationIdentity() { return "finite/" + modelVersion; }
+    public String generationIdentity() {
+        if (V5S1SceneGenerator.SECOND_ORDER_TRIBUTARY_MODEL_VERSION.equals(modelVersion))
+            return SECOND_ORDER_TRIBUTARY_GENERATION_IDENTITY;
+        if (V5S1SceneGenerator.CURVED_CENTRAL_TRUNK_MODEL_VERSION.equals(modelVersion))
+            return CURVED_CENTRAL_TRUNK_GENERATION_IDENTITY;
+        if (V5S1SceneGenerator.MAIN_TRUNK_PROFILE_MODEL_VERSION.equals(modelVersion))
+            return MAIN_TRUNK_PROFILE_GENERATION_IDENTITY;
+        return V5S1SceneGenerator.VARIABLE_TRIBUTARY_WIDTH_MODEL_VERSION.equals(modelVersion)
+                ? VARIABLE_TRIBUTARY_WIDTH_GENERATION_IDENTITY : "finite/" + modelVersion;
+    }
 
     /** Outside the finite science domain is explicitly void, never extrapolated relief. */
     public Optional<V5S1BlockColumn> column(int x, int z) {

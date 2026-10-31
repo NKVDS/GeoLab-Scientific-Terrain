@@ -120,6 +120,42 @@ tasks.register('verifyV5S1DebrisFeatureWitness', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.v5.V5S1DebrisFeatureWitnessTest'
 }
+tasks.register('verifyV5S1TalusRouteCompiler', JavaExec) {
+    group = 'verification'
+    description = 'Compiles receipt-bound TALUS topology without replaying inventory or inferring source lineage.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1TalusRouteCompilerTest'
+}
+
+tasks.register('verifyV5S1VariableTributaryWidth', JavaExec) {
+    group = 'verification'
+    description = 'Checks the conservative V5 S1 v19 variable tributary-width slice.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1VariableTributaryWidthTest'
+}
+tasks.register('verifyV5S1SecondOrderTributary', JavaExec) {
+    group = 'verification'
+    description = 'Checks the bounded V5 S1 v20 second-order tributary slice.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1SecondOrderTributaryTest'
+}
+tasks.register('verifyV5S1CurvedCentralTrunk', JavaExec) {
+    group = 'verification'
+    description = 'Checks the bounded V5 S1 v21 curved central-trunk slice.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1CurvedCentralTrunkTest'
+}
+tasks.register('verifyV5S1MainTrunkProfile', JavaExec) {
+    group = 'verification'
+    description = 'Checks the bounded V5 S1 v22 S15 main-trunk longitudinal profile slice.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1MainTrunkProfileTest'
+}
 tasks.register('verifyV5S1DebrisObservation', JavaExec) {
     group = 'verification'
     description = 'Checks finite TALUS receiver sites through the existing observation search.'
@@ -201,6 +237,8 @@ tasks.register('verifyV5S1FootSlopePostprocess', JavaExec) {
 }
 
 tasks.named('check') {
+    dependsOn tasks.named('verifyV5S1MainTrunkProfile')
+    dependsOn tasks.named('verifyV5S1VariableTributaryWidth')
     dependsOn tasks.named('verifyV5S1ProductionAdmission')
     dependsOn tasks.named('verifyV5S1FiniteBedrockLayer')
     dependsOn tasks.named('verifySparseFootSlopeAccumulation')
@@ -213,7 +251,7 @@ tasks.named('check') {
     dependsOn tasks.named('verifyV5S1InheritedRockSill')
     dependsOn tasks.named('verifyV5S1PostFailureReworking')
     dependsOn tasks.named('verifyV5S1WeakBandFailure')
-    dependsOn tasks.named('verifySeededV4'), tasks.named('verifyScientificGenerationOptions'), tasks.named('verifyV5S1Scene'), tasks.named('verifyV5S1InheritedWeakBand'), tasks.named('verifyV5S1InheritedTributaries'), tasks.named('verifyV5S1MaterialTransport'), tasks.named('verifyV5S1Snow'), tasks.named('verifyV5S1DebrisFeatureWitness'), tasks.named('verifyV5S1DebrisObservation')
+    dependsOn tasks.named('verifySeededV4'), tasks.named('verifyScientificGenerationOptions'), tasks.named('verifyV5S1Scene'), tasks.named('verifyV5S1InheritedWeakBand'), tasks.named('verifyV5S1InheritedTributaries'), tasks.named('verifyV5S1MaterialTransport'), tasks.named('verifyV5S1Snow'), tasks.named('verifyV5S1DebrisFeatureWitness'), tasks.named('verifyV5S1TalusRouteCompiler'), tasks.named('verifyV5S1DebrisObservation')
 }
 
 tasks.register('benchmarkNativeNoiseSectionPlan', JavaExec) {

@@ -29,6 +29,52 @@ import java.util.TreeSet;
  */
 public final class V5S1DebrisFeatureWitness {
     public static final String VERSION = "v5-s1-debris-feature-witness-v5";
+    private static final String TRANSFER_RECEIPT_VERSION = "v5-s1-talus-transfer-receipt-v1";
+
+    /** Exact directed history event; this is evidence, not authority to replay the transfer. */
+    public static final class TalusTransferReceipt {
+        private final String sceneFingerprint, historyFingerprint, meshFingerprint, talusFingerprint;
+        private final int transferIndex, step;
+        private final String epochId, fromNodeId, toNodeId, fingerprint;
+        private final double solidCubicMetres;
+
+        private TalusTransferReceipt(String sceneFingerprint, String historyFingerprint,
+                                     String meshFingerprint, String talusFingerprint, int transferIndex,
+                                     String epochId, int step, String fromNodeId, String toNodeId,
+                                     double solidCubicMetres) {
+            this.sceneFingerprint = Objects.requireNonNull(sceneFingerprint);
+            this.historyFingerprint = Objects.requireNonNull(historyFingerprint);
+            this.meshFingerprint = Objects.requireNonNull(meshFingerprint);
+            this.talusFingerprint = Objects.requireNonNull(talusFingerprint);
+            if (transferIndex < 0 || step < 0 || epochId == null || epochId.isBlank()
+                    || fromNodeId == null || fromNodeId.isBlank() || toNodeId == null || toNodeId.isBlank()
+                    || fromNodeId.equals(toNodeId) || !finite(solidCubicMetres) || solidCubicMetres <= 0)
+                throw new IllegalArgumentException("Invalid directed TALUS history receipt");
+            this.transferIndex = transferIndex;
+            this.epochId = epochId;
+            this.step = step;
+            this.fromNodeId = fromNodeId;
+            this.toNodeId = toNodeId;
+            this.solidCubicMetres = solidCubicMetres;
+            this.fingerprint = com.geolab.worldgen.geology.GeologicalHistory.digest(
+                    TRANSFER_RECEIPT_VERSION, sceneFingerprint, historyFingerprint, meshFingerprint,
+                    talusFingerprint, Integer.toString(transferIndex), epochId, Integer.toString(step),
+                    fromNodeId, toNodeId, Double.toHexString(solidCubicMetres));
+        }
+
+        public String sceneFingerprint() { return sceneFingerprint; }
+        public String historyFingerprint() { return historyFingerprint; }
+        public String meshFingerprint() { return meshFingerprint; }
+        public String talusFingerprint() { return talusFingerprint; }
+        /** Zero-based position in the immutable history transfer list. */
+        public int transferIndex() { return transferIndex; }
+        public String epochId() { return epochId; }
+        public int step() { return step; }
+        public String fromNodeId() { return fromNodeId; }
+        public String toNodeId() { return toNodeId; }
+        public double solidCubicMetres() { return solidCubicMetres; }
+        public String fingerprint() { return fingerprint; }
+    }
 
     public record NodeLedger(String nodeId, double outgoingSolidCubicMetres,
                              double incomingSolidCubicMetres, double netInputSolidCubicMetres,
@@ -100,13 +146,15 @@ public final class V5S1DebrisFeatureWitness {
     private final double toleranceMetres;
     private final Map<String, NodeLedger> ledger;
     private final List<Corridor> corridors;
+    private final List<TalusTransferReceipt> talusTransferReceipts;
     private final List<String> projectionOmissionIds;
     private final List<ProjectionSite> projectionSites;
 
     private V5S1DebrisFeatureWitness(String sceneFingerprint, String historyFingerprint,
                                      String meshFingerprint, String talusFingerprint,
                                      double toleranceMetres, Map<String, NodeLedger> ledger,
-                                     List<Corridor> corridors, List<String> projectionOmissionIds,
+                                     List<Corridor> corridors, List<TalusTransferReceipt> talusTransferReceipts,
+                                     List<String> projectionOmissionIds,
                                      List<ProjectionSite> projectionSites) {
         this.sceneFingerprint = Objects.requireNonNull(sceneFingerprint);
         this.historyFingerprint = Objects.requireNonNull(historyFingerprint);
@@ -115,11 +163,23 @@ public final class V5S1DebrisFeatureWitness {
         this.toleranceMetres = toleranceMetres;
         this.ledger = Collections.unmodifiableMap(new TreeMap<>(ledger));
         this.corridors = List.copyOf(corridors);
+        this.talusTransferReceipts = List.copyOf(talusTransferReceipts);
+        int previousTransferIndex = -1;
+        for (TalusTransferReceipt receipt : this.talusTransferReceipts) {
+            if (!receipt.sceneFingerprint().equals(sceneFingerprint)
+                    || !receipt.historyFingerprint().equals(historyFingerprint)
+                    || !receipt.meshFingerprint().equals(meshFingerprint)
+                    || !receipt.talusFingerprint().equals(talusFingerprint)
+                    || receipt.transferIndex() <= previousTransferIndex)
+                throw new IllegalArgumentException("Foreign, repeated, or unordered TALUS transfer receipt");
+            previousTransferIndex = receipt.transferIndex();
+        }
         this.projectionOmissionIds = List.copyOf(projectionOmissionIds);
         this.projectionSites = List.copyOf(projectionSites);
         this.fingerprint = com.geolab.worldgen.geology.GeologicalHistory.digest(VERSION,
                 sceneFingerprint, historyFingerprint, meshFingerprint, talusFingerprint,
                 Double.toHexString(toleranceMetres), this.ledger.toString(), this.corridors.toString(),
+                this.talusTransferReceipts.stream().map(TalusTransferReceipt::fingerprint).toList().toString(),
                 this.projectionOmissionIds.toString(), this.projectionSites.toString());
     }
 
@@ -168,7 +228,9 @@ public final class V5S1DebrisFeatureWitness {
         mesh.ports().forEach(port -> ports.put(port.id(), port));
         Map<String, Set<String>> graph = new HashMap<>();
         List<Transfer> talus = new ArrayList<>();
-        for (Transfer transfer : history.transfers()) {
+        List<TalusTransferReceipt> talusReceipts = new ArrayList<>();
+        for (int transferIndex = 0; transferIndex < history.transfers().size(); transferIndex++) {
+            Transfer transfer = history.transfers().get(transferIndex);
             if (transfer.kind() == TransferKind.BOUNDARY_IMPORT)
                 throw new IllegalArgumentException("Debris witness rejects external solid import");
             if (!interval.epochIds().contains(transfer.epochId())) continue;
@@ -238,6 +300,10 @@ public final class V5S1DebrisFeatureWitness {
                 graph.computeIfAbsent(transfer.fromId(), ignored -> new TreeSet<>()).add(transfer.toId());
                 graph.computeIfAbsent(transfer.toId(), ignored -> new TreeSet<>()).add(transfer.fromId());
             }
+            if (transfer.kind() == TransferKind.TALUS)
+                talusReceipts.add(new TalusTransferReceipt(sceneFingerprint, history.fingerprint(),
+                        mesh.fingerprint(), expectedTalusFingerprint, transferIndex, transfer.epochId(),
+                        transfer.step(), transfer.fromId(), transfer.toId(), transfer.solidCubicMetres()));
         }
         if (talus.isEmpty()) throw new IllegalArgumentException("Debris witness requires TALUS transfers");
         validateIntervalClosure(beforeNodes, finalNodes, outgoing, incoming, rockCuts, mobileNet, toleranceMetres);
@@ -258,7 +324,8 @@ public final class V5S1DebrisFeatureWitness {
         }
         List<Corridor> corridors = components(graph, ledgers, talus, toleranceMetres);
         return new V5S1DebrisFeatureWitness(sceneFingerprint, history.fingerprint(),
-                mesh.fingerprint(), expectedTalusFingerprint, toleranceMetres, ledgers, corridors, List.of(), List.of());
+                mesh.fingerprint(), expectedTalusFingerprint, toleranceMetres, ledgers, corridors,
+                talusReceipts, List.of(), List.of());
     }
 
     public String sceneFingerprint() { return sceneFingerprint; }
@@ -269,6 +336,8 @@ public final class V5S1DebrisFeatureWitness {
     public double toleranceMetres() { return toleranceMetres; }
     public Map<String, NodeLedger> ledger() { return ledger; }
     public List<Corridor> corridors() { return corridors; }
+    /** Directed TALUS events copied from the bound history without path or lineage inference. */
+    public List<TalusTransferReceipt> talusTransferReceipts() { return talusTransferReceipts; }
     public List<String> projectionOmissionIds() { return projectionOmissionIds; }
     /** Positive-net corridor stocks excluded because their conservative failure-debris balance was depleted. */
     public List<String> retentionOmissionIds() {
@@ -337,7 +406,8 @@ public final class V5S1DebrisFeatureWitness {
                 c.transferredSolidCubicMetres(), c.nodeIds().stream()
                         .filter(id -> projectedLedger.get(id).candidateApronOrWallFoot()).toList())).toList();
         return new V5S1DebrisFeatureWitness(sceneFingerprint, historyFingerprint, meshFingerprint,
-                talusFingerprint, toleranceMetres, projectedLedger, projectedCorridors, omissions, sites);
+                talusFingerprint, toleranceMetres, projectedLedger, projectedCorridors,
+                talusTransferReceipts, omissions, sites);
     }
 
     /** Canonical point attribution, not whole-metre material allocation. */

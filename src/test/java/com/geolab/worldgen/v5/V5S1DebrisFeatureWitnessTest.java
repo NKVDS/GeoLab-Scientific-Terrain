@@ -40,6 +40,32 @@ public final class V5S1DebrisFeatureWitnessTest {
                 .filter(t -> t.kind() == SparseLandscapeEvolution.TransferKind.BEDROCK_SLOPE_FAILURE).toList();
         check(!witness.corridors().isEmpty() && !talusTransfers.isEmpty() && !failureTransfers.isEmpty(),
                 "executed TALUS and bedrock-failure transfers form bounded evidence corridors");
+        var receipts = witness.talusTransferReceipts();
+        var expectedTalusIndices = java.util.stream.IntStream.range(0, scene.history().transfers().size())
+                .filter(i -> intervalIds.contains(scene.history().transfers().get(i).epochId())
+                        && scene.history().transfers().get(i).kind() == SparseLandscapeEvolution.TransferKind.TALUS)
+                .boxed().toList();
+        check(receipts.size() == expectedTalusIndices.size() && !receipts.isEmpty(),
+                "witness exposes one directed receipt per in-interval TALUS history transfer");
+        for (int i = 0; i < receipts.size(); i++) {
+            var receipt = receipts.get(i);
+            int historyIndex = expectedTalusIndices.get(i);
+            var transfer = scene.history().transfers().get(historyIndex);
+            check(receipt.transferIndex() == historyIndex && receipt.epochId().equals(transfer.epochId())
+                            && receipt.step() == transfer.step() && receipt.fromNodeId().equals(transfer.fromId())
+                            && receipt.toNodeId().equals(transfer.toId())
+                            && receipt.solidCubicMetres() == transfer.solidCubicMetres(),
+                    "receipt preserves exact original history index, direction, order, step and volume");
+            check(receipt.sceneFingerprint().equals(scene.fingerprint())
+                            && receipt.historyFingerprint().equals(scene.history().fingerprint())
+                            && receipt.meshFingerprint().equals(scene.history().meshFingerprint())
+                            && receipt.talusFingerprint().equals(scene.history().talusModel().orElseThrow().fingerprint())
+                            && receipt.fingerprint().matches("[0-9a-f]{64}"),
+                    "receipt binds all four source identities and has a stable digest");
+            checks += 2;
+        }
+        rejects(() -> receipts.clear(), "directed transfer receipts are immutable");
+        checks++;
         check(intervalTransfers.stream().anyMatch(t -> t.kind() == SparseLandscapeEvolution.TransferKind.BEDROCK_DETACHMENT)
                         && intervalTransfers.stream().anyMatch(t -> t.kind() == SparseLandscapeEvolution.TransferKind.SEDIMENT_ENTRAINMENT)
                         && intervalTransfers.stream().anyMatch(t -> t.kind() == SparseLandscapeEvolution.TransferKind.STREAM_TRANSPORT)
@@ -197,7 +223,11 @@ public final class V5S1DebrisFeatureWitnessTest {
         check(rejectedNeighborSediment > 0, "real neighboring sediment columns are excluded from receiver attribution");
         var repeated = V5S1DebrisFeatureWitness.compile(scene);
         check(witness.projectionSites().equals(repeated.projectionSites())
-                && witness.fingerprint().equals(repeated.fingerprint()), "site choice and fingerprint are repeat-stable");
+                && witness.talusTransferReceipts().stream().map(V5S1DebrisFeatureWitness.TalusTransferReceipt::fingerprint).toList()
+                        .equals(repeated.talusTransferReceipts().stream()
+                                .map(V5S1DebrisFeatureWitness.TalusTransferReceipt::fingerprint).toList())
+                && witness.fingerprint().equals(repeated.fingerprint()),
+                "site choice, transfer receipts and fingerprint are repeat-stable");
         rejects(() -> witness.projectionSites().clear(), "projection sites are immutable");
 
         var mesh = V5S1SceneGenerator.initialMesh(request);
@@ -213,6 +243,7 @@ public final class V5S1DebrisFeatureWitnessTest {
         System.out.println("V5_S1_DEBRIS_WITNESS_OK checks=" + checks
                 + " candidates=" + witness.candidateApronOrWallFootIds().size()
                 + " corridors=" + witness.corridors().size()
+                + " directed_talus_receipts=" + receipts.size()
                 + " projection_sites=" + witness.projectionSites().size()
                 + " positive_integer_change=" + positiveIntegerChange
                 + " zero_integer_change=" + zeroIntegerChange

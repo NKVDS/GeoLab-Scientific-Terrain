@@ -59,7 +59,8 @@ public final class ScientificTerrainPresetScreen extends Screen {
                 || Boolean.getBoolean("geolab.v5S1Playable");
         this.v5ModelVersion = selectedGenerator == null
                 ? (Boolean.getBoolean("geolab.v5S1FiniteBedrock")
-                    ? V5S1SceneGenerator.FINITE_BEDROCK_MODEL_VERSION : V5S1SceneGenerator.MODEL_VERSION)
+                    ? V5S1SceneGenerator.FINITE_BEDROCK_MODEL_VERSION
+                    : V5S1SceneGenerator.MAIN_TRUNK_PROFILE_MODEL_VERSION)
                 : selectedGenerator.modelVersion();
         this.options = readOptions(settings);
         this.selection = new ScientificTerrainSelectionModel(options, NaturalExtensionRegistry.registry(),
@@ -132,9 +133,15 @@ public final class ScientificTerrainPresetScreen extends Screen {
     private int sidebarWidth() { return Math.max(88, Math.min(156, this.width / 3)); }
 
     private Component currentModelLabel() {
-        if (v5Development) return Component.translatable(V5S1SceneGenerator.FINITE_BEDROCK_MODEL_VERSION.equals(v5ModelVersion)
-                ? "geolab.terrain_config.v5_s1_finite_bedrock"
-                : v5Playable ? "geolab.terrain_config.v5_s1_playable" : "geolab.terrain_config.v5_s1_development");
+        if (v5Development) return Component.translatable(
+                V5S1SceneGenerator.FINITE_BEDROCK_MODEL_VERSION.equals(v5ModelVersion)
+                        ? "geolab.terrain_config.v5_s1_finite_bedrock"
+                        : V5S1SceneGenerator.MAIN_TRUNK_PROFILE_MODEL_VERSION.equals(v5ModelVersion)
+                                ? "geolab.terrain_config.v5_s1_main_trunk_profile"
+                        : V5S1SceneGenerator.VARIABLE_TRIBUTARY_WIDTH_MODEL_VERSION.equals(v5ModelVersion)
+                                ? "geolab.terrain_config.v5_s1_variable_width"
+                                : v5Playable ? "geolab.terrain_config.v5_s1_playable"
+                                : "geolab.terrain_config.v5_s1_development");
         return Component.translatable(options.isTerrainRemediation() ? "geolab.terrain_config.terrain_remediation"
                 : options.usesDedicatedRocks() ? "geolab.terrain_config.materials_v3"
                 : options.isRegionalAlpineMaterials() ? "geolab.terrain_config.materials"
@@ -223,7 +230,11 @@ public final class ScientificTerrainPresetScreen extends Screen {
         });
         GeoLab.LOGGER.info("Selected V5 S1 {} development scene; full Part 1 is incomplete",
                 V5S1SceneGenerator.FINITE_BEDROCK_MODEL_VERSION.equals(v5ModelVersion)
-                        ? "finite-bedrock candidate" : v5Playable ? "playable" : "finite");
+                        ? "finite-bedrock candidate"
+                        : V5S1SceneGenerator.MAIN_TRUNK_PROFILE_MODEL_VERSION.equals(v5ModelVersion)
+                                ? "main-trunk profile"
+                        : V5S1SceneGenerator.VARIABLE_TRIBUTARY_WIDTH_MODEL_VERSION.equals(v5ModelVersion)
+                                ? "variable tributary width" : v5Playable ? "playable" : "finite");
         return true;
     }
 

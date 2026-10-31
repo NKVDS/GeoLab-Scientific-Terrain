@@ -133,6 +133,13 @@ public final class SparseHistoryReconstruction {
         private static long key(int x, int z) { return ((long) x << 32) ^ (z & 0xffffffffL); }
     }
 
+    /** A requested metre footprint extends beyond the frozen physical field. */
+    public static final class UnsupportedFootprintException extends IllegalArgumentException {
+        public UnsupportedFootprintException(int x, int z, double coveredArea) {
+            super("One-metre footprint lacks complete physical support: " + x + "," + z + " area=" + coveredArea);
+        }
+    }
+
     /** Immutable field and both independently frozen epochs. */
     public static final class Frozen {
         private final String fingerprint;
@@ -290,7 +297,14 @@ public final class SparseHistoryReconstruction {
             var out = new ArrayList<NativeSample>(Math.multiplyExact(width, depth));
             for (long zz = minZ; zz < (long) minZ + depth; zz++) for (long xx = minX; xx < (long) minX + width; xx++) {
                 int x = Math.toIntExact(xx), z = Math.toIntExact(zz);
-                out.add(new NativeSample(x, z, true, integrateFootprint(x, z)));
+                try {
+                    out.add(new NativeSample(x, z, true, integrateFootprint(x, z)));
+                } catch (UnsupportedFootprintException outsideSupport) {
+                    // Keep the same explicit support-mask semantics as
+                    // sampleNative: an exterior footprint is an omission,
+                    // while a supported footprint must still integrate fully.
+                    out.add(new NativeSample(x, z, false, null));
+                }
             }
             return new NativeSamples(minX, minZ, width, depth, out);
         }
@@ -316,7 +330,7 @@ public final class SparseHistoryReconstruction {
                 water += weighted(weights, a.retainedPerArea(), b.retainedPerArea(), c.retainedPerArea());
             }
             if (Math.abs(area - 1) > 1e-9)
-                throw new IllegalArgumentException("One-metre footprint lacks complete physical support: " + x + "," + z + " area=" + area);
+                throw new UnsupportedFootprintException(x, z, area);
             double porosity = bulk > 0 ? 1 - solid / bulk : 0;
             if (porosity < -EPS || porosity > 1 + EPS)
                 throw new IllegalArgumentException("Integrated sediment has invalid solid/bulk ratio");

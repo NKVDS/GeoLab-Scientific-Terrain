@@ -12,6 +12,14 @@ public final class V5S1PlayableChunkGenerator extends V5S1ChunkGenerator {
             + "/" + V5S1PlayableContinuation.MODEL_VERSION;
     public static final String FINITE_BEDROCK_GENERATION_IDENTITY = "playable/"
             + V5S1SceneGenerator.FINITE_BEDROCK_MODEL_VERSION + "/" + V5S1PlayableContinuation.MODEL_VERSION;
+    public static final String VARIABLE_TRIBUTARY_WIDTH_GENERATION_IDENTITY = "playable/"
+            + V5S1SceneGenerator.VARIABLE_TRIBUTARY_WIDTH_MODEL_VERSION + "/" + V5S1PlayableContinuation.MODEL_VERSION;
+    public static final String SECOND_ORDER_TRIBUTARY_GENERATION_IDENTITY = "playable/"
+            + V5S1SceneGenerator.SECOND_ORDER_TRIBUTARY_MODEL_VERSION + "/" + V5S1PlayableContinuation.MODEL_VERSION;
+    public static final String CURVED_CENTRAL_TRUNK_GENERATION_IDENTITY = "playable/"
+            + V5S1SceneGenerator.CURVED_CENTRAL_TRUNK_MODEL_VERSION + "/" + V5S1PlayableContinuation.MODEL_VERSION;
+    public static final String MAIN_TRUNK_PROFILE_GENERATION_IDENTITY = "playable/"
+            + V5S1SceneGenerator.MAIN_TRUNK_PROFILE_MODEL_VERSION + "/" + V5S1PlayableContinuation.MODEL_VERSION;
     public static final MapCodec<V5S1PlayableChunkGenerator> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(V5S1PlayableChunkGenerator::getBiomeSource),
             Codec.STRING.fieldOf("model").forGetter(V5S1PlayableChunkGenerator::modelVersion),
@@ -40,7 +48,16 @@ public final class V5S1PlayableChunkGenerator extends V5S1ChunkGenerator {
 
     @Override public boolean isPlayable() { return true; }
     @Override public String generationIdentity() {
-        return isFiniteBedrockLayer() ? FINITE_BEDROCK_GENERATION_IDENTITY : GENERATION_IDENTITY;
+        if (isFiniteBedrockLayer()) return FINITE_BEDROCK_GENERATION_IDENTITY;
+        if (V5S1SceneGenerator.VARIABLE_TRIBUTARY_WIDTH_MODEL_VERSION.equals(modelVersion()))
+            return VARIABLE_TRIBUTARY_WIDTH_GENERATION_IDENTITY;
+        if (V5S1SceneGenerator.SECOND_ORDER_TRIBUTARY_MODEL_VERSION.equals(modelVersion()))
+            return SECOND_ORDER_TRIBUTARY_GENERATION_IDENTITY;
+        if (V5S1SceneGenerator.CURVED_CENTRAL_TRUNK_MODEL_VERSION.equals(modelVersion()))
+            return CURVED_CENTRAL_TRUNK_GENERATION_IDENTITY;
+        if (V5S1SceneGenerator.MAIN_TRUNK_PROFILE_MODEL_VERSION.equals(modelVersion()))
+            return MAIN_TRUNK_PROFILE_GENERATION_IDENTITY;
+        return GENERATION_IDENTITY;
     }
 
     @Override public Optional<V5S1BlockColumn> column(int x, int z) {
