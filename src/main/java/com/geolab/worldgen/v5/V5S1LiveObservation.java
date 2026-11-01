@@ -12,6 +12,18 @@ public final class V5S1LiveObservation {
         return matches(level, generator, x, z, label, null);
     }
 
+    /** Only an explicitly selected station loads native blocks; preparation remains read-only G2. */
+    public static boolean matchesCorridorStation(ServerLevel level, V5S1ChunkGenerator generator,
+                                                 V5S1DebrisCorridor.Station station) {
+        if (level.getChunkSource().getGenerator() != generator) return false;
+        var projected = V5S1BlockMapper.worldColumn(generator.requireScene(), station.worldX(), station.worldZ());
+        if (projected.isEmpty() || projected.orElseThrow().surfaceY() != station.surfaceY()
+                || projected.orElseThrow().snowLayers() != station.snowLayers()
+                || !surfaceMatches(level, generator, station.worldX(), station.worldZ())) return false;
+        var rock = new BlockPos(station.worldX(), projected.orElseThrow().bedrockTopY(), station.worldZ());
+        return level.getBlockState(rock).equals(generator.expectedState(rock.getX(), rock.getY(), rock.getZ()));
+    }
+
     /** The background caller supplies scene-bound evidence; no full witness work runs here. */
     public static boolean matches(ServerLevel level, V5S1ChunkGenerator generator, int x, int z, String label,
                                   V5S1DebrisFeatureWitness witness) {

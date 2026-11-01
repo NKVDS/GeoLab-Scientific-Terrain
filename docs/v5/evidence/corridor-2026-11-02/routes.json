@@ -1,0 +1,1355 @@
+{
+  "scene_fingerprint": "7201a6c69dd954c6ccd19868d4174125261997df44358cb73c6f7876dc90699a",
+  "history_fingerprint": "51f8def0b301443867bbe9c99f3af52f958ba887c34c5ad51f62edd19c573f89",
+  "provenance_fingerprint": "ce17b5495202aee5c9800e4caf164b1848abe06cf6519e8db47485ddd8aa8f03",
+  "guide_fingerprint": "ac4d309cdd11ec4ffcfb1f32e5dc1773fd238345377c2e315e368b58608d176b",
+  "model": "v5-s1-inherited-heterogeneous-source-sheltered-snow-history-v35",
+  "seed": 73,
+  "mixing_assumption": "well-mixed passive origin scalar",
+  "particle_trajectory": false,
+  "exclusive_origin_voxels": false,
+  "actual_world": false,
+  "routes": [
+    {
+      "number": 1,
+      "id": "d3fc3a9a912a12f2a30d5ba3",
+      "source_node_id": "7:10",
+      "receiver_node_id": "8:9",
+      "released_solid_m3": 660.3529695527006,
+      "receiver_origin_retained_solid_m3": 58.16911725016496,
+      "stations": [
+        {
+          "kind": "SOURCE",
+          "node_id": "7:10",
+          "world_x": -16,
+          "surface_y": 1059,
+          "world_z": 32,
+          "snow_layers": 0,
+          "before_surface_m": 1063.2425423509803,
+          "surface_m": 1059.2845605850007,
+          "bedrock_m": 1059.2845605850007,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "7:9",
+          "world_x": -16,
+          "surface_y": 1050,
+          "world_z": 16,
+          "snow_layers": 0,
+          "before_surface_m": 1042.9911310788814,
+          "surface_m": 1050.630654751075,
+          "bedrock_m": 1041.1114172359974,
+          "sediment_bulk_m": 9.5192375150778
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "7:9:centre",
+          "world_x": -8,
+          "surface_y": 1048,
+          "world_z": 24,
+          "snow_layers": 0,
+          "before_surface_m": 1047.9321786206694,
+          "surface_m": 1048.1204564930085,
+          "bedrock_m": 1047.278076444165,
+          "sediment_bulk_m": 0.8423800488434982
+        },
+        {
+          "kind": "DEPOSIT",
+          "node_id": "8:9",
+          "world_x": -2,
+          "surface_y": 1039,
+          "world_z": 9,
+          "snow_layers": 0,
+          "before_surface_m": 1031.0931050551358,
+          "surface_m": 1039.9782626087167,
+          "bedrock_m": 1029.817534276765,
+          "sediment_bulk_m": 10.160728331951798
+        }
+      ],
+      "legs": [
+        {
+          "transfer_index": 150405,
+          "kind": "BEDROCK_SLOPE_FAILURE",
+          "from_account": "7:10/bedrock",
+          "to_account": "7:9/sediment",
+          "origin_solid_m3": 660.3529695527006
+        },
+        {
+          "transfer_index": 152463,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "7:9/sediment",
+          "to_account": "7:9/mobile",
+          "origin_solid_m3": 0.5524621921050977
+        },
+        {
+          "transfer_index": 153197,
+          "kind": "DEPOSITION",
+          "from_account": "7:9/mobile",
+          "to_account": "7:9/sediment",
+          "origin_solid_m3": 0.5195062692564982
+        },
+        {
+          "transfer_index": 155286,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "7:9/sediment",
+          "to_account": "7:9/mobile",
+          "origin_solid_m3": 0.5496879655578069
+        },
+        {
+          "transfer_index": 156031,
+          "kind": "DEPOSITION",
+          "from_account": "7:9/mobile",
+          "to_account": "7:9/sediment",
+          "origin_solid_m3": 0.516919888832232
+        },
+        {
+          "transfer_index": 158072,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "7:9/sediment",
+          "to_account": "7:9/mobile",
+          "origin_solid_m3": 0.5469647591787696
+        },
+        {
+          "transfer_index": 158814,
+          "kind": "DEPOSITION",
+          "from_account": "7:9/mobile",
+          "to_account": "7:9/sediment",
+          "origin_solid_m3": 0.5143757208008716
+        },
+        {
+          "transfer_index": 160861,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "7:9/sediment",
+          "to_account": "7:9/mobile",
+          "origin_solid_m3": 1.1546082552381
+        },
+        {
+          "transfer_index": 161603,
+          "kind": "DEPOSITION",
+          "from_account": "7:9/mobile",
+          "to_account": "7:9/sediment",
+          "origin_solid_m3": 1.0156017206929784
+        },
+        {
+          "transfer_index": 162959,
+          "kind": "HILLSLOPE",
+          "from_account": "7:9/sediment",
+          "to_account": "7:9:centre/sediment",
+          "origin_solid_m3": 0.19367806059700948
+        },
+        {
+          "transfer_index": 163657,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "7:9:centre/sediment",
+          "to_account": "7:9:centre/mobile",
+          "origin_solid_m3": 0.025317256797999746
+        },
+        {
+          "transfer_index": 164414,
+          "kind": "DEPOSITION",
+          "from_account": "7:9:centre/mobile",
+          "to_account": "7:9:centre/sediment",
+          "origin_solid_m3": 0.023707555888984308
+        },
+        {
+          "transfer_index": 165323,
+          "kind": "TALUS",
+          "from_account": "7:9:centre/sediment",
+          "to_account": "8:9/sediment",
+          "origin_solid_m3": 2.913929171576857e-07
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "id": "4ec54aff406dd0e4d6f29ac6",
+      "source_node_id": "2:8",
+      "receiver_node_id": "6:9",
+      "released_solid_m3": 658.9343084373977,
+      "receiver_origin_retained_solid_m3": 8.217856035844854,
+      "stations": [
+        {
+          "kind": "SOURCE",
+          "node_id": "2:8",
+          "world_x": -96,
+          "surface_y": 1128,
+          "world_z": 0,
+          "snow_layers": 0,
+          "before_surface_m": 1132.4833480067477,
+          "surface_m": 1128.53167146563,
+          "bedrock_m": 1128.53167146563,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "3:8",
+          "world_x": -80,
+          "surface_y": 1110,
+          "world_z": 0,
+          "snow_layers": 0,
+          "before_surface_m": 1114.5784090748755,
+          "surface_m": 1110.6138913594593,
+          "bedrock_m": 1110.6138913594593,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "3:7:centre",
+          "world_x": -72,
+          "surface_y": 1102,
+          "world_z": -8,
+          "snow_layers": 0,
+          "before_surface_m": 1106.038983339821,
+          "surface_m": 1102.0569244811168,
+          "bedrock_m": 1102.0569244811168,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "4:8",
+          "world_x": -64,
+          "surface_y": 1091,
+          "world_z": 0,
+          "snow_layers": 0,
+          "before_surface_m": 1094.8658173890349,
+          "surface_m": 1091.5801393121146,
+          "bedrock_m": 1091.5801393121146,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "4:8:centre",
+          "world_x": -56,
+          "surface_y": 1080,
+          "world_z": 8,
+          "snow_layers": 0,
+          "before_surface_m": 1080.7229792368464,
+          "surface_m": 1080.562874496142,
+          "bedrock_m": 1080.562874496142,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "5:9",
+          "world_x": -48,
+          "surface_y": 1073,
+          "world_z": 16,
+          "snow_layers": 0,
+          "before_surface_m": 1072.2433676131404,
+          "surface_m": 1073.027381461333,
+          "bedrock_m": 1067.1646797079136,
+          "sediment_bulk_m": 5.862701753419437
+        },
+        {
+          "kind": "DEPOSIT",
+          "node_id": "6:9",
+          "world_x": -34,
+          "surface_y": 1062,
+          "world_z": 9,
+          "snow_layers": 0,
+          "before_surface_m": 1052.6609938609715,
+          "surface_m": 1062.3539891856117,
+          "bedrock_m": 1048.2041555464352,
+          "sediment_bulk_m": 14.149833639176407
+        }
+      ],
+      "legs": [
+        {
+          "transfer_index": 150401,
+          "kind": "BEDROCK_SLOPE_FAILURE",
+          "from_account": "2:8/bedrock",
+          "to_account": "3:8/sediment",
+          "origin_solid_m3": 658.9343084373977
+        },
+        {
+          "transfer_index": 150465,
+          "kind": "TALUS",
+          "from_account": "3:8/sediment",
+          "to_account": "3:7:centre/sediment",
+          "origin_solid_m3": 0.5655363906991305
+        },
+        {
+          "transfer_index": 150560,
+          "kind": "TALUS",
+          "from_account": "3:7:centre/sediment",
+          "to_account": "4:8/sediment",
+          "origin_solid_m3": 0.12888889031299422
+        },
+        {
+          "transfer_index": 150566,
+          "kind": "TALUS",
+          "from_account": "4:8/sediment",
+          "to_account": "4:8:centre/sediment",
+          "origin_solid_m3": 2.273372961932101
+        },
+        {
+          "transfer_index": 150696,
+          "kind": "TALUS",
+          "from_account": "4:8:centre/sediment",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.04220594633992104
+        },
+        {
+          "transfer_index": 152388,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.06514123975066628
+        },
+        {
+          "transfer_index": 153039,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.06212765233532055
+        },
+        {
+          "transfer_index": 155195,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.06466811636226637
+        },
+        {
+          "transfer_index": 155873,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.06167753356658208
+        },
+        {
+          "transfer_index": 157990,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.0636949350757308
+        },
+        {
+          "transfer_index": 158656,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.06074828609177106
+        },
+        {
+          "transfer_index": 160779,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.06281462623408297
+        },
+        {
+          "transfer_index": 161445,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.059907633607872365
+        },
+        {
+          "transfer_index": 163574,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.06199252822643614
+        },
+        {
+          "transfer_index": 164240,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.059122600014202976
+        },
+        {
+          "transfer_index": 165371,
+          "kind": "TALUS",
+          "from_account": "5:9/sediment",
+          "to_account": "6:9/sediment",
+          "origin_solid_m3": 4.0010686989503867e-07
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "id": "0220e8eccc830a78e10f32e7",
+      "source_node_id": "3:8",
+      "receiver_node_id": "6:9",
+      "released_solid_m3": 656.6201791954227,
+      "receiver_origin_retained_solid_m3": 25.827825344591133,
+      "stations": [
+        {
+          "kind": "SOURCE",
+          "node_id": "3:8",
+          "world_x": -80,
+          "surface_y": 1110,
+          "world_z": 0,
+          "snow_layers": 0,
+          "before_surface_m": 1114.5784090748755,
+          "surface_m": 1110.6138913594593,
+          "bedrock_m": 1110.6138913594593,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "4:8",
+          "world_x": -64,
+          "surface_y": 1091,
+          "world_z": 0,
+          "snow_layers": 0,
+          "before_surface_m": 1094.8658173890349,
+          "surface_m": 1091.5801393121146,
+          "bedrock_m": 1091.5801393121146,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "4:8:centre",
+          "world_x": -56,
+          "surface_y": 1080,
+          "world_z": 8,
+          "snow_layers": 0,
+          "before_surface_m": 1080.7229792368464,
+          "surface_m": 1080.562874496142,
+          "bedrock_m": 1080.562874496142,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "5:9",
+          "world_x": -48,
+          "surface_y": 1073,
+          "world_z": 16,
+          "snow_layers": 0,
+          "before_surface_m": 1072.2433676131404,
+          "surface_m": 1073.027381461333,
+          "bedrock_m": 1067.1646797079136,
+          "sediment_bulk_m": 5.862701753419437
+        },
+        {
+          "kind": "DEPOSIT",
+          "node_id": "6:9",
+          "world_x": -34,
+          "surface_y": 1062,
+          "world_z": 9,
+          "snow_layers": 0,
+          "before_surface_m": 1052.6609938609715,
+          "surface_m": 1062.3539891856117,
+          "bedrock_m": 1048.2041555464352,
+          "sediment_bulk_m": 14.149833639176407
+        }
+      ],
+      "legs": [
+        {
+          "transfer_index": 150392,
+          "kind": "BEDROCK_SLOPE_FAILURE",
+          "from_account": "3:8/bedrock",
+          "to_account": "4:8/sediment",
+          "origin_solid_m3": 656.6201791954227
+        },
+        {
+          "transfer_index": 150566,
+          "kind": "TALUS",
+          "from_account": "4:8/sediment",
+          "to_account": "4:8:centre/sediment",
+          "origin_solid_m3": 1.0138498612061317
+        },
+        {
+          "transfer_index": 150696,
+          "kind": "TALUS",
+          "from_account": "4:8:centre/sediment",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.01882246932436264
+        },
+        {
+          "transfer_index": 152388,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.19809633330886897
+        },
+        {
+          "transfer_index": 153039,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.18893192963201638
+        },
+        {
+          "transfer_index": 155195,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.19665755184257466
+        },
+        {
+          "transfer_index": 155873,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.1875631058579849
+        },
+        {
+          "transfer_index": 157990,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.19369808031201435
+        },
+        {
+          "transfer_index": 158656,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.18473723827853494
+        },
+        {
+          "transfer_index": 160779,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.1910210364857487
+        },
+        {
+          "transfer_index": 161445,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.1821807905461195
+        },
+        {
+          "transfer_index": 163574,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.1885210134349332
+        },
+        {
+          "transfer_index": 164240,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.17979348141559898
+        },
+        {
+          "transfer_index": 165392,
+          "kind": "TALUS",
+          "from_account": "5:9/sediment",
+          "to_account": "6:9/sediment",
+          "origin_solid_m3": 2.0278934160905634e-07
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "id": "d69c4c9f60d6b79a5ba6128c",
+      "source_node_id": "4:9",
+      "receiver_node_id": "6:9",
+      "released_solid_m3": 610.6528037254466,
+      "receiver_origin_retained_solid_m3": 299.8618611817455,
+      "stations": [
+        {
+          "kind": "SOURCE",
+          "node_id": "4:9",
+          "world_x": -64,
+          "surface_y": 1090,
+          "world_z": 16,
+          "snow_layers": 0,
+          "before_surface_m": 1093.9415050074324,
+          "surface_m": 1090.2045354400177,
+          "bedrock_m": 1090.2045354400177,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "5:9",
+          "world_x": -48,
+          "surface_y": 1073,
+          "world_z": 16,
+          "snow_layers": 0,
+          "before_surface_m": 1072.2433676131404,
+          "surface_m": 1073.027381461333,
+          "bedrock_m": 1067.1646797079136,
+          "sediment_bulk_m": 5.862701753419437
+        },
+        {
+          "kind": "DEPOSIT",
+          "node_id": "6:9",
+          "world_x": -34,
+          "surface_y": 1062,
+          "world_z": 9,
+          "snow_layers": 0,
+          "before_surface_m": 1052.6609938609715,
+          "surface_m": 1062.3539891856117,
+          "bedrock_m": 1048.2041555464352,
+          "sediment_bulk_m": 14.149833639176407
+        }
+      ],
+      "legs": [
+        {
+          "transfer_index": 150393,
+          "kind": "BEDROCK_SLOPE_FAILURE",
+          "from_account": "4:9/bedrock",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 610.6528037254466
+        },
+        {
+          "transfer_index": 152388,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.6272435084610236
+        },
+        {
+          "transfer_index": 153039,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.5982257441278522
+        },
+        {
+          "transfer_index": 155195,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.6226878141694994
+        },
+        {
+          "transfer_index": 155873,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.5938915607931733
+        },
+        {
+          "transfer_index": 157990,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.6133170738079156
+        },
+        {
+          "transfer_index": 158656,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.5849438581003789
+        },
+        {
+          "transfer_index": 160779,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.6048406000951352
+        },
+        {
+          "transfer_index": 161445,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.5768492345498392
+        },
+        {
+          "transfer_index": 163574,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.5969246371722781
+        },
+        {
+          "transfer_index": 164240,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.5692901640218958
+        },
+        {
+          "transfer_index": 165392,
+          "kind": "TALUS",
+          "from_account": "5:9/sediment",
+          "to_account": "6:9/sediment",
+          "origin_solid_m3": 6.421032433297985e-07
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "id": "04ea135f8740d27b4df1249b",
+      "source_node_id": "6:10",
+      "receiver_node_id": "7:9",
+      "released_solid_m3": 581.861814991377,
+      "receiver_origin_retained_solid_m3": 279.69574024780803,
+      "stations": [
+        {
+          "kind": "SOURCE",
+          "node_id": "6:10",
+          "world_x": -32,
+          "surface_y": 1072,
+          "world_z": 32,
+          "snow_layers": 0,
+          "before_surface_m": 1075.755963382487,
+          "surface_m": 1072.220303766879,
+          "bedrock_m": 1072.220303766879,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "6:9:centre",
+          "world_x": -24,
+          "surface_y": 1058,
+          "world_z": 24,
+          "snow_layers": 0,
+          "before_surface_m": 1058.761740040805,
+          "surface_m": 1058.5399327253265,
+          "bedrock_m": 1054.7781230199455,
+          "sediment_bulk_m": 3.761809705380917
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "6:9",
+          "world_x": -32,
+          "surface_y": 1061,
+          "world_z": 16,
+          "snow_layers": 0,
+          "before_surface_m": 1055.6368686846904,
+          "surface_m": 1061.8273814613328,
+          "bedrock_m": 1050.804052884296,
+          "sediment_bulk_m": 11.023328577036956
+        },
+        {
+          "kind": "DEPOSIT",
+          "node_id": "7:9",
+          "world_x": -18,
+          "surface_y": 1050,
+          "world_z": 9,
+          "snow_layers": 0,
+          "before_surface_m": 1039.1072530534984,
+          "surface_m": 1050.8404792668846,
+          "bedrock_m": 1036.8658837428204,
+          "sediment_bulk_m": 13.97459552406412
+        }
+      ],
+      "legs": [
+        {
+          "transfer_index": 150420,
+          "kind": "BEDROCK_SLOPE_FAILURE",
+          "from_account": "6:10/bedrock",
+          "to_account": "6:9:centre/sediment",
+          "origin_solid_m3": 581.861814991377
+        },
+        {
+          "transfer_index": 150493,
+          "kind": "TALUS",
+          "from_account": "6:9:centre/sediment",
+          "to_account": "6:9/sediment",
+          "origin_solid_m3": 24.239707559547934
+        },
+        {
+          "transfer_index": 152425,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "6:9/sediment",
+          "to_account": "6:9/mobile",
+          "origin_solid_m3": 0.08962289308264519
+        },
+        {
+          "transfer_index": 153115,
+          "kind": "DEPOSITION",
+          "from_account": "6:9/mobile",
+          "to_account": "6:9/sediment",
+          "origin_solid_m3": 0.08517977332541289
+        },
+        {
+          "transfer_index": 155241,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "6:9/sediment",
+          "to_account": "6:9/mobile",
+          "origin_solid_m3": 0.0889044519067406
+        },
+        {
+          "transfer_index": 155949,
+          "kind": "DEPOSITION",
+          "from_account": "6:9/mobile",
+          "to_account": "6:9/sediment",
+          "origin_solid_m3": 0.08449770297649933
+        },
+        {
+          "transfer_index": 158032,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "6:9/sediment",
+          "to_account": "6:9/mobile",
+          "origin_solid_m3": 0.0882703120532977
+        },
+        {
+          "transfer_index": 158732,
+          "kind": "DEPOSITION",
+          "from_account": "6:9/mobile",
+          "to_account": "6:9/sediment",
+          "origin_solid_m3": 0.08389534333322035
+        },
+        {
+          "transfer_index": 160821,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "6:9/sediment",
+          "to_account": "6:9/mobile",
+          "origin_solid_m3": 0.0877704052201452
+        },
+        {
+          "transfer_index": 161521,
+          "kind": "DEPOSITION",
+          "from_account": "6:9/mobile",
+          "to_account": "6:9/sediment",
+          "origin_solid_m3": 0.08341201647927887
+        },
+        {
+          "transfer_index": 163615,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "6:9/sediment",
+          "to_account": "6:9/mobile",
+          "origin_solid_m3": 0.08740144192278113
+        },
+        {
+          "transfer_index": 164316,
+          "kind": "DEPOSITION",
+          "from_account": "6:9/mobile",
+          "to_account": "6:9/sediment",
+          "origin_solid_m3": 0.0830615073709455
+        },
+        {
+          "transfer_index": 165213,
+          "kind": "TALUS",
+          "from_account": "6:9/sediment",
+          "to_account": "7:9/sediment",
+          "origin_solid_m3": 0.017517104900289036
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "id": "79b2099e333d66752cb4c023",
+      "source_node_id": "1:8",
+      "receiver_node_id": "6:9",
+      "released_solid_m3": 549.4549746208746,
+      "receiver_origin_retained_solid_m3": 41.189479977820774,
+      "stations": [
+        {
+          "kind": "SOURCE",
+          "node_id": "1:8",
+          "world_x": -112,
+          "surface_y": 1147,
+          "world_z": 0,
+          "snow_layers": 0,
+          "before_surface_m": 1151.037741901054,
+          "surface_m": 1147.6929998389714,
+          "bedrock_m": 1147.6929998389714,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "2:8",
+          "world_x": -96,
+          "surface_y": 1128,
+          "world_z": 0,
+          "snow_layers": 0,
+          "before_surface_m": 1132.4833480067477,
+          "surface_m": 1128.53167146563,
+          "bedrock_m": 1128.53167146563,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "3:8",
+          "world_x": -80,
+          "surface_y": 1110,
+          "world_z": 0,
+          "snow_layers": 0,
+          "before_surface_m": 1114.5784090748755,
+          "surface_m": 1110.6138913594593,
+          "bedrock_m": 1110.6138913594593,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "4:8",
+          "world_x": -64,
+          "surface_y": 1091,
+          "world_z": 0,
+          "snow_layers": 0,
+          "before_surface_m": 1094.8658173890349,
+          "surface_m": 1091.5801393121146,
+          "bedrock_m": 1091.5801393121146,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "4:8:centre",
+          "world_x": -56,
+          "surface_y": 1080,
+          "world_z": 8,
+          "snow_layers": 0,
+          "before_surface_m": 1080.7229792368464,
+          "surface_m": 1080.562874496142,
+          "bedrock_m": 1080.562874496142,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "5:9",
+          "world_x": -48,
+          "surface_y": 1073,
+          "world_z": 16,
+          "snow_layers": 0,
+          "before_surface_m": 1072.2433676131404,
+          "surface_m": 1073.027381461333,
+          "bedrock_m": 1067.1646797079136,
+          "sediment_bulk_m": 5.862701753419437
+        },
+        {
+          "kind": "DEPOSIT",
+          "node_id": "6:9",
+          "world_x": -34,
+          "surface_y": 1062,
+          "world_z": 9,
+          "snow_layers": 0,
+          "before_surface_m": 1052.6609938609715,
+          "surface_m": 1062.3539891856117,
+          "bedrock_m": 1048.2041555464352,
+          "sediment_bulk_m": 14.149833639176407
+        }
+      ],
+      "legs": [
+        {
+          "transfer_index": 150402,
+          "kind": "BEDROCK_SLOPE_FAILURE",
+          "from_account": "1:8/bedrock",
+          "to_account": "2:8/sediment",
+          "origin_solid_m3": 549.4549746208746
+        },
+        {
+          "transfer_index": 150512,
+          "kind": "TALUS",
+          "from_account": "2:8/sediment",
+          "to_account": "3:8/sediment",
+          "origin_solid_m3": 261.2257495852485
+        },
+        {
+          "transfer_index": 150516,
+          "kind": "TALUS",
+          "from_account": "3:8/sediment",
+          "to_account": "4:8/sediment",
+          "origin_solid_m3": 210.51538025559557
+        },
+        {
+          "transfer_index": 150566,
+          "kind": "TALUS",
+          "from_account": "4:8/sediment",
+          "to_account": "4:8:centre/sediment",
+          "origin_solid_m3": 0.9478796944472461
+        },
+        {
+          "transfer_index": 150696,
+          "kind": "TALUS",
+          "from_account": "4:8:centre/sediment",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.017597710622255614
+        },
+        {
+          "transfer_index": 152388,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.33806239945076116
+        },
+        {
+          "transfer_index": 153039,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.32242283538219463
+        },
+        {
+          "transfer_index": 155195,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.3356070389367311
+        },
+        {
+          "transfer_index": 155873,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.32008686155701127
+        },
+        {
+          "transfer_index": 157990,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.33055653633521404
+        },
+        {
+          "transfer_index": 158656,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.3152643615213874
+        },
+        {
+          "transfer_index": 160779,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.32598801230336766
+        },
+        {
+          "transfer_index": 161445,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.3109016414242753
+        },
+        {
+          "transfer_index": 163574,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "5:9/sediment",
+          "to_account": "5:9/mobile",
+          "origin_solid_m3": 0.3217215840604827
+        },
+        {
+          "transfer_index": 164240,
+          "kind": "DEPOSITION",
+          "from_account": "5:9/mobile",
+          "to_account": "5:9/sediment",
+          "origin_solid_m3": 0.30682756574900205
+        },
+        {
+          "transfer_index": 165392,
+          "kind": "TALUS",
+          "from_account": "5:9/sediment",
+          "to_account": "6:9/sediment",
+          "origin_solid_m3": 3.4607127886868544e-07
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "id": "a5730da75e05486e5e884884",
+      "source_node_id": "7:11",
+      "receiver_node_id": "8:9",
+      "released_solid_m3": 546.8825129532488,
+      "receiver_origin_retained_solid_m3": 330.0480126132245,
+      "stations": [
+        {
+          "kind": "SOURCE",
+          "node_id": "7:11",
+          "world_x": -16,
+          "surface_y": 1077,
+          "world_z": 48,
+          "snow_layers": 0,
+          "before_surface_m": 1080.7482724479735,
+          "surface_m": 1077.4427008402452,
+          "bedrock_m": 1077.4427008402452,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "7:10",
+          "world_x": -16,
+          "surface_y": 1059,
+          "world_z": 32,
+          "snow_layers": 0,
+          "before_surface_m": 1063.2425423509803,
+          "surface_m": 1059.2845605850007,
+          "bedrock_m": 1059.2845605850007,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "7:9",
+          "world_x": -16,
+          "surface_y": 1050,
+          "world_z": 16,
+          "snow_layers": 0,
+          "before_surface_m": 1042.9911310788814,
+          "surface_m": 1050.630654751075,
+          "bedrock_m": 1041.1114172359974,
+          "sediment_bulk_m": 9.5192375150778
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "7:9:centre",
+          "world_x": -8,
+          "surface_y": 1048,
+          "world_z": 24,
+          "snow_layers": 0,
+          "before_surface_m": 1047.9321786206694,
+          "surface_m": 1048.1204564930085,
+          "bedrock_m": 1047.278076444165,
+          "sediment_bulk_m": 0.8423800488434982
+        },
+        {
+          "kind": "DEPOSIT",
+          "node_id": "8:9",
+          "world_x": -2,
+          "surface_y": 1039,
+          "world_z": 9,
+          "snow_layers": 0,
+          "before_surface_m": 1031.0931050551358,
+          "surface_m": 1039.9782626087167,
+          "bedrock_m": 1029.817534276765,
+          "sediment_bulk_m": 10.160728331951798
+        }
+      ],
+      "legs": [
+        {
+          "transfer_index": 150406,
+          "kind": "BEDROCK_SLOPE_FAILURE",
+          "from_account": "7:11/bedrock",
+          "to_account": "7:10/sediment",
+          "origin_solid_m3": 546.8825129532488
+        },
+        {
+          "transfer_index": 150537,
+          "kind": "TALUS",
+          "from_account": "7:10/sediment",
+          "to_account": "7:9/sediment",
+          "origin_solid_m3": 26.990106260909865
+        },
+        {
+          "transfer_index": 152463,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "7:9/sediment",
+          "to_account": "7:9/mobile",
+          "origin_solid_m3": 0.029923825304834287
+        },
+        {
+          "transfer_index": 153197,
+          "kind": "DEPOSITION",
+          "from_account": "7:9/mobile",
+          "to_account": "7:9/sediment",
+          "origin_solid_m3": 0.02813878500311988
+        },
+        {
+          "transfer_index": 155286,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "7:9/sediment",
+          "to_account": "7:9/mobile",
+          "origin_solid_m3": 0.029773560776793294
+        },
+        {
+          "transfer_index": 156031,
+          "kind": "DEPOSITION",
+          "from_account": "7:9/mobile",
+          "to_account": "7:9/sediment",
+          "origin_solid_m3": 0.02799869506195543
+        },
+        {
+          "transfer_index": 158072,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "7:9/sediment",
+          "to_account": "7:9/mobile",
+          "origin_solid_m3": 0.029626059729445937
+        },
+        {
+          "transfer_index": 158814,
+          "kind": "DEPOSITION",
+          "from_account": "7:9/mobile",
+          "to_account": "7:9/sediment",
+          "origin_solid_m3": 0.02786089153294563
+        },
+        {
+          "transfer_index": 160861,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "7:9/sediment",
+          "to_account": "7:9/mobile",
+          "origin_solid_m3": 0.06253875146390425
+        },
+        {
+          "transfer_index": 161603,
+          "kind": "DEPOSITION",
+          "from_account": "7:9/mobile",
+          "to_account": "7:9/sediment",
+          "origin_solid_m3": 0.055009535319521775
+        },
+        {
+          "transfer_index": 162959,
+          "kind": "HILLSLOPE",
+          "from_account": "7:9/sediment",
+          "to_account": "7:9:centre/sediment",
+          "origin_solid_m3": 0.010490470720902286
+        },
+        {
+          "transfer_index": 163657,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "7:9:centre/sediment",
+          "to_account": "7:9:centre/mobile",
+          "origin_solid_m3": 0.46016321280660966
+        },
+        {
+          "transfer_index": 164414,
+          "kind": "DEPOSITION",
+          "from_account": "7:9:centre/mobile",
+          "to_account": "7:9:centre/sediment",
+          "origin_solid_m3": 0.43090549551676544
+        },
+        {
+          "transfer_index": 165323,
+          "kind": "TALUS",
+          "from_account": "7:9:centre/sediment",
+          "to_account": "8:9/sediment",
+          "origin_solid_m3": 5.296320293238281e-06
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "id": "e3b34e98e59d6e785f6998b2",
+      "source_node_id": "6:11",
+      "receiver_node_id": "7:9",
+      "released_solid_m3": 543.5377271296068,
+      "receiver_origin_retained_solid_m3": 231.22326430319117,
+      "stations": [
+        {
+          "kind": "SOURCE",
+          "node_id": "6:11",
+          "world_x": -32,
+          "surface_y": 1090,
+          "world_z": 48,
+          "snow_layers": 0,
+          "before_surface_m": 1093.4392417420336,
+          "surface_m": 1090.1640848354655,
+          "bedrock_m": 1090.1640848354655,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "6:10",
+          "world_x": -32,
+          "surface_y": 1072,
+          "world_z": 32,
+          "snow_layers": 0,
+          "before_surface_m": 1075.755963382487,
+          "surface_m": 1072.220303766879,
+          "bedrock_m": 1072.220303766879,
+          "sediment_bulk_m": 0.0
+        },
+        {
+          "kind": "TRANSFER",
+          "node_id": "6:9",
+          "world_x": -32,
+          "surface_y": 1061,
+          "world_z": 16,
+          "snow_layers": 0,
+          "before_surface_m": 1055.6368686846904,
+          "surface_m": 1061.8273814613328,
+          "bedrock_m": 1050.804052884296,
+          "sediment_bulk_m": 11.023328577036956
+        },
+        {
+          "kind": "DEPOSIT",
+          "node_id": "7:9",
+          "world_x": -18,
+          "surface_y": 1050,
+          "world_z": 9,
+          "snow_layers": 0,
+          "before_surface_m": 1039.1072530534984,
+          "surface_m": 1050.8404792668846,
+          "bedrock_m": 1036.8658837428204,
+          "sediment_bulk_m": 13.97459552406412
+        }
+      ],
+      "legs": [
+        {
+          "transfer_index": 150421,
+          "kind": "BEDROCK_SLOPE_FAILURE",
+          "from_account": "6:11/bedrock",
+          "to_account": "6:10/sediment",
+          "origin_solid_m3": 543.5377271296068
+        },
+        {
+          "transfer_index": 150529,
+          "kind": "TALUS",
+          "from_account": "6:10/sediment",
+          "to_account": "6:9/sediment",
+          "origin_solid_m3": 92.08771374783538
+        },
+        {
+          "transfer_index": 152425,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "6:9/sediment",
+          "to_account": "6:9/mobile",
+          "origin_solid_m3": 0.41208936632082255
+        },
+        {
+          "transfer_index": 153115,
+          "kind": "DEPOSITION",
+          "from_account": "6:9/mobile",
+          "to_account": "6:9/sediment",
+          "origin_solid_m3": 0.3916597378825063
+        },
+        {
+          "transfer_index": 155241,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "6:9/sediment",
+          "to_account": "6:9/mobile",
+          "origin_solid_m3": 0.4087859473088486
+        },
+        {
+          "transfer_index": 155949,
+          "kind": "DEPOSITION",
+          "from_account": "6:9/mobile",
+          "to_account": "6:9/sediment",
+          "origin_solid_m3": 0.38852355327383914
+        },
+        {
+          "transfer_index": 158032,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "6:9/sediment",
+          "to_account": "6:9/mobile",
+          "origin_solid_m3": 0.4058701488853021
+        },
+        {
+          "transfer_index": 158732,
+          "kind": "DEPOSITION",
+          "from_account": "6:9/mobile",
+          "to_account": "6:9/sediment",
+          "origin_solid_m3": 0.3857538814281962
+        },
+        {
+          "transfer_index": 160821,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "6:9/sediment",
+          "to_account": "6:9/mobile",
+          "origin_solid_m3": 0.4035715588375194
+        },
+        {
+          "transfer_index": 161521,
+          "kind": "DEPOSITION",
+          "from_account": "6:9/mobile",
+          "to_account": "6:9/sediment",
+          "origin_solid_m3": 0.38353152673604274
+        },
+        {
+          "transfer_index": 163615,
+          "kind": "SEDIMENT_ENTRAINMENT",
+          "from_account": "6:9/sediment",
+          "to_account": "6:9/mobile",
+          "origin_solid_m3": 0.4018750519944943
+        },
+        {
+          "transfer_index": 164316,
+          "kind": "DEPOSITION",
+          "from_account": "6:9/mobile",
+          "to_account": "6:9/sediment",
+          "origin_solid_m3": 0.38191987293449026
+        },
+        {
+          "transfer_index": 165213,
+          "kind": "TALUS",
+          "from_account": "6:9/sediment",
+          "to_account": "7:9/sediment",
+          "origin_solid_m3": 0.08054429409547052
+        }
+      ]
+    }
+  ]
+}

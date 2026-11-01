@@ -302,6 +302,22 @@ tasks.register('verifyV5S1DryWaterBinding', JavaExec) {
     maxHeapSize = '2G'
     mainClass = 'com.geolab.worldgen.v5.V5S1DryWaterBindingTest'
 }
+tasks.register('verifyV5S1FailureProvenance', JavaExec) {
+    group = 'verification'
+    description = 'Checks bounded well-mixed failure-origin replay and per-source mass closure.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    maxHeapSize = '2G'
+    mainClass = 'com.geolab.worldgen.v5.V5S1FailureProvenanceTest'
+}
+tasks.register('verifyV5S1DebrisCorridor', JavaExec) {
+    group = 'verification'
+    description = 'Checks source-connected observation stations and actual piecewise-linear route sections.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    maxHeapSize = '2G'
+    mainClass = 'com.geolab.worldgen.v5.V5S1DebrisCorridorTest'
+}
 
 tasks.register('verifyV5S1PreparedArchive', JavaExec) {
     group = 'verification'
@@ -392,6 +408,7 @@ tasks.named('check') {
     dependsOn tasks.named('verifyV5S1ShelteredSnow'), tasks.named('verifyV5S1ShelteredSnowScene')
     dependsOn tasks.named('verifyV5S1HeterogeneousSnowScene')
     dependsOn tasks.named('verifyV5S1ExpandedDrainingScene'), tasks.named('verifyV5S1DryWaterBinding')
+    dependsOn tasks.named('verifyV5S1FailureProvenance'), tasks.named('verifyV5S1DebrisCorridor')
     dependsOn tasks.named('verifyV5S1FiniteSourceFill')
     dependsOn tasks.named('verifyV5S1HeterogeneousFailureLayer')
     dependsOn tasks.named('verifyV5S1HangingValley')

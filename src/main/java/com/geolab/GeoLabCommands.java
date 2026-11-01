@@ -9,6 +9,8 @@ import com.geolab.worldgen.natural.NaturalExtensionRegistry;
 import com.geolab.worldgen.v3.NearestLandformSearch;
 import com.geolab.worldgen.v5.V5S1ChunkGenerator;
 import com.geolab.worldgen.v5.V5S1DebrisFeatureWitness;
+import com.geolab.worldgen.v5.V5S1DebrisCorridor;
+import com.geolab.worldgen.v5.V5S1BlockMapper;
 import com.geolab.worldgen.performance.PlanningCancellation;
 import com.geolab.worldgen.v5.V5S1ObservationSearch;
 import com.geolab.worldgen.v5.V5S1LiveObservation;
@@ -77,7 +79,8 @@ public final class GeoLabCommands {
                             var labels = V5S1ObservationSearch.LABELS;
                             c.getSource().sendSuccess(() -> Component.literal("V5 S1 冻结投影观测点候选：\n"
                                     + labels.entrySet().stream().map(e -> e.getKey() + " - " + e.getValue())
-                                    .reduce((a, b) -> a + "\n" + b).orElse("")), false);
+                                    .reduce((a, b) -> a + "\n" + b).orElse("")
+                                    + "\n整条物源观察路线：/geolab observe corridor [radius]"), false);
                             return labels.size();
                         }
                         HornPeakDensityFunction density = density(c.getSource().getLevel());
@@ -98,7 +101,22 @@ public final class GeoLabCommands {
                     c.getSource().sendSuccess(() -> Component.literal(p == null ? "No active search." : "Search cancelled."), false);
                     return p==null?0:1;
                 }))
-                .then(branch("locate", false)).then(branch("tp", true)));
+                .then(branch("locate", false)).then(branch("tp", true))
+                .then(Commands.literal("observe")
+                        .then(Commands.literal("corridor")
+                                .executes(c -> beginCorridor(c, 512, 0, 0))
+                                .then(Commands.argument("radius", IntegerArgumentType.integer(1, 32768))
+                                        .executes(c -> beginCorridor(c, IntegerArgumentType.getInteger(c, "radius"), 0, 0))))
+                        .then(Commands.literal("corridor_go")
+                                .then(Commands.argument("route", IntegerArgumentType.integer(1, 256))
+                                        .then(Commands.argument("station", IntegerArgumentType.integer(1, 256))
+                                                .executes(c -> beginCorridor(c, 512,
+                                                        IntegerArgumentType.getInteger(c, "route"),
+                                                        IntegerArgumentType.getInteger(c, "station")))
+                                                .then(Commands.argument("radius", IntegerArgumentType.integer(1, 32768))
+                                                        .executes(c -> beginCorridor(c, IntegerArgumentType.getInteger(c, "radius"),
+                                                                IntegerArgumentType.getInteger(c, "route"),
+                                                                IntegerArgumentType.getInteger(c, "station")))))))));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> branch(String name, boolean teleport) {
@@ -293,6 +311,150 @@ public final class GeoLabCommands {
                 site.worldX(), site.worldZ(), site.nodeId(), site.componentId(),
                 profile.beforeSurfaceY(), profile.afterSurfaceY(), signedChange,
                 change == 0 ? "整数高度不变不等于没有输送。" : "");
+    }
+
+    /** Preview never touches chunks; a go invocation recompiles the same deterministic route. */
+    private static int beginCorridor(CommandContext<CommandSourceStack> context, int radius,
+                                     int routeNumber, int stationNumber) throws CommandSyntaxException {
+        var source = context.getSource();
+        var player = source.getPlayerOrException();
+        var level = source.getLevel();
+        var server = source.getServer();
+        if (!(level.getChunkSource().getGenerator() instanceof V5S1ChunkGenerator generator)
+                || !V5S1WorldLifecycle.matches(server.getWorldData(), generator)) {
+            source.sendFailure(Component.literal("当前世界没有身份匹配的 V5 场景，无法准备物源观察路线。"));
+            return 0;
+        }
+        var scene = generator.requireScene();
+        var border = level.getWorldBorder();
+        var bounds = new V5S1ObservationSearch.Bounds((int) Math.ceil(border.getMinX()), (int) Math.ceil(border.getMinZ()),
+                (int) Math.floor(border.getMaxX() - 1), (int) Math.floor(border.getMaxZ() - 1));
+        double originX = source.getPosition().x, originZ = source.getPosition().z;
+        var pending = new Pending(server, player, new AtomicBoolean());
+        if (PENDING.size() >= 8 || PENDING.putIfAbsent(player.getUUID(), pending) != null) {
+            source.sendFailure(Component.literal("已有搜索正在进行或队列已满，可用 /geolab cancel 取消。"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("正在后台准备物源观察路线。"), false);
+        try {
+            SEARCH.execute(() -> {
+                try {
+                    var result = PlanningCancellation.run(pending.cancelled::get,
+                            () -> V5S1DebrisCorridor.compile(scene, V5S1DebrisCorridor.Limits.development()));
+                    if (result.routes().size() > 256)
+                        throw new IllegalStateException("物源路线超过本次观察的数量上限");
+                    int selected = -1;
+                    double nearest = Double.POSITIVE_INFINITY;
+                    for (int i = 0; i < result.routes().size(); i++) {
+                        if (pending.cancelled.get()) {
+                            server.execute(() -> PENDING.remove(player.getUUID(), pending));
+                            return;
+                        }
+                        var candidate = result.routes().get(i);
+                        if (routeNumber != 0 && routeNumber != i + 1) continue;
+                        if (!corridorWithin(candidate, bounds, originX, originZ, radius)) continue;
+                        var anchor = candidate.stations().getFirst();
+                        double distance = Math.hypot(anchor.worldX() + .5 - originX, anchor.worldZ() + .5 - originZ);
+                        if (distance < nearest || (distance == nearest && (selected < 0
+                                || String.valueOf(candidate.id()).compareTo(String.valueOf(result.routes().get(selected).id())) < 0))) {
+                            selected = i;
+                            nearest = distance;
+                        }
+                    }
+                    final int selectedRoute = selected;
+                    server.execute(() -> {
+                        try {
+                            if (pending.cancelled.get() || PENDING.get(player.getUUID()) != pending
+                                    || server.getPlayerList().getPlayer(player.getUUID()) != player || player.level() != level) return;
+                            // Rebuild the source so an OP revocation during preparation
+                            // cannot reuse the invocation's captured permission snapshot.
+                            if (!Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)
+                                    .test(player.createCommandSourceStack())) {
+                                source.sendFailure(Component.literal("当前权限不足，物源观察已取消。"));
+                                return;
+                            }
+                            if (level.getChunkSource().getGenerator() != generator || generator.requireScene() != scene
+                                    || !V5S1WorldLifecycle.matches(server.getWorldData(), generator)
+                                    || !result.sceneFingerprint().equals(scene.fingerprint())
+                                    || !result.historyFingerprint().equals(scene.history().fingerprint()))
+                                throw new IllegalStateException("物源路线或世界身份已变化");
+                            if (selectedRoute < 0) {
+                                source.sendFailure(Component.literal("本次候选中未找到范围内的完整物源路线；低供料或零失稳场景可能没有此类路线。"));
+                                return;
+                            }
+                            var route = result.routes().get(selectedRoute);
+                            if (route.stations().stream().anyMatch(s -> !level.getWorldBorder()
+                                    .isWithinBounds(new BlockPos(s.worldX(), 0, s.worldZ()))))
+                                throw new IllegalStateException("观察站已超出当前世界边界");
+                            if (stationNumber == 0) {
+                                StringBuilder text = new StringBuilder(String.format(Locale.ROOT,
+                                        "物源观察路线 %d：释放 %.3f m³，终态来源保留 %.3f m³。\n"
+                                                + "按均匀混合假设关联物源；观察站坐标如下：\n",
+                                        selectedRoute + 1,
+                                        route.releasedSolidCubicMetres(), route.retainedSourceSolidCubicMetres()));
+                                for (int i = 0; i < route.stations().size(); i++) {
+                                    var s = route.stations().get(i);
+                                    text.append(String.format(Locale.ROOT, "%d. %s %d %d %d；/geolab observe corridor_go %d %d %d\n",
+                                            i + 1, corridorKind(s), s.worldX(), s.surfaceY() + (s.snowLayers() > 0 ? 2 : 1), s.worldZ(),
+                                            selectedRoute + 1, i + 1, radius));
+                                }
+                                source.sendSuccess(() -> Component.literal(text.toString().stripTrailing()), false);
+                                return;
+                            }
+                            if (stationNumber > route.stations().size())
+                                throw new IllegalArgumentException("路线没有这个观察站，请先查看 /geolab observe corridor");
+                            var station = route.stations().get(stationNumber - 1);
+                            if (!V5S1LiveObservation.matchesCorridorStation(level, generator, station)) {
+                                source.sendFailure(Component.literal("所选观察站与当前方块不符，未传送。"));
+                                return;
+                            }
+                            var target = new NearestLandformSearch.Target("geolab:v5-corridor/" + route.id() + "/" + stationNumber,
+                                    Set.of("geolab:debris_corridor"), station.worldX() + .5,
+                                    station.surfaceY() + (station.snowLayers() > 0 ? 1 : 0), station.worldZ() + .5, 0);
+                            var moved = teleportToTarget(player, target, 8, (x, z) ->
+                                    V5S1BlockMapper.worldColumn(scene, x, z).isPresent()
+                                            && Math.hypot(x - station.worldX(), z - station.worldZ()) <= 8);
+                            if (moved.moved()) source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
+                                    "已到达并核验路线 %d 的第 %d 站附近：%.1f %.1f %.1f（%s）。",
+                                    selectedRoute + 1, stationNumber, moved.x(), moved.y(), moved.z(), corridorKind(station))), false);
+                            else source.sendFailure(Component.literal(moved.message()));
+                        } catch (IllegalArgumentException | IllegalStateException refused) {
+                            source.sendFailure(Component.literal("物源观察已拒绝：" + refused.getMessage()));
+                        } finally { PENDING.remove(player.getUUID(), pending); }
+                    });
+                } catch (PlanningCancellation.Cancelled stopped) {
+                    server.execute(() -> PENDING.remove(player.getUUID(), pending));
+                } catch (Throwable failed) {
+                    GeoLab.LOGGER.error("V5 source corridor preparation failed", failed);
+                    server.execute(() -> {
+                        PENDING.remove(player.getUUID(), pending);
+                        if (!pending.cancelled.get() && server.getPlayerList().getPlayer(player.getUUID()) == player
+                                && player.level() == level)
+                            source.sendFailure(Component.literal("物源路线准备失败，请查看日志。"));
+                    });
+                }
+            });
+        } catch (RuntimeException unavailable) {
+            PENDING.remove(player.getUUID(), pending);
+            source.sendFailure(Component.literal("物源观察队列暂不可用，请稍后重试。"));
+            return 0;
+        }
+        return 1;
+    }
+
+    private static boolean corridorWithin(V5S1DebrisCorridor.Route route, V5S1ObservationSearch.Bounds bounds,
+                                           double x, double z, int radius) {
+        return !route.stations().isEmpty() && route.stations().size() <= 256
+                && route.stations().stream().allMatch(s -> bounds.contains(s.worldX(), s.worldZ())
+                        && Math.hypot(s.worldX() + .5 - x, s.worldZ() + .5 - z) <= radius);
+    }
+
+    private static String corridorKind(V5S1DebrisCorridor.Station station) {
+        return switch (station.kind()) {
+            case SOURCE -> "失稳来源";
+            case TRANSFER -> "搬运观察";
+            case DEPOSIT -> "终态保留沉积";
+        };
     }
 
     public static void onStopping(ServerStoppingEvent event) {
