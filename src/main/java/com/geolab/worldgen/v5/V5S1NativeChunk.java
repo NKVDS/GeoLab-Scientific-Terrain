@@ -26,6 +26,14 @@ public final class V5S1NativeChunk {
     public static final String EXECUTOR = "v5-s1-solid-lithology-snow-native-v4-water-bound";
     private V5S1NativeChunk() {}
 
+    /** G2's visual mapping; the physical lithology model does not load Minecraft registries. */
+    public static BlockState rockState(V5S1Lithology lithology) {
+        return switch (Objects.requireNonNull(lithology)) {
+            case RESISTANT_GRANITE -> Blocks.GRANITE.defaultBlockState();
+            case WEAKER_SANDSTONE -> Blocks.SANDSTONE.defaultBlockState();
+        };
+    }
+
     @FunctionalInterface public interface ColumnSource {
         java.util.Optional<V5S1BlockColumn> column(int x, int z);
     }
@@ -55,12 +63,19 @@ public final class V5S1NativeChunk {
                     throw new IllegalArgumentException("V5 water column has foreign hydrology identity");
             return new WaterSource(scene, plan);
         }
-        private Optional<SparseFinalWaterVoxelPlan.Range> range(int worldX, int worldZ) {
-            int localX = worldX - (-V5S1BlockMapper.extentBlocks(scene.request().width(), scene.request().cellSizeMetres()) / 2);
-            int localZ = worldZ - (-V5S1BlockMapper.extentBlocks(scene.request().depth(), scene.request().cellSizeMetres()) / 2);
+        /** The plan owns unit footprints, not the entire finite hull or playable exterior. */
+        boolean coversColumn(int worldX, int worldZ) {
+            long localX = (long) worldX + V5S1BlockMapper.extentBlocks(scene.request().width(), scene.request().cellSizeMetres()) / 2;
+            long localZ = (long) worldZ + V5S1BlockMapper.extentBlocks(scene.request().depth(), scene.request().cellSizeMetres()) / 2;
             var b = plan.bounds();
-            if (localX < b.minX() || localZ < b.minZ() || localX >= b.minX() + b.width() || localZ >= b.minZ() + b.depth())
-                return Optional.empty();
+            return localX >= b.minX() && localZ >= b.minZ()
+                    && localX < (long) b.minX() + b.width() && localZ < (long) b.minZ() + b.depth();
+        }
+        private Optional<SparseFinalWaterVoxelPlan.Range> range(int worldX, int worldZ) {
+            if (!coversColumn(worldX, worldZ)) return Optional.empty();
+            int localX = (int) ((long) worldX + V5S1BlockMapper.extentBlocks(scene.request().width(), scene.request().cellSizeMetres()) / 2);
+            int localZ = (int) ((long) worldZ + V5S1BlockMapper.extentBlocks(scene.request().depth(), scene.request().cellSizeMetres()) / 2);
+            var b = plan.bounds();
             return plan.columns().get((localZ - b.minZ()) * b.width() + localX - b.minX()).range();
         }
         /** Actual frozen water/solid state for an admitted V5 world coordinate. */
@@ -92,9 +107,16 @@ public final class V5S1NativeChunk {
         int lowest = Integer.MAX_VALUE, highest = TallWorldSpec.MIN_Y - 1;
         boolean fullSupport = true;
         for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+            PlanningCancellation.checkpoint();
             var column = source.column(chunk.getPos().getMinBlockX() + x, chunk.getPos().getMinBlockZ() + z);
             if (column.isEmpty()) { fullSupport = false; continue; }
             var c = column.orElseThrow(); columns[z * 16 + x] = c;
+            if (water.isPresent()) {
+                var range = water.orElseThrow().range(chunk.getPos().getMinBlockX() + x,
+                        chunk.getPos().getMinBlockZ() + z);
+                // Reject conflicting solid/snow and water before the first native write.
+                if (range.isPresent()) state(c, range, range.orElseThrow().minY());
+            }
             lowest = Math.min(lowest, c.bedrockTopY()); highest = Math.max(highest, c.highestOccupiedY());
         }
         var uniform = uniformLithology(columns);
@@ -108,7 +130,7 @@ public final class V5S1NativeChunk {
                         && sy * 16 + 15 <= lowest) {
                     @SuppressWarnings("unchecked")
                     var palette = (ScientificUniformPaletteAccess<BlockState>) (Object) section.getStates();
-                    palette.geolab$fillUniformUnchecked(uniform.nativeState());
+                    palette.geolab$fillUniformUnchecked(rockState(uniform));
                     section.recalcBlockCounts();
                 } else {
                     for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
@@ -153,7 +175,7 @@ public final class V5S1NativeChunk {
                 if (uniform != null && sy * 16 + 15 <= lowestRock) {
                     @SuppressWarnings("unchecked")
                     var palette = (ScientificUniformPaletteAccess<BlockState>) (Object) section.getStates();
-                    palette.geolab$fillUniformUnchecked(uniform.nativeState());
+                    palette.geolab$fillUniformUnchecked(rockState(uniform));
                     section.recalcBlockCounts();
                 } else {
                     for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
@@ -182,15 +204,15 @@ public final class V5S1NativeChunk {
     public static BlockState state(V5S1BlockColumn column, int y) { return state(column, Optional.empty(), y); }
 
     private static BlockState state(V5S1BlockColumn column, Optional<SparseFinalWaterVoxelPlan.Range> water, int y) {
-        if (column.snowLayers() > 0 && y == column.surfaceY() + 1)
-            return Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, column.snowLayers());
         if (water.isPresent() && y >= water.orElseThrow().minY() && y < water.orElseThrow().maxYExclusive()) {
             if (y <= column.highestOccupiedY())
                 throw new IllegalStateException("V5 contained water overlaps solid or static snow");
             return Blocks.WATER.defaultBlockState();
         }
+        if (column.snowLayers() > 0 && y == column.surfaceY() + 1)
+            return Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, column.snowLayers());
         if (y > column.surfaceY()) return Blocks.AIR.defaultBlockState();
-        return y > column.bedrockTopY() ? Blocks.GRAVEL.defaultBlockState() : column.lithology().nativeState();
+        return y > column.bedrockTopY() ? Blocks.GRAVEL.defaultBlockState() : rockState(column.lithology());
     }
 
     private static int maximumWaterY(ChunkAccess chunk, WaterSource water) {
@@ -225,7 +247,7 @@ public final class V5S1NativeChunk {
                 // Deliberately separate from G2's palette/state dispatch.
                 var expected = y == column.surfaceY() + 1 && column.snowLayers() > 0 ? Blocks.SNOW
                         : y > column.surfaceY() ? Blocks.AIR
-                        : y > column.bedrockTopY() ? Blocks.GRAVEL : column.lithology().nativeState().getBlock();
+                        : y > column.bedrockTopY() ? Blocks.GRAVEL : rockState(column.lithology()).getBlock();
                 if (!chunk.getBlockState(pos.set(absoluteX, y, absoluteZ)).is(expected))
                     throw new IllegalStateException("C2: actual native solid/material mismatch at " + pos);
                 if (expected == Blocks.SNOW && chunk.getBlockState(pos).getValue(SnowLayerBlock.LAYERS) != column.snowLayers())

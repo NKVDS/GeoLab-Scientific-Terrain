@@ -27,13 +27,14 @@ public final class V5S1WorldLifecycle {
         TallWorldAdmission.requireCommit(TallWorldSpec.SCIENTIFIC_REGION_PRESET,
                 TallWorldSpec.scientificBareRock(), capabilities, false);
         return new Prepared(generator, V5S1SceneGenerator.generateModel(generator.modelVersion(),
-                V5S1SceneRequest.defaultScene(seed)));
+                V5S1SceneGenerator.defaultRequestForModel(generator.modelVersion(), seed)));
     }
 
     public record Prepared(V5S1ChunkGenerator generator, V5S1Scene scene) {
         public void commit(V5S1ChunkGenerator actualGenerator, WorldData data, long seed,
                            TallWorldCapabilities capabilities) {
-            if (actualGenerator != generator || scene.request().seed() != seed)
+            if (actualGenerator != generator || scene.request().seed() != seed
+                    || !scene.request().equals(V5S1SceneGenerator.defaultRequestForModel(generator.modelVersion(), seed)))
                 throw new IllegalStateException("V5 seed or generator changed during preparation");
             if (!(data instanceof TallWorldIdentityAccess tall) || !(data instanceof V5S1WorldAccess v5)
                     || tall.geolab$readFromSave() || tall.geolab$tallIdentity().isPresent()
@@ -44,9 +45,8 @@ public final class V5S1WorldLifecycle {
             TallWorldAdmission.requireCommit(TallWorldSpec.SCIENTIFIC_REGION_PRESET,
                     TallWorldSpec.scientificBareRock(), capabilities, false);
             V5S1Checks.requireC1(scene, generator.modelVersion());
-            generator.acceptFresh(scene);
-            tall.geolab$identifyNewScientificWorld(TallWorldSpec.SCIENTIFIC_REGION_PRESET, capabilities);
-            v5.geolab$attachFreshV5Scene(scene, generator.generationIdentity());
+            String generation = generator.generationIdentity();
+            generator.acceptFresh(scene, () -> v5.geolab$commitFreshV5World(scene, generation, capabilities));
         }
     }
 
@@ -77,7 +77,8 @@ public final class V5S1WorldLifecycle {
         if (!access.geolab$v5GenerationIdentity().filter(generator.generationIdentity()::equals).isPresent()) return false;
         var archived = access.geolab$v5Scene().orElseThrow();
         var active = generator.requireScene();
-        return archived.request().equals(V5S1SceneRequest.defaultScene(active.request().seed()))
+        var expected = V5S1SceneGenerator.defaultRequestForModel(generator.modelVersion(), active.request().seed());
+        return archived.request().equals(expected) && active.request().equals(expected)
                 && archived.fingerprint().equals(active.fingerprint());
     }
 

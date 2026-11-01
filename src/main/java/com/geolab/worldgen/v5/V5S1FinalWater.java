@@ -27,6 +27,28 @@ public final class V5S1FinalWater {
         return solve(scene, List.of());
     }
 
+    /** Only an exact, complete zero-inventory result can omit native water quantization.
+     * No claim about unknown exterior inputs or wet-scene admission follows from this shortcut. */
+    public static boolean isExactlyDry(V5S1Scene scene, SparseFinalHydrology.Result water) {
+        Objects.requireNonNull(scene); Objects.requireNonNull(water);
+        com.geolab.worldgen.performance.PlanningCancellation.checkpoint();
+        scene.snow().requireBound(scene.request(), scene.history().fingerprint(),
+                scene.reconstruction().finalField().fingerprint());
+        water.requireComplete();
+        if (!water.parentFingerprint().equals(scene.fingerprint())
+                || !water.finalGeometryFingerprint().equals(scene.reconstruction().finalField().fingerprint()))
+            throw new IllegalStateException("Dry-water proof belongs to a different scene or final geometry");
+        var ledger = water.ledger();
+        boolean empty = ledger.retainedFiniteVolumeInputCubicMetres() == 0
+                && ledger.newReceiptInputCubicMetres() == 0
+                && ledger.continuousTriangleStorageCubicMetres() == 0
+                && ledger.finalExportCubicMetres() == 0 && ledger.residualCubicMetres() == 0
+                && water.lakes().isEmpty() && water.wetTriangles().isEmpty() && water.exports().isEmpty()
+                && snowRunoffReceipts(scene).isEmpty();
+        com.geolab.worldgen.performance.PlanningCancellation.checkpoint();
+        return empty;
+    }
+
     /** Additional receipts remain bound to this final bed and cannot replay historical runoff. */
     public static SparseFinalHydrology.Result solve(V5S1Scene scene,
                                                     List<SparseFinalHydrology.WaterReceipt> receipts) {

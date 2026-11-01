@@ -146,6 +146,10 @@ public final class ScientificTerrainPresetScreen extends Screen {
                                 ? "geolab.terrain_config.v5_s1_finite_source_fill"
                         : V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION.equals(v5ModelVersion)
                                 ? "geolab.terrain_config.v5_s1_sheltered_snow"
+                        : V5S1SceneGenerator.HETEROGENEOUS_SNOW_MODEL_VERSION.equals(v5ModelVersion)
+                                ? "geolab.terrain_config.v5_s1_heterogeneous_snow"
+                        : V5S1SceneGenerator.EXPANDED_DRAINING_MODEL_VERSION.equals(v5ModelVersion)
+                                ? "geolab.terrain_config.v5_s1_expanded_draining"
                         : V5S1SceneGenerator.VARIABLE_TRIBUTARY_WIDTH_MODEL_VERSION.equals(v5ModelVersion)
                                 ? "geolab.terrain_config.v5_s1_variable_width"
                                 : v5Playable ? "geolab.terrain_config.v5_s1_playable"
@@ -249,6 +253,10 @@ public final class ScientificTerrainPresetScreen extends Screen {
                                 ? "finite-source valley-floor fill engineering prototype"
                         : V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION.equals(v5ModelVersion)
                                 ? "upwind-sheltered snow"
+                        : V5S1SceneGenerator.HETEROGENEOUS_SNOW_MODEL_VERSION.equals(v5ModelVersion)
+                                ? "lithology-dependent source layer and upwind-sheltered snow"
+                        : V5S1SceneGenerator.EXPANDED_DRAINING_MODEL_VERSION.equals(v5ModelVersion)
+                                ? "512 m drainage-constrained valley and sheltered snow; low-supply control"
                         : V5S1SceneGenerator.VARIABLE_TRIBUTARY_WIDTH_MODEL_VERSION.equals(v5ModelVersion)
                                 ? "variable tributary width" : v5Playable ? "playable" : "finite");
         return true;

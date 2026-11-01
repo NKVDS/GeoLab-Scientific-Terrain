@@ -48,6 +48,14 @@ public final class GeoLabClientEvents {
         Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_playable_sheltered_snow"));
     private static final ResourceKey<WorldPreset> SHELTERED_SNOW_FINITE = ResourceKey.create(
         Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_sheltered_snow_finite"));
+    private static final ResourceKey<WorldPreset> HETEROGENEOUS_SNOW = ResourceKey.create(
+        Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_playable_heterogeneous_snow"));
+    private static final ResourceKey<WorldPreset> HETEROGENEOUS_SNOW_FINITE = ResourceKey.create(
+        Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_heterogeneous_snow_finite"));
+    private static final ResourceKey<WorldPreset> EXPANDED_DRAINING = ResourceKey.create(
+        Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_playable_expanded_draining"));
+    private static final ResourceKey<WorldPreset> EXPANDED_DRAINING_FINITE = ResourceKey.create(
+        Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_expanded_draining_finite"));
 
     private GeoLabClientEvents() {}
 
@@ -63,6 +71,10 @@ public final class GeoLabClientEvents {
         event.register(SCIENTIFIC_REGION_TERRAIN_FINITE_SOURCE_FILL_FINITE, ScientificTerrainPresetScreen::new);
         event.register(SHELTERED_SNOW, ScientificTerrainPresetScreen::new);
         event.register(SHELTERED_SNOW_FINITE, ScientificTerrainPresetScreen::new);
+        event.register(HETEROGENEOUS_SNOW, ScientificTerrainPresetScreen::new);
+        event.register(HETEROGENEOUS_SNOW_FINITE, ScientificTerrainPresetScreen::new);
+        event.register(EXPANDED_DRAINING, ScientificTerrainPresetScreen::new);
+        event.register(EXPANDED_DRAINING_FINITE, ScientificTerrainPresetScreen::new);
         GeoLab.LOGGER.info("Registered Scientific Region Terrain preset editor");
     }
 }

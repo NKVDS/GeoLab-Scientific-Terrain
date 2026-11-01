@@ -4,6 +4,7 @@ import com.geolab.GeoLab;
 import com.geolab.worldgen.v5.V5S1ChunkGenerator;
 import com.geolab.worldgen.v5.V5S1DebrisFeatureWitness;
 import com.geolab.worldgen.v5.V5S1LiveObservation;
+import com.geolab.worldgen.v5.V5S1NativeChunk;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -50,7 +51,7 @@ final class V5S1DebrisWorldProbe {
                         throw new IllegalStateException("Native TALUS receiver lost sediment: " + pos + " y=" + y);
                 }
                 if (!chunk.getBlockState(new BlockPos(site.worldX(), projected.bedrockTopY(), site.worldZ()))
-                        .equals(projected.lithology().nativeState()))
+                        .equals(V5S1NativeChunk.rockState(projected.lithology())))
                     throw new IllegalStateException("Native TALUS receiver lost its rock contact: " + pos);
                 for (String label : java.util.List.of("geolab:debris_receiver", "geolab:debris_uplift", "geolab:debris_control")) {
                     boolean expected = switch (label) {

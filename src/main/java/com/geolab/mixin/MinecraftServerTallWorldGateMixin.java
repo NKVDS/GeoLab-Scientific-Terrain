@@ -30,7 +30,7 @@ abstract class MinecraftServerTallWorldGateMixin {
                 && !v5.isPlayable()) {
             // Keep the reachable area eight metres inside the explicit finite exterior.
             server.overworld().getWorldBorder().setCenter(0.5, 0.5);
-            server.overworld().getWorldBorder().setSize(240.0);
+            server.overworld().getWorldBorder().setSize(v5.finiteBorderDiameterMetres());
         }
     }
 }

@@ -42,10 +42,12 @@ public final class V5S1Checks {
         var request = scene.request();
         var history = scene.history();
         history.requireComplete();
-        String expectedSnow = V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION.equals(history.context().parentId())
-                ? V5S1SnowSnapshot.SHELTERED_MODEL : V5S1SnowSnapshot.MODEL;
+        boolean shelteredSnow = V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION.equals(history.context().parentId())
+                || V5S1SceneGenerator.HETEROGENEOUS_SNOW_MODEL_VERSION.equals(history.context().parentId())
+                || V5S1SceneGenerator.EXPANDED_DRAINING_MODEL_VERSION.equals(history.context().parentId());
+        String expectedSnow = shelteredSnow ? V5S1SnowSnapshot.SHELTERED_MODEL : V5S1SnowSnapshot.MODEL;
         if (!expectedSnow.equals(scene.snow().modelVersion())) fail("C1: snow model differs from scene identity");
-        if (V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION.equals(history.context().parentId())
+        if (shelteredSnow
                 && !scene.snow().forcing().equals(V5S1SnowSnapshot.Forcing.development(request)))
             fail("C1: sheltered snow forcing differs from reconstructible scene identity");
         scene.snow().requireBound(request, history.fingerprint(), scene.reconstruction().finalField().fingerprint());
@@ -162,6 +164,9 @@ public final class V5S1Checks {
                     || V5S1SceneGenerator.EXPERIMENTAL_FINITE_SOURCE_FILL_MODEL_VERSION
                             .equals(history.context().parentId())
                     || V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION.equals(history.context().parentId())
+                    || V5S1SceneGenerator.HETEROGENEOUS_SNOW_MODEL_VERSION.equals(history.context().parentId())
+                    || V5S1SceneGenerator.EXPANDED_DRAINING_MODEL_VERSION.equals(history.context().parentId())
+                    || V5S1HeterogeneousFailureLayer.MODEL.equals(history.context().parentId())
                     || V5S1SceneGenerator.EXPERIMENTAL_RIDGE_SADDLE_MODEL_VERSION
                             .equals(history.context().parentId())
                     ? V5S1ValleyFillTransport.concentration(request, node.xMetres(), node.zMetres()) : .00001;

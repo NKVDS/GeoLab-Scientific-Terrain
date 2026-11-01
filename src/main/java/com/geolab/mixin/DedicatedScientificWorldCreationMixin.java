@@ -41,13 +41,24 @@ abstract class DedicatedScientificWorldCreationMixin {
     @Inject(method = "create", at = @At("RETURN"))
     private void geolab$requireShelteredSnowIdentity(HolderLookup.Provider registries,
                                                    CallbackInfoReturnable<WorldDimensions> callback) {
-        boolean playable = TallWorldSpec.SCIENTIFIC_REGION_SHELTERED_SNOW_PRESET.equals(this.levelType);
-        boolean finite = TallWorldSpec.SCIENTIFIC_REGION_SHELTERED_SNOW_FINITE_PRESET.equals(this.levelType);
+        boolean heterogeneous = TallWorldSpec.SCIENTIFIC_REGION_HETEROGENEOUS_SNOW_PRESET.equals(this.levelType)
+                || TallWorldSpec.SCIENTIFIC_REGION_HETEROGENEOUS_SNOW_FINITE_PRESET.equals(this.levelType);
+        boolean expanded = TallWorldSpec.SCIENTIFIC_REGION_EXPANDED_DRAINING_PRESET.equals(this.levelType)
+                || TallWorldSpec.SCIENTIFIC_REGION_EXPANDED_DRAINING_FINITE_PRESET.equals(this.levelType);
+        boolean playable = TallWorldSpec.SCIENTIFIC_REGION_SHELTERED_SNOW_PRESET.equals(this.levelType)
+                || TallWorldSpec.SCIENTIFIC_REGION_HETEROGENEOUS_SNOW_PRESET.equals(this.levelType)
+                || TallWorldSpec.SCIENTIFIC_REGION_EXPANDED_DRAINING_PRESET.equals(this.levelType);
+        boolean finite = TallWorldSpec.SCIENTIFIC_REGION_SHELTERED_SNOW_FINITE_PRESET.equals(this.levelType)
+                || TallWorldSpec.SCIENTIFIC_REGION_HETEROGENEOUS_SNOW_FINITE_PRESET.equals(this.levelType)
+                || TallWorldSpec.SCIENTIFIC_REGION_EXPANDED_DRAINING_FINITE_PRESET.equals(this.levelType);
         if (!playable && !finite) return;
+        String expectedModel = expanded ? V5S1SceneGenerator.EXPANDED_DRAINING_MODEL_VERSION
+                : heterogeneous ? V5S1SceneGenerator.HETEROGENEOUS_SNOW_MODEL_VERSION
+                : V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION;
         boolean matches = callback.getReturnValue().get(LevelStem.OVERWORLD)
                 .map(stem -> stem.generator() instanceof V5S1ChunkGenerator generator
-                        && V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION.equals(generator.modelVersion())
+                        && expectedModel.equals(generator.modelVersion())
                         && generator.isPlayable() == playable).orElse(false);
-        if (!matches) throw new IllegalStateException("Sheltered snow preset has incompatible generator identity");
+        if (!matches) throw new IllegalStateException("Snow preset has incompatible generator identity");
     }
 }

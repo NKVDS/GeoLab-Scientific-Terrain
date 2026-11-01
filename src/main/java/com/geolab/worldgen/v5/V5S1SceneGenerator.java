@@ -33,6 +33,12 @@ public final class V5S1SceneGenerator {
             "v5-s1-experimental-finite-source-valley-floor-fill-history-v26";
     public static final String SHELTERED_SNOW_MODEL_VERSION =
             "v5-s1-inherited-finite-source-fill-sheltered-snow-history-v33";
+    /** Opt-in uncalibrated scene: v34 source inventory with the existing sheltered snow model. */
+    public static final String HETEROGENEOUS_SNOW_MODEL_VERSION =
+            "v5-s1-inherited-heterogeneous-source-sheltered-snow-history-v35";
+    /** A 512 m low-supply drainage control; not a claim of active slope failure. */
+    public static final String EXPANDED_DRAINING_MODEL_VERSION =
+            "v5-s1-inherited-drainage-constrained-expanded-snow-history-v36";
     static final String EXPERIMENTAL_RIDGE_SADDLE_MODEL_VERSION =
             "v5-s1-experimental-inherited-ridge-saddle-history-v27";
     static final String EXPERIMENTAL_RAISED_RIDGE_SADDLE_MODEL_VERSION =
@@ -198,10 +204,33 @@ public final class V5S1SceneGenerator {
 
     public static V5S1Scene generateShelteredSnow(V5S1SceneRequest request,
                                                    java.util.function.BooleanSupplier cancelled) {
+        return generateShelteredSnowModel(SHELTERED_SNOW_MODEL_VERSION, request, cancelled);
+    }
+
+    public static V5S1Scene generateHeterogeneousSnow(V5S1SceneRequest request) {
+        return generateHeterogeneousSnow(request, () -> false);
+    }
+
+    public static V5S1Scene generateHeterogeneousSnow(V5S1SceneRequest request,
+                                                       java.util.function.BooleanSupplier cancelled) {
+        return generateShelteredSnowModel(HETEROGENEOUS_SNOW_MODEL_VERSION, request, cancelled);
+    }
+
+    public static V5S1Scene generateExpandedDrainingSnow(V5S1SceneRequest request) {
+        return generateExpandedDrainingSnow(request, () -> false);
+    }
+
+    public static V5S1Scene generateExpandedDrainingSnow(V5S1SceneRequest request,
+                                                         java.util.function.BooleanSupplier cancelled) {
+        return generateShelteredSnowModel(EXPANDED_DRAINING_MODEL_VERSION, request, cancelled);
+    }
+
+    private static V5S1Scene generateShelteredSnowModel(String model, V5S1SceneRequest request,
+                                                         java.util.function.BooleanSupplier cancelled) {
         return com.geolab.worldgen.performance.PlanningCancellation.run(cancelled, () -> {
-            Mesh mesh = initialMeshForModel(SHELTERED_SNOW_MODEL_VERSION, request);
+            Mesh mesh = initialMeshForModel(model, request);
             Plan executionPlan = plan(request);
-            var failure = dryFailure(request, mesh, true, true);
+            var failure = dryFailureForModel(model, request, mesh);
             Result history = SparseLandscapeEvolution.evolveWithRegolithTalusAndDryFailure(mesh, executionPlan,
                     regolith(request, mesh), talus(mesh), failure);
             history.requireComplete();
@@ -515,6 +544,8 @@ public final class V5S1SceneGenerator {
         if (EXPERIMENTAL_FINITE_SOURCE_FILL_MODEL_VERSION.equals(model))
             return generateExperimentalFiniteSourceFill(request, cancelled);
         if (SHELTERED_SNOW_MODEL_VERSION.equals(model)) return generateShelteredSnow(request, cancelled);
+        if (HETEROGENEOUS_SNOW_MODEL_VERSION.equals(model)) return generateHeterogeneousSnow(request, cancelled);
+        if (EXPANDED_DRAINING_MODEL_VERSION.equals(model)) return generateExpandedDrainingSnow(request, cancelled);
         throw new IllegalArgumentException("Unsupported V5 scene model; no automatic migration: " + model);
     }
 
@@ -527,7 +558,18 @@ public final class V5S1SceneGenerator {
                 || HANGING_VALLEY_MODEL_VERSION.equals(model)
                 || VALLEY_FILL_MODEL_VERSION.equals(model)
                 || EXPERIMENTAL_FINITE_SOURCE_FILL_MODEL_VERSION.equals(model)
-                || SHELTERED_SNOW_MODEL_VERSION.equals(model);
+                || SHELTERED_SNOW_MODEL_VERSION.equals(model)
+                || HETEROGENEOUS_SNOW_MODEL_VERSION.equals(model)
+                || EXPANDED_DRAINING_MODEL_VERSION.equals(model);
+    }
+
+    /** Model-bound world recipe; old worlds retain their exact 256 m default request. */
+    public static V5S1SceneRequest defaultRequestForModel(String model, long seed) {
+        if (!isSupportedModel(model))
+            throw new IllegalArgumentException("Unsupported V5 scene model; no automatic migration: " + model);
+        if (EXPANDED_DRAINING_MODEL_VERSION.equals(model))
+            return new V5S1SceneRequest(seed, 33, 33, 16, 1000, .8, 1000, 32, 16);
+        return V5S1SceneRequest.defaultScene(seed);
     }
 
     /** Compatibility entry point for the promoted post-failure chronology. */
@@ -774,6 +816,15 @@ public final class V5S1SceneGenerator {
             return experimentalFiniteSourceFillInitialMesh(request);
         if (SHELTERED_SNOW_MODEL_VERSION.equals(model))
             return withExperimentalContext(experimentalFiniteSourceFillInitialMesh(request), model, request);
+        if (HETEROGENEOUS_SNOW_MODEL_VERSION.equals(model))
+            return withExperimentalContext(V5S1HeterogeneousFailureLayer.initialMesh(request), model, request);
+        if (EXPANDED_DRAINING_MODEL_VERSION.equals(model)) {
+            if (!request.equals(defaultRequestForModel(model, request.seed())))
+                throw new IllegalArgumentException("v36 requires its exact model-bound 512 m recipe");
+            var profile = V5S1DrainageConstrainedMainProfile.create(request,
+                    experimentalFiniteSourceFillInitialMesh(request));
+            return withExperimentalContext(profile.mesh(), model, request);
+        }
         if (VALLEY_SHOULDERS_MODEL_VERSION.equals(model))
             return withValleyShoulders(initialMeshForModel(VALLEY_FILL_MODEL_VERSION, request), request);
         throw new IllegalArgumentException("Unsupported V5 scene model; no automatic migration: " + model);
@@ -791,6 +842,9 @@ public final class V5S1SceneGenerator {
         if (EXPERIMENTAL_FINITE_SOURCE_FILL_MODEL_VERSION.equals(model))
             return dryFailure(request, mesh, true, true);
         if (SHELTERED_SNOW_MODEL_VERSION.equals(model)) return dryFailure(request, mesh, true, true);
+        if (HETEROGENEOUS_SNOW_MODEL_VERSION.equals(model) || EXPANDED_DRAINING_MODEL_VERSION.equals(model))
+            return V5S1HeterogeneousFailureLayer.failure(request, mesh,
+                    V5S1HeterogeneousFailureLayer.Layer.INHERITED_LITHOLOGY);
         if (VALLEY_SHOULDERS_MODEL_VERSION.equals(model)) return dryFailure(request, mesh, true, false);
         throw new IllegalArgumentException("Unsupported V5 scene model; no automatic migration: " + model);
     }
@@ -1033,7 +1087,7 @@ public final class V5S1SceneGenerator {
                 source.completeBoundaryEvidence(), source.routingOnlyEdges());
     }
 
-    private static Mesh withExperimentalContext(Mesh source, String model, V5S1SceneRequest request) {
+    static Mesh withExperimentalContext(Mesh source, String model, V5S1SceneRequest request) {
         String contract = model + "/finite-boundary/" + request;
         var ports = source.ports().stream().map(port -> new BoundaryPort(port.id(), contract,
                 port.supportEvidence(), port.inside(), port.outside(), port.mode(), port.externalSurfaceYMetres(),

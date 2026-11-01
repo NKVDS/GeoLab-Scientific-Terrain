@@ -6,6 +6,8 @@
     "geolab:scientific_region_terrain_playable_hanging_valley",
     "geolab:scientific_region_terrain_playable_valley_fill",
     "geolab:scientific_region_terrain_playable_finite_source_fill",
-    "geolab:scientific_region_terrain_playable_sheltered_snow"
+    "geolab:scientific_region_terrain_playable_sheltered_snow",
+    "geolab:scientific_region_terrain_playable_heterogeneous_snow",
+    "geolab:scientific_region_terrain_playable_expanded_draining"
   ]
 }

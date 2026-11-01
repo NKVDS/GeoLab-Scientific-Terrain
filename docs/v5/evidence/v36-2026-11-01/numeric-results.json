@@ -1,0 +1,167 @@
+{
+  "date": "2026-11-01",
+  "timezone": "Asia/Shanghai",
+  "baseline": "582893cffb4e4db5ecf6ab02c80cdf8b0b896daa",
+  "branch": "codex/v5-plan-progress-20261101",
+  "scope": "Actual Java21 numerical scenes, one-metre projection, snow, water and archive reconstruction; no Minecraft/native/client execution",
+  "passed": true,
+  "actual_world": false,
+  "client": false,
+  "formal_java25_neoforge_compile": false,
+  "class_output_initially_empty": true,
+  "stubs_or_edited_source_copies": false,
+  "compile_exit": 0,
+  "explicit_real_sources": 59,
+  "test_groups": 12,
+  "tests": [
+    {
+      "name": "V5S1ArchivePreflightTest",
+      "exit": 0,
+      "checks": [
+        208
+      ]
+    },
+    {
+      "name": "V5S1PreparedArchiveTest",
+      "exit": 0,
+      "checks": [
+        29
+      ]
+    },
+    {
+      "name": "V5S1FiniteBedrockLayerTest",
+      "exit": 0,
+      "checks": [
+        556
+      ]
+    },
+    {
+      "name": "V5S1FiniteSourceFillTest",
+      "exit": 0,
+      "checks": [
+        735
+      ]
+    },
+    {
+      "name": "V5S1HeterogeneousFailureLayerTest",
+      "exit": 0,
+      "checks": [
+        41633
+      ]
+    },
+    {
+      "name": "V5S1HeterogeneousSnowSceneTest",
+      "exit": 0,
+      "checks": [
+        71071
+      ]
+    },
+    {
+      "name": "V5S1ExpandedDrainingSceneTest",
+      "exit": 0,
+      "checks": [
+        297919
+      ]
+    },
+    {
+      "name": "V5S1DryWaterBindingTest",
+      "exit": 0,
+      "checks": [
+        13
+      ]
+    },
+    {
+      "name": "V5S1PlayableContinuationTest",
+      "exit": 0,
+      "checks": [
+        622779
+      ]
+    },
+    {
+      "name": "V5S1ShelteredSnowSceneTest",
+      "exit": 0,
+      "checks": []
+    },
+    {
+      "name": "V5S1ShelteredSnowTest",
+      "exit": 0,
+      "checks": []
+    },
+    {
+      "name": "V5S1SnowSnapshotTest",
+      "exit": 0,
+      "checks": [
+        65601
+      ]
+    }
+  ],
+  "source_sha256": {
+    "src/main/java/com/geolab/worldgen/geology/GeologicalHistory.java": "3833e70f416671c0eac3362976c380301e8bd7f5a49049ba6a709cdf457f5b48",
+    "src/main/java/com/geolab/worldgen/height/TallWorldSpec.java": "aeed6e25ecb5ff39dda2f23d8302ac8d34cf859d5aab7f2f72736d9423ba40cc",
+    "src/main/java/com/geolab/worldgen/natural/NaturalDigests.java": "94454329398eb13b35b3fcf6f4aa133e4761f8aa447d90dd98b05f97c8420066",
+    "src/main/java/com/geolab/worldgen/natural/SparseDryBedrockSlopeFailure.java": "245929b4a94281b059b205888e20eb50a9d6c3383f6a13477bfd59910bd5a81e",
+    "src/main/java/com/geolab/worldgen/natural/SparseHistoryReconstruction.java": "65b4295fbc2750c434b9f8284ec6cb908b69d7114aaa51590776e16c36c4ee6e",
+    "src/main/java/com/geolab/worldgen/natural/SparseLandscapeEvolution.java": "de89e20f47bd1840e23b10984b90cc4449627dc70db9e0c8d6bbdab3a452e7bf",
+    "src/main/java/com/geolab/worldgen/natural/SparseProcessChronology.java": "df36dd7ca5008d351f73b61893633650c165baf63e3f7a444967f8d0781dc799",
+    "src/main/java/com/geolab/worldgen/natural/SparseRegolithProduction.java": "48c9eeb14c00e0ccba1e6ac67f3da3bc28e2074d8426beb6b2eb2e44c0de2aa6",
+    "src/main/java/com/geolab/worldgen/natural/SparseSingleBasinReservoir.java": "f8783ab7ca290bce52e85ec49aa546acc3ecdd3e3fd85f7c82f075eae43c2925",
+    "src/main/java/com/geolab/worldgen/natural/SparseTalusRelaxation.java": "526da58bd817e74ac9ce5a1ec67ea020ea9d9d797f358485917976f4adcc2882",
+    "src/main/java/com/geolab/worldgen/performance/PlanningCancellation.java": "9d48397b2e3d779b7b5d37c0de3d4fedf8d183a1827578bc11811c356f19d214",
+    "src/main/java/com/geolab/worldgen/v5/V5S1Archive.java": "2404cf3180570fa087fc6aa94dce195e8cc220d79389e96f7273dd41f25a264d",
+    "src/main/java/com/geolab/worldgen/v5/V5S1BlockColumn.java": "ead21ab9c44b0e6bd935311608185b81b47f9dd2a00b5ff489c50fdda855b2fc",
+    "src/main/java/com/geolab/worldgen/v5/V5S1BlockMapper.java": "bf91807d85a84a86f6a533ebce90ef1ec8c99fe53d7682f7b8cc0a3fef859222",
+    "src/main/java/com/geolab/worldgen/v5/V5S1BufferedRidgeSaddle.java": "1f7d4a9a59b47128afd9af981df6f6cf735c61d5cf12e015ec60d776cdf7c9df",
+    "src/main/java/com/geolab/worldgen/v5/V5S1Checks.java": "b2a88a5ab311f7a63c497af1206103b58682c8e3539b7c95bde6e03fef98bc4f",
+    "src/main/java/com/geolab/worldgen/v5/V5S1DebrisFeatureWitness.java": "a641ee60f58f058863e33b95bd59de7899512a6656ae082a1a3d043b6bfc8504",
+    "src/main/java/com/geolab/worldgen/v5/V5S1DrainageConstrainedMainProfile.java": "84c89791ab372eda929a688ac296be5a4a1d19feb7d8ba46efeddd48611009e3",
+    "src/main/java/com/geolab/worldgen/v5/V5S1FinalWater.java": "233a9113f8443db56da7f03e6b3e4a1de7ef240ea4f9bbdf9855f0dfdf18bb77",
+    "src/main/java/com/geolab/worldgen/v5/V5S1FootSlopePostprocess.java": "c86cc88ee67d9a6c7988ff8da5447984b71767f7caf49d53390bacdf909982f5",
+    "src/main/java/com/geolab/worldgen/v5/V5S1InheritedHangingValley.java": "dc78c8583f7930dc63d7d30e0cb7a547aac722c6fac210e4f1c2cb039cdf07e6",
+    "src/main/java/com/geolab/worldgen/v5/V5S1InheritedMainProfile.java": "21f827443a3ffc2dfaeb8d00a9c1c823ef59102b82310c2cec744ebb6ec436a4",
+    "src/main/java/com/geolab/worldgen/v5/V5S1InheritedOpenHollow.java": "7c29ceed0ec4a2e0d1842594ca009647edba1b8874b08e1def0cfa560a3f2bb5",
+    "src/main/java/com/geolab/worldgen/v5/V5S1InheritedRidgeSaddle.java": "6dcb0f6aa4e25e0bec5add448b47b035c4b8f71e32c9b3c6d8308fe60a64e784",
+    "src/main/java/com/geolab/worldgen/v5/V5S1InheritedRockSill.java": "bea8ec228fd95e09455730a4f27973a4e679e19d0cd22cb2f52eb78910ce2968",
+    "src/main/java/com/geolab/worldgen/v5/V5S1InheritedTributaries.java": "d8898320dfd671313b94d78b022f44cb700e4dc70b901f84b12a2815ae56735d",
+    "src/main/java/com/geolab/worldgen/v5/V5S1InheritedValleyShoulders.java": "eccd1663dc0a442903283075e13654d455fef12ef8eb2ae4117c2145bf45526e",
+    "src/main/java/com/geolab/worldgen/v5/V5S1InheritedWeakBand.java": "55253f6d8a4b819183d3fc516f4a98fab10fdd788cb57968d0722f38d5a9dd05",
+    "src/main/java/com/geolab/worldgen/v5/V5S1HeterogeneousFailureLayer.java": "7c229919c9bd6d49bc234821f95ba4f69cb7f65287d39de56f217201f8eac0cf",
+    "src/main/java/com/geolab/worldgen/v5/V5S1Lithology.java": "c06f5e7d3567df533c41e6df59a74de2b7e40a61d99e2dc3ff838b10eea12a3d",
+    "src/main/java/com/geolab/worldgen/v5/V5S1ObservationSearch.java": "b4a51ab9da27ad9c81adef63d13009a6eec642ba3e14a2b550099f7347344719",
+    "src/main/java/com/geolab/worldgen/v5/V5S1Part1Field.java": "f35348c11f82349d69c6ead379a4d2b3b3358f1b662e4918ce3d3881bd004bc9",
+    "src/main/java/com/geolab/worldgen/v5/V5S1PlayableContinuation.java": "99486a8b917f5cb31499d85d647e8de4f895531445f95212af910d3287ba3f12",
+    "src/main/java/com/geolab/worldgen/v5/V5S1ProductionAdmission.java": "295818fc2937e050654e295c720d261f723504ba8542fc246fcdf86c2cb415db",
+    "src/main/java/com/geolab/worldgen/v5/V5S1RaisedRidgeSaddle.java": "bc89b6f442d3d68d434f7b9410efaa822f0f061a0676c78b8f33b2bd4e04d829",
+    "src/main/java/com/geolab/worldgen/v5/V5S1Scene.java": "d3dee1c4f61bd7caae61d3ef04d30bfd5c0f8fb2848bcba7d5fcdc529f88387e",
+    "src/main/java/com/geolab/worldgen/v5/V5S1SceneGenerator.java": "404486b8debbabdea10d8ce4d1e823736c27ba5c6d784a88096416c6566b9405",
+    "src/main/java/com/geolab/worldgen/v5/V5S1SceneRequest.java": "dd1b6ac275a995cecaa5b9fc2e2b12e6b2078f090066924f47154c1b9eb9588d",
+    "src/main/java/com/geolab/worldgen/v5/V5S1SnowSnapshot.java": "38a397ea4f7732546d6ec145a4ea077afca7d2971bf6d6aada6013d3a3a728a7",
+    "src/main/java/com/geolab/worldgen/v5/V5S1TalusRouteCompiler.java": "2b27623bec063982aca409ef9ff33ce345e89cdd76c49dd6581b716a4bd15a6a",
+    "src/main/java/com/geolab/worldgen/v5/V5S1ValleyFillTransport.java": "e592f48733776f090d00e019ac8eb3e73bab20b2e340decd1eda9eee85587f61",
+    "src/main/java/com/geolab/worldgen/v5/V5S1WorldAccess.java": "4165acd848c5bee6491a02c2c70cff08843f93a1cc63dbfaa436903d60f53a6d",
+    "src/main/java/com/geolab/worldgen/v5/V5S2PaleoGlacierChecks.java": "a200d096370720740ee769c3cd5275ba4afaa006ca7a8b91a5bba1f1c15ac612",
+    "src/main/java/com/geolab/worldgen/v5/V5S2PaleoGlacierScene.java": "63cb4339960f8c81ebfb4bf3f9f5023be433f60e026690542c483848459cb6be",
+    "src/main/java/com/geolab/worldgen/natural/SparseFinalHydrology.java": "28fdc256e1a9533333dd360d76d3e26a3c181de2660b25e59c0501c98788a7da",
+    "src/main/java/com/geolab/worldgen/natural/SparseFinalWaterVoxelPlan.java": "0db5a35808587f2fe9670f8d5ca49c2ff8b8fb8a399a8a7ee82a5132996c5e6f",
+    "src/main/java/com/geolab/worldgen/metre/StagedMetrePatch.java": "a2e25bc2dba025c7bd80de8ab0ed8fe207ce1a7f053cfde887bbd68913561265",
+    "src/test/java/com/geolab/worldgen/v5/V5S1ArchivePreflightTest.java": "3f471d7a396b04b64e5ea73127cf23acba6b6ae8f93f4c0b06ee6b12475ffb9f",
+    "src/test/java/com/geolab/worldgen/v5/V5S1PreparedArchiveTest.java": "eaeab7b08a2f380e2e2e8a20af754d425e8ee65be8e9c854b8ee2a8db597d7d9",
+    "src/test/java/com/geolab/worldgen/v5/V5S1FiniteBedrockLayerTest.java": "cf8f8b9f690db940bf40873ae84047d2e103168d5cd904e8baac81ec8451d921",
+    "src/test/java/com/geolab/worldgen/v5/V5S1FiniteSourceFillTest.java": "f67dd7da3407a1e7032d26ac02e3d72890ead19e17b427a3382ce69414dd522c",
+    "src/test/java/com/geolab/worldgen/v5/V5S1HeterogeneousFailureLayerTest.java": "ec84f319c8bf058ea5ec850a77b7f25243b6e2bedadfbf347f3b71445799f127",
+    "src/test/java/com/geolab/worldgen/v5/V5S1HeterogeneousSnowSceneTest.java": "eaa07455318027146b637074b5931de493082e59c29e1fc8b707da9595c85c22",
+    "src/test/java/com/geolab/worldgen/v5/V5S1ExpandedDrainingSceneTest.java": "f3c6a4c782bffb30927bcd761df4c4ae78397c95fe898aff3ab5313815c34c0b",
+    "src/test/java/com/geolab/worldgen/v5/V5S1DryWaterBindingTest.java": "f2329ea25843c6666a7ddeed27bfd85424ee262495cfc4f78e71953044a4b731",
+    "src/test/java/com/geolab/worldgen/v5/V5S1PlayableContinuationTest.java": "2b591eb783c349bcc4eaa8a85e1128baf2d205e59105d3ef36e4ad0d1012a63c",
+    "src/test/java/com/geolab/worldgen/v5/V5S1ShelteredSnowSceneTest.java": "3983fe204d027a92b833b0d89be079b8b55f91b3ba21c74d858847eefdcd46ac",
+    "src/test/java/com/geolab/worldgen/v5/V5S1ShelteredSnowTest.java": "887b6c213c5e63c815a0dac2ce94e2ea502f3116adfabe8f5a3d3913f535f9c8",
+    "src/test/java/com/geolab/worldgen/v5/V5S1SnowSnapshotTest.java": "4c6a547c45e15ce61e1293c9f50c74c0a22a8ae52dc81a29a51bbfa640d8a768"
+  },
+  "v36_diagnostic": [
+    "V36_BOUNDARY columns=2048 max_continuous_jump_m=0.9595080973688255 max_integer_jump=0 inherited_limit_m=2",
+    "V36_EXPANDED scene=a3cf00d45e443a3735d8f37659a36f807bbe4fcc6811279f77da95f80ba60d69 snow=b5e25f87fb95966c6264965e8d17a44e3fe6255eb5b1676761d7d0a943fc98ad archive_bytes=190 scale=0.4621776787267238 peak_m=0.43791593882720664 solver_nodes=2113 mapped_columns=263169 failure_events=0 failure_m3=0.0 snow_cells=262144 positive_snow=133491 bare_snow=128653 snow_work=14768749 solid_residual=1.8053469830192626E-10 water_residual=-2.8312206268310547E-7",
+    "V36_NUMERIC_OK checks=297919 actual_world=false client=false calibrated=false"
+  ],
+  "dry_omission_diagnostic": [
+    "V36_DRY_BINDING_OK checks=13 expanded_columns=262144 wet_column_limit=100000 complete_zero_inventory=true actual_world=false client=false"
+  ]
+}

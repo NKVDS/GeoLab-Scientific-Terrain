@@ -69,3 +69,7 @@ tmp-*/
 server.properties
 usercache.json
 launcher_accounts.json
+
+# Local investigation outputs and verifier class directories.
+/work/
+__pycache__/

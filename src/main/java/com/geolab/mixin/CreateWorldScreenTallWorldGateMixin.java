@@ -78,6 +78,14 @@ abstract class CreateWorldScreenTallWorldGateMixin {
         Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_playable_sheltered_snow"));
     @Unique private static final ResourceKey<WorldPreset> SHELTERED_SNOW_FINITE = ResourceKey.create(
         Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_sheltered_snow_finite"));
+    @Unique private static final ResourceKey<WorldPreset> HETEROGENEOUS_SNOW = ResourceKey.create(
+        Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_playable_heterogeneous_snow"));
+    @Unique private static final ResourceKey<WorldPreset> HETEROGENEOUS_SNOW_FINITE = ResourceKey.create(
+        Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_heterogeneous_snow_finite"));
+    @Unique private static final ResourceKey<WorldPreset> EXPANDED_DRAINING = ResourceKey.create(
+        Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_playable_expanded_draining"));
+    @Unique private static final ResourceKey<WorldPreset> EXPANDED_DRAINING_FINITE = ResourceKey.create(
+        Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_expanded_draining_finite"));
     @Unique private static final ResourceKey<NoiseGeneratorSettings> SCIENTIFIC_TALL_NOISE = ResourceKey.create(
         Registries.NOISE_SETTINGS,
         Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_tall_bare_rock")
@@ -98,7 +106,9 @@ abstract class CreateWorldScreenTallWorldGateMixin {
                     || selectedPreset.is(SCIENTIFIC_VALLEY_FILL_FINITE_PRESET)
                     || selectedPreset.is(SCIENTIFIC_FINITE_SOURCE_FILL_PRESET)
                     || selectedPreset.is(SCIENTIFIC_FINITE_SOURCE_FILL_FINITE_PRESET)
-                    || selectedPreset.is(SHELTERED_SNOW) || selectedPreset.is(SHELTERED_SNOW_FINITE));
+                    || selectedPreset.is(SHELTERED_SNOW) || selectedPreset.is(SHELTERED_SNOW_FINITE)
+                    || selectedPreset.is(HETEROGENEOUS_SNOW) || selectedPreset.is(HETEROGENEOUS_SNOW_FINITE)
+                    || selectedPreset.is(EXPANDED_DRAINING) || selectedPreset.is(EXPANDED_DRAINING_FINITE));
         boolean recreatedScientificWorld = this.recreated && geolab$hasScientificTallDimensions(
             this.uiState.getSettings().selectedDimensions());
         if (!scientificPreset && !recreatedScientificWorld) return;
@@ -112,12 +122,23 @@ abstract class CreateWorldScreenTallWorldGateMixin {
                 || selectedPreset.is(SCIENTIFIC_VALLEY_FILL_FINITE_PRESET)
                 || selectedPreset.is(SCIENTIFIC_FINITE_SOURCE_FILL_PRESET)
                 || selectedPreset.is(SCIENTIFIC_FINITE_SOURCE_FILL_FINITE_PRESET)
-                || selectedPreset.is(SHELTERED_SNOW) || selectedPreset.is(SHELTERED_SNOW_FINITE));
-        boolean snowPlayable = selectedPreset != null && selectedPreset.is(SHELTERED_SNOW);
-        boolean snowFinite = selectedPreset != null && selectedPreset.is(SHELTERED_SNOW_FINITE);
+                || selectedPreset.is(SHELTERED_SNOW) || selectedPreset.is(SHELTERED_SNOW_FINITE)
+                || selectedPreset.is(HETEROGENEOUS_SNOW) || selectedPreset.is(HETEROGENEOUS_SNOW_FINITE)
+                || selectedPreset.is(EXPANDED_DRAINING) || selectedPreset.is(EXPANDED_DRAINING_FINITE));
+        boolean heterogeneous = selectedPreset != null && (selectedPreset.is(HETEROGENEOUS_SNOW)
+                || selectedPreset.is(HETEROGENEOUS_SNOW_FINITE));
+        boolean expanded = selectedPreset != null && (selectedPreset.is(EXPANDED_DRAINING)
+                || selectedPreset.is(EXPANDED_DRAINING_FINITE));
+        boolean snowPlayable = selectedPreset != null && (selectedPreset.is(SHELTERED_SNOW)
+                || selectedPreset.is(HETEROGENEOUS_SNOW) || selectedPreset.is(EXPANDED_DRAINING));
+        boolean snowFinite = selectedPreset != null && (selectedPreset.is(SHELTERED_SNOW_FINITE)
+                || selectedPreset.is(HETEROGENEOUS_SNOW_FINITE) || selectedPreset.is(EXPANDED_DRAINING_FINITE));
+        String expectedSnowModel = expanded ? V5S1SceneGenerator.EXPANDED_DRAINING_MODEL_VERSION
+                : heterogeneous ? V5S1SceneGenerator.HETEROGENEOUS_SNOW_MODEL_VERSION
+                : V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION;
         boolean snowMatches = !(snowPlayable || snowFinite) || this.uiState.getSettings().selectedDimensions()
                 .get(LevelStem.OVERWORLD).map(stem -> stem.generator() instanceof V5S1ChunkGenerator generator
-                        && V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION.equals(generator.modelVersion())
+                        && expectedSnowModel.equals(generator.modelVersion())
                         && generator.isPlayable() == snowPlayable).orElse(false);
         var capabilities = v5Preset ? V5S1ProductionAdmission.capabilities()
                 : TallWorldProductionAdmission.capabilities();

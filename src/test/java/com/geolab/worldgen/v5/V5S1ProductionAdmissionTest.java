@@ -25,7 +25,11 @@ public final class V5S1ProductionAdmissionTest {
                 TallWorldSpec.SCIENTIFIC_REGION_FINITE_SOURCE_FILL_PRESET,
                 TallWorldSpec.SCIENTIFIC_REGION_FINITE_SOURCE_FILL_FINITE_PRESET,
                 TallWorldSpec.SCIENTIFIC_REGION_SHELTERED_SNOW_PRESET,
-                TallWorldSpec.SCIENTIFIC_REGION_SHELTERED_SNOW_FINITE_PRESET
+                TallWorldSpec.SCIENTIFIC_REGION_SHELTERED_SNOW_FINITE_PRESET,
+                TallWorldSpec.SCIENTIFIC_REGION_HETEROGENEOUS_SNOW_PRESET,
+                TallWorldSpec.SCIENTIFIC_REGION_HETEROGENEOUS_SNOW_FINITE_PRESET,
+                TallWorldSpec.SCIENTIFIC_REGION_EXPANDED_DRAINING_PRESET,
+                TallWorldSpec.SCIENTIFIC_REGION_EXPANDED_DRAINING_FINITE_PRESET
         }) {
             check(TallWorldSpec.isV5S1Preset(preset), "V5 preset uses its dedicated admission path: " + preset);
             var routedRecipe = TallWorldSpec.forPreset(preset);
@@ -55,6 +59,50 @@ public final class V5S1ProductionAdmissionTest {
                 "finite sheltered-snow identity is readable");
         check(V5S1WorldNbt.requireGenerationIdentity(playableSnowIdentity).equals(playableSnowIdentity),
                 "playable sheltered-snow identity is readable");
+        String heterogeneousModel = "v5-s1-inherited-heterogeneous-source-sheltered-snow-history-v35";
+        String finiteHeterogeneousIdentity = "finite/" + heterogeneousModel;
+        String playableHeterogeneousIdentity = "playable/" + heterogeneousModel
+                + "/v5-s1-provisional-analytic-continuation-v2";
+        check(V5S1SceneGenerator.HETEROGENEOUS_SNOW_MODEL_VERSION.equals(heterogeneousModel)
+                && V5S1SceneGenerator.isSupportedModel(heterogeneousModel), "canonical v35 identity is supported");
+        check(V5S1ChunkGenerator.HETEROGENEOUS_SNOW_GENERATION_IDENTITY.equals(finiteHeterogeneousIdentity)
+                && V5S1WorldNbt.requireGenerationIdentity(finiteHeterogeneousIdentity).equals(finiteHeterogeneousIdentity),
+                "finite v35 identity is readable");
+        check(V5S1PlayableChunkGenerator.HETEROGENEOUS_SNOW_GENERATION_IDENTITY.equals(playableHeterogeneousIdentity)
+                && V5S1WorldNbt.requireGenerationIdentity(playableHeterogeneousIdentity).equals(playableHeterogeneousIdentity),
+                "playable v35 identity is readable");
+        for (String invalid : new String[]{heterogeneousModel, "playable/" + heterogeneousModel,
+                finiteHeterogeneousIdentity + "/v5-s1-provisional-analytic-continuation-v2",
+                playableHeterogeneousIdentity + "-invalid"}) {
+            try {
+                V5S1WorldNbt.requireGenerationIdentity(invalid);
+                throw new AssertionError("invalid v35 identity was accepted: " + invalid);
+            } catch (IllegalStateException expected) {
+                checks++;
+            }
+        }
+        String expandedModel = "v5-s1-inherited-drainage-constrained-expanded-snow-history-v36";
+        String finiteExpandedIdentity = "finite/" + expandedModel;
+        String playableExpandedIdentity = "playable/" + expandedModel
+                + "/v5-s1-provisional-analytic-continuation-v2";
+        check(V5S1SceneGenerator.EXPANDED_DRAINING_MODEL_VERSION.equals(expandedModel)
+                && V5S1SceneGenerator.isSupportedModel(expandedModel), "canonical v36 identity is supported");
+        check(V5S1ChunkGenerator.EXPANDED_DRAINING_GENERATION_IDENTITY.equals(finiteExpandedIdentity)
+                && V5S1WorldNbt.requireGenerationIdentity(finiteExpandedIdentity).equals(finiteExpandedIdentity),
+                "finite v36 identity is readable");
+        check(V5S1PlayableChunkGenerator.EXPANDED_DRAINING_GENERATION_IDENTITY.equals(playableExpandedIdentity)
+                && V5S1WorldNbt.requireGenerationIdentity(playableExpandedIdentity).equals(playableExpandedIdentity),
+                "playable v36 identity is readable");
+        for (String invalid : new String[]{expandedModel, "playable/" + expandedModel,
+                finiteExpandedIdentity + "/v5-s1-provisional-analytic-continuation-v2",
+                playableExpandedIdentity + "-invalid"}) {
+            try {
+                V5S1WorldNbt.requireGenerationIdentity(invalid);
+                throw new AssertionError("invalid v36 identity was accepted: " + invalid);
+            } catch (IllegalStateException expected) {
+                checks++;
+            }
+        }
         for (String invalid : new String[]{
                 snowModel, "playable/" + snowModel, finiteSnowIdentity + "/v5-s1-provisional-analytic-continuation-v2",
                 playableSnowIdentity + "-invalid", "finite/" + snowModel + "-invalid"

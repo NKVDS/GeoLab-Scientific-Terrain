@@ -187,6 +187,13 @@ tasks.register('verifyV5S1FiniteSourceFill', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.v5.V5S1FiniteSourceFillTest'
 }
+tasks.register('verifyV5S1HeterogeneousFailureLayer', JavaExec) {
+    group = 'verification'
+    description = 'Checks the explicit uncalibrated v34 lithology-dependent source inventory and uniform controls.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1HeterogeneousFailureLayerTest'
+}
 tasks.register('verifyV5S1RidgeSaddle', JavaExec) {
     group = 'verification'
     description = 'Opt-in rejected v27 experiment; fails closed on the fixed initial drainage defect.'
@@ -272,6 +279,45 @@ tasks.register('verifyV5S1ShelteredSnowScene', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.v5.V5S1ShelteredSnowSceneTest'
 }
+tasks.register('verifyV5S1HeterogeneousSnowScene', JavaExec) {
+    group = 'verification'
+    description = 'Checks v35 source terrain, bound sheltered snow, dry final water and reproducible archives.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1HeterogeneousSnowSceneTest'
+}
+tasks.register('verifyV5S1ExpandedDrainingScene', JavaExec) {
+    group = 'verification'
+    description = 'Checks the canonical 512 m low-supply drainage scene and its archives, snow and metre projection.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    maxHeapSize = '2G'
+    mainClass = 'com.geolab.worldgen.v5.V5S1ExpandedDrainingSceneTest'
+}
+tasks.register('verifyV5S1DryWaterBinding', JavaExec) {
+    group = 'verification'
+    description = 'Checks exact dry-water omission without expanding wet voxel budgets.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    maxHeapSize = '2G'
+    mainClass = 'com.geolab.worldgen.v5.V5S1DryWaterBindingTest'
+}
+
+tasks.register('verifyV5S1PreparedArchive', JavaExec) {
+    group = 'verification'
+    description = 'Checks immutable prepared V5 save recipes, historical bytes and defensive copies.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1PreparedArchiveTest'
+}
+
+tasks.register('verifyV5S1ArchivePreflight', JavaExec) {
+    group = 'verification'
+    description = 'Checks bounded archive/model refusal before reconstruction and valid-history verification.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.V5S1ArchivePreflightTest'
+}
 
 tasks.register('verifyV5S1PlayableContinuation', JavaExec) {
     group = 'verification'
@@ -341,8 +387,13 @@ tasks.register('verifyV5S1FootSlopePostprocess', JavaExec) {
 
 tasks.named('check') {
     dependsOn tasks.named('verifyV5S1ValleyFill')
+    dependsOn tasks.named('verifyV5S1PreparedArchive')
+    dependsOn tasks.named('verifyV5S1ArchivePreflight')
     dependsOn tasks.named('verifyV5S1ShelteredSnow'), tasks.named('verifyV5S1ShelteredSnowScene')
+    dependsOn tasks.named('verifyV5S1HeterogeneousSnowScene')
+    dependsOn tasks.named('verifyV5S1ExpandedDrainingScene'), tasks.named('verifyV5S1DryWaterBinding')
     dependsOn tasks.named('verifyV5S1FiniteSourceFill')
+    dependsOn tasks.named('verifyV5S1HeterogeneousFailureLayer')
     dependsOn tasks.named('verifyV5S1HangingValley')
     dependsOn tasks.named('verifyV5S1MainTrunkProfile')
     dependsOn tasks.named('verifyV5S1VariableTributaryWidth')
@@ -1153,6 +1204,7 @@ neoForge {
             gameDirectory = project.file("run-v5-s1-world-verification/trials/${runId}")
             programArgument '--nogui'
             systemProperty 'geolab.v5S1WorldVerification', 'true'
+            systemProperty 'geolab.v5S1ExpandedDrainingWorld', providers.gradleProperty('v5WorldExpandedDraining').getOrElse('false')
             systemProperty 'geolab.v5S1FiniteBedrockWorld', providers.gradleProperty('v5WorldFiniteBedrock').getOrElse('false')
             systemProperty 'geolab.v5S1SectionStorage', providers.gradleProperty('v5WorldSectionStorage').getOrElse('false')
             systemProperty 'geolab.v5S1Exploration', providers.gradleProperty('v5WorldExploration').getOrElse('false')
@@ -1166,6 +1218,7 @@ neoForge {
             programArgument '--nogui'
             systemProperty 'geolab.v5S1WorldVerification', 'true'
             systemProperty 'geolab.v5S1WorldReopen', 'true'
+            systemProperty 'geolab.v5S1ExpandedDrainingWorld', providers.gradleProperty('v5WorldExpandedDraining').getOrElse('false')
             systemProperty 'geolab.v5S1FiniteBedrockWorld', providers.gradleProperty('v5WorldFiniteBedrock').getOrElse('false')
             systemProperty 'geolab.v5S1SectionStorage', providers.gradleProperty('v5WorldSectionStorage').getOrElse('false')
             systemProperty 'geolab.v5S1Exploration', providers.gradleProperty('v5WorldExploration').getOrElse('false')
@@ -1553,6 +1606,14 @@ tasks.register('prepareV5S1WorldProbe') {
         def valleyFill = providers.gradleProperty('v5WorldValleyFill').map { it.toBoolean() }.getOrElse(false)
         def finiteSourceFill = providers.gradleProperty('v5WorldFiniteSourceFill').map { it.toBoolean() }.getOrElse(false)
         def shelteredSnow = providers.gradleProperty('v5WorldShelteredSnow').map { it.toBoolean() }.getOrElse(false)
+        def heterogeneousSnow = providers.gradleProperty('v5WorldHeterogeneousSnow').map { it.toBoolean() }.getOrElse(false)
+        def expandedDraining = providers.gradleProperty('v5WorldExpandedDraining').map { it.toBoolean() }.getOrElse(false)
+        if (expandedDraining && (finiteBedrock || hangingValley || valleyFill || finiteSourceFill || shelteredSnow || heterogeneousSnow
+                || providers.gradleProperty('v5WorldExploration').map { it.toBoolean() }.getOrElse(false)
+                || providers.gradleProperty('v5WorldStreaming').map { it.toBoolean() }.getOrElse(false)))
+            throw new GradleException('Expanded draining verification requires its dedicated low-supply fixture')
+        if (heterogeneousSnow && (!playable || finiteBedrock || hangingValley || valleyFill || finiteSourceFill || shelteredSnow))
+            throw new GradleException('Heterogeneous-source snow verification requires its exclusive playable fixture')
         if (shelteredSnow && (!playable || finiteBedrock || hangingValley || valleyFill || finiteSourceFill))
             throw new GradleException('Sheltered-snow verification requires its exclusive playable fixture')
         if (finiteSourceFill && (!playable || finiteBedrock || hangingValley || valleyFill))
@@ -1568,7 +1629,10 @@ tasks.register('prepareV5S1WorldProbe') {
                 && !providers.gradleProperty('v5WorldExploration').map { it.toBoolean() }.getOrElse(false))
             throw new GradleException('Streaming diagnostic requires the exploration fixture')
         ['level-name':'v5-s1-world', 'level-seed':'73',
-         'level-type': shelteredSnow ? 'geolab:scientific_region_terrain_playable_sheltered_snow'
+         'level-type': expandedDraining ? (playable ? 'geolab:scientific_region_terrain_playable_expanded_draining'
+                : 'geolab:scientific_region_terrain_expanded_draining_finite')
+                : heterogeneousSnow ? 'geolab:scientific_region_terrain_playable_heterogeneous_snow'
+                : shelteredSnow ? 'geolab:scientific_region_terrain_playable_sheltered_snow'
                 : finiteSourceFill ? 'geolab:scientific_region_terrain_playable_finite_source_fill'
                 : valleyFill ? 'geolab:scientific_region_terrain_playable_valley_fill'
                 : hangingValley ? 'geolab:scientific_region_terrain_playable_hanging_valley'
@@ -1612,6 +1676,57 @@ tasks.named('runV5S1WorldReopen') { dependsOn tasks.named('runV5S1WorldVerificat
             def reopen = taskName == 'runV5S1WorldReopen'
             def hash = java.security.MessageDigest.getInstance('SHA-256').digest(materialsSectionProduct.get().asFile.bytes).encodeHex().toString()
             def receipt = new File(root, reopen ? 'reopen.properties' : 'fresh.properties')
+            if (providers.gradleProperty('v5WorldExpandedDraining').map { it.toBoolean() }.getOrElse(false)) {
+                if (!log.contains('V5_S1_EXPANDED_DRAINING_WORLD_OK reopen=' + reopen)
+                        || !log.contains('V5_S1_EXPANDED_DRAINING_WORLD_SAVED reopen=' + reopen)
+                        || !log.contains('V5_S1_EXPANDED_DRAINING_WORLD_PACKAGE_OK sha256=' + hash)
+                        || log.contains('V5_S1_EXPANDED_DRAINING_WORLD_FAILED') || !receipt.isFile())
+                    throw new GradleException('V5 expanded real-world lifecycle failed; inspect ' + logFile)
+                def expandedResult = new Properties()
+                receipt.withInputStream { expandedResult.load(it) }
+                def expandedPlayable = providers.gradleProperty('v5WorldPlayable').map { it.toBoolean() }.getOrElse(false)
+                def expandedModel = 'v5-s1-inherited-drainage-constrained-expanded-snow-history-v36'
+                def expandedIdentity = expandedPlayable ? 'playable/' + expandedModel + '/v5-s1-provisional-analytic-continuation-v2'
+                        : 'finite/' + expandedModel
+                def manifest = new File(root, reopen ? 'expanded-draining-sites-reopen.tsv' : 'expanded-draining-sites-fresh.tsv')
+                if (expandedResult.getProperty('product_sha256') != hash
+                        || expandedResult.getProperty('generation_identity') != expandedIdentity
+                        || expandedResult.getProperty('actual_world') != 'true' || expandedResult.getProperty('client') != 'false'
+                        || expandedResult.getProperty('reopen') != reopen.toString()
+                        || expandedResult.getProperty('playable') != expandedPlayable.toString()
+                        || expandedResult.getProperty('extent_x_m') != '512' || expandedResult.getProperty('extent_z_m') != '512'
+                        || expandedResult.getProperty('failure_events') != '0' || expandedResult.getProperty('failure_solid_m3') != '0.0'
+                        || expandedResult.getProperty('expanded_native_witness') != 'true'
+                        || expandedResult.getProperty('expanded_checked_columns') != '7'
+                        || expandedResult.getProperty('expanded_native_block_reads') != '57344'
+                        || expandedResult.getProperty('expanded_positive_layers', '0').toInteger() < 1
+                        || expandedResult.getProperty('expanded_bare_layers') != '0'
+                        || expandedResult.getProperty('marker_edit_written') != 'true'
+                        || expandedResult.getProperty('marker_edit_reopened') != reopen.toString()
+                        || expandedResult.getProperty('next_chunk_before_noise') != 'true'
+                        || expandedResult.getProperty('next_chunk_generated_on_reopen') != reopen.toString()
+                        || !Double.isFinite(expandedResult.getProperty('border_diameter_m', 'NaN').toDouble())
+                        || (expandedPlayable ? expandedResult.getProperty('border_diameter_m', '0').toDouble() <= 100000d
+                                : expandedResult.getProperty('border_diameter_m', '0').toDouble() != 496d)
+                        || !(expandedResult.getProperty('expanded_sites_sha256', '') ==~ /[0-9a-f]{64}/)
+                        || !manifest.isFile()
+                        || java.security.MessageDigest.getInstance('SHA-256').digest(manifest.bytes).encodeHex().toString()
+                                != expandedResult.getProperty('expanded_sites_sha256'))
+                    throw new GradleException('V5 expanded world receipt or native manifest is inconsistent')
+                if (reopen) {
+                    def expandedFresh = new Properties()
+                    new File(root, 'fresh.properties').withInputStream { expandedFresh.load(it) }
+                    for (key in ['product_sha256', 'generation_identity', 'scene', 'history', 'snow', 'playable',
+                                 'extent_x_m', 'extent_z_m', 'border_diameter_m', 'failure_events', 'failure_solid_m3',
+                                 'expanded_native_witness', 'expanded_sites_sha256', 'expanded_checked_columns',
+                                 'expanded_native_block_reads', 'expanded_positive_layers', 'expanded_bare_layers', 'next_chunk'])
+                        if (expandedResult.getProperty(key) != expandedFresh.getProperty(key))
+                            throw new GradleException('V5 reopened expanded receipt differs: ' + key)
+                    if (!java.util.Arrays.equals(new File(root, 'expanded-draining-sites-fresh.tsv').bytes, manifest.bytes))
+                        throw new GradleException('V5 reopened expanded native manifest differs')
+                }
+                return
+            }
             if (!log.contains('V5_S1_WORLD_OK reopen=' + reopen) || !log.contains('V5_S1_WORLD_SAVED reopen=' + reopen)
                     || !log.contains('V5_S1_FAILURE_INTERVAL_WORLD_OK reopen=' + reopen)
                     || !log.contains('V5_S1_WORLD_PACKAGE_OK sha256=' + hash) || log.contains('V5_S1_WORLD_FAILED')
@@ -1625,6 +1740,41 @@ tasks.named('runV5S1WorldReopen') { dependsOn tasks.named('runV5S1WorldVerificat
             def valleyFill = providers.gradleProperty('v5WorldValleyFill').map { it.toBoolean() }.getOrElse(false)
             def finiteSourceFill = providers.gradleProperty('v5WorldFiniteSourceFill').map { it.toBoolean() }.getOrElse(false)
             def shelteredSnow = providers.gradleProperty('v5WorldShelteredSnow').map { it.toBoolean() }.getOrElse(false)
+            def heterogeneousSnow = providers.gradleProperty('v5WorldHeterogeneousSnow').map { it.toBoolean() }.getOrElse(false)
+            if (heterogeneousSnow) {
+                if (result.getProperty('generation_identity')
+                        != 'playable/v5-s1-inherited-heterogeneous-source-sheltered-snow-history-v35/v5-s1-provisional-analytic-continuation-v2')
+                    throw new GradleException('V5 heterogeneous-source snow probe did not load the exact v35 playable identity')
+                def manifest = new File(root, reopen ? 'heterogeneous-snow-sites-reopen.tsv' : 'heterogeneous-snow-sites-fresh.tsv')
+                if (!log.contains('V5_S1_HETEROGENEOUS_SNOW_WORLD_OK reopen=' + reopen)
+                        || result.getProperty('heterogeneous_snow_native_witness') != 'true'
+                        || !(result.getProperty('heterogeneous_snow_sites_sha256', '') ==~ /[0-9a-f]{64}/)
+                        || !Double.isFinite(result.getProperty('heterogeneous_snow_continuous_bedrock_delta_m', 'NaN').toDouble())
+                        || result.getProperty('heterogeneous_snow_continuous_bedrock_delta_m', '0').toDouble() <= 1d
+                        || result.getProperty('heterogeneous_snow_mapped_bedrock_delta_blocks', '0').toInteger() < 1
+                        || result.getProperty('heterogeneous_snow_positive_layers', '0').toInteger() < 1
+                        || result.getProperty('heterogeneous_snow_bare_layers', '-1').toInteger() != 0
+                        || result.getProperty('heterogeneous_snow_native_block_reads', '0').toLong() != 57344L
+                        || result.getProperty('heterogeneous_snow_checked_columns', '0').toInteger() != 7
+                        || !result.getProperty('heterogeneous_snow_tp', '').startsWith('/tp @s ')
+                        || !manifest.isFile()
+                        || java.security.MessageDigest.getInstance('SHA-256').digest(manifest.bytes).encodeHex().toString()
+                                != result.getProperty('heterogeneous_snow_sites_sha256'))
+                    throw new GradleException('V5 heterogeneous-source terrain/snow native witness is missing or inconsistent')
+                if (reopen) {
+                    def fresh = new Properties()
+                    new File(root, 'fresh.properties').withInputStream { fresh.load(it) }
+                    for (key in ['heterogeneous_snow_native_witness', 'heterogeneous_snow_sites_sha256',
+                                 'heterogeneous_snow_continuous_bedrock_delta_m', 'heterogeneous_snow_mapped_bedrock_delta_blocks',
+                                 'heterogeneous_snow_positive_layers', 'heterogeneous_snow_bare_layers',
+                                 'heterogeneous_snow_native_block_reads', 'heterogeneous_snow_checked_columns',
+                                 'heterogeneous_snow_tp'])
+                        if (result.getProperty(key) != fresh.getProperty(key))
+                            throw new GradleException('V5 reopened heterogeneous-source snow receipt differs: ' + key)
+                    if (!java.util.Arrays.equals(new File(root, 'heterogeneous-snow-sites-fresh.tsv').bytes, manifest.bytes))
+                        throw new GradleException('V5 reopened heterogeneous-source native manifest differs')
+                }
+            }
             if (shelteredSnow && result.getProperty('generation_identity')
                     != 'playable/v5-s1-inherited-finite-source-fill-sheltered-snow-history-v33/v5-s1-provisional-analytic-continuation-v2')
                 throw new GradleException('V5 sheltered-snow probe did not load the exact v33 playable identity')

@@ -3,6 +3,7 @@ package com.geolab.worldgen.v5;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.lang.ref.WeakReference;
 import java.util.Optional;
 import net.minecraft.world.level.biome.BiomeSource;
 
@@ -29,6 +30,10 @@ public final class V5S1PlayableChunkGenerator extends V5S1ChunkGenerator {
             + V5S1PlayableContinuation.MODEL_VERSION;
     public static final String SHELTERED_SNOW_GENERATION_IDENTITY = "playable/"
             + V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION + "/" + V5S1PlayableContinuation.MODEL_VERSION;
+    public static final String HETEROGENEOUS_SNOW_GENERATION_IDENTITY = "playable/"
+            + V5S1SceneGenerator.HETEROGENEOUS_SNOW_MODEL_VERSION + "/" + V5S1PlayableContinuation.MODEL_VERSION;
+    public static final String EXPANDED_DRAINING_GENERATION_IDENTITY = "playable/"
+            + V5S1SceneGenerator.EXPANDED_DRAINING_MODEL_VERSION + "/" + V5S1PlayableContinuation.MODEL_VERSION;
     public static final MapCodec<V5S1PlayableChunkGenerator> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(V5S1PlayableChunkGenerator::getBiomeSource),
             Codec.STRING.fieldOf("model").forGetter(V5S1PlayableChunkGenerator::modelVersion),
@@ -61,6 +66,10 @@ public final class V5S1PlayableChunkGenerator extends V5S1ChunkGenerator {
             return FINITE_SOURCE_FILL_GENERATION_IDENTITY;
         if (V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION.equals(modelVersion()))
             return SHELTERED_SNOW_GENERATION_IDENTITY;
+        if (V5S1SceneGenerator.HETEROGENEOUS_SNOW_MODEL_VERSION.equals(modelVersion()))
+            return HETEROGENEOUS_SNOW_GENERATION_IDENTITY;
+        if (V5S1SceneGenerator.EXPANDED_DRAINING_MODEL_VERSION.equals(modelVersion()))
+            return EXPANDED_DRAINING_GENERATION_IDENTITY;
         if (isFiniteBedrockLayer()) return FINITE_BEDROCK_GENERATION_IDENTITY;
         if (V5S1SceneGenerator.VARIABLE_TRIBUTARY_WIDTH_MODEL_VERSION.equals(modelVersion()))
             return VARIABLE_TRIBUTARY_WIDTH_GENERATION_IDENTITY;
@@ -85,7 +94,9 @@ public final class V5S1PlayableChunkGenerator extends V5S1ChunkGenerator {
     @Override protected MapCodec<? extends net.minecraft.world.level.chunk.ChunkGenerator> codec() { return CODEC; }
 
     private static final class ColumnCache {
-        private V5S1Scene scene;
+        // Worker threads may outlive the world and retain a stale ThreadLocal value.
+        // The generator owns the scene; this small cache must not retain its history.
+        private WeakReference<V5S1Scene> scene;
         private int chunkX;
         private int chunkZ;
         private final V5S1BlockColumn[] columns = new V5S1BlockColumn[16 * 16];
@@ -94,8 +105,9 @@ public final class V5S1PlayableChunkGenerator extends V5S1ChunkGenerator {
         private V5S1BlockColumn get(V5S1Scene requestedScene, int x, int z) {
             int cx = Math.floorDiv(x, 16);
             int cz = Math.floorDiv(z, 16);
-            if (scene != requestedScene || cx != chunkX || cz != chunkZ) {
-                scene = requestedScene;
+            boolean sceneChanged = scene == null || scene.get() != requestedScene;
+            if (sceneChanged || cx != chunkX || cz != chunkZ) {
+                if (sceneChanged) scene = new WeakReference<>(requestedScene);
                 chunkX = cx;
                 chunkZ = cz;
                 java.util.Arrays.fill(present, false);

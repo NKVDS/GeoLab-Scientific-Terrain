@@ -172,7 +172,7 @@ final class V5S1OpenHollowWorldProbe {
                     .equals(generator.expectedState(site.x(), y, site.z()))) return false;
         int bedrockY = site.actual().bedrockTopY();
         int differenceY = bedrockY + 1;
-        return chunk.getBlockState(cursor.set(site.x(), bedrockY, site.z())).equals(site.actual().lithology().nativeState())
+        return chunk.getBlockState(cursor.set(site.x(), bedrockY, site.z())).equals(V5S1NativeChunk.rockState(site.actual().lithology()))
                 && chunk.getBlockState(cursor.set(site.x(), differenceY, site.z()))
                         .equals(V5S1NativeChunk.state(site.actual(), differenceY))
                 && !chunk.getBlockState(cursor).equals(V5S1NativeChunk.state(site.noHollow(), differenceY));

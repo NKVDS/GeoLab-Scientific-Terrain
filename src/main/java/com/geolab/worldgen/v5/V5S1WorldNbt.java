@@ -30,6 +30,10 @@ public final class V5S1WorldNbt {
                 && !V5S1PlayableChunkGenerator.FINITE_SOURCE_FILL_GENERATION_IDENTITY.equals(identity)
                 && !V5S1ChunkGenerator.SHELTERED_SNOW_GENERATION_IDENTITY.equals(identity)
                 && !V5S1PlayableChunkGenerator.SHELTERED_SNOW_GENERATION_IDENTITY.equals(identity)
+                && !V5S1ChunkGenerator.HETEROGENEOUS_SNOW_GENERATION_IDENTITY.equals(identity)
+                && !V5S1PlayableChunkGenerator.HETEROGENEOUS_SNOW_GENERATION_IDENTITY.equals(identity)
+                && !V5S1ChunkGenerator.EXPANDED_DRAINING_GENERATION_IDENTITY.equals(identity)
+                && !V5S1PlayableChunkGenerator.EXPANDED_DRAINING_GENERATION_IDENTITY.equals(identity)
                 && !("finite/" + V5S1SceneGenerator.FINITE_BEDROCK_MODEL_VERSION).equals(identity)
                 && !V5S1PlayableChunkGenerator.FINITE_BEDROCK_GENERATION_IDENTITY.equals(identity))
             throw new IllegalStateException("V5 generation identity is incompatible; no migration");
@@ -44,21 +48,36 @@ public final class V5S1WorldNbt {
     }
 
     public static Optional<V5S1Scene> read(CompoundTag data) {
+        // Reject corrupt/orphan mode stamps before any potentially expensive history rebuild.
+        var generation = readGenerationIdentity(data);
         if (!data.contains(KEY)) return Optional.empty();
         if (!(data.get(KEY) instanceof ByteArrayTag bytes))
             throw new IllegalStateException("V5 scene identity must be a byte array");
         try {
-            return Optional.of(V5S1Archive.read(bytes.getAsByteArray()));
+            // Only declared finite/model or playable/model/continuation stamps reach here.
+            // Legacy unstamped scenes retain the original reconstruction path.
+            String expectedModel = generation.map(identity -> identity.split("/", 3)[1]).orElse(null);
+            return Optional.of(V5S1Archive.read(bytes.getAsByteArray(), expectedModel));
         } catch (IOException invalid) {
             throw new IllegalStateException("V5 scene identity is incompatible or corrupt; no migration", invalid);
         }
     }
 
     public static void write(CompoundTag data, V5S1Scene scene) {
+        writePrepared(data, prepare(scene));
+    }
+
+    /** Prepared once by the immutable world owner, before creation/restore commits. */
+    public static V5S1Archive.Prepared prepare(V5S1Scene scene) {
         try {
-            data.putByteArray(KEY, V5S1Archive.write(scene));
+            return V5S1Archive.prepare(scene);
         } catch (IOException invalid) {
             throw new IllegalStateException("Cannot save V5 scene identity", invalid);
         }
+    }
+
+    /** NBT receives its own array; a saved tag cannot mutate the owner's recipe. */
+    public static void writePrepared(CompoundTag data, V5S1Archive.Prepared prepared) {
+        data.putByteArray(KEY, prepared.copyBytes());
     }
 }

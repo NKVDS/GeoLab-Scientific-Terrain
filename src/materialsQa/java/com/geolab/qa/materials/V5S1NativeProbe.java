@@ -39,6 +39,7 @@ public final class V5S1NativeProbe {
         var access = (RegistryAccess) Class.forName("net.minecraft.core.RegistryAccess$ImmutableRegistryAccess")
                 .getConstructor(java.util.List.class).newInstance(registries);
         var factory = PalettedContainerFactory.create(access);
+        verifyWaterSnowOverlap();
         var root = Path.of("v5-s1-evidence");
         Files.createDirectories(root);
         boolean reopen = Boolean.getBoolean("geolab.v5S1Reopen");
@@ -123,6 +124,32 @@ public final class V5S1NativeProbe {
         GeoLab.LOGGER.info("V5_S1_NATIVE_OK reopen={} fingerprint={} reads={} chunks=3 full_height=8192 gravel_surface_columns={} snow_columns={} bare_columns={} granite_bedrock_columns={} sandstone_bedrock_columns={} source_rebuilt={} native_palette_binary_nbt=true actual_world=false client=false",
                 reopen, scene.fingerprint(), reads, gravelSurfaceColumns, snowColumns, bareColumns,
                 graniteBedrockColumns, sandstoneBedrockColumns, reopen);
+    }
+
+    /** Direct adapter controls; no fabricated hydrology plan or publication authority. */
+    private static void verifyWaterSnowOverlap() throws Exception {
+        var state = V5S1NativeChunk.class.getDeclaredMethod("state", V5S1BlockColumn.class,
+                java.util.Optional.class, int.class);
+        state.setAccessible(true);
+        var snow = new V5S1BlockColumn(0, 0, 999, 1000, 0, 4);
+        var above = java.util.Optional.of(new SparseFinalWaterVoxelPlan.Range(1002, 1004, "adapter-control"));
+        if (!state.invoke(null, snow, java.util.Optional.empty(), 1001).equals(V5S1NativeChunk.state(snow, 1001))
+                || !state.invoke(null, snow, above, 1001).equals(V5S1NativeChunk.state(snow, 1001))
+                || !state.invoke(null, snow, above, 1002).equals(Blocks.WATER.defaultBlockState())
+                || !state.invoke(null, snow, above, 1003).equals(Blocks.WATER.defaultBlockState())
+                || !state.invoke(null, snow, above, 1004).equals(Blocks.AIR.defaultBlockState()))
+            throw new AssertionError("V5 disjoint water must preserve snow and half-open water bounds");
+        for (int y : new int[]{999, 1000, 1001}) {
+            var overlap = java.util.Optional.of(new SparseFinalWaterVoxelPlan.Range(y, y + 1, "adapter-conflict"));
+            try {
+                state.invoke(null, snow, overlap, y);
+                throw new AssertionError("V5 water accepted overlap with rock, sediment or static snow at " + y);
+            } catch (java.lang.reflect.InvocationTargetException expected) {
+                if (!(expected.getCause() instanceof IllegalStateException failure)
+                        || !failure.getMessage().equals("V5 contained water overlaps solid or static snow"))
+                    throw expected;
+            }
+        }
     }
 
     private static void verifyWater(V5S1Scene scene, PalettedContainerFactory factory, Path root,

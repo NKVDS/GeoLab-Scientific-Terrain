@@ -1,8 +1,6 @@
 package com.geolab.worldgen.v5;
 
 import com.geolab.worldgen.natural.SparseDryBedrockSlopeFailure;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * A bounded inherited rock-domain control, not a random surface decoration or
@@ -36,11 +34,6 @@ public enum V5S1Lithology {
     public double sedimentDiffusivitySquareMetresPerYear() { return sedimentDiffusivitySquareMetresPerYear; }
     /** Uncalibrated engineering sensitivity: only cohesion differs between the inherited rock domains. */
     public SparseDryBedrockSlopeFailure.Strength dryFailureStrength() { return dryFailureStrength; }
-    /** Accesses the Minecraft registry only from a native block-realization path. */
-    public BlockState nativeState() {
-        return this == RESISTANT_GRANITE ? Blocks.GRANITE.defaultBlockState() : Blocks.SANDSTONE.defaultBlockState();
-    }
-
     /** A seed-rotated, continuous 48m-scale inherited band field. */
     public static V5S1Lithology at(long seed, double xMetres, double zMetres) {
         double angle = 0.22 + unit(seed) * 0.7;

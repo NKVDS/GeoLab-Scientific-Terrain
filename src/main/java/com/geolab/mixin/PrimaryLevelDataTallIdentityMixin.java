@@ -9,10 +9,12 @@ import com.geolab.worldgen.height.TallWorldWorldMetadata;
 import com.geolab.worldgen.height.ScientificPlanningAccess;
 import com.geolab.worldgen.height.ScientificPlanningLifecycle;
 import com.geolab.worldgen.height.ScientificPlanningLifecycleNbt;
-import com.geolab.worldgen.v5.V5S1Checks;
+import com.geolab.worldgen.v5.V5S1Archive;
 import com.geolab.worldgen.v5.V5S1Scene;
 import com.geolab.worldgen.v5.V5S1WorldAccess;
 import com.geolab.worldgen.v5.V5S1WorldNbt;
+import com.geolab.worldgen.v5.V5S1PlayableContinuation;
+import com.geolab.worldgen.performance.PlanningCancellation;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.Lifecycle;
 import java.util.Optional;
@@ -37,6 +39,7 @@ abstract class PrimaryLevelDataTallIdentityMixin implements TallWorldIdentityAcc
     @Unique private boolean geolab$saveStarted;
     @Unique private V5S1Scene geolab$v5Scene;
     @Unique private String geolab$v5GenerationIdentity;
+    @Unique private V5S1Archive.Prepared geolab$v5Archive;
 
     @Override public Optional<V5S1Scene> geolab$v5Scene() { return Optional.ofNullable(geolab$v5Scene); }
 
@@ -44,14 +47,27 @@ abstract class PrimaryLevelDataTallIdentityMixin implements TallWorldIdentityAcc
         return Optional.ofNullable(geolab$v5GenerationIdentity);
     }
 
-    @Override public void geolab$attachFreshV5Scene(V5S1Scene scene, String generationIdentity) {
-        V5S1Checks.requireC1(Objects.requireNonNull(scene, "scene"));
-        V5S1WorldNbt.requireGenerationIdentity(generationIdentity);
-        if (geolab$identity == null || geolab$loaded || geolab$saveStarted || geolab$v5Scene != null
-                || geolab$planning != null)
-            throw new IllegalStateException("V5 scene requires a fresh, identified, unplanned world");
+    @Override public void geolab$commitFreshV5World(V5S1Scene scene, String generationIdentity,
+                                                  TallWorldCapabilities capabilities) {
+        if (geolab$identity != null || geolab$loaded || geolab$saveStarted || geolab$v5Scene != null
+                || geolab$v5GenerationIdentity != null || geolab$v5Archive != null || geolab$planning != null)
+            throw new IllegalStateException("V5 creation requires a fresh, unsaved, unidentified, unplanned world");
+        var archive = V5S1WorldNbt.prepare(Objects.requireNonNull(scene, "scene"));
+        String generation = V5S1WorldNbt.requireGenerationIdentity(generationIdentity);
+        String model = scene.history().context().parentId();
+        if (!generation.equals("finite/" + model)
+                && !generation.equals("playable/" + model + "/" + V5S1PlayableContinuation.MODEL_VERSION))
+            throw new IllegalStateException("V5 generation mode/version differs from its prepared scene");
+        var spec = TallWorldAdmission.requireCommit(TallWorldSpec.SCIENTIFIC_REGION_PRESET,
+                TallWorldSpec.scientificBareRock(), capabilities, geolab$loaded);
+        var identity = TallWorldWorldMetadata.from(spec);
+        PlanningCancellation.checkpoint();
+        // The creation owner calls this on the commit thread before ServerLevel exists.
+        // No validation, solving, allocation or cancellation callbacks follow the first write.
+        geolab$identity = identity;
         geolab$v5Scene = scene;
-        geolab$v5GenerationIdentity = generationIdentity;
+        geolab$v5GenerationIdentity = generation;
+        geolab$v5Archive = archive;
     }
 
     @Override public Optional<TallWorldWorldMetadata> geolab$tallIdentity() {
@@ -99,6 +115,7 @@ abstract class PrimaryLevelDataTallIdentityMixin implements TallWorldIdentityAcc
     }
     @Override public void geolab$identifyNewScientificWorld(String selectedPreset, TallWorldCapabilities capabilities) {
         if (geolab$identity != null) throw new IllegalStateException("Scientific world identity is immutable");
+        if (geolab$saveStarted) throw new IllegalStateException("Scientific world identity cannot be set after the first save");
         TallWorldSpec spec = TallWorldAdmission.requireCommit(selectedPreset,
                 TallWorldSpec.scientificBareRock(), capabilities, geolab$loaded);
         geolab$identity = TallWorldWorldMetadata.from(spec);
@@ -115,6 +132,8 @@ abstract class PrimaryLevelDataTallIdentityMixin implements TallWorldIdentityAcc
         // Missing is legacy/ordinary; present-but-invalid is fatal, never treated as absent.
         data.geolab$identity = TallWorldIdentityNbt.read(tag).orElse(null);
         data.geolab$planning = ScientificPlanningLifecycleNbt.read(tag, data.geolab$identity).orElse(null);
+        if (tag.contains(V5S1WorldNbt.KEY) && (data.geolab$identity == null || data.geolab$planning != null))
+            throw new IllegalStateException("V5 identity requires its tall envelope and forbids V4 planning");
         data.geolab$v5Scene = V5S1WorldNbt.read(tag).orElse(null);
         var generation = V5S1WorldNbt.readGenerationIdentity(tag);
         // Legacy finite fixtures predate the mode stamp; playable never inherits it.
@@ -122,6 +141,8 @@ abstract class PrimaryLevelDataTallIdentityMixin implements TallWorldIdentityAcc
                 : generation.orElse(com.geolab.worldgen.v5.V5S1ChunkGenerator.GENERATION_IDENTITY);
         if (data.geolab$v5Scene != null && (data.geolab$identity == null || data.geolab$planning != null))
             throw new IllegalStateException("V5 identity requires its tall envelope and forbids V4 planning");
+        if (data.geolab$v5Scene != null)
+            data.geolab$v5Archive = V5S1WorldNbt.prepare(data.geolab$v5Scene);
     }
 
     @Inject(method = "createTag", at = @At("RETURN"))
@@ -131,7 +152,8 @@ abstract class PrimaryLevelDataTallIdentityMixin implements TallWorldIdentityAcc
         if (geolab$planning != null)
             ScientificPlanningLifecycleNbt.write(callback.getReturnValue(), geolab$identity, geolab$planning);
         if (geolab$v5Scene != null) {
-            V5S1WorldNbt.write(callback.getReturnValue(), geolab$v5Scene);
+            if (geolab$v5Archive == null) throw new IllegalStateException("V5 world lacks its prepared save recipe");
+            V5S1WorldNbt.writePrepared(callback.getReturnValue(), geolab$v5Archive);
             callback.getReturnValue().putString(V5S1WorldNbt.GENERATION_KEY,
                     V5S1WorldNbt.requireGenerationIdentity(geolab$v5GenerationIdentity));
         }

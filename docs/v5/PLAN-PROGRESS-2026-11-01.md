@@ -1,0 +1,192 @@
+# V5 云端计划推进与验证边界
+
+最新三项连续推进见 [v36 扩域排水、规范配方与双模式入口](V36-THREE-TASK-COMPLETION-2026-11-01.md)：
+297,919项扩域检查、13项精确干态检查及十二组实际模型回归通过，原生专用探针
+和回执门禁已接线但未运行。源码交付分支`codex/v5-plan-progress-20261101`包含
+本页历次续推；正式游戏构建、安装和完整验收仍缺。
+
+最新场景续推见 [v35 来源层与背风雪接线](V35-SCENE-INTEGRATION-2026-11-01.md)：
+规范模型、真实归档重建、finite/playable预设及客户端/专服创建门禁已接线；专项
+71,071项和十组实际模型回归通过，原生7列fresh/save/reopen任务已准备但未执行。
+没有新试玩安装或完整验收；下述各轮记录保留原验证边界。
+
+最新地形续推见 [v34 岩性分区来源层](HETEROGENEOUS-FAILURE-LAYER-2026-11-01.md)：
+已有真实四阶段、逐源账和一米映射证据，九组纯模型回归通过；它是独立未校准
+实验，不改变本文各历史轮次的结果，不代表原生/客户端通过或新的试玩交付。
+
+日期：2026-11-01（Asia/Shanghai）。基线为远端
+`codex/v5-generation-chain-20261027` 的
+`582893cffb4e4db5ecf6ab02c80cdf8b0b896daa`。本地最初的 `8cf4765` 是旧快照，
+已核对远端并在独立工作分支 `codex/v5-plan-progress-20261101` 续推。
+执行依据为[最新交接](HANDOFF-2026-11-01.md)和
+[06 开发与验收](06-DELIVERY-AND-ACCEPTANCE.md)。不恢复 V4 因果迁移为主线。
+
+## 已完成的源码工作
+
+1. **生成器准备状态一次发布。**
+   [V5S1ChunkGenerator](../../src/main/java/com/geolab/worldgen/v5/V5S1ChunkGenerator.java)
+   原来先写 `scene`、后绑定 `water`；后者失败或取消时，生成器已显示 prepared，
+   后续 `prepare()` 会跳过失败步骤。现在用不可变 `BoundState(scene, water)`，
+   绑定成功并经过末尾取消检查后才作一次 volatile 发布。
+   direct prepare、fresh commit 和 saved restore 共用这一规则；同身份重复 restore
+   保留原完整 owner。消费者读取完整状态。
+2. **水与静态雪的冲突先拒绝。**
+   [V5S1NativeChunk](../../src/main/java/com/geolab/worldgen/v5/V5S1NativeChunk.java)
+   原先先返回雪，导致同一 Y 的水/雪重叠漏检。现在先检查水与岩石、沉积或雪的
+   重叠，并在第一次原生 section 写入前检查所有已取得柱的水区间。
+3. **有限水源不覆盖可玩延拓地形。**
+   水源只在其实际 plan 的半开 XZ 支持域内覆盖 solid 查询；域外继续使用生成器
+   已取得的实际列。此前非空有限水源会令域外 `expectedState` 返回空气，或让
+   `getBaseHeight` 取得错误高度，与实际 fill 不一致。当前 `.40` 冷事件无现代水，
+   这不是其用户崩溃原因的证据，也没有开放新的正水场景。
+
+[身份 QA](../../src/materialsQa/java/com/geolab/qa/materials/V5S1IdentityProbe.java)
+新增真实绑定路径内的取消、未准备状态、元数据未盖章、干净重试、原生查询一致性
+及重复 restore 保留控制；
+[原生 QA](../../src/materialsQa/java/com/geolab/qa/materials/V5S1NativeProbe.java)
+新增水/岩、沉积、雪冲突及半开水区间正反例。
+这些新 Minecraft QA 控制尚未在正式 bootstrap 中执行。
+
+上述修改没有改变科学模型公式、既有模型/归档/生成身份、默认配方或版本号。
+它们是源码修正，未构建 `.41`，未部署、提交或推送；当前交付仍是交接记录中的 `.40`。
+
+## 计划文档与崩溃取证
+
+[已实现内容证据映射](IMPLEMENTED-CONTENT-EVIDENCE-2026-11-01.md)落实 S3/G05
+已实现切片的形成条件、现代判据、观察点、C1/G2/C2 和历史同包保存重开证据，
+分别列出 v33 背风雪、v26 有限来源、v24 填积、v23 悬谷及主支谷前置。
+没有把历史结果当成本轮新测试，也没有将未实现 ID 删除或升档。
+
+新增[本地取证工具](../../tools/collect_v5_runtime_evidence.py)，只读取明确实例中的
+GeoLab 命名 JAR、`logs/latest.log` 和最新 crash report，记录哈希、模组元数据、
+时间与有界文本摘录。报告标明缺失、多包、旧日志和读取期间变化；不推断已载入包、
+崩溃根因或修复状态。不会访问玩家存档、启动游戏、安装或发送报告。
+
+在实际失败实例运行，输出使用实例外的一个新文件：
+
+```text
+python tools/collect_v5_runtime_evidence.py --instance "<实例目录>" --output "<实例外报告路径>.json"
+```
+
+需要 Python 3.11+。它按文件名发现 GeoLab，不能识别任意改名 JAR；有限摘录可能
+不含完整异常上下文。报告中的时间先后只比较观察到的文件时间，不证明同一次启动。
+当前云环境没有实际失败日志或玩家实例，因而尚未取得新的崩溃证据。
+
+## 首轮验证
+
+- 新取证工具的 8 项 Python 测试通过：缺失、多包、哈希/元数据、最新崩溃选择、
+  有界摘录、常见凭据参数脱敏、坏包、元数据大小限制及替换竞态均有控制。
+- 修改的 4 个 Java 文件通过 Java compiler API 的语法解析。
+  这是语法检查，不解析 Minecraft 类型，也不证明 Mixin 或运行行为。
+- 从空 class 输出目录明确编译未修改的模型源码子集后，原有
+  `SparseLandscapeEvolutionTest` 的 531 项检查及临时合成背风雪样例的 36 项检查通过。
+  后者覆盖平面/山脊解析遮蔽、反向风、有限库存、融雪、边界、预算和取消；无 stub。
+  两者只验证模型内核，不执行实际 v33 场景或本次修改的 Minecraft 适配器。
+- 独立静态复核覆盖状态发布、取消/重试、重复 restore、子类列查询、序列化 getter、
+  水/雪冲突及原生写入前检查；`git diff --check` 通过。
+- 内容映射的 56 个本地链接存在，所列四个历史产品 SHA 与各自交付记录一致。
+
+正式 Java25/NeoForge 类型编译、上述新 QA 执行、同包 fresh/save/reopen 与客户端
+检查仍待运行。本环境只有 Java21，未带正式依赖缓存；原始 V5 场景编译因缺少
+Minecraft/Mojang 类型失败。Gradle wrapper 的初次下载也未成功，不能把任何局部
+内核运行记为正式产品构建通过。历史 `.40` 回执不为本次修改背书。
+
+## 继续推进：实际模型回归与创建元数据提交
+
+在用户要求继续后，选择先验证当前模型及修正已确认的创建流程缺口，未增加未验收
+的地貌或新试玩包。
+
+**岩性与原生映射分离。** `V5S1Lithology` 保留原有枚举、物性参数、带场与选择公式；
+仅将 `nativeState()` 的 Minecraft 注册表访问移入现有 `V5S1NativeChunk.rockState()`。
+GRANITE/SANDSTONE 对应保持一致，全部 7 个生产/QA 调用点已更新。这样实际 V5
+场景、雪和归档检查可独立编译，不必给模型提供 Minecraft stub。
+
+新增[模型验证入口](../../tools/verify_v5_model.py)：
+
+```text
+python tools/verify_v5_model.py
+```
+
+需要带 compiler module 的 Java21 或更新版本，可用 `--java` 指定可执行文件、
+`--work-dir` 指定证据目录、`--timeout-seconds` 设置每条命令的上限。每次新建空 class
+输出目录，记录源码哈希、完整命令和各项退出码；编译失败则不运行测试。
+
+最终命令明确编译 52 份真实源码、使用空 classpath 和 `-implicit:none`，六组实际测试
+编译和运行均退出 0，运行期间所列源码哈希无变化：
+
+| 实际测试 | 结果 |
+| --- | --- |
+| `V5S1FiniteBedrockLayerTest` | 556 项检查通过，包含 v18 终态水文/完整 footprint 编译 |
+| `V5S1FiniteSourceFillTest` | 735 项检查通过 |
+| `V5S1PlayableContinuationTest` | 622779 项检查通过 |
+| `V5S1SnowSnapshotTest` | 65601 项检查通过 |
+| `V5S1ShelteredSnowTest` | 背风雪数值与实际历史控制通过；该测试不输出总数 |
+| `V5S1ShelteredSnowSceneTest` | 实际 v33/v26、C1/C2、归档重建及错误 forcing 拒绝通过 |
+
+实际 v33 场景指纹仍为
+`a7ef52032aae4ee8eac9f08c663e79d8706f2cca571a45c3289aae950879815e`，雪指纹仍为
+`9a1ee8986066629d85e23ab42c54d8aa2f302ed7b4e1288ec2b05a889663db39`，
+与历史 `.40` 记录一致。上述数值检查不是实际 Minecraft 世界运行。
+
+证据在 `work/next-v5-verification/durable-run/run-o2kapyhd/results.json`，
+`passed=true`。初次六组运行的 F07 因遗漏运行时 class 失败，以及隐式生成 class 的
+广域编译失败均保留；最终只显式补入三份原始运行时源码即通过，没有删除断言或
+使用失败编译残留 class。缺失 Java 的拒绝控制也通过。
+
+**创建元数据提交修正。** 发现 `PrimaryLevelData.createTag(null)` 已发生但尚未 parse
+的 fresh 数据仍能通过旧 lifecycle 预检，随后先发布 generator、盖 tall 身份，才在
+V5 attach 时因 `saveStarted` 拒绝，形成不能重试的部分状态。现在：
+
+1. 生成器先在本地完成完整 scene/water 绑定。
+2. `V5S1WorldAccess.geolab$commitFreshV5World` 在首个字段写入前检查 fresh/unsaved、
+   C1、模型与生成身份、能力准入和取消，并构造 tall 元数据。
+3. 元数据尾段只写 tall、scene、generation 三个字段；成功返回后才发布已完成的
+   generator `BoundState`，其间没有求解或取消回调。
+
+同时，独立的 tall identify 入口也拒绝首次保存之后盖章。该提交序列遵循现有
+ServerLevel 创建前、单一创建线程的调用约束，不是通用跨线程事务。
+新身份 QA 覆盖已序列化 fresh 数据拒绝、所有身份与 generator 保持未提交、同一个
+Prepared 对真正 fresh 数据重试，以及真实元数据校验路径内取消。
+
+这部分与 Mixin、新接口及原生方块映射的正式类型编译/执行仍未验证。独立静态复核
+未发现阻塞问题；11 个修改 Java 文件语法解析及 `git diff --check` 通过。
+`V5S1SceneTest` 本身包含真实 native 水源绑定控制，未列入上述独立模型套件，仍需
+正式门禁执行；没有为了取得纯模型通过而删除这些控制。
+
+正式构建的 NeoForge Maven 域返回当前网络策略的 HTTP 403，依赖缓存与 Java25
+也未齐备；没有绕过该限制。新创建/原生探针及实际 fresh/save/reopen、客户端、
+当前用户崩溃和科学校准继续未验收。版本号、默认配方、模型/存档身份与安装包未改。
+
+## 高价值续推：保存配方与缓存驻留
+
+[保存配方复用与列缓存所有权](SAVE-AND-CACHE-2026-11-01.md)记录本批源码：冻结场景
+在创建/重开时准备小型配方，保存时防御复制；列缓存改用弱场景引用。三份旧格式
+golden 相同，七组实际模型回归通过，新 prepared archive 专项 29 项通过。
+局部 189 字节配方的重复验证/编码成本可避免，尚无完整保存延迟或 OOM 修复证据；
+新的 NBT/列缓存 QA 待正式执行。前述六组回归为上一批记录，本批已扩至七组。
+
+## 继续推进：恢复输入前置拒绝
+
+[存档恢复预检](ARCHIVE-PREFLIGHT-2026-11-01.md)修正了损坏指纹、外层模式/模型
+错配及已知不兼容元数据先重建后拒绝的问题。新专项208项、八组实际模型回归通过，
+旧格式golden不变；合法格式指纹仍完整重建并核对。Minecraft/NBT新tripwire待正式
+执行，legacy边界、科学C1与UNKNOWN未放宽。本批未生成或部署新包。
+
+## 仍需推进
+
+先取得真实失败启动日志/崩溃报告和包身份，再决定相应崩溃修正与下一份可玩增量。
+正式环境应重跑受影响的 identity/native 探针，以及当前 v33、旧模型身份、创建、
+保存和独立 JVM 重开控制；仍不能开放已拒收的山脊、谷肩或湿耦合候选。
+
+可在具备 Java25 与正式依赖的隔离环境执行下列受影响门禁；这些命令不是本轮通过记录，
+运行世界测试须使用新的 run ID：
+
+```text
+java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain --no-daemon compileJava compileTestJava materialsQaClasses verifyV5S1Scene verifyV5S1Snow verifyV5S1ShelteredSnow verifyV5S1ShelteredSnowScene verifyV5S1ProductionAdmission
+java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain --no-daemon --no-configuration-cache verifyV5S1NativeStorage
+java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain --no-daemon --no-configuration-cache verifyV5S1WorldStorage -Pv5WorldRun=<new-id> -Pv5WorldPlayable=true -Pv5WorldShelteredSnow=true
+```
+
+S1 的科学校准、客户端画面、完整路线和长飞/FPS/OOM；S2 的真实共享边界；
+S3 的其余内容及全部正反见证仍未完成。第一部分完整验收保持 **0/79、0/6**。
+本轮静态修正不构成用户当前崩溃已修复、完整 V5 已完成或性能目标已达到的结论。

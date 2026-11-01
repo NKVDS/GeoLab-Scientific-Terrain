@@ -16,9 +16,15 @@ public final class MaterialsSectionQaMod {
                 && !Boolean.getBoolean("geolab.v5S1WorldVerification"))
             throw new IllegalStateException("Material QA harness requires its isolated launch");
         if (Boolean.getBoolean("geolab.v5S1WorldVerification")) {
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(V5S1WorldProbe::onStarted);
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(V5S1WorldProbe::onTick);
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(V5S1WorldProbe::onStopped);
+            if (Boolean.getBoolean("geolab.v5S1ExpandedDrainingWorld")) {
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(V5S1ExpandedDrainingWorldProbe::onStarted);
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(V5S1ExpandedDrainingWorldProbe::onTick);
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(V5S1ExpandedDrainingWorldProbe::onStopped);
+            } else {
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(V5S1WorldProbe::onStarted);
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(V5S1WorldProbe::onTick);
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(V5S1WorldProbe::onStopped);
+            }
         }
         bus.addListener(MaterialsSectionQaMod::onComplete);
     }
@@ -33,7 +39,9 @@ public final class MaterialsSectionQaMod {
                 if(!actual.equals(System.getProperty("geolab.materialsSectionProductSha256")))
                     throw new IllegalStateException("Section probe loaded a stale product JAR");
                 if (Boolean.getBoolean("geolab.v5S1WorldVerification")) {
-                    GeoLab.LOGGER.info("V5_S1_WORLD_PACKAGE_OK sha256={}", actual);
+                    if (Boolean.getBoolean("geolab.v5S1ExpandedDrainingWorld"))
+                        GeoLab.LOGGER.info("V5_S1_EXPANDED_DRAINING_WORLD_PACKAGE_OK sha256={}", actual);
+                    else GeoLab.LOGGER.info("V5_S1_WORLD_PACKAGE_OK sha256={}", actual);
                     return;
                 }
                 if (Boolean.getBoolean("geolab.v5S1NativeVerification")) {

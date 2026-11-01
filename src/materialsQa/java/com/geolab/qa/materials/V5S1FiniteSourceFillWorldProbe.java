@@ -130,7 +130,7 @@ final class V5S1FiniteSourceFillWorldProbe {
         var controlState = V5S1NativeChunk.state(controlColumn, witnessY);
         GeoLab.LOGGER.info("V5_S1_FINITE_SOURCE_MATERIAL actual={} v24={} y={} actual_column={} v24_column={}",
                 nativeRock, controlState, witnessY, actualColumn, controlColumn);
-        if (!nativeRock.equals(actualColumn.lithology().nativeState())
+        if (!nativeRock.equals(V5S1NativeChunk.rockState(actualColumn.lithology()))
                 || nativeRock.equals(controlState) || witnessY <= controlColumn.bedrockTopY()) {
             throw new IllegalStateException("retained bedrock lacks a native rock/non-rock contrast: actual="
                     + nativeRock + " v24=" + controlState + " y=" + witnessY);

@@ -60,6 +60,7 @@ public final class V5S1WorldProbe {
     private static V5S1ValleyFillWorldProbe.Result valleyFillSite;
     private static V5S1FiniteSourceFillWorldProbe.Result finiteSourceFillSite;
     private static V5S1ShelteredSnowWorldProbe.Result shelteredSnowSite;
+    private static V5S1HeterogeneousSnowWorldProbe.Result heterogeneousSnowSite;
     private static V5S1SavePressureProbe.Result savePressure;
     private static V5S1ExplorationProbe exploration;
     private V5S1WorldProbe() {}
@@ -136,6 +137,10 @@ public final class V5S1WorldProbe {
                 finiteSourceFillSite = V5S1FiniteSourceFillWorldProbe.run(level, generator, root, reopen);
             if (V5S1SceneGenerator.SHELTERED_SNOW_MODEL_VERSION.equals(generator.modelVersion()))
                 shelteredSnowSite = V5S1ShelteredSnowWorldProbe.run(level, generator, root, reopen, witnessExclusions);
+            if (V5S1SceneGenerator.HETEROGENEOUS_SNOW_MODEL_VERSION.equals(generator.modelVersion())) {
+                heterogeneousSnowSite = V5S1HeterogeneousSnowWorldProbe.run(level, generator, root, reopen, witnessExclusions);
+                reads += heterogeneousSnowSite.blockReads();
+            }
             var snowChunk = level.getChunkAt(editedSnow);
             var snowState = level.getBlockState(editedSnow);
             boolean managed = StaticClimateControl.isManaged(level, editedSnow);
@@ -507,6 +512,15 @@ public final class V5S1WorldProbe {
                             + "\nsheltered_snow_connected_area_m2=" + shelteredSnowSite.connectedAreaSquareMetres()
                             + "\nsheltered_snow_witness_layer_delta=" + shelteredSnowSite.witnessLayerDelta()
                             + "\nsheltered_snow_tp=" + shelteredSnowSite.tp())
+                    + "\nheterogeneous_snow_native_witness=" + (heterogeneousSnowSite != null)
+                    + (heterogeneousSnowSite == null ? "" : "\nheterogeneous_snow_sites_sha256=" + heterogeneousSnowSite.sitesSha256()
+                            + "\nheterogeneous_snow_continuous_bedrock_delta_m=" + heterogeneousSnowSite.continuousBedrockDeltaMetres()
+                            + "\nheterogeneous_snow_mapped_bedrock_delta_blocks=" + heterogeneousSnowSite.mappedBedrockDeltaBlocks()
+                            + "\nheterogeneous_snow_positive_layers=" + heterogeneousSnowSite.positiveSnowLayers()
+                            + "\nheterogeneous_snow_bare_layers=" + heterogeneousSnowSite.bareSnowLayers()
+                            + "\nheterogeneous_snow_native_block_reads=" + heterogeneousSnowSite.blockReads()
+                            + "\nheterogeneous_snow_checked_columns=" + heterogeneousSnowSite.checkedColumns()
+                            + "\nheterogeneous_snow_tp=" + heterogeneousSnowSite.tp())
                     + "\nfinite_bedrock_v17_controls_skipped=" + finiteBedrock
                     + "\nsave_peak_snapshots_after_stop=" + io.geolab$peakChunkWrites()
                     + "\nsave_active_after_stop=" + io.geolab$activeChunkWrites()
