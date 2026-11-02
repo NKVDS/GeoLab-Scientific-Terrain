@@ -35,18 +35,27 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
     }));
 
     private static final BlockState ROCK = Blocks.STONE.defaultBlockState();
-    private volatile long worldSeed;
+    private volatile Long worldSeed;
     public S2SeededAlpineChunkGenerator(BiomeSource biomes) { super(biomes); }
 
+    private long requireSeed() {
+        Long seed = worldSeed;
+        if (seed == null) throw new IllegalStateException("S2 world seed has not been bound");
+        return seed;
+    }
     private int height(int x, int z) { return Math.max(getMinY(), Math.min(getMinY() + getGenDepth() - 1,
-            S2SeededAlpineRegion.sampleHeight(worldSeed, x, z))); }
+            S2SeededAlpineRegion.sampleHeight(requireSeed(), x, z))); }
     @Override protected MapCodec<? extends ChunkGenerator> codec() { return CODEC; }
-    @Override public ChunkGeneratorStructureState createState(HolderLookup<StructureSet> structures, RandomState random, long seed) {
+    @Override public synchronized ChunkGeneratorStructureState createState(HolderLookup<StructureSet> structures, RandomState random, long seed) {
+        if (worldSeed != null && worldSeed.longValue() != seed)
+            throw new IllegalStateException("S2 generator cannot change world seed");
         worldSeed = seed;
         return ChunkGeneratorStructureState.createForFlat(random, seed, biomeSource, java.util.stream.Stream.empty());
     }
     @Override public CompletableFuture<ChunkAccess> fillFromNoise(Blender blender, RandomState random,
             StructureManager structures, ChunkAccess chunk) {
+        requireSeed();
+        if (!blender.isEmpty()) throw new IllegalStateException("S2 cannot blend generation identities");
         for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
             int wx = chunk.getPos().getMinBlockX() + x, wz = chunk.getPos().getMinBlockZ() + z;
             int top = height(wx, wz);

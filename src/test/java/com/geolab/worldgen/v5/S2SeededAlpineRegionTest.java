@@ -22,8 +22,12 @@ public final class S2SeededAlpineRegionTest {
         long[] mutableCopy = a.boundary().east();
         mutableCopy[0] ^= 1L;
         check(a.boundary().east()[0] == originalEdge, "boundary snapshot leaked mutable array");
-        check(a.skeleton().peakElevation() > a.skeleton().ridgeElevation(), "peak below ridge");
-        check(a.skeleton().ridgeElevation() > a.skeleton().valleyElevation(), "ridge below valley");
+        check(a.skeleton().peakElevation() == S2SeededAlpineRegion.sampleHeight(73, a.skeleton().peakX(), a.skeleton().peakZ()), "invented peak");
+        check(a.skeleton().valleyElevation() == S2SeededAlpineRegion.sampleHeight(73, a.skeleton().valleyX(), a.skeleton().valleyZ()), "invented valley");
+        for (int z = 0; z < 256; z += 8) for (int x = 0; x < 256; x += 8) {
+            int h = S2SeededAlpineRegion.sampleHeight(73, x, z);
+            check(h <= a.skeleton().peakElevation() && h >= a.skeleton().valleyElevation(), "survey extrema mismatch");
+        }
         check(a.skeleton().peakRelief() == a.skeleton().peakElevation() - a.skeleton().valleyElevation(), "peak relief mismatch");
         check(a.skeleton().ridgeRelief() == a.skeleton().ridgeElevation() - a.skeleton().valleyElevation(), "ridge relief mismatch");
         check(S2SeededAlpineRegion.sampleHeight(73, 31, 47) == S2SeededAlpineRegion.sampleHeight(73, 31, 47), "sample not deterministic");

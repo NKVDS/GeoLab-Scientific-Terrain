@@ -20,6 +20,7 @@ public final class S2SeededAlpineRegion {
         @Override public long[] west() { return west.clone(); }
         @Override public long[] east() { return east.clone(); }
     }
+    /** Eight-metre surface survey; ridge fields are a midpoint witness, not a ridge classification. */
     public record Skeleton(int peakX, int peakZ, int ridgeX, int ridgeZ,
                            int valleyX, int valleyZ, long peakElevation, long ridgeElevation,
                            long valleyElevation, long peakRelief, long ridgeRelief, long digest) {}
@@ -38,6 +39,8 @@ public final class S2SeededAlpineRegion {
     public static Snapshot prepare(long seed, RegionKey key, BooleanSupplier cancelled) {
         if (cancelled == null) throw new IllegalArgumentException("Missing cancellation supplier");
         Bounds b = support(key);
+        Math.addExact(b.minX(), REGION_SIZE);
+        Math.addExact(b.minZ(), REGION_SIZE);
         long[] n = new long[EDGE_SAMPLES], s = new long[EDGE_SAMPLES], w = new long[EDGE_SAMPLES], e = new long[EDGE_SAMPLES];
         for (int i = 0; i < EDGE_SAMPLES; i++) {
             if (cancelled.getAsBoolean()) throw new CancellationException("S2 region preparation cancelled");
@@ -49,16 +52,24 @@ public final class S2SeededAlpineRegion {
         long watershed = hash(seed, b.minX() + 127, b.minZ() + 127, 0x5753484544L);
         long outlet = hash(seed, b.minX() + 128, b.minZ() + REGION_SIZE - 1, 0x4f55544c4554L);
         long material = hash(seed, b.minX() + 64, b.minZ() + 192, 0x4d41544cL) & 3L;
-        int peakX = b.minX() + (int)Long.remainderUnsigned(hash(seed, b.minX(), b.minZ(), 1), REGION_SIZE);
-        int peakZ = b.minZ() + (int)Long.remainderUnsigned(hash(seed, b.minX(), b.minZ(), 2), REGION_SIZE);
-        int ridgeX = b.minX() + (int)Long.remainderUnsigned(hash(seed, b.minX(), b.minZ(), 3), REGION_SIZE);
-        int ridgeZ = b.minZ() + (int)Long.remainderUnsigned(hash(seed, b.minX(), b.minZ(), 5), REGION_SIZE);
-        int valleyX = b.minX() + (int)Long.remainderUnsigned(hash(seed, b.minX(), b.minZ(), 4), REGION_SIZE);
-        int valleyZ = b.minZ() + (int)Long.remainderUnsigned(hash(seed, b.minX(), b.minZ(), 6), REGION_SIZE);
-        long valleyElevation = 500 + Long.remainderUnsigned(hash(seed, valleyX, valleyZ, 0x56414c4cL), 400);
-        long ridgeElevation = 900 + Long.remainderUnsigned(hash(seed, ridgeX, ridgeZ, 0x52494447L), 500);
-        long peakElevation = 1400 + Long.remainderUnsigned(hash(seed, peakX, peakZ, 0x5045414bL), 900);
-        long digest = hash(seed, peakX * 31L + ridgeX, peakZ * 17L + valleyZ, 0x534b454cL);
+        // Summarize the actual published surface, never independently invented elevations.
+        int peakX = b.minX(), peakZ = b.minZ(), valleyX = peakX, valleyZ = peakZ;
+        long peakElevation = Long.MIN_VALUE, valleyElevation = Long.MAX_VALUE;
+        long digest = hash(seed, key.x(), key.z(), 0x534b454cL);
+        for (int dz = 0; dz < REGION_SIZE; dz += 8) {
+            if (cancelled.getAsBoolean()) throw new CancellationException("S2 surface survey cancelled");
+            for (int dx = 0; dx < REGION_SIZE; dx += 8) {
+                int x = Math.addExact(b.minX(), dx), z = Math.addExact(b.minZ(), dz);
+                int height = sampleHeight(seed, x, z);
+                digest = mix(digest ^ hash(height, x, z, 0x535552564559L));
+                if (height > peakElevation) { peakElevation = height; peakX = x; peakZ = z; }
+                if (height < valleyElevation) { valleyElevation = height; valleyX = x; valleyZ = z; }
+            }
+        }
+        // The existing ridge slot is a slope witness only; no ridge topology is certified.
+        int ridgeX = Math.toIntExact(((long) peakX + valleyX) / 2);
+        int ridgeZ = Math.toIntExact(((long) peakZ + valleyZ) / 2);
+        long ridgeElevation = sampleHeight(seed, ridgeX, ridgeZ);
         Boundary boundary = new Boundary(n, s, w, e, watershed, outlet, material);
         Skeleton skeleton = new Skeleton(peakX, peakZ, ridgeX, ridgeZ, valleyX, valleyZ,
                 peakElevation, ridgeElevation, valleyElevation, peakElevation - valleyElevation,
@@ -79,7 +90,7 @@ public final class S2SeededAlpineRegion {
         long h = hash(seed, key.x(), key.z(), 0x534e4150L);
         for (long[] edge : new long[][] {b.north(), b.south(), b.west(), b.east()}) for (long v : edge) h = mix(h ^ v);
         h = mix(h ^ b.watershed() ^ b.outlet() ^ b.material() ^ s.digest());
-        return VERSION + ":" + HexFormat.of().toHexDigits(h);
+        return VERSION + "/surface-survey-v2:" + HexFormat.of().toHexDigits(h);
     }
     private static double lattice(long seed, int x, int z) {
         return Long.remainderUnsigned(hash(seed, x, z, 0x534d4f4f5448L), 2001) / 1000.0 - 1.0;
