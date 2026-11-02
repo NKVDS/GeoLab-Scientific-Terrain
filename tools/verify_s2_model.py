@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Compile real S2 pure sources in a fresh directory with Java21+, then verify.
+Optional --export exports the same v2 continuous surface used by world generation.
+This does not compile Minecraft adapters or run Minecraft.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCES = [
+    ROOT / 'src/main/java/com/geolab/worldgen/v5' / (name + '.java')
+    for name in ('S2SeededAlpineRegion', 'S2InheritedRelief')
+] + [
+    ROOT / 'src/test/java/com/geolab/worldgen/v5' / (name + '.java')
+    for name in ('S2SeededAlpineRegionTest', 'S2InheritedReliefTest')
+]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--java', default='java')
+    parser.add_argument('--export', action='store_true')
+    args = parser.parse_args()
+    base = ROOT / 'work/s2-model'
+    base.mkdir(parents=True, exist_ok=True)
+    run = Path(tempfile.mkdtemp(prefix='run-', dir=base))
+    classes = run / 'classes'
+    classes.mkdir()
+    hashes = lambda: {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in SOURCES}
+    report = {'sources_before': hashes(), 'commands': [], 'minecraft_tested': False}
+    commands = [[args.java, '-m', 'jdk.compiler/com.sun.tools.javac.Main', '-implicit:none',
+                 '-classpath', str(classes), '-d', str(classes), *map(str, SOURCES)]]
+    for name in ('S2SeededAlpineRegionTest', 'S2InheritedReliefTest'):
+        cmd = [args.java, '-cp', str(classes), 'com.geolab.worldgen.v5.' + name]
+        if args.export and name == 'S2InheritedReliefTest':
+            cmd.append(str(run / 'surface.csv'))
+        commands.append(cmd)
+    passed = True
+    for index, command in enumerate(commands):
+        log = run / f'{index}.log'
+        with log.open('w') as stream:
+            try:
+                code = subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT,
+                                      timeout=120, check=False).returncode
+            except (OSError, subprocess.TimeoutExpired) as error:
+                stream.write(str(error))
+                code = -1
+        report['commands'].append({'argv': command, 'exit_code': code, 'log': log.name})
+        print(log.read_text(), end='')
+        if code:
+            passed = False
+            break
+    report['sources_after'] = hashes()
+    report['passed'] = passed and report['sources_before'] == report['sources_after']
+    (run / 'results.json').write_text(json.dumps(report, indent=2) + '\n')
+    print(run / 'results.json')
+    return 0 if report['passed'] else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

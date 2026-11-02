@@ -5,7 +5,7 @@
       "generator": {
         "type": "geolab:s2_seeded_alpine",
         "biome_source": {"type": "minecraft:fixed", "biome": "geolab:alpine_bare_rock"},
-        "model": "s2-seeded-alpine-region-v1"
+        "model": "s2-inherited-poisson-relief-v2"
       }
     },
     "minecraft:the_nether": {

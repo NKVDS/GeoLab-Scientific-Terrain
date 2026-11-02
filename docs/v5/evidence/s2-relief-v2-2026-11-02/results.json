@@ -1,0 +1,21 @@
+{
+  "model": "s2-inherited-poisson-relief-v2",
+  "passed": true,
+  "source_sha256": {
+    "src/main/java/com/geolab/worldgen/v5/S2SeededAlpineRegion.java": "65eedc97b24db003a8a8845f37408b114c1f6f68205e6d14c528ff8c093735e1",
+    "src/main/java/com/geolab/worldgen/v5/S2InheritedRelief.java": "8633501a63cd8fd501ef2a6e94c2b3fee31ecd7bd00e526d3b5711eabface03a",
+    "src/test/java/com/geolab/worldgen/v5/S2SeededAlpineRegionTest.java": "a3abcddac3d0c6f774f0b8bd779d368353ff9ad98ef010809e6f2c2b6f4726a5",
+    "src/test/java/com/geolab/worldgen/v5/S2InheritedReliefTest.java": "851f5ce399080bf610d3634d88787a96b8f2f7cba455e5eed3795a67784f3eb6"
+  },
+  "checks": 11757,
+  "sampled_min_y": -47.99,
+  "sampled_max_y": 303.99,
+  "gradient_xz_ratio": 1.00019,
+  "gradient_cross_correlation": 0.0303,
+  "minecraft_tested": false,
+  "height_batch_256_cost_ms": {
+    "median": 1.197,
+    "p95": 5.427,
+    "scope": "one local warm run, excludes Minecraft and block writes"
+  }
+}

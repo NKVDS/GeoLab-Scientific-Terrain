@@ -25,31 +25,42 @@ import net.minecraft.world.level.levelgen.structure.StructureSet;
 
 /** Small, ordinary-height S2 visual prototype; it has no V5 save lifecycle. */
 public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
-    public static final String MODEL = S2SeededAlpineRegion.VERSION;
+    public static final String MODEL = S2InheritedRelief.VERSION;
+    private final String model;
+    private volatile S2InheritedRelief inheritedRelief;
     public static final MapCodec<S2SeededAlpineChunkGenerator> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(S2SeededAlpineChunkGenerator::getBiomeSource),
-            com.mojang.serialization.Codec.STRING.optionalFieldOf("model", MODEL).forGetter(g -> MODEL)
+            com.mojang.serialization.Codec.STRING.optionalFieldOf("model", S2SeededAlpineRegion.VERSION).forGetter(g -> g.model)
     ).apply(i, (biomes, model) -> {
-        if (!MODEL.equals(model)) throw new IllegalArgumentException("Unsupported S2 model: " + model);
-        return new S2SeededAlpineChunkGenerator(biomes);
+        if (!MODEL.equals(model) && !S2SeededAlpineRegion.VERSION.equals(model)) throw new IllegalArgumentException("Unsupported S2 model: " + model);
+        return new S2SeededAlpineChunkGenerator(biomes, model);
     }));
 
     private static final BlockState ROCK = Blocks.STONE.defaultBlockState();
     private volatile Long worldSeed;
-    public S2SeededAlpineChunkGenerator(BiomeSource biomes) { super(biomes); }
+    public S2SeededAlpineChunkGenerator(BiomeSource biomes) { this(biomes, MODEL); }
+    private S2SeededAlpineChunkGenerator(BiomeSource biomes, String model) {
+        super(biomes); this.model = model;
+    }
 
     private long requireSeed() {
         Long seed = worldSeed;
         if (seed == null) throw new IllegalStateException("S2 world seed has not been bound");
         return seed;
     }
-    private int height(int x, int z) { return Math.max(getMinY(), Math.min(getMinY() + getGenDepth() - 1,
-            S2SeededAlpineRegion.sampleHeight(requireSeed(), x, z))); }
+    private int height(int x, int z) {
+        long seed = requireSeed();
+        return MODEL.equals(model) ? inheritedRelief.surfaceY(x, z)
+                : S2SeededAlpineRegion.sampleHeight(seed, x, z);
+    }
     @Override protected MapCodec<? extends ChunkGenerator> codec() { return CODEC; }
     @Override public synchronized ChunkGeneratorStructureState createState(HolderLookup<StructureSet> structures, RandomState random, long seed) {
         if (worldSeed != null && worldSeed.longValue() != seed)
             throw new IllegalStateException("S2 generator cannot change world seed");
-        worldSeed = seed;
+        if (worldSeed == null) {
+            inheritedRelief = new S2InheritedRelief(seed);
+            worldSeed = seed; // publish the complete sampler before exposing the bound seed
+        }
         return ChunkGeneratorStructureState.createForFlat(random, seed, biomeSource, java.util.stream.Stream.empty());
     }
     @Override public CompletableFuture<ChunkAccess> fillFromNoise(Blender blender, RandomState random,
@@ -79,5 +90,5 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
     @Override public void applyCarvers(WorldGenRegion level, long seed, RandomState random, BiomeManager biomes, StructureManager structures, ChunkAccess chunk) {}
     @Override public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structures) {}
     @Override public void spawnOriginalMobs(WorldGenRegion level) {}
-    @Override public void addDebugScreenInfo(List<String> lines, RandomState random, BlockPos pos) { lines.add("S2 seeded alpine visual prototype"); }
+    @Override public void addDebugScreenInfo(List<String> lines, RandomState random, BlockPos pos) { lines.add("S2 inherited terrain (uncalibrated): " + model); }
 }
