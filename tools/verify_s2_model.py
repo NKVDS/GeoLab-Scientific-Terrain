@@ -13,13 +13,14 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = [
     ROOT / 'src/main/java/com/geolab/worldgen/v5' / (name + '.java')
-    for name in ('S2SeededAlpineRegion', 'S2InheritedRelief', 'S2WeatheringHistory')
+    for name in ('S2SeededAlpineRegion', 'S2InheritedRelief', 'S2WeatheringHistory', 'S2HillslopeHistory')
 ] + [
     ROOT / 'src/test/java/com/geolab/worldgen/v5' / (name + '.java')
-    for name in ('S2SeededAlpineRegionTest', 'S2InheritedReliefTest', 'S2WeatheringHistoryTest')
+    for name in ('S2SeededAlpineRegionTest', 'S2InheritedReliefTest', 'S2WeatheringHistoryTest', 'S2HillslopeHistoryTest')
 ]
 
 SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/natural/CoverLimitedWeathering.java')
+SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/natural/SedimentDiffusionFlux.java')
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -35,7 +36,7 @@ def main():
     report = {'sources_before': hashes(), 'commands': [], 'minecraft_tested': False}
     commands = [[args.java, '-m', 'jdk.compiler/com.sun.tools.javac.Main', '-implicit:none',
                  '-classpath', str(classes), '-d', str(classes), *map(str, SOURCES)]]
-    for name in ('S2SeededAlpineRegionTest', 'S2InheritedReliefTest', 'S2WeatheringHistoryTest'):
+    for name in ('S2SeededAlpineRegionTest', 'S2InheritedReliefTest', 'S2WeatheringHistoryTest', 'S2HillslopeHistoryTest'):
         cmd = [args.java, '-cp', str(classes), 'com.geolab.worldgen.v5.' + name]
         if args.export and name == 'S2InheritedReliefTest':
             cmd.append(str(run / 'surface.csv'))

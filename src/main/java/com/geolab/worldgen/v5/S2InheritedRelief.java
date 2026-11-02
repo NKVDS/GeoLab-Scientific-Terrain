@@ -30,6 +30,13 @@ public final class S2InheritedRelief {
     public double elevation(double x, double z) {
         if (!Double.isFinite(x) || !Double.isFinite(z) || Math.abs(x) > 30_000_000 || Math.abs(z) > 30_000_000)
             throw new IllegalArgumentException("S2 coordinates outside the Minecraft world envelope");
+        return supportElevation(x,z);
+    }
+
+    /** Same mathematical field, with bounded support beyond the playable edge for local histories. */
+    double supportElevation(double x, double z) {
+        if (!Double.isFinite(x) || !Double.isFinite(z) || Math.abs(x)>30_001_024 || Math.abs(z)>30_001_024)
+            throw new IllegalArgumentException("S2 history support out of bounds");
         double value = 0;
         for (int band = 0; band < SCALES.length; band++) {
             double scale = SCALES[band];

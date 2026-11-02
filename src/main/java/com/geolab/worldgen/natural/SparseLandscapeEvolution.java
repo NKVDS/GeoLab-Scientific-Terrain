@@ -893,8 +893,8 @@ public final class SparseLandscapeEvolution {
             work.tick(); int a = topology.a[k], b = topology.b[k]; Edge e = mesh.edges().get(k);
             double drop = state.surface(mesh, a) - state.surface(mesh, b);
             int donor = drop >= 0 ? a : b;
-            flux[k] = diffusivity(mesh.nodes().get(a), mesh.nodes().get(b)) * e.faceWidthMetres()
-                    * drop / e.distanceMetres() * dt * (1 - mesh.nodes().get(donor).porosity());
+            flux[k] = SedimentDiffusionFlux.requestedSolid(diffusivity(mesh.nodes().get(a), mesh.nodes().get(b)),
+                    e.faceWidthMetres(), drop, e.distanceMetres(), dt, mesh.nodes().get(donor).porosity());
             computedFinite(flux[k]);
             if ((state.previousCheckpoint != null || state.reservoir != null) && drop != 0 && state.sediment[donor] > 0
                     && diffusivity(mesh.nodes().get(a), mesh.nodes().get(b)) > 0 && flux[k] == 0)

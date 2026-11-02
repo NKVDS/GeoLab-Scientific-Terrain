@@ -18,6 +18,7 @@ import time
 ROOT = Path(__file__).resolve().parent.parent
 
 MAIN_SOURCES = [
+    "src/main/java/com/geolab/worldgen/natural/SedimentDiffusionFlux.java",
     "src/main/java/com/geolab/worldgen/natural/CoverLimitedWeathering.java",
     "src/main/java/com/geolab/worldgen/geology/GeologicalHistory.java",
     "src/main/java/com/geolab/worldgen/height/TallWorldSpec.java",

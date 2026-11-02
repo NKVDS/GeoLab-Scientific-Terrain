@@ -25,14 +25,15 @@ import net.minecraft.world.level.levelgen.structure.StructureSet;
 
 /** Small, ordinary-height S2 visual prototype; it has no V5 save lifecycle. */
 public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
-    public static final String MODEL = S2WeatheringHistory.VERSION;
+    public static final String MODEL = S2HillslopeHistory.VERSION;
     private final String model;
     private volatile S2InheritedRelief inheritedRelief;
+    private volatile S2HillslopeHistory hillslope;
     public static final MapCodec<S2SeededAlpineChunkGenerator> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(S2SeededAlpineChunkGenerator::getBiomeSource),
             com.mojang.serialization.Codec.STRING.optionalFieldOf("model", S2SeededAlpineRegion.VERSION).forGetter(g -> g.model)
     ).apply(i, (biomes, model) -> {
-        if (!MODEL.equals(model) && !S2InheritedRelief.VERSION.equals(model) && !S2SeededAlpineRegion.VERSION.equals(model)) throw new IllegalArgumentException("Unsupported S2 model: " + model);
+        if (!MODEL.equals(model) && !S2WeatheringHistory.VERSION.equals(model) && !S2InheritedRelief.VERSION.equals(model) && !S2SeededAlpineRegion.VERSION.equals(model)) throw new IllegalArgumentException("Unsupported S2 model: " + model);
         return new S2SeededAlpineChunkGenerator(biomes, model);
     }));
 
@@ -48,18 +49,29 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
         if (seed == null) throw new IllegalStateException("S2 world seed has not been bound");
         return seed;
     }
-    private int height(int x, int z) {
+    private record Projection(int rockTop, int surfaceTop) {}
+    private Projection project(int x, int z) {
         long seed = requireSeed();
-        if (MODEL.equals(model)) return S2WeatheringHistory.sample(inheritedRelief,x,z).surfaceTop();
-        return S2InheritedRelief.VERSION.equals(model) ? inheritedRelief.surfaceY(x,z)
+        if (MODEL.equals(model)) {
+            var column = hillslope.sample(x,z);
+            return new Projection(column.rockTop(), column.surfaceTop());
+        }
+        if (S2WeatheringHistory.VERSION.equals(model)) {
+            var column = S2WeatheringHistory.sample(inheritedRelief,x,z);
+            return new Projection(column.rockTop(), column.surfaceTop());
+        }
+        int top = S2InheritedRelief.VERSION.equals(model) ? inheritedRelief.surfaceY(x,z)
                 : S2SeededAlpineRegion.sampleHeight(seed,x,z);
+        return new Projection(top,top);
     }
+    private int height(int x, int z) { return project(x,z).surfaceTop(); }
     @Override protected MapCodec<? extends ChunkGenerator> codec() { return CODEC; }
     @Override public synchronized ChunkGeneratorStructureState createState(HolderLookup<StructureSet> structures, RandomState random, long seed) {
         if (worldSeed != null && worldSeed.longValue() != seed)
             throw new IllegalStateException("S2 generator cannot change world seed");
         if (worldSeed == null) {
             inheritedRelief = new S2InheritedRelief(seed);
+            hillslope = new S2HillslopeHistory(inheritedRelief);
             worldSeed = seed; // publish the complete sampler before exposing the bound seed
         }
         return ChunkGeneratorStructureState.createForFlat(random, seed, biomeSource, java.util.stream.Stream.empty());
@@ -68,13 +80,19 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
             StructureManager structures, ChunkAccess chunk) {
         requireSeed();
         if (!blender.isEmpty()) throw new IllegalStateException("S2 cannot blend generation identities");
+        var columns = new Projection[256];
         for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
-            int wx = chunk.getPos().getMinBlockX() + x, wz = chunk.getPos().getMinBlockZ() + z;
-            var history = MODEL.equals(model) ? S2WeatheringHistory.sample(inheritedRelief,wx,wz) : null;
-            int top = history == null ? height(wx,wz) : history.surfaceTop();
-            int rockTop = history == null ? top : history.rockTop();
-            for (int y = getMinY(); y <= top; y++) chunk.setBlockState(new BlockPos(wx, y, wz),
-                    y <= rockTop ? ROCK : Blocks.GRAVEL.defaultBlockState(), 0);
+            var column = project(chunk.getPos().getMinBlockX()+x, chunk.getPos().getMinBlockZ()+z);
+            if (column.rockTop() < getMinY() || column.surfaceTop() >= getMinY()+getGenDepth())
+                throw new IllegalStateException("S2 history exceeds native height envelope");
+            columns[z*16+x] = column;
+        }
+        // Finish all history work before beginning native mutation.
+        for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+            int wx = chunk.getPos().getMinBlockX()+x, wz = chunk.getPos().getMinBlockZ()+z;
+            var column = columns[z*16+x];
+            for (int y = getMinY(); y <= column.surfaceTop(); y++)
+                chunk.setBlockState(new BlockPos(wx,y,wz), y <= column.rockTop() ? ROCK : Blocks.GRAVEL.defaultBlockState(), 0);
         }
         Heightmap.primeHeightmaps(chunk, java.util.EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG, Heightmap.Types.OCEAN_FLOOR_WG));
         return CompletableFuture.completedFuture(chunk);
@@ -83,14 +101,12 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
         return Math.min(height(x, z) + 1, level.getMaxY() + 1);
     }
     @Override public NoiseColumn getBaseColumn(int x, int z, LevelHeightAccessor level, RandomState random) {
-        requireSeed();
-        var history = MODEL.equals(model) ? S2WeatheringHistory.sample(inheritedRelief,x,z) : null;
+        var column = project(x,z);
         BlockState[] states = new BlockState[level.getHeight()];
-        int top = history == null ? height(x,z) : history.surfaceTop();
-        int rockTop = history == null ? top : history.rockTop();
         for (int i=0;i<states.length;i++) {
             int y=level.getMinY()+i;
-            states[i]=y>top ? Blocks.AIR.defaultBlockState() : y<=rockTop ? ROCK : Blocks.GRAVEL.defaultBlockState();
+            states[i]=y>column.surfaceTop() ? Blocks.AIR.defaultBlockState()
+                    : y<=column.rockTop() ? ROCK : Blocks.GRAVEL.defaultBlockState();
         }
         return new NoiseColumn(level.getMinY(), states);
     }
