@@ -1,0 +1,74 @@
+package com.geolab.worldgen.v5;
+
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.NoiseColumn;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
+import net.minecraft.world.level.biome.BiomeManager;
+import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.blending.Blender;
+import net.minecraft.world.level.levelgen.structure.StructureSet;
+
+/** Small, ordinary-height S2 visual prototype; it has no V5 save lifecycle. */
+public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
+    public static final String MODEL = S2SeededAlpineRegion.VERSION;
+    public static final MapCodec<S2SeededAlpineChunkGenerator> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+            BiomeSource.CODEC.fieldOf("biome_source").forGetter(S2SeededAlpineChunkGenerator::getBiomeSource),
+            com.mojang.serialization.Codec.STRING.optionalFieldOf("model", MODEL).forGetter(g -> MODEL)
+    ).apply(i, (biomes, model) -> {
+        if (!MODEL.equals(model)) throw new IllegalArgumentException("Unsupported S2 model: " + model);
+        return new S2SeededAlpineChunkGenerator(biomes);
+    }));
+
+    private static final BlockState ROCK = Blocks.STONE.defaultBlockState();
+    private volatile long worldSeed;
+    public S2SeededAlpineChunkGenerator(BiomeSource biomes) { super(biomes); }
+
+    private int height(int x, int z) { return Math.max(getMinY(), Math.min(getMinY() + getGenDepth() - 1,
+            S2SeededAlpineRegion.sampleHeight(worldSeed, x, z))); }
+    @Override protected MapCodec<? extends ChunkGenerator> codec() { return CODEC; }
+    @Override public ChunkGeneratorStructureState createState(HolderLookup<StructureSet> structures, RandomState random, long seed) {
+        worldSeed = seed;
+        return ChunkGeneratorStructureState.createForFlat(random, seed, biomeSource, java.util.stream.Stream.empty());
+    }
+    @Override public CompletableFuture<ChunkAccess> fillFromNoise(Blender blender, RandomState random,
+            StructureManager structures, ChunkAccess chunk) {
+        for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+            int wx = chunk.getPos().getMinBlockX() + x, wz = chunk.getPos().getMinBlockZ() + z;
+            int top = height(wx, wz);
+            for (int y = getMinY(); y <= top; y++) chunk.setBlockState(new BlockPos(wx, y, wz), ROCK, 0);
+        }
+        Heightmap.primeHeightmaps(chunk, java.util.EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG, Heightmap.Types.OCEAN_FLOOR_WG));
+        return CompletableFuture.completedFuture(chunk);
+    }
+    @Override public int getBaseHeight(int x, int z, Heightmap.Types type, LevelHeightAccessor level, RandomState random) {
+        return Math.min(height(x, z) + 1, level.getMaxY() + 1);
+    }
+    @Override public NoiseColumn getBaseColumn(int x, int z, LevelHeightAccessor level, RandomState random) {
+        BlockState[] states = new BlockState[level.getHeight()]; int top = height(x, z);
+        for (int i = 0; i < states.length; i++) states[i] = level.getMinY() + i <= top ? ROCK : Blocks.AIR.defaultBlockState();
+        return new NoiseColumn(level.getMinY(), states);
+    }
+    @Override public int getGenDepth() { return 384; }
+    @Override public int getMinY() { return -64; }
+    @Override public int getSeaLevel() { return 63; }
+    @Override public void buildSurface(WorldGenRegion level, StructureManager structures, RandomState random, ChunkAccess chunk) {}
+    @Override public void applyCarvers(WorldGenRegion level, long seed, RandomState random, BiomeManager biomes, StructureManager structures, ChunkAccess chunk) {}
+    @Override public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structures) {}
+    @Override public void spawnOriginalMobs(WorldGenRegion level) {}
+    @Override public void addDebugScreenInfo(List<String> lines, RandomState random, BlockPos pos) { lines.add("S2 seeded alpine visual prototype"); }
+}

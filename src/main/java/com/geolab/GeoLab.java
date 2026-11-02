@@ -79,6 +79,9 @@ public class GeoLab {
             event.register(Registries.CHUNK_GENERATOR, helper -> helper.register(
                     Identifier.fromNamespaceAndPath(MODID, "v5_s1_playable"),
                     com.geolab.worldgen.v5.V5S1PlayableChunkGenerator.CODEC));
+            event.register(Registries.CHUNK_GENERATOR, helper -> helper.register(
+                    Identifier.fromNamespaceAndPath(MODID, "s2_seeded_alpine"),
+                    com.geolab.worldgen.v5.S2SeededAlpineChunkGenerator.CODEC));
         }
         if (event.getRegistryKey().equals(Registries.FEATURE)) {
             event.register(Registries.FEATURE, helper ->

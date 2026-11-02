@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
+    "geolab:s2_seeded_alpine",
     "geolab:scientific_region_terrain_playable",
     "geolab:scientific_region_terrain_playable_finite_bedrock",
     "geolab:scientific_region_terrain_playable_hanging_valley",

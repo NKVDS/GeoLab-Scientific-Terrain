@@ -36,6 +36,7 @@
   "geolab.command.natural_directory": "GeoLab TEST 检测目录（不代表地貌认证）：",
   "geolab.command.natural_unavailable": "自然 TEST 地貌定位暂不可用：尚未绑定独立观测的检测目录。",
   "geolab.title": "GeoLab",
+  "generator.geolab.s2_seeded_alpine": "S2 种子高山（可视原型）",
   "generator.geolab.scientific_region_terrain": "科学的区域地形",
   "generator.geolab.scientific_region_terrain_playable": "科学区域地形（V5 S1 可玩原型）",
   "generator.geolab.scientific_region_terrain_playable_finite_bedrock": "科学区域地形（V5 S1 F07 有限基岩候选）",
