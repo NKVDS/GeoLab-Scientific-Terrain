@@ -31,6 +31,14 @@ tasks.register('verifyS2SeededAlpineRegion', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.v5.S2SeededAlpineRegionTest'
 }
+tasks.register('verifyS2RefinedHillslope', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2RefinedHillslopeTest'
+    maxHeapSize = '512m'
+}
+tasks.named('check') { dependsOn tasks.named('verifyS2RefinedHillslope') }
 tasks.register('verifyS2HillslopeHistory', JavaExec) {
     group = 'verification'
     dependsOn tasks.named('testClasses')

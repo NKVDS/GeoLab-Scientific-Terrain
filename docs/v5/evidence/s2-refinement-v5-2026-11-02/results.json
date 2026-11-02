@@ -1,0 +1,70 @@
+{
+  "model": "s2-refined-hillslope-history-v5",
+  "passed": true,
+  "groups": 5,
+  "refinement_checks": 308289,
+  "source_sha256": {
+    "src/main/java/com/geolab/worldgen/v5/S2SeededAlpineRegion.java": "65eedc97b24db003a8a8845f37408b114c1f6f68205e6d14c528ff8c093735e1",
+    "src/main/java/com/geolab/worldgen/v5/S2InheritedRelief.java": "0762b785b74789dbb9c798c9ba662a49239766e4925606d6e1b16d941061a91a",
+    "src/main/java/com/geolab/worldgen/v5/S2WeatheringHistory.java": "7a40631b1af8986bc968bc2fc96c120307ed09a7a331720e570986164e35f552",
+    "src/main/java/com/geolab/worldgen/v5/S2HillslopeHistory.java": "e4c41f6dab6aa43d828a60a319c6b68b5c210b7ce6ff52c4d520227adda5f164",
+    "src/test/java/com/geolab/worldgen/v5/S2SeededAlpineRegionTest.java": "a3abcddac3d0c6f774f0b8bd779d368353ff9ad98ef010809e6f2c2b6f4726a5",
+    "src/test/java/com/geolab/worldgen/v5/S2InheritedReliefTest.java": "851f5ce399080bf610d3634d88787a96b8f2f7cba455e5eed3795a67784f3eb6",
+    "src/test/java/com/geolab/worldgen/v5/S2WeatheringHistoryTest.java": "7c4873bf0bc5d7575ca7ef840fdaa7d7b735fc86daf915769c94b0d86756f81c",
+    "src/test/java/com/geolab/worldgen/v5/S2HillslopeHistoryTest.java": "b88f37a956b4b66dcefa89cddbcbc083bd64f0eff62cccd3170f123a0ab764fb",
+    "src/test/java/com/geolab/worldgen/v5/S2RefinedHillslopeTest.java": "3cca8d82aff1f65d85f74316c73df1918d90797d92d1795dbd635b9fa09190b7",
+    "src/main/java/com/geolab/worldgen/natural/CoverLimitedWeathering.java": "de910d30aa4dd5570430e03991b65ff2e5efc8c09f99c40ce6d1679045f7b2e7",
+    "src/main/java/com/geolab/worldgen/natural/SedimentDiffusionFlux.java": "97c7108168427bb1f72caadbc2f4b6771879c2db64dd229c67f94f2bb9ea8018"
+  },
+  "comparisons": [
+    {
+      "seed": 73,
+      "max8to2": 0.028435496,
+      "max4to2": 0.011141789,
+      "mae8to2": 0.001721953,
+      "mae4to2": 0.000592411,
+      "old_vs_ref": 0.017677294,
+      "new_vs_ref": 0.00838344,
+      "time4m16to32": 0.005297216,
+      "time2m32to64": 0.003167595,
+      "changed_nodes": "0/289",
+      "changed_columns": "35/16384"
+    },
+    {
+      "seed": 74,
+      "max8to2": 0.000825892,
+      "max4to2": 0.000188073,
+      "mae8to2": 6.6357e-05,
+      "mae4to2": 1.5882e-05,
+      "old_vs_ref": 0.001037316,
+      "new_vs_ref": 0.000399931,
+      "time4m16to32": 0.000241801,
+      "time2m32to64": 0.000122865,
+      "changed_nodes": "0/289",
+      "changed_columns": "6/16384"
+    },
+    {
+      "seed": 0,
+      "max8to2": 0.041326875,
+      "max4to2": 0.01576138,
+      "mae8to2": 0.001080065,
+      "mae4to2": 0.000371143,
+      "old_vs_ref": 0.031165681,
+      "new_vs_ref": 0.010770235,
+      "time4m16to32": 0.005862251,
+      "time2m32to64": 0.003374844,
+      "changed_nodes": "0/289",
+      "changed_columns": "25/16384"
+    }
+  ],
+  "legacy_v4_golden_sha256": "8ceb4b2defd66a45d80f47e9d8388671af9f78ba4345491c0ffda9a1f77f571d",
+  "minecraft_tested": false,
+  "native_adapter_syntax_only": true,
+  "local_256_column_batch_ms": {
+    "v4_median": 1.367,
+    "v4_p95": 16.18,
+    "v5_median": 1.115,
+    "v5_p95": 43.101,
+    "scope": "one warmed local sequential run; mixes cache hits and misses, excludes Minecraft and writes"
+  }
+}

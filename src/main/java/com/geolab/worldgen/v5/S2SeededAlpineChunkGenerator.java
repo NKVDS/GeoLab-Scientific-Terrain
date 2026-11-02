@@ -25,7 +25,7 @@ import net.minecraft.world.level.levelgen.structure.StructureSet;
 
 /** Small, ordinary-height S2 visual prototype; it has no V5 save lifecycle. */
 public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
-    public static final String MODEL = S2HillslopeHistory.VERSION;
+    public static final String MODEL = S2HillslopeHistory.REFINED_VERSION;
     private final String model;
     private volatile S2InheritedRelief inheritedRelief;
     private volatile S2HillslopeHistory hillslope;
@@ -33,7 +33,7 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(S2SeededAlpineChunkGenerator::getBiomeSource),
             com.mojang.serialization.Codec.STRING.optionalFieldOf("model", S2SeededAlpineRegion.VERSION).forGetter(g -> g.model)
     ).apply(i, (biomes, model) -> {
-        if (!MODEL.equals(model) && !S2WeatheringHistory.VERSION.equals(model) && !S2InheritedRelief.VERSION.equals(model) && !S2SeededAlpineRegion.VERSION.equals(model)) throw new IllegalArgumentException("Unsupported S2 model: " + model);
+        if (!MODEL.equals(model) && !S2HillslopeHistory.VERSION.equals(model) && !S2WeatheringHistory.VERSION.equals(model) && !S2InheritedRelief.VERSION.equals(model) && !S2SeededAlpineRegion.VERSION.equals(model)) throw new IllegalArgumentException("Unsupported S2 model: " + model);
         return new S2SeededAlpineChunkGenerator(biomes, model);
     }));
 
@@ -52,7 +52,7 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
     private record Projection(int rockTop, int surfaceTop) {}
     private Projection project(int x, int z) {
         long seed = requireSeed();
-        if (MODEL.equals(model)) {
+        if (MODEL.equals(model) || S2HillslopeHistory.VERSION.equals(model)) {
             var column = hillslope.sample(x,z);
             return new Projection(column.rockTop(), column.surfaceTop());
         }
@@ -71,7 +71,8 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
             throw new IllegalStateException("S2 generator cannot change world seed");
         if (worldSeed == null) {
             inheritedRelief = new S2InheritedRelief(seed);
-            hillslope = new S2HillslopeHistory(inheritedRelief);
+            hillslope = MODEL.equals(model) ? S2HillslopeHistory.refined(inheritedRelief)
+                    : new S2HillslopeHistory(inheritedRelief);
             worldSeed = seed; // publish the complete sampler before exposing the bound seed
         }
         return ChunkGeneratorStructureState.createForFlat(random, seed, biomeSource, java.util.stream.Stream.empty());
