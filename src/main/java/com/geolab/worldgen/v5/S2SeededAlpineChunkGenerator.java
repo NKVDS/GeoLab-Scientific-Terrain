@@ -25,14 +25,14 @@ import net.minecraft.world.level.levelgen.structure.StructureSet;
 
 /** Small, ordinary-height S2 visual prototype; it has no V5 save lifecycle. */
 public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
-    public static final String MODEL = S2InheritedRelief.VERSION;
+    public static final String MODEL = S2WeatheringHistory.VERSION;
     private final String model;
     private volatile S2InheritedRelief inheritedRelief;
     public static final MapCodec<S2SeededAlpineChunkGenerator> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(S2SeededAlpineChunkGenerator::getBiomeSource),
             com.mojang.serialization.Codec.STRING.optionalFieldOf("model", S2SeededAlpineRegion.VERSION).forGetter(g -> g.model)
     ).apply(i, (biomes, model) -> {
-        if (!MODEL.equals(model) && !S2SeededAlpineRegion.VERSION.equals(model)) throw new IllegalArgumentException("Unsupported S2 model: " + model);
+        if (!MODEL.equals(model) && !S2InheritedRelief.VERSION.equals(model) && !S2SeededAlpineRegion.VERSION.equals(model)) throw new IllegalArgumentException("Unsupported S2 model: " + model);
         return new S2SeededAlpineChunkGenerator(biomes, model);
     }));
 
@@ -50,8 +50,9 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
     }
     private int height(int x, int z) {
         long seed = requireSeed();
-        return MODEL.equals(model) ? inheritedRelief.surfaceY(x, z)
-                : S2SeededAlpineRegion.sampleHeight(seed, x, z);
+        if (MODEL.equals(model)) return S2WeatheringHistory.sample(inheritedRelief,x,z).surfaceTop();
+        return S2InheritedRelief.VERSION.equals(model) ? inheritedRelief.surfaceY(x,z)
+                : S2SeededAlpineRegion.sampleHeight(seed,x,z);
     }
     @Override protected MapCodec<? extends ChunkGenerator> codec() { return CODEC; }
     @Override public synchronized ChunkGeneratorStructureState createState(HolderLookup<StructureSet> structures, RandomState random, long seed) {
@@ -69,8 +70,11 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
         if (!blender.isEmpty()) throw new IllegalStateException("S2 cannot blend generation identities");
         for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
             int wx = chunk.getPos().getMinBlockX() + x, wz = chunk.getPos().getMinBlockZ() + z;
-            int top = height(wx, wz);
-            for (int y = getMinY(); y <= top; y++) chunk.setBlockState(new BlockPos(wx, y, wz), ROCK, 0);
+            var history = MODEL.equals(model) ? S2WeatheringHistory.sample(inheritedRelief,wx,wz) : null;
+            int top = history == null ? height(wx,wz) : history.surfaceTop();
+            int rockTop = history == null ? top : history.rockTop();
+            for (int y = getMinY(); y <= top; y++) chunk.setBlockState(new BlockPos(wx, y, wz),
+                    y <= rockTop ? ROCK : Blocks.GRAVEL.defaultBlockState(), 0);
         }
         Heightmap.primeHeightmaps(chunk, java.util.EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG, Heightmap.Types.OCEAN_FLOOR_WG));
         return CompletableFuture.completedFuture(chunk);
@@ -79,8 +83,15 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
         return Math.min(height(x, z) + 1, level.getMaxY() + 1);
     }
     @Override public NoiseColumn getBaseColumn(int x, int z, LevelHeightAccessor level, RandomState random) {
-        BlockState[] states = new BlockState[level.getHeight()]; int top = height(x, z);
-        for (int i = 0; i < states.length; i++) states[i] = level.getMinY() + i <= top ? ROCK : Blocks.AIR.defaultBlockState();
+        requireSeed();
+        var history = MODEL.equals(model) ? S2WeatheringHistory.sample(inheritedRelief,x,z) : null;
+        BlockState[] states = new BlockState[level.getHeight()];
+        int top = history == null ? height(x,z) : history.surfaceTop();
+        int rockTop = history == null ? top : history.rockTop();
+        for (int i=0;i<states.length;i++) {
+            int y=level.getMinY()+i;
+            states[i]=y>top ? Blocks.AIR.defaultBlockState() : y<=rockTop ? ROCK : Blocks.GRAVEL.defaultBlockState();
+        }
         return new NoiseColumn(level.getMinY(), states);
     }
     @Override public int getGenDepth() { return 384; }

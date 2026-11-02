@@ -22,12 +22,8 @@ public final class SparseRegolithProduction {
                 throw new IllegalArgumentException("Invalid regolith production parameters");
         }
         double bedrockLoss(double bulkCover, double porosity, double years) {
-            if (bareRockRateMetresPerYear == 0) return 0;
-            double solidDecay = (1 - porosity) * coverDecayDepthMetres;
-            // log(1+exp(x)) avoids overflow for long intervals or thick covers.
-            double x = Math.log(bareRockRateMetresPerYear) + Math.log(years)
-                    - Math.log(solidDecay) - bulkCover / coverDecayDepthMetres;
-            return solidDecay * (Math.max(x, 0) + Math.log1p(Math.exp(-Math.abs(x))));
+            return CoverLimitedWeathering.bedrockLoss(bareRockRateMetresPerYear,
+                    coverDecayDepthMetres, bulkCover, porosity, years);
         }
     }
 

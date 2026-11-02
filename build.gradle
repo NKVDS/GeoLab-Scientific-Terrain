@@ -31,6 +31,13 @@ tasks.register('verifyS2SeededAlpineRegion', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.v5.S2SeededAlpineRegionTest'
 }
+tasks.register('verifyS2WeatheringHistory', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2WeatheringHistoryTest'
+}
+tasks.named('check') { dependsOn tasks.named('verifyS2WeatheringHistory') }
 tasks.register('verifyS2InheritedRelief', JavaExec) {
     group = 'verification'
     description = 'Checks S2 inherited relief continuity, seed diversity and partition independence.'
