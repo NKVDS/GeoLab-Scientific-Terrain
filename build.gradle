@@ -190,6 +190,17 @@ tasks.register('verifyS2SurfaceIceHistory', JavaExec) {
 }
 
 tasks.named('check') { dependsOn tasks.named('verifyS2SurfaceIceHistory') }
+
+tasks.register('verifyS2SpatialIceHistory', JavaExec) {
+    group = 'verification'
+    description = 'Checks artificial lattice cell surface histories, finite melt and atomic execution.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2SpatialIceHistoryTest'
+    maxHeapSize = '512m'
+}
+
+tasks.named('check') { dependsOn tasks.named('verifyS2SpatialIceHistory') }
 tasks.register('verifyS2HillslopeHistory', JavaExec) {
     group = 'verification'
     dependsOn tasks.named('testClasses')
