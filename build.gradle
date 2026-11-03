@@ -39,6 +39,15 @@ tasks.register('verifyS2RefinedHillslope', JavaExec) {
     maxHeapSize = '512m'
 }
 tasks.named('check') { dependsOn tasks.named('verifyS2RefinedHillslope') }
+tasks.register('verifyS2RockfallHistory', JavaExec) {
+    group = 'verification'
+    description = 'Checks finite dry release, source scars and conserved receiving inventory.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2RockfallHistoryTest'
+    maxHeapSize = '512m'
+}
+tasks.named('check') { dependsOn tasks.named('verifyS2RockfallHistory') }
 tasks.register('verifyS2HillslopeHistory', JavaExec) {
     group = 'verification'
     dependsOn tasks.named('testClasses')

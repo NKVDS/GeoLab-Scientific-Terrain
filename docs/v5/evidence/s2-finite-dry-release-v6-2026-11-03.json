@@ -1,0 +1,47 @@
+{
+  "model": "s2-finite-dry-release-history-v6",
+  "base_model": "s2-refined-hillslope-history-v5",
+  "date": "2026-11-03",
+  "verification": {
+    "command": "python tools/verify_s2_model.py --only S2RockfallHistoryTest",
+    "checks": 2643,
+    "exit_code": 0,
+    "fresh_compile": true,
+    "source_hashes_unchanged_during_run": true,
+    "local_report": "work/s2-model/run-45ukcymk/results.json",
+    "scope": ["analytic scar and deposit", "rounded column changes", "unequal concurrent donors", "open patch conservation", "source/receiver mutual exclusion", "overlap", "negative coordinates", "cancellation retry", "immutable history", "finite layer proposal exhaustion", "column reconstruction"],
+    "full_s2_suite_run": false
+  },
+  "sha256": {
+    "src/main/java/com/geolab/worldgen/v5/S2RockfallHistory.java": "4687e38dd5a8bca54bab3808194165c9b6eb29c0e4475e40e303d502062375fd",
+    "src/test/java/com/geolab/worldgen/v5/S2RockfallHistoryTest.java": "64b8977c7750e14ceda1866f0b5c8202222249e8dd37c3086ed75e1cc8173f0d",
+    "src/main/java/com/geolab/worldgen/v5/S2HillslopeHistory.java": "e4c41f6dab6aa43d828a60a319c6b68b5c210b7ce6ff52c4d520227adda5f164"
+  },
+  "seeded_samples": {
+    "grid_bounds_inclusive": [-2, -2, 2, 2],
+    "spacing_metres": 4,
+    "outgoing_events": {"73": 0, "74": 0, "0": 0},
+    "natural_seeded_release_witness_established": false
+  },
+  "minecraft_adapter_compile": {
+    "gradle": "9.2.1",
+    "java": "25.0.2",
+    "arguments": "--offline --no-daemon --no-problems-report compileJava",
+    "exit_code": 0,
+    "result": "BUILD SUCCESSFUL",
+    "fresh_world_run": false,
+    "save_reopen": false,
+    "client_visual_acceptance": false,
+    "new_package_installed": false
+  },
+  "failed_attempts": [
+    "Sandbox denied fresh classes-directory creation; reran outside sandbox.",
+    "Initial unequal-donor fixture failed: v5 history reduced 9 m nominal drop to 8.464355 m, below critical 8.510576 m. Corrected fixture to 11 m without changing production parameters.",
+    "Sandbox Gradle failed to load native-platform.dll; offline compile succeeded outside sandbox."
+  ],
+  "followup_constraint": {
+    "nodes_with_raw_inflow_do_not_release": true,
+    "test_checks": 2643,
+    "reason": "Prevents one cell's simultaneous deposit and release from invalidating frozen neighbor capacities."
+  }
+}
