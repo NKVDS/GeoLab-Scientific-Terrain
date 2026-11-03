@@ -50,6 +50,14 @@ public final class S2RockfallHistory {
     public Column sample(int x, int z, BooleanSupplier cancelled) {
         check(cancelled);
         double initial = inherited.elevation(x, z);
+        return sampleColumn(x, z, initial, cancelled);
+    }
+    /** Same frozen v6 field on the bounded halo beyond the playable world edge. */
+    Column sampleSupport(int x, int z, BooleanSupplier cancelled) {
+        check(cancelled);
+        return sampleColumn(x, z, inherited.supportElevation(x, z), cancelled);
+    }
+    private Column sampleColumn(int x, int z, double initial, BooleanSupplier cancelled) {
         int gx = Math.floorDiv(x, 4), gz = Math.floorDiv(z, 4);
         Patch patch = patch(new Key(Math.floorDiv(gx, 16), Math.floorDiv(gz, 16)), cancelled);
         double tx = Math.floorMod(x, 4) / 4.0, tz = Math.floorMod(z, 4) / 4.0, cut = 0, cover = 0;

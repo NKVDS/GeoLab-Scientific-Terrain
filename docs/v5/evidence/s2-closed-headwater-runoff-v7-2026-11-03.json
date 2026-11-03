@@ -1,0 +1,38 @@
+{
+  "model": "s2-closed-headwater-runoff-v7",
+  "base_model": "s2-finite-dry-release-history-v6",
+  "date": "2026-11-03",
+  "verification": {
+    "command": "python tools/verify_s2_model.py --only S2RunoffHistoryTest",
+    "checks": 4711,
+    "exit_code": 0,
+    "fresh_compile": true,
+    "source_hashes_unchanged_during_run": true,
+    "local_report": "work/s2-model/run-7c4z4c7y/results.json",
+    "full_s2_suite_run": false,
+    "first_failure": "Divergent hill fixture incorrectly required a tributary merge; added separate convergent valley without changing production parameters."
+  },
+  "sha256": {
+    "src/main/java/com/geolab/worldgen/v5/S2RunoffHistory.java": "fdb2d40636c5171cf4995090fadfab070286900fe3e6a09eb81378c322f40090",
+    "src/test/java/com/geolab/worldgen/v5/S2RunoffHistoryTest.java": "35b0a57534ca13ab735e249c9f1c99495a2facd0d4d936c416cabfd15713c7b2",
+    "src/main/java/com/geolab/worldgen/v5/S2RockfallHistory.java": "1a65c5c08c4dfe1bf9bc3638f154bb1ae2bb07d38009df39508a64996558229e"
+  },
+  "synthetic": {"hill_certified_nodes": 81, "hill_outgoing_events": 81, "hill_cover_changes": 81, "valley_tributary_merge_witnesses": 2},
+  "seeded_sample": {
+    "seed": 73,
+    "grid_bounds_inclusive": [99, 99, 101, 101],
+    "spacing_metres": 4,
+    "outgoing_events": 1,
+    "continuous_cover_changes": 2,
+    "rounded_surface_column_changes": 0,
+    "bedrock_preserved": true,
+    "sampler_world_position": [400, 400]
+  },
+  "minecraft_adapter_compile": {"java": "25.0.2", "gradle": "9.2.1", "arguments": "--offline --no-daemon --no-problems-report compileJava", "exit_code": 0},
+  "minecraft_tested": false,
+  "complete_valley_network": false,
+  "calibrated_transport": false,
+  "concurrency_stress_tested": false,
+  "spatial_or_temporal_convergence_tested": false,
+  "new_installation_package": false
+}
