@@ -81,6 +81,17 @@ tasks.register('verifyS2GlenShear', JavaExec) {
 }
 
 tasks.named('check') { dependsOn tasks.named('verifyS2GlenShear') }
+
+tasks.register('verifyS2IceSectionFlow', JavaExec) {
+    group = 'verification'
+    description = 'Checks bounded triangular section flow, slab refinement and grounded sliding resistance.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2IceSectionFlowTest'
+    maxHeapSize = '512m'
+}
+
+tasks.named('check') { dependsOn tasks.named('verifyS2IceSectionFlow') }
 tasks.register('verifyS2HillslopeHistory', JavaExec) {
     group = 'verification'
     dependsOn tasks.named('testClasses')
