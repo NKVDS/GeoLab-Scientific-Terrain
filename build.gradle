@@ -179,6 +179,17 @@ tasks.register('verifyS2GlacialLongitudinalBalance', JavaExec) {
     maxHeapSize = '512m'
 }
 tasks.named('check') { dependsOn tasks.named('verifyS2GlacialLongitudinalBalance') }
+
+tasks.register('verifyS2SurfaceIceHistory', JavaExec) {
+    group = 'verification'
+    description = 'Checks hypothetical local surface ice accumulation, melt and water conservation.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2SurfaceIceHistoryTest'
+    maxHeapSize = '512m'
+}
+
+tasks.named('check') { dependsOn tasks.named('verifyS2SurfaceIceHistory') }
 tasks.register('verifyS2HillslopeHistory', JavaExec) {
     group = 'verification'
     dependsOn tasks.named('testClasses')
