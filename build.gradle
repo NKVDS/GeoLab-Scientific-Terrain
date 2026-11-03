@@ -71,6 +71,16 @@ tasks.register('verifyS2DrainageSurvey', JavaExec) {
 
 tasks.named('check') { dependsOn tasks.named('verifyS2DrainageSurvey') }
 
+tasks.register('verifyS2InheritedValleyAxis', JavaExec) {
+    group = 'verification'
+    description = 'Checks validated unsmoothed inherited drainage axes and atomic rejection.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2InheritedValleyAxisTest'
+    maxHeapSize = '512m'
+}
+tasks.named('check') { dependsOn tasks.named('verifyS2InheritedValleyAxis') }
+
 tasks.register('verifyS2GlenShear', JavaExec) {
     group = 'verification'
     description = 'Checks coupled Glen shear and independent slab quadrature.'
