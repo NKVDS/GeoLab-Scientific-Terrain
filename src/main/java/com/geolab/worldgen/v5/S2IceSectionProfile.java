@@ -9,22 +9,27 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 
-/** Samples post-dry-release bedrock, without asserting ice or glacial erosion. */
+/** Samples an uncalibrated hypothetical pre-ice bed, without inferring ice or ice thickness. */
 public final class S2IceSectionProfile {
-    public static final String VERSION = "s2-ice-section-profile-v1";
+    public static final String VERSION = "s2-ice-section-profile-v2";
     public static final int MAX_SAMPLES = 255;
     private static final double WORLD_LIMIT = 30_000_000;
-    private final S2RockfallHistory history;
+    private final ContinuousBedSource source;
     private final String sourceIdentity;
 
     public S2IceSectionProfile(long seed) {
-        this(new S2RockfallHistory(new S2InheritedRelief(seed)),
-                S2InheritedRelief.VERSION + "/seed=" + seed + "/" + S2RockfallHistory.VERSION);
+        this(new S2InheritedRelief(seed)::elevation,
+                S2InheritedRelief.VERSION + "/seed=" + seed + "/uncalibrated-pre-ice-hypothesis");
     }
 
-    /** The injected history's identity is supplied by its owner, not verified by this adapter. */
-    public S2IceSectionProfile(S2RockfallHistory history, String sourceIdentity) {
-        this.history = Objects.requireNonNull(history);
+    @FunctionalInterface
+    public interface ContinuousBedSource {
+        double elevation(double x, double z);
+    }
+
+    /** Continuity and identity are caller contracts, not verified geological provenance. */
+    public S2IceSectionProfile(ContinuousBedSource source, String sourceIdentity) {
+        this.source = Objects.requireNonNull(source);
         if (sourceIdentity == null || sourceIdentity.isBlank())
             throw new IllegalArgumentException("Explicit source identity required");
         this.sourceIdentity = sourceIdentity;
@@ -45,7 +50,7 @@ public final class S2IceSectionProfile {
             double dx = -flowZ / length, dz = flowX / length;
             coordinate(centreX - dx * halfWidthMetres); coordinate(centreZ - dz * halfWidthMetres);
             coordinate(centreX + dx * halfWidthMetres); coordinate(centreZ + dz * halfWidthMetres);
-            // Reject sub-ULP samples before any potentially expensive history sampling.
+            // Reject sub-ULP samples before evaluating the source.
             for (int i = 0; i < (int) intervals; i++) {
                 double a = (i - intervals / 2) * spacingMetres;
                 double b = (i + 1 - intervals / 2) * spacingMetres;
@@ -87,16 +92,10 @@ public final class S2IceSectionProfile {
                 fingerprint(request, lateral, bed));
     }
 
-    /** Bilinear interpolation of integer-world bedrockY only; never rounded rockTop or cover. */
     private double bedrock(double x, double z) {
-        int x0 = (int) StrictMath.floor(x), z0 = (int) StrictMath.floor(z);
-        int x1 = (int) StrictMath.ceil(x), z1 = (int) StrictMath.ceil(z);
-        double tx = x - x0, tz = z - z0;
-        double a = history.sample(x0, z0).bedrockY();
-        double b = x0 == x1 ? a : history.sample(x1, z0).bedrockY();
-        double c = z0 == z1 ? a : history.sample(x0, z1).bedrockY();
-        double d = z0 == z1 ? b : x0 == x1 ? c : history.sample(x1, z1).bedrockY();
-        return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz;
+        double value = source.elevation(x, z);
+        if (!Double.isFinite(value)) throw new IllegalArgumentException("Nonfinite bed elevation");
+        return value;
     }
 
     private String fingerprint(Request r, List<Double> lateral, List<Double> bed) {
