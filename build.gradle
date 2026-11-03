@@ -102,6 +102,17 @@ tasks.register('verifyS2IceSectionMesh', JavaExec) {
 }
 
 tasks.named('check') { dependsOn tasks.named('verifyS2IceSectionMesh') }
+
+tasks.register('verifyS2IceSectionProfile', JavaExec) {
+    group = 'verification'
+    description = 'Checks explicit dry-history bedrock section sampling and mesh parameter forwarding.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2IceSectionProfileTest'
+    maxHeapSize = '512m'
+}
+
+tasks.named('check') { dependsOn tasks.named('verifyS2IceSectionProfile') }
 tasks.register('verifyS2HillslopeHistory', JavaExec) {
     group = 'verification'
     dependsOn tasks.named('testClasses')
