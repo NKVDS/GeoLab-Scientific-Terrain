@@ -23,12 +23,14 @@ SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/natural/CoverLimitedWea
 SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/natural/SedimentDiffusionFlux.java')
 SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/v5/S2IceErosionLedger.java')
 SOURCES.append(ROOT / 'src/test/java/com/geolab/worldgen/v5/S2IceErosionLedgerTest.java')
+SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/v5/S2GlacialSectionScenario.java')
+SOURCES.append(ROOT / 'src/test/java/com/geolab/worldgen/v5/S2GlacialSectionScenarioTest.java')
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--java', default='java')
     parser.add_argument('--export', action='store_true')
-    parser.add_argument('--only', choices=('S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest', 'S2GlenShearTest', 'S2IceSectionFlowTest', 'S2IceSectionMeshTest', 'S2IceSectionProfileTest', 'S2IceErosionLedgerTest'),
+    parser.add_argument('--only', choices=('S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest', 'S2GlenShearTest', 'S2IceSectionFlowTest', 'S2IceSectionMeshTest', 'S2IceSectionProfileTest', 'S2IceErosionLedgerTest', 'S2GlacialSectionScenarioTest'),
                         help='Run only the selected checks after compiling all S2 sources')
     args = parser.parse_args()
     base = ROOT / 'work/s2-model'
@@ -40,7 +42,7 @@ def main():
     report = {'sources_before': hashes(), 'commands': [], 'minecraft_tested': False}
     commands = [[args.java, '-m', 'jdk.compiler/com.sun.tools.javac.Main', '-implicit:none',
                  '-classpath', str(classes), '-d', str(classes), *map(str, SOURCES)]]
-    for name in (args.only,) if args.only else ('S2SeededAlpineRegionTest', 'S2InheritedReliefTest', 'S2WeatheringHistoryTest', 'S2HillslopeHistoryTest', 'S2RefinedHillslopeTest', 'S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest', 'S2GlenShearTest', 'S2IceSectionFlowTest', 'S2IceSectionMeshTest', 'S2IceSectionProfileTest', 'S2IceErosionLedgerTest'):
+    for name in (args.only,) if args.only else ('S2SeededAlpineRegionTest', 'S2InheritedReliefTest', 'S2WeatheringHistoryTest', 'S2HillslopeHistoryTest', 'S2RefinedHillslopeTest', 'S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest', 'S2GlenShearTest', 'S2IceSectionFlowTest', 'S2IceSectionMeshTest', 'S2IceSectionProfileTest', 'S2IceErosionLedgerTest', 'S2GlacialSectionScenarioTest'):
         cmd = [args.java, '-Xmx512m', '-cp', str(classes), 'com.geolab.worldgen.v5.' + name]
         if args.export and name == 'S2InheritedReliefTest':
             cmd.append(str(run / 'surface.csv'))
