@@ -11,17 +11,26 @@ public final class S2GlacialSectionScenario {
 
     public record Result(Status status, S2IceSectionMesh.Profile profile, String sourceEvidence,
                          String flowEvidence, String meshFingerprint,
-                         S2IceSectionFlow.Result flow, S2IceErosionLedger.Result ledger) {
+                         S2IceSectionFlow.Result flow, S2IceErosionLedger.Result ledger,
+                         S2IceSectionFlow.Plan flowPlan) {
         public Result {
             if (status == null) throw new IllegalArgumentException("Status required");
             if (status == Status.COMPLETE) {
                 if (profile == null || sourceEvidence == null || sourceEvidence.isBlank()
                         || flowEvidence == null || flowEvidence.isBlank()
                         || meshFingerprint == null || meshFingerprint.isBlank()
+                        || flowPlan == null || !flowEvidence.equals(flowPlan.supportEvidence())
                         || flow == null || flow.status() != S2IceSectionFlow.Status.COMPLETE || ledger == null
                         || !meshFingerprint.equals(ledger.geometryFingerprint()))
                     throw new IllegalArgumentException("Complete paired diagnostic required");
-            } else if (meshFingerprint != null || flow != null || ledger != null) {
+                var mesh = S2IceSectionMesh.build(profile);
+                if (!mesh.geometryFingerprint().equals(meshFingerprint)
+                        || !mesh.vertices().equals(flowPlan.vertices())
+                        || !mesh.triangles().equals(flowPlan.triangles())
+                        || !mesh.bedEdges().equals(flowPlan.bedEdges())
+                        || flow.speedMetresPerSecond().size() != mesh.vertices().size())
+                    throw new IllegalArgumentException("Flow plan must match supplied mesh");
+            } else if (meshFingerprint != null || flow != null || ledger != null || flowPlan != null) {
                 throw new IllegalArgumentException("Failure cannot publish intermediate diagnostics");
             }
         }
@@ -51,7 +60,7 @@ public final class S2GlacialSectionScenario {
                     new S2IceErosionLedger.LedgerInput(mesh, plan, flow, erosion, flowEvidence), cancelled);
             checkCancelled(cancelled);
             return new Result(Status.COMPLETE, profile, profile.evidence(), flowEvidence,
-                    mesh.geometryFingerprint(), flow, ledger);
+                    mesh.geometryFingerprint(), flow, ledger, plan);
         } catch (CancellationException cancelledFailure) {
             return failure(Status.CANCELLED, profile, flowEvidence);
         } catch (IllegalArgumentException rejected) {
@@ -60,7 +69,7 @@ public final class S2GlacialSectionScenario {
     }
 
     private static Result failure(Status status, S2IceSectionMesh.Profile profile, String evidence) {
-        return new Result(status, profile, profile == null ? null : profile.evidence(), evidence, null, null, null);
+        return new Result(status, profile, profile == null ? null : profile.evidence(), evidence, null, null, null, null);
     }
 
     private static void checkCancelled(BooleanSupplier cancelled) {

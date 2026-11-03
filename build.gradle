@@ -131,6 +131,15 @@ tasks.register('verifyS2GlacialSectionScenario', JavaExec) {
     maxHeapSize = '512m'
 }
 tasks.named('check') { dependsOn tasks.named('verifyS2GlacialSectionScenario') }
+tasks.register('verifyS2GlacialLongitudinalBalance', JavaExec) {
+    group = 'verification'
+    description = 'Checks finite straight-valley section discharge and explicit volume continuity.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2GlacialLongitudinalBalanceTest'
+    maxHeapSize = '512m'
+}
+tasks.named('check') { dependsOn tasks.named('verifyS2GlacialLongitudinalBalance') }
 tasks.register('verifyS2HillslopeHistory', JavaExec) {
     group = 'verification'
     dependsOn tasks.named('testClasses')

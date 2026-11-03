@@ -18,6 +18,7 @@ public final class S2GlacialSectionScenarioTest {
                 "explicit flow", () -> false)), "deterministic composition");
         check(complete.profile().equals(PROFILE) && complete.sourceEvidence().equals(PROFILE.evidence()), "profile provenance");
         check(complete.meshFingerprint().equals(complete.ledger().geometryFingerprint()), "geometry paired");
+        check(complete.flowPlan().forcingNewtonsPerCubicMetre() == 1, "flow plan retained");
         var balance = complete.ledger().solidBalance();
         check(balance.detachedCubicMetres() > 0, "positive detachment");
         near(balance.initialCubicMetres(), balance.remainingCubicMetres() + balance.detachedCubicMetres());
@@ -59,7 +60,7 @@ public final class S2GlacialSectionScenarioTest {
     }
     private static void failed(S2GlacialSectionScenario.Result result, S2GlacialSectionScenario.Status status) {
         check(result.status() == status, "expected " + status + ", got " + result.status());
-        check(result.meshFingerprint() == null && result.flow() == null && result.ledger() == null, "atomic failure");
+        check(result.meshFingerprint() == null && result.flow() == null && result.ledger() == null && result.flowPlan() == null, "atomic failure");
     }
     private static void near(double a, double b) { check(Math.abs(a-b) <= 1e-10 * Math.max(1, Math.abs(a)), "conservation"); }
     private static void check(boolean condition, String message) {
