@@ -92,6 +92,15 @@ tasks.register('verifyS2InheritedAxisSections', JavaExec) {
 
 tasks.named('check') { dependsOn tasks.named('verifyS2InheritedAxisSections') }
 
+tasks.register('verifyS2InheritedAxisGlacialScenario', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2InheritedAxisGlacialScenarioTest'
+    maxHeapSize = '512m'
+}
+tasks.named('check') { dependsOn tasks.named('verifyS2InheritedAxisGlacialScenario') }
+
 tasks.register('verifyS2GlenShear', JavaExec) {
     group = 'verification'
     description = 'Checks coupled Glen shear and independent slab quadrature.'
