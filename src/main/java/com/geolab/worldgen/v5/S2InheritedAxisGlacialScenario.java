@@ -11,10 +11,12 @@ import java.util.function.BooleanSupplier;
 
 /** Unit-along-flow-width hypothetical, uncalibrated diagnostic, not a glacier history or terrain
  * generator. All ice, flow and erosion parameters are explicit caller inputs. Geometry is neither
- * repaired nor interpreted as evidence of glacial origin. Provenance checks establish consistency,
+ * repaired nor interpreted as evidence of glacial origin. The supplied ice must cover the selected
+ * axis station; this necessary position check does not establish an actual ice-flow direction.
+ * Provenance checks establish consistency,
  * not authenticity of caller-constructed inherited results. */
 public final class S2InheritedAxisGlacialScenario {
-    public static final String VERSION = "s2-inherited-axis-glacial-scenario-v1";
+    public static final String VERSION = "s2-inherited-axis-glacial-scenario-v2";
     private S2InheritedAxisGlacialScenario() {}
 
     public record Config(double iceSurfaceMetres, boolean lockSideWalls, double beta, int verticalLayers,
@@ -94,10 +96,13 @@ public final class S2InheritedAxisGlacialScenario {
                         .putDouble(sampled.bedMetres().get(i)).array());
             }
             require(sampled.fingerprint().equals(HexFormat.of().formatHex(profileDigest.digest())));
+            require(sampled.bedMetres().get(request.sampleCount() / 2) == match.centre().y());
             selected = new Selection(inherited.sourceIdentity(), inherited.networkFingerprint(),
                     inherited.axisFingerprint(), inherited.fingerprint(), axisId, stationIndex, match.centre(),
                     match.tangentGridX(), match.tangentGridZ(), sampled.fingerprint());
             require(config != null && config.erosion() != null && text(config.flowEvidence()));
+            // A wet interval elsewhere on this sampling line cannot represent the selected axis.
+            require(config.iceSurfaceMetres() > match.centre().y());
             String evidence = "hypothetical/uncalibrated unit-along-flow-width; source="
                     + selected.sourceIdentity() + "; sections=" + selected.sectionsFingerprint()
                     + "; profile=" + selected.profileFingerprint();

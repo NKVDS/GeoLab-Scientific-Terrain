@@ -12,6 +12,7 @@ public final class S2IceSectionFlowTest {
     public static void main(String[] args) {
         slabRefinement();
         slidingResistance();
+        allUnlockedSliding();
         rotatedBoundary();
         zeroForcing();
         boundedRefusals();
@@ -62,6 +63,90 @@ public final class S2IceSectionFlowTest {
         check(result.speedMetresPerSecond().stream().allMatch(u -> u == 0), "zero forcing gives exact zero speed");
         check(result.drivingNewtonsPerMetre() == 0 && result.slidingResistanceNewtonsPerMetre() == 0
                 && result.lockedResistanceNewtonsPerMetre() == 0, "zero forcing gives exact zero force totals");
+    }
+
+    private static void allUnlockedSliding() {
+        var plan = unlockedV(1e11, 1);
+        check(plan.vertices().stream().noneMatch(S2IceSectionFlow.Vertex::locked),
+                "V section has no locked nodes");
+        var result = S2IceSectionFlow.solve(plan, () -> false);
+        complete(plan, result);
+        double basalSpeed = 25 / (1e11 * Math.sqrt(200));
+        double stress = 5.0 / 6;
+        double deformation = 5 * 2 * 1e-24 * (2 * stress * stress) * stress;
+        double analyticTolerance = Math.max(4 * Math.ulp(basalSpeed), deformation * 1e-4);
+        for (int i = 0; i < plan.vertices().size(); i++) {
+            var vertex = plan.vertices().get(i);
+            boolean top = vertex.zMetres() == 5 && vertex.yMetres() == 0;
+            double expected = basalSpeed + (top ? deformation : 0);
+            check(Math.abs(result.speedMetresPerSecond().get(i) - expected) <= analyticTolerance,
+                    "unlocked V matches independent discrete sliding and deformation solution");
+        }
+        double bedForce = 0;
+        for (var edge : plan.bedEdges()) {
+            var a = plan.vertices().get(edge.a());
+            var b = plan.vertices().get(edge.b());
+            bedForce += Math.hypot(a.yMetres() - b.yMetres(), a.zMetres() - b.zMetres())
+                    * edge.betaPascalSecondsPerMetre()
+                    * (result.speedMetresPerSecond().get(edge.a())
+                    + result.speedMetresPerSecond().get(edge.b())) / 2;
+        }
+        check(Math.abs(bedForce - 25) <= TOLERANCE * 25,
+                "independent V bed traction balances 25 N/m body force");
+        check(result.lockedResistanceNewtonsPerMetre() == 0, "unlocked V has no locked resistance");
+
+        var translatedVertices = plan.vertices().stream().map(v -> new S2IceSectionFlow.Vertex(
+                v.yMetres() + 1000, v.zMetres() + 2000, v.locked())).toList();
+        var translated = new S2IceSectionFlow.Plan(translatedVertices, plan.triangles(), plan.bedEdges(),
+                plan.glenA(), plan.forcingNewtonsPerCubicMetre(), plan.maximumSweeps(),
+                plan.maximumElementVisits(), plan.relativeForceTolerance(), plan.supportEvidence());
+        var translatedResult = S2IceSectionFlow.solve(translated, () -> false);
+        complete(translated, translatedResult);
+
+        int n = plan.vertices().size();
+        var reversedVertices = new ArrayList<S2IceSectionFlow.Vertex>();
+        for (int i = n - 1; i >= 0; i--) reversedVertices.add(plan.vertices().get(i));
+        var reversedTriangles = plan.triangles().stream().map(t -> new S2IceSectionFlow.Triangle(
+                n - 1 - t.a(), n - 1 - t.b(), n - 1 - t.c())).toList();
+        var reversedEdges = plan.bedEdges().stream().map(e -> new S2IceSectionFlow.BedEdge(
+                n - 1 - e.a(), n - 1 - e.b(), e.betaPascalSecondsPerMetre())).toList();
+        var reversed = new S2IceSectionFlow.Plan(reversedVertices, reversedTriangles, reversedEdges,
+                plan.glenA(), plan.forcingNewtonsPerCubicMetre(), plan.maximumSweeps(),
+                plan.maximumElementVisits(), plan.relativeForceTolerance(), plan.supportEvidence());
+        var reversedResult = S2IceSectionFlow.solve(reversed, () -> false);
+        complete(reversed, reversedResult);
+        double maxSpeed = result.speedMetresPerSecond().stream()
+                .mapToDouble(Double::doubleValue).max().orElseThrow();
+        for (int i = 0; i < n; i++) {
+            check(Math.abs(result.speedMetresPerSecond().get(i)
+                    - translatedResult.speedMetresPerSecond().get(i)) <= TOLERANCE * maxSpeed,
+                    "translation preserves unlocked sliding speed");
+            check(Math.abs(result.speedMetresPerSecond().get(i)
+                    - reversedResult.speedMetresPerSecond().get(n - 1 - i)) <= TOLERANCE * maxSpeed,
+                    "vertex reordering preserves unlocked sliding speed");
+        }
+
+        var tinyBeta = S2IceSectionFlow.solve(unlockedV(1e-20, 1), () -> false);
+        check(tinyBeta.status() == S2IceSectionFlow.Status.UNSUPPORTED_RANGE,
+                "tiny beta exceeds retained 1 m/s speed ceiling");
+        check(tinyBeta.speedMetresPerSecond().isEmpty(), "unsupported sliding publishes no speeds");
+        var zeroPlan = unlockedV(1e11, 0);
+        var zero = S2IceSectionFlow.solve(zeroPlan, () -> false);
+        complete(zeroPlan, zero);
+        check(zero.speedMetresPerSecond().stream().allMatch(u -> u == 0),
+                "zero forcing gives exact zero speed with all nodes unlocked");
+        check(zero.drivingNewtonsPerMetre() == 0 && zero.slidingResistanceNewtonsPerMetre() == 0
+                && zero.lockedResistanceNewtonsPerMetre() == 0,
+                "zero forcing gives exact zero force totals with all nodes unlocked");
+    }
+
+    private static S2IceSectionFlow.Plan unlockedV(double beta, double forcing) {
+        var mesh = S2IceSectionMesh.build(new S2IceSectionMesh.Profile(
+                List.of(-10.0, 0.0, 10.0), List.of(10.0, 0.0, 10.0), 5, false, beta,
+                "Synthetic V section with explicit all-unlocked sliding bed", 1));
+        return new S2IceSectionFlow.Plan(mesh.vertices(), mesh.triangles(), mesh.bedEdges(),
+                1e-24, forcing, 10_000, 200_000_000L, TOLERANCE,
+                "Synthetic V section with explicit all-unlocked sliding bed");
     }
 
     private static void rotatedBoundary() {

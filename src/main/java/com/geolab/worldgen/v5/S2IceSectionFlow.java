@@ -86,10 +86,6 @@ public final class S2IceSectionFlow {
             if (area == 0 || (p.forcingNewtonsPerCubicMetre()>0 && f==0))
                 throw new IllegalArgumentException("Unrepresentable mesh load");
             for (int k=0;k<3;k++) {
-                Vertex v=p.vertices().get(ids[k]), w=p.vertices().get(ids[(k+1)%3]), x=p.vertices().get(ids[(k+2)%3]);
-                double dot=(w.yMetres()-v.yMetres())*(x.yMetres()-v.yMetres())
-                        +(w.zMetres()-v.zMetres())*(x.zMetres()-v.zMetres());
-                if (dot < -1e-12*det) throw new IllegalArgumentException("Non-obtuse triangles required for positive coordinate solve");
                 int r=ids[k]; while(parent[r]!=r) r=parent[r];
                 int s=ids[(k+1)%3]; while(parent[s]!=s) s=parent[s];
                 parent[r]=s;
@@ -127,20 +123,25 @@ public final class S2IceSectionFlow {
             if (totalLoad == 0) return new Result(Status.COMPLETE,
                     java.util.Arrays.stream(u).boxed().toList(), 0, work.visits, 0, 0, 0, 0, 0);
             for (sweep = 0; sweep <= p.maximumSweeps(); sweep++) {
+                // With no fixed nodes, u stores deformation relative to node zero.
+                // Eliminate the uniform sliding mode using exact total force balance.
+                double offset = slidingOffset(p,u,totalLoad,work);
                 double[] residual = new double[n];
                 double local = 0, sliding = 0, locked = 0;
                 for (int i = 0; i < n; i++) {
-                    residual[i] = derivative(i, u[i], u, elements, incidence.get(i), beds.get(i), load[i], p, work);
+                    residual[i] = derivative(i, u[i], u, elements, incidence.get(i), beds.get(i), load[i], offset, p, work);
                     if (p.vertices().get(i).locked()) locked -= residual[i];
                     else local = Math.max(local, Math.abs(residual[i]) / Math.max(load[i], totalLoad / n));
                 }
                 for (BedEdge e : p.bedEdges()) {
-                    work.visit(); sliding += e.betaPascalSecondsPerMetre() * length(e,p) * (u[e.a()]+u[e.b()])/2;
+                    work.visit(); sliding += e.betaPascalSecondsPerMetre() * length(e,p) * ((u[e.a()]+offset)+(u[e.b()]+offset))/2;
                 }
                 double imbalance = totalLoad == 0 ? 0 : Math.abs(totalLoad - sliding - locked)/totalLoad;
                 if (local <= p.relativeForceTolerance() && imbalance <= p.relativeForceTolerance()) {
+                    for(double value:u) if(!Double.isFinite(value+offset) || value+offset<0 || value+offset>1)
+                        throw new Halt(Status.UNSUPPORTED_RANGE);
                     work.visit();
-                    return new Result(Status.COMPLETE, java.util.Arrays.stream(u).boxed().toList(), sweep, work.visits,
+                    return new Result(Status.COMPLETE, java.util.Arrays.stream(u).map(v -> v+offset).boxed().toList(), sweep, work.visits,
                             totalLoad, sliding, locked, local, imbalance);
                 }
                 if (sweep == p.maximumSweeps()) break;
@@ -154,8 +155,10 @@ public final class S2IceSectionFlow {
                     double[] candidate=new double[n]; boolean valid=true;
                     for(int i=0;i<n;i++) {
                         candidate[i]=u[i]+alpha*direction[i];
-                        valid &= Double.isFinite(candidate[i]) && candidate[i]>=0 && candidate[i]<=1;
                     }
+                    double candidateOffset=slidingOffset(p,candidate,totalLoad,work);
+                    for(double value:candidate) valid &= Double.isFinite(value+candidateOffset)
+                            && value+candidateOffset>=0 && value+candidateOffset<=1;
                     if(valid && energy(p,elements,candidate,load,work)<=energy+1e-4*alpha*slope) {
                         u=candidate; accepted=true; break;
                     }
@@ -193,13 +196,33 @@ public final class S2IceSectionFlow {
             work.visit(); double c=e.betaPascalSecondsPerMetre()*length(e,p)/6;
             h[e.a()][e.a()]+=2*c;h[e.b()][e.b()]+=2*c;h[e.a()][e.b()]+=c;h[e.b()][e.a()]+=c;
         }
+        boolean split=p.vertices().stream().noneMatch(Vertex::locked);
+        if(split) {
+            // Schur complement of the uniform mode; fixing deformation[0] is only a gauge.
+            double[] b=bedWeights(p,work); double total=java.util.Arrays.stream(b).sum();
+            for(int i=0;i<n;i++) for(int j=0;j<n;j++) {
+                work.visit(); h[i][j]-=(b[i]/total)*b[j];
+            }
+        }
         double[] rhs=new double[n];
         for(int i=0;i<n;i++) rhs[i]=-residual[i];
-        for(int i=0;i<n;i++) if(p.vertices().get(i).locked()) {
+        for(int i=0;i<n;i++) if(p.vertices().get(i).locked() || (split && i==0)) {
             for(int j=0;j<n;j++) {h[i][j]=0;h[j][i]=0;}
             h[i][i]=1;rhs[i]=0;
         }
-        // Bounded dense Cholesky on the symmetric positive-definite tangent.
+        // Diagonal equilibration preserves the Newton system while reducing cancellation
+        // between Glen tangent entries and much smaller basal-drag entries.
+        double[] scale=new double[n];
+        for(int i=0;i<n;i++) {
+            work.visit();
+            if(!(h[i][i]>0)||!Double.isFinite(h[i][i])) throw new Halt(Status.UNSUPPORTED_RANGE);
+            scale[i]=Math.sqrt(h[i][i]);
+            rhs[i]/=scale[i];
+        }
+        for(int i=0;i<n;i++) for(int j=0;j<n;j++) {
+            work.visit(); h[i][j]=(h[i][j]/scale[i])/scale[j];
+        }
+        // Bounded dense Cholesky on the equilibrated symmetric tangent.
         for(int i=0;i<n;i++) for(int j=0;j<=i;j++) {
             work.visit(); double sum=h[i][j];
             for(int k=0;k<j;k++) sum-=h[i][k]*h[j][k];
@@ -216,6 +239,7 @@ public final class S2IceSectionFlow {
             work.visit(); for(int j=i+1;j<n;j++) rhs[i]-=h[j][i]*rhs[j];
             rhs[i]/=h[i][i];
         }
+        for(int i=0;i<n;i++) { work.visit(); rhs[i]/=scale[i]; }
         return rhs;
     }
     private static double energy(Plan p,Element[] elements,double[] u,double[] load,Work work) {
@@ -230,12 +254,19 @@ public final class S2IceSectionFlow {
             work.visit();double a=u[e.a()],b=u[e.b()];
             result+=e.betaPascalSecondsPerMetre()*length(e,p)*(a*a+a*b+b*b)/6;
         }
-        for(int i=0;i<u.length;i++) result-=load[i]*u[i];
+        if(p.vertices().stream().noneMatch(Vertex::locked)) {
+            double[] b=bedWeights(p,work); double total=java.util.Arrays.stream(b).sum();
+            double driving=java.util.Arrays.stream(load).sum(), weighted=0;
+            for(int i=0;i<u.length;i++) weighted+=b[i]*u[i];
+            // Reduced energy omits the constant bulk sliding energy, preserving small deformation changes.
+            result-=.5*weighted*(weighted/total);
+            for(int i=0;i<u.length;i++) result-=(load[i]-driving*(b[i]/total))*u[i];
+        } else for(int i=0;i<u.length;i++) result-=load[i]*u[i];
         if(!Double.isFinite(result)) throw new ArithmeticException("Energy overflow");
         return result;
     }
     private static double derivative(int node, double candidate, double[] u, Element[] elements,
-                                     List<Integer> adjacent, List<BedEdge> beds, double load, Plan p, Work work) {
+                                     List<Integer> adjacent, List<BedEdge> beds, double load, double offset, Plan p, Work work) {
         double result = -load;
         for (int t : adjacent) {
             work.visit(); Element e = elements[t]; double gy=0, gz=0; int local=0;
@@ -249,10 +280,26 @@ public final class S2IceSectionFlow {
         }
         for (BedEdge edge : beds) {
             work.visit(); int other = edge.a()==node?edge.b():edge.a();
-            result+=edge.betaPascalSecondsPerMetre()*length(edge,p)*(2*candidate+u[other])/6;
+            result+=edge.betaPascalSecondsPerMetre()*length(edge,p)*(2*(candidate+offset)+(u[other]+offset))/6;
         }
         if(!Double.isFinite(result)) throw new ArithmeticException("Nonfinite force residual");
         return result;
+    }
+    private static double[] bedWeights(Plan p,Work work) {
+        double[] weights=new double[p.vertices().size()];
+        for(BedEdge edge:p.bedEdges()) {
+            work.visit(); double weight=edge.betaPascalSecondsPerMetre()*length(edge,p)/2;
+            weights[edge.a()]+=weight; weights[edge.b()]+=weight;
+        }
+        return weights;
+    }
+    private static double slidingOffset(Plan p,double[] deformation,double driving,Work work) {
+        if(p.vertices().stream().anyMatch(Vertex::locked)) return 0;
+        double[] weights=bedWeights(p,work); double total=0,weighted=0;
+        for(int i=0;i<weights.length;i++) { total+=weights[i]; weighted+=weights[i]*deformation[i]; }
+        double offset=(driving-weighted)/total;
+        if(!Double.isFinite(offset)) throw new Halt(Status.UNSUPPORTED_RANGE);
+        return offset;
     }
     private static double length(BedEdge e,Plan p) {
         Vertex a=p.vertices().get(e.a()), b=p.vertices().get(e.b());
