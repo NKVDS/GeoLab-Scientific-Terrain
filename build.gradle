@@ -70,6 +70,17 @@ tasks.register('verifyS2DrainageSurvey', JavaExec) {
 }
 
 tasks.named('check') { dependsOn tasks.named('verifyS2DrainageSurvey') }
+
+tasks.register('verifyS2GlenShear', JavaExec) {
+    group = 'verification'
+    description = 'Checks coupled Glen shear and independent slab quadrature.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2GlenShearTest'
+    maxHeapSize = '512m'
+}
+
+tasks.named('check') { dependsOn tasks.named('verifyS2GlenShear') }
 tasks.register('verifyS2HillslopeHistory', JavaExec) {
     group = 'verification'
     dependsOn tasks.named('testClasses')

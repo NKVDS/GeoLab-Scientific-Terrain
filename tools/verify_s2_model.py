@@ -13,10 +13,10 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = [
     ROOT / 'src/main/java/com/geolab/worldgen/v5' / (name + '.java')
-    for name in ('S2SeededAlpineRegion', 'S2InheritedRelief', 'S2WeatheringHistory', 'S2HillslopeHistory', 'S2RockfallHistory', 'S2RunoffHistory', 'S2DrainageSurvey')
+    for name in ('S2SeededAlpineRegion', 'S2InheritedRelief', 'S2WeatheringHistory', 'S2HillslopeHistory', 'S2RockfallHistory', 'S2RunoffHistory', 'S2DrainageSurvey', 'S2GlenShear')
 ] + [
     ROOT / 'src/test/java/com/geolab/worldgen/v5' / (name + '.java')
-    for name in ('S2SeededAlpineRegionTest', 'S2InheritedReliefTest', 'S2WeatheringHistoryTest', 'S2HillslopeHistoryTest', 'S2RefinedHillslopeTest', 'S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest')
+    for name in ('S2SeededAlpineRegionTest', 'S2InheritedReliefTest', 'S2WeatheringHistoryTest', 'S2HillslopeHistoryTest', 'S2RefinedHillslopeTest', 'S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest', 'S2GlenShearTest')
 ]
 
 SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/natural/CoverLimitedWeathering.java')
@@ -26,7 +26,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--java', default='java')
     parser.add_argument('--export', action='store_true')
-    parser.add_argument('--only', choices=('S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest'),
+    parser.add_argument('--only', choices=('S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest', 'S2GlenShearTest'),
                         help='Run only the selected checks after compiling all S2 sources')
     args = parser.parse_args()
     base = ROOT / 'work/s2-model'
@@ -38,7 +38,7 @@ def main():
     report = {'sources_before': hashes(), 'commands': [], 'minecraft_tested': False}
     commands = [[args.java, '-m', 'jdk.compiler/com.sun.tools.javac.Main', '-implicit:none',
                  '-classpath', str(classes), '-d', str(classes), *map(str, SOURCES)]]
-    for name in (args.only,) if args.only else ('S2SeededAlpineRegionTest', 'S2InheritedReliefTest', 'S2WeatheringHistoryTest', 'S2HillslopeHistoryTest', 'S2RefinedHillslopeTest', 'S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest'):
+    for name in (args.only,) if args.only else ('S2SeededAlpineRegionTest', 'S2InheritedReliefTest', 'S2WeatheringHistoryTest', 'S2HillslopeHistoryTest', 'S2RefinedHillslopeTest', 'S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest', 'S2GlenShearTest'):
         cmd = [args.java, '-Xmx512m', '-cp', str(classes), 'com.geolab.worldgen.v5.' + name]
         if args.export and name == 'S2InheritedReliefTest':
             cmd.append(str(run / 'surface.csv'))
