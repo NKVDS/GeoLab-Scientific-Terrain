@@ -59,6 +59,17 @@ tasks.register('verifyS2RunoffHistory', JavaExec) {
 }
 
 tasks.named('check') { dependsOn tasks.named('verifyS2RunoffHistory') }
+
+tasks.register('verifyS2DrainageSurvey', JavaExec) {
+    group = 'verification'
+    description = 'Checks exact bounded D8 upstream closure and rejects incomplete drainage surveys.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2DrainageSurveyTest'
+    maxHeapSize = '512m'
+}
+
+tasks.named('check') { dependsOn tasks.named('verifyS2DrainageSurvey') }
 tasks.register('verifyS2HillslopeHistory', JavaExec) {
     group = 'verification'
     dependsOn tasks.named('testClasses')

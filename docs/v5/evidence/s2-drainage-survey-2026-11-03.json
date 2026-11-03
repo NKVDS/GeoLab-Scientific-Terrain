@@ -1,0 +1,20 @@
+{
+  "model": "s2-connected-drainage-survey-v1",
+  "date": "2026-11-03",
+  "command": "python tools/verify_s2_model.py --only S2DrainageSurveyTest",
+  "exit_code": 0,
+  "assertions_including_oracle_loops": 11538,
+  "local_report": "work/s2-model/run-2o0suh3u/results.json",
+  "analytic": {"members": 17, "longest_chain_edges": 16, "area_square_metres": 272},
+  "seeded_modern": {"seed": 73, "grid_observation": [100, 100], "members": 120, "longest_chain_edges": 26, "area_square_metres": 1920, "complete": true},
+  "seeded_inherited_probe": {"seed": 73, "grid_observation": [100, 100], "complete": false, "reason": "MEMBER_BUDGET"},
+  "sha256": {
+    "src/main/java/com/geolab/worldgen/v5/S2DrainageSurvey.java": "c0e6019a5799f540dae487b29149c98b8bc1157a242337ed08f0422ddfe995e5",
+    "src/test/java/com/geolab/worldgen/v5/S2DrainageSurveyTest.java": "35a82ad9e86349f7ce968523100cc264f1ab5c9bb0e52410c2f0416d48156a28"
+  },
+  "terrain_changed": false,
+  "glacial_erosion_implemented": false,
+  "minecraft_tested": false,
+  "full_suite_run": false,
+  "gradle_adapter_compile_run": false
+}
