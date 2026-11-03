@@ -152,6 +152,17 @@ tasks.register('verifyS2IceSectionProfile', JavaExec) {
 }
 
 tasks.named('check') { dependsOn tasks.named('verifyS2IceSectionProfile') }
+
+tasks.register('verifyS2IceSectionStorage', JavaExec) {
+    group = 'verification'
+    description = 'Checks declared prismatic ice storage closure, bounds and mesh compatibility.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2IceSectionStorageTest'
+    maxHeapSize = '512m'
+}
+
+tasks.named('check') { dependsOn tasks.named('verifyS2IceSectionStorage') }
 tasks.register('verifyS2IceErosionLedger', JavaExec) {
     group = 'verification'
     description = 'Checks bounded diagnostic ice erosion stock and solid conservation.'
