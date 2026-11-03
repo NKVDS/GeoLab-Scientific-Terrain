@@ -92,6 +92,16 @@ tasks.register('verifyS2IceSectionFlow', JavaExec) {
 }
 
 tasks.named('check') { dependsOn tasks.named('verifyS2IceSectionFlow') }
+tasks.register('verifyS2IceSectionMesh', JavaExec) {
+    group = 'verification'
+    description = 'Checks supplied section meshing, bounded geometry and synthetic flow compatibility.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2IceSectionMeshTest'
+    maxHeapSize = '512m'
+}
+
+tasks.named('check') { dependsOn tasks.named('verifyS2IceSectionMesh') }
 tasks.register('verifyS2HillslopeHistory', JavaExec) {
     group = 'verification'
     dependsOn tasks.named('testClasses')
