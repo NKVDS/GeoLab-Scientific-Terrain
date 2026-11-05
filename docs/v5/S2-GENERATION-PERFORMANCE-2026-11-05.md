@@ -1,5 +1,29 @@
 # S2 .41 generation slowdown and .42 bounded-cache correction
 
+## Follow-up evidence review, 2026-11-05
+
+Read back the installed `.43` product: SHA-256 remains
+`7ede785425bfe4c1b4118f180d0233c41c48f326f393734a87d6659471aacb17`.
+The fixed instance's latest client log still ends at 16:49:15 and identifies `.41`;
+it cannot establish a new `.43` client regression or successful client entry.
+
+The preserved `.43` fresh-server log does cover a separate spawn-preparation
+interval: `Selecting global world spawn...` at 19:19:33.741, preparation complete
+at 19:19:34.988, and the game's elapsed counter of 1,247 ms. Thus the 47-chunk
+batch excludes spawn selection, but the earlier spawn stage is not entirely
+unmeasured. These are existing server observations, not a new run or GUI timing.
+Evidence: `build/s2-snow-world-runtime/trials/s2-perf43-20261105-b/fresh.log`
+and that trial's fresh/reopen properties; both product hashes match the installed JAR.
+
+A proposed height-query optimization was withdrawn after review: the original
+`getBaseHeight` loop returns at the first matching material, normally within one
+or two checks on these solid columns. Its loop bound alone is not evidence of a
+full-height scan or a bottleneck. The attempted standalone test failed before
+assertions because Minecraft/FML was not initialized; compilation had succeeded.
+No candidate optimization, helper, test, or Gradle task was retained or deployed.
+The confirmed correction remains compact bounded reuse and bounded concurrent
+construction; a further client-specific fix requires a fresh client observation.
+
 ## Current result
 
 `.41` 的同范围 47 区块 fresh 批次需要 `46,266,790,400 ns`
