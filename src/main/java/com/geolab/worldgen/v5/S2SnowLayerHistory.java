@@ -24,6 +24,9 @@ public final class S2SnowLayerHistory {
 
     public record Plan(S2SeasonalSnowIceHistory.Plan seasonalPlan, long maximumLayerOperations) {}
 
+    /** Package-only attachment receipt; unsuccessful work never exposes a partial chronology. */
+    record TraceResult(Result history, long layerOperations) {}
+
     /** Final cohort receipts retain layers that were completely melted as well as survivors. */
     public record Layer(String id, Source source, String sourceEpochId, String evidence,
             double initialSnowWater, double finalSnowWater, double cumulativeMeltWater,
@@ -99,7 +102,7 @@ public final class S2SnowLayerHistory {
             poll(cancelled);
             if (seasonal.status() != S2SeasonalSnowIceHistory.Status.COMPLETE)
                 return failure(Status.valueOf(seasonal.status().name()));
-            return trace(plan, seasonal, cancelled);
+            return attachValidated(plan, seasonal, cancelled).history();
         } catch (CancellationException failure) {
             return failure(Status.CANCELLED);
         } catch (IllegalArgumentException | NullPointerException failure) {
@@ -107,8 +110,12 @@ public final class S2SnowLayerHistory {
         }
     }
 
-    private static Result trace(Plan plan, S2SeasonalSnowIceHistory.Result seasonal,
+    /** Caller must supply the completed ledger for this exact, already validated seasonal plan. */
+    static TraceResult attachValidated(Plan plan, S2SeasonalSnowIceHistory.Result seasonal,
             BooleanSupplier cancelled) {
+        require(seasonal.status() == S2SeasonalSnowIceHistory.Status.COMPLETE);
+        require(plan.maximumLayerOperations() >= 0
+                && plan.maximumLayerOperations() <= MAXIMUM_LAYER_OPERATIONS);
         var site = plan.seasonalPlan().site();
         var cohorts = new ArrayList<Cohort>();
         var active = new ArrayList<Cohort>();
@@ -126,7 +133,7 @@ public final class S2SnowLayerHistory {
             require(balanced(snowStock - step.initialSnowWater(), step.initialSnowWater()));
             String newLayerId = null;
             if (step.snowfallWater() > 0) {
-                if (!counter.visit()) return failure(Status.WORK_BUDGET);
+                if (!counter.visit()) return traceFailure(Status.WORK_BUDGET);
                 newLayerId = "snowfall:" + step.epochId();
                 var epoch = plan.seasonalPlan().epochs().get(epochs.size());
                 var layer = new Cohort(newLayerId, Source.EPOCH_SNOWFALL, step.epochId(),
@@ -140,7 +147,7 @@ public final class S2SnowLayerHistory {
             var meltReceipts = new ArrayList<LayerMelt>();
             while (meltRemaining > 0 && !active.isEmpty()) {
                 poll(cancelled);
-                if (!counter.visit()) return failure(Status.WORK_BUDGET);
+                if (!counter.visit()) return traceFailure(Status.WORK_BUDGET);
                 var layer = active.get(active.size() - 1);
                 double melted = Math.min(layer.remaining, meltRemaining);
                 require(melted > 0);
@@ -155,7 +162,7 @@ public final class S2SnowLayerHistory {
             double layeredSnow = 0;
             for (var layer : active) {
                 poll(cancelled);
-                if (!counter.visit()) return failure(Status.WORK_BUDGET);
+                if (!counter.visit()) return traceFailure(Status.WORK_BUDGET);
                 layeredSnow = add(layeredSnow, layer.remaining);
             }
             require(balanced(snowStock - layeredSnow, step.finalSnowWater()));
@@ -165,7 +172,7 @@ public final class S2SnowLayerHistory {
             if (step.ablationSeasonEnd()) {
                 for (var layer : active) {
                     poll(cancelled);
-                    if (!counter.visit()) return failure(Status.WORK_BUDGET);
+                    if (!counter.visit()) return traceFailure(Status.WORK_BUDGET);
                     layer.survivedEnds = Math.addExact(layer.survivedEnds, 1);
                 }
             }
@@ -178,7 +185,7 @@ public final class S2SnowLayerHistory {
         double finalTotal = 0;
         for (var cohort : cohorts) {
             poll(cancelled);
-            if (!counter.visit()) return failure(Status.WORK_BUDGET);
+            if (!counter.visit()) return traceFailure(Status.WORK_BUDGET);
             require(balanced(cohort.initial - cohort.melted - cohort.remaining, cohort.initial));
             finalTotal = add(finalTotal, cohort.remaining);
             layers.add(cohort.receipt());
@@ -188,7 +195,8 @@ public final class S2SnowLayerHistory {
         poll(cancelled);
         String fingerprint = fingerprint(plan.maximumLayerOperations(), seasonal.fingerprint(), epochs, layers);
         poll(cancelled);
-        return new Result(Status.COMPLETE, seasonal.fingerprint(), epochs, layers, fingerprint);
+        return new TraceResult(new Result(Status.COMPLETE, seasonal.fingerprint(), epochs, layers, fingerprint),
+                counter.operations);
     }
 
     private static String fingerprint(long budget, String seasonalFingerprint,
@@ -266,4 +274,5 @@ public final class S2SnowLayerHistory {
             throw new CancellationException();
     }
     private static Result failure(Status status) { return new Result(status, null, List.of(), List.of(), null); }
+    private static TraceResult traceFailure(Status status) { return new TraceResult(failure(status), 0); }
 }

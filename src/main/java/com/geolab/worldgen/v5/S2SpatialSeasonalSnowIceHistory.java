@@ -123,12 +123,7 @@ public final class S2SpatialSeasonalSnowIceHistory {
                 }
                 long remaining = plan.maximumCellEpochVisits() - visits;
                 if (remaining < cell.epochs().size()) return failure(Status.WORK_BUDGET);
-                var site = new S2SeasonalSnowIceHistory.Site(S2InheritedRelief.VERSION + "/seed=" + plan.seed(),
-                        "lattice/size=" + Double.toHexString(plan.cellSizeMetres())
-                                + "/gx=" + cell.gridX() + "/gz=" + cell.gridZ(),
-                        area, cell.initialSnowWaterCubicMetres(), cell.initialIceCubicMetres(), cell.initialEvidence());
-                var history = S2SeasonalSnowIceHistory.evaluate(new S2SeasonalSnowIceHistory.Plan(site,
-                        plan.iceDensity(), plan.waterDensity(), cell.epochs(), cell.epochs().size()), cancelled);
+                var history = S2SeasonalSnowIceHistory.evaluate(seasonalPlan(plan, cell), cancelled);
                 poll(cancelled);
                 if (history.status() != S2SeasonalSnowIceHistory.Status.COMPLETE)
                     return failure(Status.valueOf(history.status().name()));
@@ -181,6 +176,17 @@ public final class S2SpatialSeasonalSnowIceHistory {
             return new Result(Status.COMPLETE, reports, totals, fingerprint);
         } catch (CancellationException failure) { return failure(Status.CANCELLED);
         } catch (IllegalArgumentException | NullPointerException failure) { return failure(Status.REJECTED); }
+    }
+
+    /** Shared construction preserves the exact per-cell source identity for chronology adapters. */
+    static S2SeasonalSnowIceHistory.Plan seasonalPlan(Plan plan, Cell cell) {
+        var site = new S2SeasonalSnowIceHistory.Site(S2InheritedRelief.VERSION + "/seed=" + plan.seed(),
+                "lattice/size=" + Double.toHexString(plan.cellSizeMetres())
+                        + "/gx=" + cell.gridX() + "/gz=" + cell.gridZ(),
+                plan.cellSizeMetres() * plan.cellSizeMetres(), cell.initialSnowWaterCubicMetres(),
+                cell.initialIceCubicMetres(), cell.initialEvidence());
+        return new S2SeasonalSnowIceHistory.Plan(site, plan.iceDensity(), plan.waterDensity(),
+                cell.epochs(), cell.epochs().size());
     }
 
     /** The half-open support is [gx*s,(gx+1)*s) by [gz*s,(gz+1)*s). */
