@@ -309,6 +309,17 @@ tasks.register('verifyS2SpatialGravitationalSnowRedistribution', JavaExec) {
 
 tasks.named('check') { dependsOn tasks.named('verifyS2SpatialGravitationalSnowRedistribution') }
 
+tasks.register('verifyS2RunoffGravitationalSnowRedistribution', JavaExec) {
+    group = 'verification'
+    description = 'Checks the continuous production-v7 surface adapter for gravitational snow redistribution.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2RunoffGravitationalSnowRedistributionTest'
+    maxHeapSize = '512m'
+}
+
+tasks.named('check') { dependsOn tasks.named('verifyS2RunoffGravitationalSnowRedistribution') }
+
 tasks.register('verifyS2GravitationalSnowProvenance', JavaExec) {
     group = 'verification'
     description = 'Checks real-terrain gravitational snow provenance integration, closure and atomic limits.'

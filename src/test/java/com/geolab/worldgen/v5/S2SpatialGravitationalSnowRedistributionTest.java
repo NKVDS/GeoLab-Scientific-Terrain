@@ -33,6 +33,7 @@ public final class S2SpatialGravitationalSnowRedistributionTest {
         check(result.operations() <= p.maximumOperations(), "bounded actual work");
         check(result.fingerprint().matches("[0-9a-f]{64}"), "fingerprint");
         check(result.equals(complete(p, VALLEY, "test-only-u-v-valley")), "deterministic retry");
+        publicSurfaceSamplerPath(p);
         for (int i = 1; i < result.generatedEvents().size(); i++)
             check(epochIndex(result.generatedEvents().get(i - 1).epochId()) <= epochIndex(result.generatedEvents().get(i).epochId()), "epoch nondecreasing");
 
@@ -95,6 +96,24 @@ public final class S2SpatialGravitationalSnowRedistributionTest {
     }
 
     private static int epochIndex(String id) { return Integer.parseInt(id.substring(1)); }
+    private static void publicSurfaceSamplerPath(Plan plan) {
+        SurfaceSampler surface = (x, z) -> 200 + 18 * Math.abs(x / 10 - .5) - 12 * (z / 10 - .5);
+        var first = evaluateOnSurface(plan, surface, "continuous-final-surface-v1", () -> false);
+        var retry = evaluateOnSurface(plan, surface, "continuous-final-surface-v1", () -> false);
+        check(first.status() == Status.COMPLETE, "public final-surface evaluation complete");
+        check(first.equals(retry), "public final-surface evaluation deterministic");
+
+        var otherIdentity = evaluateOnSurface(plan, surface, "continuous-final-surface-v2", () -> false);
+        check(otherIdentity.status() == Status.COMPLETE
+                && !first.fingerprint().equals(otherIdentity.fingerprint()), "surface identity bound");
+        var otherSurface = evaluateOnSurface(plan, (x, z) -> surface.elevation(x, z) + x * .01,
+                "continuous-final-surface-v1", () -> false);
+        check(otherSurface.status() == Status.COMPLETE
+                && !first.fingerprint().equals(otherSurface.fingerprint()), "final surface samples bound");
+
+        failure(evaluateOnSurface(plan, surface, "", () -> false), Status.REJECTED);
+        failure(evaluateOnSurface(plan, surface, null, () -> false), Status.REJECTED);
+    }
     private static List<S2SeasonalSnowIceHistory.Epoch> epochs(double temperature, double melt) {
         return List.of(epoch("e0", temperature, melt), epoch("e1", temperature, melt));
     }

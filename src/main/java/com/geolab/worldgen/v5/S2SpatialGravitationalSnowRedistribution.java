@@ -16,7 +16,7 @@ import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 
 /**
- * Bedrock-slope capacity redistribution on an uncalibrated alpine prototype.
+ * Surface-slope capacity redistribution on an uncalibrated alpine prototype.
  * This is an interval-scale accounting rule, not avalanche dynamics or warning.
  */
 public final class S2SpatialGravitationalSnowRedistribution {
@@ -65,6 +65,8 @@ public final class S2SpatialGravitationalSnowRedistribution {
         }
     }
 
+    /** Continuous final-surface elevation sampler for analysis; coordinates and elevations are metres. */
+    @FunctionalInterface public interface SurfaceSampler { double elevation(double x, double z); }
     @FunctionalInterface interface BedSampler { double elevation(double x, double z); }
     private record Key(int x, int z) {}
     private record Route(Key receiver, double weight) {}
@@ -82,6 +84,16 @@ public final class S2SpatialGravitationalSnowRedistribution {
         if (plan == null || plan.climatePlan() == null) return failure(Status.REJECTED);
         var relief = new S2InheritedRelief(plan.climatePlan().seed());
         return evaluate(plan, relief::supportElevation, S2InheritedRelief.VERSION, cancelled);
+    }
+
+    /**
+     * Evaluates redistribution against a caller-supplied continuous final surface.
+     * The stable surface identity is included in the result fingerprint.
+     */
+    public static Result evaluateOnSurface(Plan plan, SurfaceSampler surface,
+            String surfaceIdentity, BooleanSupplier cancelled) {
+        BedSampler bed = surface == null ? null : surface::elevation;
+        return evaluate(plan, bed, surfaceIdentity, cancelled);
     }
 
     public static ProvenanceResult evaluateWithProvenance(Plan plan,
@@ -113,7 +125,7 @@ public final class S2SpatialGravitationalSnowRedistribution {
         }
     }
 
-    /** Package-private test seam; identity is fingerprinted and never used by production. */
+    /** Shared evaluator for inherited relief, explicit surfaces and package-local tests. */
     static Result evaluate(Plan plan, BedSampler bed, String bedIdentity, BooleanSupplier cancelled) {
         try {
             poll(cancelled);
