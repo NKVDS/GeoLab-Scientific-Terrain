@@ -188,7 +188,7 @@ with a build limit of two. One bounded serial 3x3 v8 probe with production cache
 untouched recorded 972.070 ms cold and 8.075 ms warm; both passes produced
 SHA-256 `d56c404b49797cd43ad28f15b1ae6c7a5a1c3cfd34857dae872b89824a26ff39`.
 
-The current source at `28081c526734aecdf03397b41b9eabba89915eb6` compiled into
+The worktree based on `28081c526734aecdf03397b41b9eabba89915eb6` compiled into
 `build/libs/geolab-0.3.8-playtest.43.jar` (SHA-256
 `7ede785425bfe4c1b4118f180d0233c41c48f326f393734a87d6659471aacb17`). The
 isolated NeoForge fresh/save/reopen QA completed successfully as run
@@ -204,6 +204,28 @@ the three-layer snow witness `(400,118,400)`, and semantic digest
 Against the earlier matched `.41` 47-chunk result of 46,266 ms, the fresh
 `.43` batch is about 26 times faster. This verifies the bounded-build source
 inside the real Minecraft server world-generation path and its save/reopen
-behavior. It is not a graphical-client first-entry measurement, and `.43` has
-not been installed into the user's PCL2 instance. The isolated QA companion's
-accepted product range was raised to include `.43` for this run only.
+behavior. It is not a graphical-client first-entry measurement. The worktree
+also contained the then-untracked `S2SharedSummitApproaches` geometry class;
+that class has no call from the world generator and was not exercised by this
+runtime QA. Therefore the artifact is identified by its hash, not as a clean
+build of the Git commit. Later edits of that geometry class are not in `.43`.
+The isolated QA companion now accepts `.43` (exclusive upper bound `.44`);
+its source and resource hashes differ from the original `.41` companion.
+
+The preserved `.43` JAR was also used as the production classpath for a freshly
+compiled `S2SurfaceCacheEquivalenceTest`. One JFR-profiled process passed 53
+checks against the isolated `.41` JAR; four-thread cold 9-chunk sampling took
+741.763 ms with unchanged continuous-column SHA-256
+`d56c404b49797cd43ad28f15b1ae6c7a5a1c3cfd34857dae872b89824a26ff39`.
+`build/s2-perf43-profile/cold-lock.jfr` contains zero `jdk.JavaMonitorEnter`
+events at the default profile threshold. That is not proof of no short lock
+waits or no contention under other workloads. The whole 17-second recording
+includes expensive old-version reference sampling, so its total GC time or
+sample counts cannot be assigned to the `.43` cold phase.
+
+At 19:32 on 2026-11-05, `tools/deploy-playtest.ps1` installed the same verified
+`.43` hash in the fixed PCL2 instance, verified exactly one active GeoLab JAR,
+and preserved all three other mod hashes. The former `.42` is backed up in
+`playtest-backups/deploy-20261105-193207/original-geolab-jars/` under the instance.
+No graphical-client entry, flight, peak-memory or long-running workload claim
+is made. Those performance acceptance gates remain open.
