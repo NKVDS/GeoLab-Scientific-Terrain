@@ -44,6 +44,8 @@ SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/v5/S2SpatialSnowLayerHi
 SOURCES.append(ROOT / 'src/test/java/com/geolab/worldgen/v5/S2SpatialSnowLayerHistoryTest.java')
 SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/v5/S2SpatialSnowSourceHistory.java')
 SOURCES.append(ROOT / 'src/test/java/com/geolab/worldgen/v5/S2SpatialSnowSourceHistoryTest.java')
+SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/v5/S2TransportedSnowLayerHistory.java')
+SOURCES.append(ROOT / 'src/test/java/com/geolab/worldgen/v5/S2TransportedSnowLayerHistoryTest.java')
 SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/v5/S2SpatialGravitationalSnowRedistribution.java')
 SOURCES.append(ROOT / 'src/test/java/com/geolab/worldgen/v5/S2SpatialGravitationalSnowRedistributionTest.java')
 SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/v5/S2SpatialIceHistory.java')
@@ -61,7 +63,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--java', default='java')
     parser.add_argument('--export', action='store_true')
-    parser.add_argument('--only', choices=('S2SpatialGravitationalSnowRedistributionTest', 'S2SpatialSnowSourceHistoryTest', 'S2SpatialSnowLayerHistoryTest', 'S2SpatialSeasonalSnowIceHistoryTest', 'S2VariableIceReachTransportTest', 'S2SeasonalSnowIceHistoryTest', 'S2SnowLayerHistoryTest', 'S2IceReachClimateStepTest', 'S2IceReachTransportTest', 'S2SpatialIceHistoryTest', 'S2SurfaceIceHistoryTest', 'S2InheritedAxisOccupancyTest', 'S2InheritedAxisGlacialScenarioTest', 'S2InheritedAxisSectionsTest', 'S2InheritedValleyAxisTest', 'S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest', 'S2GlenShearTest', 'S2IceSectionFlowTest', 'S2IceSectionMeshTest', 'S2IceSectionProfileTest', 'S2IceSectionStorageTest', 'S2IceErosionLedgerTest', 'S2GlacialSectionScenarioTest', 'S2GlacialLongitudinalBalanceTest'),
+    parser.add_argument('--only', choices=('S2TransportedSnowLayerHistoryTest', 'S2SpatialGravitationalSnowRedistributionTest', 'S2SpatialSnowSourceHistoryTest', 'S2SpatialSnowLayerHistoryTest', 'S2SpatialSeasonalSnowIceHistoryTest', 'S2VariableIceReachTransportTest', 'S2SeasonalSnowIceHistoryTest', 'S2SnowLayerHistoryTest', 'S2IceReachClimateStepTest', 'S2IceReachTransportTest', 'S2SpatialIceHistoryTest', 'S2SurfaceIceHistoryTest', 'S2InheritedAxisOccupancyTest', 'S2InheritedAxisGlacialScenarioTest', 'S2InheritedAxisSectionsTest', 'S2InheritedValleyAxisTest', 'S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest', 'S2GlenShearTest', 'S2IceSectionFlowTest', 'S2IceSectionMeshTest', 'S2IceSectionProfileTest', 'S2IceSectionStorageTest', 'S2IceErosionLedgerTest', 'S2GlacialSectionScenarioTest', 'S2GlacialLongitudinalBalanceTest'),
                         help='Run only the selected checks after compiling all S2 sources')
     args = parser.parse_args()
     base = ROOT / 'work/s2-model'
@@ -89,6 +91,8 @@ def main():
                          'com.geolab.worldgen.v5.S2SpatialSnowLayerHistoryTest'])
         commands.append([args.java, '-Xmx512m', '-cp', str(classes),
                          'com.geolab.worldgen.v5.S2SpatialSnowSourceHistoryTest'])
+        commands.append([args.java, '-Xmx512m', '-cp', str(classes),
+                         'com.geolab.worldgen.v5.S2TransportedSnowLayerHistoryTest'])
         commands.append([args.java, '-Xmx512m', '-cp', str(classes),
                          'com.geolab.worldgen.v5.S2SpatialGravitationalSnowRedistributionTest'])
     passed = True
