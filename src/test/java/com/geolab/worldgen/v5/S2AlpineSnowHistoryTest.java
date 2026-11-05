@@ -9,6 +9,8 @@ public final class S2AlpineSnowHistoryTest {
     private static int checks;
 
     public static void main(String[] args) {
+        try { S2BoundedPatchCacheTest.verify(); }
+        catch (Exception failure) { throw new AssertionError("bounded patch cache concurrency", failure); }
         partitionIndependent(S2AlpineSnowHistoryTest::steepSurface, "negative steep slope");
         partitionIndependent(S2AlpineSnowHistoryTest::bowlSurface, "negative concave bowl");
         flatSeasonalOracleAndClosure();

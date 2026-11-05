@@ -1,9 +1,7 @@
 package com.geolab.worldgen.v5;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
@@ -74,9 +72,7 @@ public final class S2RockfallHistory {
     }
     private record Proposal(int receiver, double depth, double cover, double beta, double critical) {}
     private final S2InheritedRelief inherited;
-    private final Map<Key, SurfacePatch> patches = new LinkedHashMap<>(256, .75f, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<Key, SurfacePatch> entry) { return size() > 256; }
-    };
+    private final S2BoundedPatchCache<Key, SurfacePatch> patches = new S2BoundedPatchCache<>(256);
     public S2RockfallHistory(S2InheritedRelief inherited) { this.inherited = Objects.requireNonNull(inherited); }
     public Column sample(int x, int z) { return sample(x, z, () -> Thread.currentThread().isInterrupted()); }
     public Column sample(int x, int z, BooleanSupplier cancelled) {
@@ -102,15 +98,9 @@ public final class S2RockfallHistory {
         check(cancelled);
         return new Column(initial - cut, cover);
     }
-    private synchronized SurfacePatch patch(Key key, BooleanSupplier cancelled) {
-        check(cancelled);
-        SurfacePatch found = patches.get(key);
-        if (found != null) return found;
-        SurfacePatch ready = new SurfacePatch(evolve(
-                inherited::supportElevation, key.x() * 16, key.z() * 16, 17, 17, cancelled));
-        check(cancelled);
-        patches.put(key, ready);
-        return ready;
+    private SurfacePatch patch(Key key, BooleanSupplier cancelled) {
+        return patches.get(key, cancelled, () -> new SurfacePatch(evolve(
+                inherited::supportElevation, key.x() * 16, key.z() * 16, 17, 17, cancelled)));
     }
     public static Patch evolve(S2HillslopeHistory.HeightSource source, int gx, int gz,
                                int width, int depth, BooleanSupplier cancelled) {

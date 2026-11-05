@@ -132,9 +132,12 @@ public final class S2SurfaceCacheEquivalenceTest {
         Field field = owner.getClass().getDeclaredField(fieldName);
         field.setAccessible(true);
         Object raw = field.get(owner);
+        if (raw instanceof S2BoundedPatchCache<?, ?> cache) raw = cache.cachedValues();
         if (!(raw instanceof Map<?, ?> map) || map.isEmpty())
-            throw new AssertionError(owner.getClass().getSimpleName() + "." + fieldName + " was not populated");
-        for (Object value : map.values()) {
+            if (!(raw instanceof List<?> list) || list.isEmpty())
+                throw new AssertionError(owner.getClass().getSimpleName() + "." + fieldName + " was not populated");
+        Iterable<?> values = raw instanceof Map<?, ?> map ? map.values() : (List<?>) raw;
+        for (Object value : values) {
             if (value instanceof double[]) continue;
             if (value == null || value.getClass().isRecord())
                 throw new AssertionError("cache retained a full record payload: " + value);

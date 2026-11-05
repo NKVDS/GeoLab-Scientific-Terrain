@@ -1,9 +1,7 @@
 package com.geolab.worldgen.v5;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
@@ -56,11 +54,7 @@ public final class S2AlpineSnowHistory {
     private record Key(int x, int z) {}
     private final long seed;
     private final SurfaceSource surface;
-    private final Map<Key, Patch> patches = new LinkedHashMap<>(CACHE_LIMIT, .75f, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<Key, Patch> entry) {
-            return size() > CACHE_LIMIT;
-        }
-    };
+    private final S2BoundedPatchCache<Key, Patch> patches = new S2BoundedPatchCache<>(CACHE_LIMIT);
 
     public S2AlpineSnowHistory(long seed, S2RunoffHistory surface) {
         this(seed, Objects.requireNonNull(surface)::sampleSupport);
@@ -92,16 +86,10 @@ public final class S2AlpineSnowHistory {
         poll(cancelled);
         return new Column(terrain, water);
     }
-    private synchronized Patch patch(int gx, int gz, BooleanSupplier cancelled) {
-        poll(cancelled);
+    private Patch patch(int gx, int gz, BooleanSupplier cancelled) {
         var key = new Key(Math.floorDiv(gx, PATCH_SIDE), Math.floorDiv(gz, PATCH_SIDE));
-        Patch found = patches.get(key);
-        if (found != null) return found;
-        Patch ready = evolve(seed, surface, key.x() * PATCH_SIDE, key.z() * PATCH_SIDE,
-                PATCH_SIDE, PATCH_SIDE, cancelled);
-        poll(cancelled);
-        patches.put(key, ready);
-        return ready;
+        return patches.get(key, cancelled, () -> evolve(seed, surface,
+                key.x() * PATCH_SIDE, key.z() * PATCH_SIDE, PATCH_SIDE, PATCH_SIDE, cancelled));
     }
 
     /** One frozen-donor hop per epoch; EPOCHS halo cells exactly enclose all causal inputs. */

@@ -13,10 +13,10 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = [
     ROOT / 'src/main/java/com/geolab/worldgen/v5' / (name + '.java')
-    for name in ('S2SeededAlpineRegion', 'S2InheritedRelief', 'S2WeatheringHistory', 'S2HillslopeHistory', 'S2RockfallHistory', 'S2RunoffHistory', 'S2DrainageSurvey', 'S2GlenShear', 'S2IceSectionFlow', 'S2IceSectionMesh', 'S2IceSectionProfile', 'S2IceSectionStorage')
+    for name in ('S2SeededAlpineRegion', 'S2BoundedPatchCache', 'S2InheritedRelief', 'S2WeatheringHistory', 'S2HillslopeHistory', 'S2RockfallHistory', 'S2RunoffHistory', 'S2DrainageSurvey', 'S2GlenShear', 'S2IceSectionFlow', 'S2IceSectionMesh', 'S2IceSectionProfile', 'S2IceSectionStorage')
 ] + [
     ROOT / 'src/test/java/com/geolab/worldgen/v5' / (name + '.java')
-    for name in ('S2SeededAlpineRegionTest', 'S2InheritedReliefTest', 'S2WeatheringHistoryTest', 'S2HillslopeHistoryTest', 'S2RefinedHillslopeTest', 'S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest', 'S2GlenShearTest', 'S2IceSectionFlowTest', 'S2IceSectionMeshTest', 'S2IceSectionProfileTest', 'S2IceSectionStorageTest')
+    for name in ('S2SeededAlpineRegionTest', 'S2BoundedPatchCacheTest', 'S2SurfaceCacheEquivalenceTest', 'S2InheritedReliefTest', 'S2WeatheringHistoryTest', 'S2HillslopeHistoryTest', 'S2RefinedHillslopeTest', 'S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest', 'S2GlenShearTest', 'S2IceSectionFlowTest', 'S2IceSectionMeshTest', 'S2IceSectionProfileTest', 'S2IceSectionStorageTest')
 ]
 
 SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/natural/CoverLimitedWeathering.java')
@@ -87,6 +87,10 @@ def main():
         if args.export and name == 'S2InheritedReliefTest':
             cmd.append(str(run / 'surface.csv'))
         commands.append(cmd)
+    if args.only == 'S2AlpineSnowHistoryTest':
+        commands.append([args.java, '-Xmx512m', '-cp', str(classes),
+                         'com.geolab.worldgen.v5.S2SurfaceCacheEquivalenceTest',
+                         str(ROOT / 'build/libs/geolab-0.3.8-playtest.41.jar')])
     if not args.only:
         commands.append([args.java, '-Xmx512m', '-cp', str(classes),
                          'com.geolab.worldgen.v5.S2SpatialSeasonalSnowIceHistoryTest'])

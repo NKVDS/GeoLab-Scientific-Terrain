@@ -134,3 +134,30 @@ java -Xmx512m -cp "build/s2-perf-probe;build/libs/geolab-0.3.8-playtest.41.jar" 
 Repeat with `v7 3 25 16`, `snow-flat 3 25 16`, or `v8 3 25 256` for the
 other recorded cases. Each process has a 60-second total cancellation limit;
 the probe is deliberately excluded from the default test suite.
+
+## Bounded parallel patch construction follow-up
+
+After `.42`, code inspection found that the bounded-cache correction still held
+one layer-wide monitor while constructing each cold rockfall, runoff, and snow
+patch. Distinct neighboring chunks could therefore queue behind unrelated patch
+misses even though their results were independent. This was a code-path finding,
+not a measured explanation for any one client's remaining delay.
+
+`S2BoundedPatchCache` now keeps the completed LRU bounded and runs a patch build
+outside the LRU lock. Concurrent requests for the same key share one in-flight
+result; distinct keys may build concurrently. A semaphore bounds simultaneous
+builds by that layer's cache limit. Cancellation is polled while waiting, and
+failed or cancelled builds are not published. Rockfall and runoff retain their
+256-entry limits; snow retains its 16-entry limit. No terrain equations, source
+history, interpolation, or cache payloads changed.
+
+Focused verification passed `S2AlpineSnowHistoryTest` (325 checks, including
+different-key parallelism, same-key single-flight, failure/retry, and bounded
+retention) and `S2SurfaceCacheEquivalenceTest` (53 checks against the preserved
+`.41` product, including multithreaded sampling and cancellation/retry).
+`git diff --check` passed. The project `compileJava` task reached `:compileJava`
+but Gradle exited with a `FileAlreadyExistsException` while moving its shared
+problems report; full Minecraft-facing compilation is therefore unconfirmed.
+No full test suite, current-client startup, fresh cold concurrency benchmark,
+or new playtest package has been completed. Runtime speedup from this follow-up
+must not be claimed until one of those runtime measurements is collected.
