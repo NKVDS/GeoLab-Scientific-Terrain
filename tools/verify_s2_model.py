@@ -40,6 +40,8 @@ SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/v5/S2SpatialIceHistory.
 SOURCES.append(ROOT / 'src/test/java/com/geolab/worldgen/v5/S2SpatialIceHistoryTest.java')
 SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/v5/S2IceReachTransport.java')
 SOURCES.append(ROOT / 'src/test/java/com/geolab/worldgen/v5/S2IceReachTransportTest.java')
+SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/v5/S2VariableIceReachTransport.java')
+SOURCES.append(ROOT / 'src/test/java/com/geolab/worldgen/v5/S2VariableIceReachTransportTest.java')
 SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/v5/S2IceReachClimateStep.java')
 SOURCES.append(ROOT / 'src/test/java/com/geolab/worldgen/v5/S2IceReachClimateStepTest.java')
 
@@ -47,7 +49,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--java', default='java')
     parser.add_argument('--export', action='store_true')
-    parser.add_argument('--only', choices=('S2IceReachClimateStepTest', 'S2IceReachTransportTest', 'S2SpatialIceHistoryTest', 'S2SurfaceIceHistoryTest', 'S2InheritedAxisOccupancyTest', 'S2InheritedAxisGlacialScenarioTest', 'S2InheritedAxisSectionsTest', 'S2InheritedValleyAxisTest', 'S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest', 'S2GlenShearTest', 'S2IceSectionFlowTest', 'S2IceSectionMeshTest', 'S2IceSectionProfileTest', 'S2IceSectionStorageTest', 'S2IceErosionLedgerTest', 'S2GlacialSectionScenarioTest', 'S2GlacialLongitudinalBalanceTest'),
+    parser.add_argument('--only', choices=('S2VariableIceReachTransportTest', 'S2IceReachClimateStepTest', 'S2IceReachTransportTest', 'S2SpatialIceHistoryTest', 'S2SurfaceIceHistoryTest', 'S2InheritedAxisOccupancyTest', 'S2InheritedAxisGlacialScenarioTest', 'S2InheritedAxisSectionsTest', 'S2InheritedValleyAxisTest', 'S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest', 'S2GlenShearTest', 'S2IceSectionFlowTest', 'S2IceSectionMeshTest', 'S2IceSectionProfileTest', 'S2IceSectionStorageTest', 'S2IceErosionLedgerTest', 'S2GlacialSectionScenarioTest', 'S2GlacialLongitudinalBalanceTest'),
                         help='Run only the selected checks after compiling all S2 sources')
     args = parser.parse_args()
     base = ROOT / 'work/s2-model'
@@ -59,7 +61,7 @@ def main():
     report = {'sources_before': hashes(), 'commands': [], 'minecraft_tested': False}
     commands = [[args.java, '-m', 'jdk.compiler/com.sun.tools.javac.Main', '-implicit:none',
                  '-classpath', str(classes), '-d', str(classes), *map(str, SOURCES)]]
-    for name in (args.only,) if args.only else ('S2SeededAlpineRegionTest', 'S2InheritedReliefTest', 'S2WeatheringHistoryTest', 'S2HillslopeHistoryTest', 'S2RefinedHillslopeTest', 'S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest', 'S2InheritedValleyAxisTest', 'S2InheritedAxisSectionsTest', 'S2InheritedAxisOccupancyTest', 'S2InheritedAxisGlacialScenarioTest', 'S2GlenShearTest', 'S2IceSectionFlowTest', 'S2IceSectionMeshTest', 'S2IceSectionProfileTest', 'S2IceSectionStorageTest', 'S2IceReachTransportTest', 'S2IceReachClimateStepTest', 'S2IceErosionLedgerTest', 'S2GlacialSectionScenarioTest', 'S2GlacialLongitudinalBalanceTest', 'S2SurfaceIceHistoryTest', 'S2SpatialIceHistoryTest'):
+    for name in (args.only,) if args.only else ('S2SeededAlpineRegionTest', 'S2InheritedReliefTest', 'S2WeatheringHistoryTest', 'S2HillslopeHistoryTest', 'S2RefinedHillslopeTest', 'S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest', 'S2InheritedValleyAxisTest', 'S2InheritedAxisSectionsTest', 'S2InheritedAxisOccupancyTest', 'S2InheritedAxisGlacialScenarioTest', 'S2GlenShearTest', 'S2IceSectionFlowTest', 'S2IceSectionMeshTest', 'S2IceSectionProfileTest', 'S2IceSectionStorageTest', 'S2IceReachTransportTest', 'S2VariableIceReachTransportTest', 'S2IceReachClimateStepTest', 'S2IceErosionLedgerTest', 'S2GlacialSectionScenarioTest', 'S2GlacialLongitudinalBalanceTest', 'S2SurfaceIceHistoryTest', 'S2SpatialIceHistoryTest'):
         cmd = [args.java, '-Xmx512m', '-cp', str(classes), 'com.geolab.worldgen.v5.' + name]
         if args.export and name == 'S2InheritedReliefTest':
             cmd.append(str(run / 'surface.csv'))

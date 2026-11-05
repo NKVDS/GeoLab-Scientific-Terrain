@@ -175,6 +175,17 @@ tasks.register('verifyS2IceReachTransport', JavaExec) {
 
 tasks.named('check') { dependsOn tasks.named('verifyS2IceReachTransport') }
 
+tasks.register('verifyS2VariableIceReachTransport', JavaExec) {
+    group = 'verification'
+    description = 'Checks artificial variable-section closed ice reach transport and atomic refusals.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2VariableIceReachTransportTest'
+    maxHeapSize = '512m'
+}
+
+tasks.named('check') { dependsOn tasks.named('verifyS2VariableIceReachTransport') }
+
 tasks.register('verifyS2IceReachClimateStep', JavaExec) {
     group = 'verification'
     description = 'Checks one ordered climate-then-transport reach ledger and atomic refusals.'
