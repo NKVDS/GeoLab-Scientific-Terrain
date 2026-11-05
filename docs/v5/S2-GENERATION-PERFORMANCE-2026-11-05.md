@@ -253,3 +253,16 @@ and preserved all three other mod hashes. The former `.42` is backed up in
 `playtest-backups/deploy-20261105-193207/original-geolab-jars/` under the instance.
 No graphical-client entry, flight, peak-memory or long-running workload claim
 is made. Those performance acceptance gates remain open.
+
+## Subsequent player feedback, 2026-11-05
+
+The user subsequently reported actual world entry and world generation as very
+fast, with slight stuttering during play. This adds positive player-observed
+client experience to the server measurements above. It is not a new instrumented
+client timing, FPS/memory capture, or an independently re-read client JAR identity.
+The reported stutter has not been attributed to a subsystem. No further speculative
+height-query optimization was introduced in response to this feedback.
+
+The next inherited-glacier experiment is a separate bounded model entry point;
+the existing S2 generator and its cache path do not invoke it. Its model tests
+must not be presented as fresh Minecraft performance measurements.

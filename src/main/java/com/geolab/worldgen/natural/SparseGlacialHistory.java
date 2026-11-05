@@ -1,5 +1,6 @@
 package com.geolab.worldgen.natural;
 
+import com.geolab.worldgen.performance.PlanningCancellation;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -290,10 +291,12 @@ public final class SparseGlacialHistory {
     }
 
     public static Result evolve(Mesh mesh, Plan plan) {
+        PlanningCancellation.checkpoint();
         return execute(mesh, null, null, plan, mesh.fingerprint(), 0);
     }
     /** An established glacier survey is inherited, never reseeded on restart. */
     public static Result evolve(Mesh mesh, SparseProcessChronology.Checkpoint previous, Plan plan) {
+        PlanningCancellation.checkpoint();
         Objects.requireNonNull(previous); Objects.requireNonNull(plan);
         previous.requireMesh(mesh, plan.initialConditions().sourceFingerprint());
         if (previous.glacialInventoryEstablished()) {
@@ -315,6 +318,7 @@ public final class SparseGlacialHistory {
     /** Prior landscape plan, exact mesh and completed consecutive history are checked, not trusted labels. */
     public static Result evolve(Mesh mesh, SparseLandscapeEvolution.Result prior,
                                 SparseLandscapeEvolution.Plan priorPlan, Plan plan) {
+        PlanningCancellation.checkpoint();
         Objects.requireNonNull(prior); Objects.requireNonNull(priorPlan); prior.requireComplete();
         if (prior.previousCheckpoint() != null)
             throw new IllegalArgumentException("An existing chronology must continue from its exact checkpoint, not a new survey");
@@ -345,6 +349,7 @@ public final class SparseGlacialHistory {
     private static Result execute(Mesh mesh, List<SparseLandscapeEvolution.NodeState> prior,
                                   SparseProcessChronology.Checkpoint previous, Plan plan,
                                   String sourceFingerprint, double unspentSource) {
+        PlanningCancellation.checkpoint();
         Objects.requireNonNull(mesh); Objects.requireNonNull(plan);
         if (!plan.initialConditions().sourceFingerprint().equals(sourceFingerprint))
             throw new IllegalArgumentException("Ice survey is not bound to this exact source version");
@@ -361,6 +366,7 @@ public final class SparseGlacialHistory {
                     work, steps, UnknownReason.WORK_EXHAUSTED, "Sparse support exceeds declared node/face limit");
         Topology topology = new Topology(mesh, plan);
         for (Epoch epoch : plan.epochs()) {
+            PlanningCancellation.checkpoint();
             var before = snapshot(mesh, state); var sourcesBefore = sources(plan, state);
             int startSteps = steps; double time = 0;
             try {
@@ -374,6 +380,7 @@ public final class SparseGlacialHistory {
                     double dt = Math.min(remaining, plan.limits().maximumStepYears());
                     State accepted = null; List<Transfer> acceptedTransfers = null;
                     for (int trial = 0; trial < 32; trial++) {
+                        PlanningCancellation.checkpoint();
                         if (!(dt > 0) || time + dt == time || (dt < remaining && time + dt >= epoch.durationYears())
                                 || (dt < plan.limits().minimumStepYears() && dt < remaining))
                             throw new Halt(UnknownReason.TIME_STEP_UNRESOLVED, "No supported representable glacier timestep");
@@ -400,6 +407,7 @@ public final class SparseGlacialHistory {
                         work, steps, halt.reason, halt.getMessage());
             }
         }
+        PlanningCancellation.checkpoint();
         return new Result(mesh, plan, initial, state, sourceFingerprint, unspentSource, transfers, histories, work,
                 steps, UnknownReason.NONE, "Executed supported shallow glacier operators only; no landform/publication claim");
     }
@@ -484,6 +492,7 @@ public final class SparseGlacialHistory {
         final long maximum; long used;
         Work(long maximum) { this.maximum = maximum; }
         void tick() {
+            if ((used & 1023) == 0) PlanningCancellation.checkpoint();
             if (used == maximum) throw new Halt(UnknownReason.WORK_EXHAUSTED, "Global glacier node/face visit budget exhausted");
             used++;
         }

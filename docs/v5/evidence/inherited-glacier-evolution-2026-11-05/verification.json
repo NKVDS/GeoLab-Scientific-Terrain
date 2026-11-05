@@ -1,0 +1,34 @@
+{
+  "schema": "s2-inherited-glacier-evolution-evidence-v1",
+  "run_id": "run-8db48usi",
+  "command": "python tools/verify_s2_glacier_evolution.py",
+  "passed": true,
+  "minecraft_tested": false,
+  "parsed_source_count": 158,
+  "parsed_sources_unchanged_before_compile_through_both_tests": true,
+  "checks": {"S2InheritedGlacierEvolutionTest": 107, "SparseGlacialHistoryTest": 221},
+  "terrain_case": {
+    "seed": 73, "min_grid_x": 27, "min_grid_z": 23,
+    "width": 3, "depth": 3, "cell_size_metres": 16,
+    "maximum_cardinal_bed_slope": 0.163976927576,
+    "accepted_steps": 32, "work_visits": 3981,
+    "bedrock_detached_cubic_metres": 5.84436359158,
+    "retreat_deposit_cubic_metres": 5.84436359158,
+    "maximum_bed_lowering_metres": 0.0101770783803,
+    "maximum_deposit_thickness_metres": 0.0150912904451,
+    "hypothetical_and_uncalibrated": true,
+    "game_terrain_change_demonstrated": false
+  },
+  "negative_controls": [
+    "Steep original seed73 domain: SHALLOW_ICE_SUPPORT_EXCEEDED; no published terrain",
+    "Unrepresentable deformation-only flux: TIME_STEP_UNRESOLVED; no published terrain",
+    "Unknown boundary, insufficient work and cancellation: no published terrain"
+  ],
+  "verified_source_sha256": {
+    "src/main/java/com/geolab/worldgen/natural/SparseGlacialHistory.java": "0e7a2566494fdf6b0a33099910ddbcd7d06d3ed6b8ef00179f36bd6f16ee46d9",
+    "src/main/java/com/geolab/worldgen/v5/S2InheritedGlacierEvolution.java": "1d96dde240b9544630f7ae577d59e0c05b138710a7ac2724a48a213b8ba3e55b",
+    "src/main/java/com/geolab/worldgen/v5/S2InheritedRelief.java": "0eb7b99618a8e8f417c253591a74b3f3d2af55d91ed23350b07450facd7eacd1",
+    "src/test/java/com/geolab/worldgen/natural/SparseGlacialHistoryTest.java": "d3aec86d04c0dcff27fed625af33f2d8d555c8db31011f70cf8fc1db1bfd0e2f",
+    "src/test/java/com/geolab/worldgen/v5/S2InheritedGlacierEvolutionTest.java": "3e82a966b9c7341cba189400b1672a22cfc54797165582fa288bc8f592f01785"
+  }
+}
