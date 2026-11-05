@@ -16,15 +16,21 @@ import java.util.function.Supplier;
 
 /** Bounded LRU with per-key single-flight construction outside the cache lock. */
 final class S2BoundedPatchCache<K, V> {
+    private static final int MAX_BUILDERS = 4;
     private final int limit;
     private final Semaphore buildSlots;
     private final Map<K, V> values;
     private final ConcurrentHashMap<K, CompletableFuture<V>> inFlight = new ConcurrentHashMap<>();
 
     S2BoundedPatchCache(int limit) {
+        this(limit, Math.max(1, Math.min(MAX_BUILDERS, Runtime.getRuntime().availableProcessors())));
+    }
+
+    S2BoundedPatchCache(int limit, int maxConcurrentBuilds) {
         if (limit < 1) throw new IllegalArgumentException("Cache limit must be positive");
+        if (maxConcurrentBuilds < 1) throw new IllegalArgumentException("Build limit must be positive");
         this.limit = limit;
-        this.buildSlots = new Semaphore(limit);
+        this.buildSlots = new Semaphore(Math.min(limit, maxConcurrentBuilds));
         this.values = new LinkedHashMap<>(limit, .75f, true) {
             @Override protected boolean removeEldestEntry(Map.Entry<K, V> entry) {
                 return size() > S2BoundedPatchCache.this.limit;
@@ -51,6 +57,11 @@ final class S2BoundedPatchCache<K, V> {
                 return await(active, cancelled);
             }
             try {
+                cached = cached(key);
+                if (cached != null) {
+                    created.complete(cached);
+                    return cached;
+                }
                 V ready = Objects.requireNonNull(builder.get());
                 check(cancelled);
                 synchronized (values) { values.put(key, ready); }
@@ -67,6 +78,8 @@ final class S2BoundedPatchCache<K, V> {
     }
 
     int cachedSize() { synchronized (values) { return values.size(); } }
+
+    int maxConcurrentBuilds() { return buildSlots.availablePermits(); }
 
     List<V> cachedValues() { synchronized (values) { return List.copyOf(values.values()); } }
 

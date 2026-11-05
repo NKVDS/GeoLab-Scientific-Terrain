@@ -145,11 +145,14 @@ not a measured explanation for any one client's remaining delay.
 
 `S2BoundedPatchCache` now keeps the completed LRU bounded and runs a patch build
 outside the LRU lock. Concurrent requests for the same key share one in-flight
-result; distinct keys may build concurrently. A semaphore bounds simultaneous
-builds by that layer's cache limit. Cancellation is polled while waiting, and
-failed or cancelled builds are not published. Rockfall and runoff retain their
-256-entry limits; snow retains its 16-entry limit. No terrain equations, source
-history, interpolation, or cache payloads changed.
+result; distinct keys may build concurrently. A semaphore separately limits
+active builds to at most four per layer, further bounded by processor count and
+cache size; retention capacity is not treated as a CPU-concurrency setting.
+Cancellation is polled while waiting, and failed or cancelled builds are not
+published. A cache recheck after single-flight registration closes the race with
+a just-completed build. Rockfall and runoff retain their 256-entry limits; snow
+retains its 16-entry limit. No terrain equations, source history, interpolation,
+or cache payloads changed.
 
 Focused verification passed `S2AlpineSnowHistoryTest` (325 checks, including
 different-key parallelism, same-key single-flight, failure/retry, and bounded
@@ -161,3 +164,30 @@ problems report; full Minecraft-facing compilation is therefore unconfirmed.
 No full test suite, current-client startup, fresh cold concurrency benchmark,
 or new playtest package has been completed. Runtime speedup from this follow-up
 must not be claimed until one of those runtime measurements is collected.
+
+## Concurrent-build regression risk found after `fe63378`
+
+The first parallel-cache implementation used completed-cache capacity as its
+construction concurrency limit. That was appropriate for retention, but not
+for CPU and temporary-memory pressure: rockfall and runoff could each admit up
+to 256 cold patch builders, while snow could admit 16. Minecraft supplies the
+calling generation threads; the cache does not create threads itself. Static
+inspection therefore identifies a credible CPU/allocation storm when many cold
+chunks enter together, not proof of the exact simultaneous count in the client.
+
+The construction limit is now independent from retention. Rockfall, runoff and
+snow keep their existing completed-cache capacities, but each admits at most
+four active patch builders. A newly registered builder also rechecks the
+completed cache before doing work, closing a publication race that could rebuild
+a value completed between the initial lookup and in-flight registration. No
+terrain equation, history source, output payload or retention capacity changed.
+
+Focused verification on 2026-11-05 passed the five-check bounded-cache test,
+including a measured maximum of two active builders for a test cache configured
+with a build limit of two. One bounded serial 3x3 v8 probe with production caches
+untouched recorded 972.070 ms cold and 8.075 ms warm; both passes produced
+SHA-256 `d56c404b49797cd43ad28f15b1ae6c7a5a1c3cfd34857dae872b89824a26ff39`.
+This confirms unchanged deterministic output and normal serial cache reuse. It
+does not measure the new four-builder limit under Minecraft's concurrent chunk
+scheduler, client world-entry time, peak memory or GC. Those remain runtime
+gates before claiming that the observed client slowdown is fixed.
