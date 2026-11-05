@@ -205,6 +205,15 @@ tasks.register('verifyS2IceErosionLedger', JavaExec) {
     maxHeapSize = '512m'
 }
 tasks.named('check') { dependsOn tasks.named('verifyS2IceErosionLedger') }
+tasks.register('verifyS2IceBedEvolution', JavaExec) {
+    group = 'verification'
+    description = 'Checks conservative finite-volume ice bed lowering from the coupled flow and erosion ledger.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2IceBedEvolutionTest'
+    maxHeapSize = '512m'
+}
+tasks.named('check') { dependsOn tasks.named('verifyS2IceBedEvolution') }
 tasks.register('verifyS2GlacialSectionScenario', JavaExec) {
     group = 'verification'
     description = 'Checks atomic explicit glacial section flow and erosion diagnostic composition.'

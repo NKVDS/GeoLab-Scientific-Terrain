@@ -13,6 +13,19 @@ public final class S2GlacialSectionScenario {
                          String flowEvidence, String meshFingerprint,
                          S2IceSectionFlow.Result flow, S2IceErosionLedger.Result ledger,
                          S2IceSectionFlow.Plan flowPlan) {
+        /** Apply exactly this diagnostic's erosion to finite-volume bed cells without solving flow again. */
+        public S2IceBedEvolution.Result evolveBed(S2IceErosionLedger.Inputs erosion,
+                                                  BooleanSupplier cancelled) {
+            if (status != Status.COMPLETE)
+                throw new IllegalArgumentException("Completed scenario required for bed evolution");
+            var mesh = S2IceSectionMesh.build(profile);
+            var evolved = S2IceBedEvolution.advance(new S2IceErosionLedger.LedgerInput(
+                    mesh, flowPlan, flow, erosion, flowEvidence), cancelled);
+            if (!ledger.equals(evolved.ledger()))
+                throw new IllegalArgumentException("Bed evolution inputs differ from scenario erosion history");
+            return evolved;
+        }
+
         public Result {
             if (status == null) throw new IllegalArgumentException("Status required");
             if (status == Status.COMPLETE) {
