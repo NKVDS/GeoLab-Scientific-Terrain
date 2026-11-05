@@ -237,6 +237,18 @@ Gradle、Minecraft 或世界生成。不推断积雪/冰川范围、不将留雪
 实现及边界见
 [S2-SPATIAL-SNOW-LAYER-HISTORY-2026-11-05.md](S2-SPATIAL-SNOW-LAYER-HISTORY-2026-11-05.md)。
 
+新增 `S2SpatialSnowSourceHistory`：复用 seed-bound 季节结果中的气候强迫，
+从原始初始雪/冰重算；每期按整期降雪、调用方有序搬运、先雪后冰融化顺序记账。
+显式风搬雪、雪崩搬雪与边界输入/输出分别留回执，并核对逐格/全域水当量；
+超支、坏输入、预算或取消均不交付半结果。首次定向命令在沙箱内创建
+`work/s2-model/run-2jbe_4so/classes` 时遇到 `PermissionError: [WinError 5]`，尚未编译；
+经批准在沙箱外重试一次后，`python tools/verify_s2_model.py --only
+S2SpatialSnowSourceHistoryTest` 通过 **256 项检查**，记录位于
+`work/s2-model/run-_ocu97xy/results.json`。
+未运行 Gradle、Minecraft 或世界生成。未选真实地区，雪量、风和雪崩均未校准；
+不证明裸岩山地有冰川、不生成古冰谷、不自动推断谷地来源，也不改游戏地形。
+范围见 [S2-SPATIAL-SNOW-SOURCE-HISTORY-2026-11-05.md](S2-SPATIAL-SNOW-SOURCE-HISTORY-2026-11-05.md)。
+
 真实气候场、留雪范围与冰川存在判定仍未接入；本步没有地形
 侵蚀写回或游戏内生成证据。
 
