@@ -235,6 +235,16 @@ tasks.register('verifyS2SurfaceIceHistory', JavaExec) {
 
 tasks.named('check') { dependsOn tasks.named('verifyS2SurfaceIceHistory') }
 
+tasks.register('verifyS2SeasonalSnowIceHistory', JavaExec) {
+    group = 'verification'
+    description = 'Checks seasonal snow retention, snow-first melt and water conservation.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2SeasonalSnowIceHistoryTest'
+    maxHeapSize = '512m'
+}
+tasks.named('check') { dependsOn tasks.named('verifyS2SeasonalSnowIceHistory') }
+
 tasks.register('verifyS2SpatialIceHistory', JavaExec) {
     group = 'verification'
     description = 'Checks artificial lattice cell surface histories, finite melt and atomic execution.'
