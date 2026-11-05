@@ -245,6 +245,16 @@ tasks.register('verifyS2SeasonalSnowIceHistory', JavaExec) {
 }
 tasks.named('check') { dependsOn tasks.named('verifyS2SeasonalSnowIceHistory') }
 
+tasks.register('verifyS2AlpineSnowHistory', JavaExec) {
+    group = 'verification'
+    description = 'Checks finite alpine snow climate, downhill relocation, partition continuity and v7 surface binding.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2AlpineSnowHistoryTest'
+    maxHeapSize = '512m'
+}
+tasks.named('check') { dependsOn tasks.named('verifyS2AlpineSnowHistory') }
+
 tasks.register('verifyS2SpatialSeasonalSnowIceHistory', JavaExec) {
     group = 'verification'
     description = 'Checks seed-bound disjoint seasonal snow cells and atomic water conservation.'

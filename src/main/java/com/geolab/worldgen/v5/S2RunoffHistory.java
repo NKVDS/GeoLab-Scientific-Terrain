@@ -53,6 +53,15 @@ public final class S2RunoffHistory {
     public S2RockfallHistory.Column sample(int x, int z, BooleanSupplier cancelled) {
         check(cancelled);
         var base = frozen.sample(x, z, cancelled);
+        return evolvedColumn(x, z, base, cancelled);
+    }
+    /** Same surface in the bounded support halo needed by later local histories. */
+    S2RockfallHistory.Column sampleSupport(int x, int z, BooleanSupplier cancelled) {
+        check(cancelled);
+        return evolvedColumn(x, z, frozen.sampleSupport(x, z, cancelled), cancelled);
+    }
+    private S2RockfallHistory.Column evolvedColumn(int x, int z, S2RockfallHistory.Column base,
+                                                  BooleanSupplier cancelled) {
         int gx = Math.floorDiv(x, SPACING), gz = Math.floorDiv(z, SPACING);
         Patch patch = patch(new Key(Math.floorDiv(gx, 16), Math.floorDiv(gz, 16)), cancelled);
         double tx = Math.floorMod(x, SPACING) / 4.0, tz = Math.floorMod(z, SPACING) / 4.0;
