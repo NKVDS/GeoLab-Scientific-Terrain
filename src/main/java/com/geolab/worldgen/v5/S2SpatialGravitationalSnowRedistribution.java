@@ -22,6 +22,7 @@ import java.util.function.BooleanSupplier;
 public final class S2SpatialGravitationalSnowRedistribution {
     private S2SpatialGravitationalSnowRedistribution() {}
     public static final String VERSION = "s2-spatial-gravitational-snow-redistribution-v1";
+    private static final String PROVENANCE_VERSION = VERSION + "/transported-snow-provenance-v1";
     public static final long MAXIMUM_OPERATIONS = 1_048_576;
     public enum Status { COMPLETE, REJECTED, WORK_BUDGET, CANCELLED }
 
@@ -51,6 +52,18 @@ public final class S2SpatialGravitationalSnowRedistribution {
                         && snowSourceHistory == null && operations == 0 && fingerprint == null));
         }
     }
+    public record ProvenanceResult(Status status, Result redistribution,
+            S2TransportedSnowLayerHistory.Result provenance, String fingerprint) {
+        public ProvenanceResult {
+            require(status != null && (status == Status.COMPLETE
+                    ? redistribution != null && redistribution.status() == Status.COMPLETE
+                        && provenance != null
+                        && provenance.status() == S2TransportedSnowLayerHistory.Status.COMPLETE
+                        && provenance.sourceHistory().equals(redistribution.snowSourceHistory())
+                        && fingerprint != null && !fingerprint.isBlank()
+                    : redistribution == null && provenance == null && fingerprint == null));
+        }
+    }
 
     @FunctionalInterface interface BedSampler { double elevation(double x, double z); }
     private record Key(int x, int z) {}
@@ -69,6 +82,35 @@ public final class S2SpatialGravitationalSnowRedistribution {
         if (plan == null || plan.climatePlan() == null) return failure(Status.REJECTED);
         var relief = new S2InheritedRelief(plan.climatePlan().seed());
         return evaluate(plan, relief::supportElevation, S2InheritedRelief.VERSION, cancelled);
+    }
+
+    public static ProvenanceResult evaluateWithProvenance(Plan plan,
+            long maximumProvenanceOperations, BooleanSupplier cancelled) {
+        try {
+            poll(cancelled);
+            require(cancelled != null);
+            require(maximumProvenanceOperations >= 1
+                    && maximumProvenanceOperations
+                        <= S2TransportedSnowLayerHistory.MAXIMUM_PROVENANCE_OPERATIONS);
+            Result redistribution = evaluate(plan, cancelled);
+            poll(cancelled);
+            if (redistribution.status() != Status.COMPLETE)
+                return provenanceFailure(redistribution.status());
+            var sourcePlan = new S2SpatialSnowSourceHistory.Plan(plan.climatePlan(),
+                    redistribution.generatedEvents(), redistribution.snowSourceHistory().operations());
+            var provenance = S2TransportedSnowLayerHistory.evaluate(
+                    new S2TransportedSnowLayerHistory.Plan(sourcePlan, maximumProvenanceOperations), cancelled);
+            poll(cancelled);
+            if (provenance.status() != S2TransportedSnowLayerHistory.Status.COMPLETE)
+                return provenanceFailure(Status.valueOf(provenance.status().name()));
+            require(provenance.sourceHistory().equals(redistribution.snowSourceHistory()));
+            String fingerprint = provenanceFingerprint(redistribution, provenance);
+            poll(cancelled);
+            return new ProvenanceResult(Status.COMPLETE, redistribution, provenance, fingerprint);
+        } catch (CancellationException failure) { return provenanceFailure(Status.CANCELLED);
+        } catch (IllegalArgumentException | NullPointerException failure) {
+            return provenanceFailure(Status.REJECTED);
+        }
     }
 
     /** Package-private test seam; identity is fingerprinted and never used by production. */
@@ -180,7 +222,7 @@ public final class S2SpatialGravitationalSnowRedistribution {
                         stock.put(donor, stock.get(donor) - volume);
                         if (inside) stock.put(route.receiver(), add(stock.get(route.receiver()), volume));
                     }
-                    close(stock.get(donor), geometry.capacity());
+                    atMost(stock.get(donor), geometry.capacity());
                 }
                 for (var geometry : geometries) {
                     poll(cancelled); work.step(); Key key = geometry.key();
@@ -200,8 +242,9 @@ public final class S2SpatialGravitationalSnowRedistribution {
             var source = S2SpatialSnowSourceHistory.evaluate(
                     new S2SpatialSnowSourceHistory.Plan(plan.climatePlan(), events, sourceRequired), cancelled);
             poll(cancelled);
-            if (source.status() != S2SpatialSnowSourceHistory.Status.COMPLETE)
+            if (source.status() != S2SpatialSnowSourceHistory.Status.COMPLETE) {
                 return failure(Status.valueOf(source.status().name()));
+            }
             require(source.operations() == sourceRequired);
             for (var report : source.cells()) {
                 Key key = new Key(report.gridX(), report.gridZ());
@@ -253,6 +296,15 @@ public final class S2SpatialGravitationalSnowRedistribution {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray()));
         } catch (IOException | NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
     }
+    private static String provenanceFingerprint(Result redistribution,
+            S2TransportedSnowLayerHistory.Result provenance) {
+        try {
+            var bytes = new ByteArrayOutputStream(); var out = new DataOutputStream(bytes);
+            string(out, PROVENANCE_VERSION); string(out, redistribution.fingerprint());
+            string(out, provenance.fingerprint()); out.flush();
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray()));
+        } catch (IOException | NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+    }
     private static double sample(HashMap<Key, Double> samples, BedSampler sampler, Key key, double size, Work work) {
         Double cached = samples.get(key); if (cached != null) return cached;
         work.step(); double x = (key.x() + .5) * size, z = (key.z() + .5) * size;
@@ -265,6 +317,11 @@ public final class S2SpatialGravitationalSnowRedistribution {
     private static double add(double a, double b) { nonnegative(a); nonnegative(b); double value = a + b; nonnegative(value); return value; }
     private static void close(double a, double b) { finite(a); finite(b); double scale = Math.max(Math.abs(a), Math.abs(b));
         require(a == b || Math.abs(a - b) <= 8 * Math.ulp(scale) || (scale > 0 && Math.abs(a - b) / scale <= 1e-10)); }
+    private static void atMost(double actual, double limit) {
+        finite(actual); finite(limit); double scale = Math.max(Math.abs(actual), Math.abs(limit));
+        require(actual <= limit || Math.abs(actual - limit) <= 8 * Math.ulp(scale)
+                || (scale > 0 && Math.abs(actual - limit) / scale <= 2e-9));
+    }
     private static void positive(double x) { require(Double.isFinite(x) && x > 0); }
     private static void nonnegative(double x) { require(Double.isFinite(x) && x >= 0); }
     private static void finite(double x) { require(Double.isFinite(x)); }
@@ -274,4 +331,7 @@ public final class S2SpatialGravitationalSnowRedistribution {
         if (Thread.currentThread().isInterrupted() || (cancelled != null && cancelled.getAsBoolean())) throw new CancellationException();
     }
     private static Result failure(Status status) { return new Result(status, List.of(), List.of(), List.of(), null, 0, null); }
+    private static ProvenanceResult provenanceFailure(Status status) {
+        return new ProvenanceResult(status, null, null, null);
+    }
 }
