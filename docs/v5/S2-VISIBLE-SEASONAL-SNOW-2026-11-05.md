@@ -35,6 +35,8 @@ complete high-alpine landscape history.
 These numerical forcings and capacities are explicit artificial scenario
 parameters, not site measurements. Temperature-index accounting omits
 radiation, wind, sublimation and the full snowpack energy balance.
+The 128 m reference is a game-scenario coordinate, not a claim that a real
+mountain at that absolute elevation has high-alpine climate.
 Conceptual references: [HEC snow properties](https://www.hec.usace.army.mil/confluence/hmsdocs/hmstrm/snow-accumulation-and-melt/snow-properties),
 [HEC temperature-index method](https://www.hec.usace.army.mil/confluence/hmsdocs/hmstrm/snow-accumulation-and-melt/temperature-index-method),
 and [NRCS climate glossary](https://www.nrcs.usda.gov/resources/education-and-teaching-materials/climate-glossary).
@@ -94,7 +96,43 @@ directory; use a fresh run ID and `--no-configuration-cache`:
 .\gradlew.bat --no-daemon --no-problems-report --no-configuration-cache --init-script .\tools\qa-s2-snow-fml.init.gradle -Ps2SnowFmlRunId=<fresh-run-id> verifyS2SnowFmlProbe
 ```
 
-This is FML-loaded detached-chunk evidence, not preset datapack loading,
-saved-world reopening, lighting/ticking, client visuals, deployed package
-evidence or a performance certification. Actual save/reopen is the next
-gate before deployment. The QA companion is separate from the product JAR.
+This detached probe alone does not prove preset loading or saved-world
+reopening. Those were subsequently checked with the isolated world harness
+below. The QA companion is separate from the product JAR.
+
+## Saved-world and deployment evidence
+
+`tools/qa-s2-snow-world.init.gradle` runs the actual S2 preset with seed 73,
+ordinary height, and a separate QA companion. It checks FULL/light-correct
+chunk (25,25), 98,304 blocks, 1,024 heightmap entries and 256 open-sky light
+samples per phase against the independent chain. Graceful shutdown saves
+the world; the second JVM reads and hashes the saved MCA payload before
+loading it, verifies persisted seed/model, and compares the runtime semantic
+digest against the fresh receipt. No persisted blocks are altered.
+
+Successful evidence directory:
+`build/s2-snow-world-runtime/trials/s2-snow-world-20261105-b/`.
+Both phase receipts and archived logs were retained. The observed semantic
+SHA-256 is `68ad30ca7a4e7d4b884c8ddc9b3830a5fd6d5d2e097709f4a3a7d85e984edeae`;
+the saved chunk payload SHA-256 in both receipts is
+`5494efadd5235497d65049e3ba78029734aa0e8700767246fcc694fd1b9c8d4f`.
+The witness at (400,118,400) has three snow layers; surface Y spans 118..137.
+
+The initial run-a failed only in post-save verification: Minecraft 26.2
+stores generation data in `data/minecraft/world_gen_settings.dat`, under
+lowercase `data`, rather than `level.dat/Data/WorldGenSettings`. The harness
+was corrected from pinned game source. Run-b generated, validated and saved
+successfully, but a Groovy multiline string error stopped the Gradle receipt
+summary. After correcting that line and preserving `fresh.log`, only the
+reopen phase was run with `-x runS2SnowWorldFresh`; it completed successfully.
+The fresh receipt was read back separately. This was not an uninterrupted
+green execution of the original two-phase command. No product code or JAR
+changed during these QA corrections.
+
+The verified product was installed using `tools/deploy-playtest.ps1`; its
+active SHA and unique GeoLab JAR count were checked, `.40` was backed up,
+and the other three active mod hashes were preserved. See the
+[.41 playtest record](PLAYTEST-41-2026-11-05.md). This evidence does not cover
+client rendering, extended ticking, long-flight performance, full-block
+snow witnesses or complete S2 acceptance. The current increment ends at a
+playable seasonal-snow prototype, not a completed glacier/valley model.

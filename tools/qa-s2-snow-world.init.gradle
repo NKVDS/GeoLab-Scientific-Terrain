@@ -1,0 +1,175 @@
+import java.time.Duration
+
+// Isolated two-JVM fresh/save/reopen proof for the real S2 v8 world preset.
+allprojects { project ->
+    project.afterEvaluate {
+        def runId = project.providers.gradleProperty('s2SnowWorldRunId').getOrElse('')
+        if (!(runId ==~ /[A-Za-z0-9_-]{8,64}/))
+            throw new GradleException('A fresh -Ps2SnowWorldRunId (8..64 safe characters) is required')
+        def workspace = project.projectDir.toPath().toAbsolutePath().normalize()
+        def root = workspace.resolve('build/s2-snow-world-runtime/trials').resolve(runId)
+        def scope = 's2_v8_seed73_chunk25_25_fresh_save_reopen'
+        def pinnedProductSha = '6382a0d3093fbed423422e433b773b7d89c37cf5417c440fb212e8e4b333e405'
+        def digest = { File file -> java.security.MessageDigest.getInstance('SHA-256')
+                .digest(file.bytes).encodeHex().toString() }
+
+        def qaSources = project.sourceSets.create('s2SnowWorldQa') {
+            java.setSrcDirs(['src/s2SnowWorldQa/java'])
+            resources.setSrcDirs(['src/s2SnowWorldQa/resources'])
+        }
+        qaSources.compileClasspath += project.sourceSets.main.output + project.sourceSets.main.compileClasspath
+        qaSources.runtimeClasspath += project.sourceSets.main.output + project.sourceSets.main.runtimeClasspath
+        def qaJar = project.tasks.register('s2SnowWorldQaJar', Jar) {
+            from qaSources.output
+            archiveBaseName = 'geolab-s2-snow-world-qa'
+            archiveVersion = '1'
+            destinationDirectory = project.layout.buildDirectory.dir('qa-harness')
+        }
+        def stage = project.tasks.register('stageS2SnowWorldCandidate') {
+            notCompatibleWithConfigurationCache('QA stage captures isolated trial paths and artifact hashes')
+            dependsOn project.tasks.named('jar'), qaJar
+            doLast {
+                if (java.nio.file.Files.exists(root, java.nio.file.LinkOption.NOFOLLOW_LINKS))
+                    throw new GradleException('Refusing reused S2 saved-world trial: ' + root)
+                if (workspace.toRealPath() != workspace || !root.startsWith(workspace))
+                    throw new GradleException('QA workspace is redirected or out of scope')
+                for (def parent = root.parent; parent != workspace; parent = parent.parent) {
+                    if (java.nio.file.Files.exists(parent, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                            && parent.toRealPath() != parent)
+                        throw new GradleException('QA parent is redirected: ' + parent)
+                }
+                java.nio.file.Files.createDirectories(root.parent)
+                java.nio.file.Files.createDirectory(root)
+                java.nio.file.Files.createDirectory(root.resolve('mods'))
+                def product = project.tasks.named('jar', Jar).get().archiveFile.get().asFile
+                def harness = qaJar.get().archiveFile.get().asFile
+                if (digest(product) != pinnedProductSha)
+                    throw new GradleException('Product JAR is not the independently verified .41 artifact')
+                java.nio.file.Files.copy(product.toPath(), root.resolve('mods').resolve(product.name))
+                java.nio.file.Files.copy(harness.toPath(), root.resolve('mods').resolve(harness.name))
+                java.nio.file.Files.writeString(root.resolve('server.properties'), '''server-ip=127.0.0.1
+server-port=0
+online-mode=false
+enable-query=false
+enable-rcon=false
+management-server-enabled=false
+level-name=GeoLab-S2-Snow-World-QA
+level-type=geolab:s2_seeded_alpine
+level-seed=73
+initial-enabled-packs=vanilla,mod_data
+generate-structures=false
+view-distance=2
+simulation-distance=2
+''')
+            }
+        }
+
+        def configureRun = { String name, String phaseName ->
+            project.neoForge.runs.create(name) {
+                server()
+                loadedMods = []
+                gameDirectory = root.toFile()
+                programArgument '--nogui'
+                // No eula.txt write: the pinned NeoForge development server accepts
+                // its IDE launch context, as do the repository's existing server QAs.
+                systemProperty 'geolab.s2SnowWorldQa', 'true'
+                systemProperty 'geolab.s2SnowWorldRunId', runId
+                systemProperty 'geolab.s2SnowWorldPhase', phaseName
+                if (phaseName == 'fresh') taskBefore stage
+            }
+        }
+        configureRun('s2SnowWorldFresh', 'fresh')
+        configureRun('s2SnowWorldReopen', 'reopen')
+        project.tasks.named('prepareS2SnowWorldFreshRun') { dependsOn stage }
+        def freshRun = project.tasks.named('runS2SnowWorldFresh')
+        project.tasks.named('prepareS2SnowWorldReopenRun') { dependsOn freshRun }
+
+        def validateRun = { task, String phaseName ->
+            task.configure {
+                notCompatibleWithConfigurationCache('QA validates same-launch files, hashes, logs, and receipts')
+                ignoreExitValue = true
+                timeout = Duration.ofMinutes(4)
+                doFirst {
+                    def product = project.tasks.named('jar', Jar).get().archiveFile.get().asFile
+                    def harness = qaJar.get().archiveFile.get().asFile
+                    def staged = root.resolve('mods').toFile().listFiles().toList()
+                    if (staged.size() != 2 || !staged*.name.containsAll([product.name, harness.name])
+                            || digest(product) != pinnedProductSha
+                            || digest(root.resolve('mods').resolve(product.name).toFile()) != pinnedProductSha
+                            || digest(root.resolve('mods').resolve(harness.name).toFile()) != digest(harness))
+                        throw new GradleException('QA requires the unchanged product and companion JARs')
+                    ext.productSha = pinnedProductSha
+                    ext.qaSha = digest(harness)
+                    ext.startedAt = System.currentTimeMillis()
+                    systemProperty 'geolab.s2SnowProductSha256', ext.productSha
+                    systemProperty 'geolab.s2SnowQaSha256', ext.qaSha
+                }
+                doLast {
+                    if (executionResult.get().exitValue != 0)
+                        throw new GradleException('S2 saved-world ' + phaseName + ' JVM failed')
+                    def log = root.resolve('logs/latest.log').toFile()
+                    def receiptFile = root.resolve('s2-snow-world-' + phaseName + '.properties').toFile()
+                    if (!log.isFile() || log.lastModified() < ext.startedAt
+                            || !receiptFile.isFile() || receiptFile.lastModified() < ext.startedAt)
+                        throw new GradleException('Missing or stale ' + phaseName + ' log/receipt')
+                    def text = log.getText('UTF-8')
+                    def identity = 'run_id=' + runId + ' phase=' + phaseName + ' product_sha256=' + ext.productSha +
+                            ' qa_sha256=' + ext.qaSha
+                    if (!text.contains('GEOLAB_S2_SNOW_WORLD_OK ' + identity + ' scope=' + scope)
+                            || !text.contains('GEOLAB_S2_SNOW_WORLD_SAVED_OK ' + identity)
+                            || (phaseName == 'reopen' && !text.contains('GEOLAB_S2_SNOW_WORLD_PREFLIGHT_OK ' + identity))
+                            || text.contains('GEOLAB_S2_SNOW_WORLD_FAILED'))
+                        throw new GradleException('Same-launch ' + phaseName + ' success markers missing or failure present')
+                    def receipt = new Properties()
+                    receiptFile.withInputStream { receipt.load(it) }
+                    def positive = { String key ->
+                        def value = receipt.getProperty(key)
+                        value != null && value ==~ /[0-9]+/ && new BigInteger(value).signum() > 0
+                    }
+                    if (receipt.getProperty('run_id') != runId || receipt.getProperty('phase') != phaseName
+                            || receipt.getProperty('scope') != scope
+                            || receipt.getProperty('product_sha256') != ext.productSha
+                            || receipt.getProperty('qa_sha256') != ext.qaSha
+                            || receipt.getProperty('generator_type') != 'geolab:s2_seeded_alpine'
+                            || receipt.getProperty('generator_model') != 's2-finite-seasonal-snow-history-v8'
+                            || !receipt.getProperty('generator_codec_json', '').contains('"type":"geolab:s2_seeded_alpine"')
+                            || !receipt.getProperty('generator_codec_json', '').contains('"model":"s2-finite-seasonal-snow-history-v8"')
+                            || receipt.getProperty('seed') != '73' || receipt.getProperty('chunk') != '25,25'
+                            || receipt.getProperty('persisted_status') != 'minecraft:full'
+                            || receipt.getProperty('light_correct') != 'true'
+                            || receipt.getProperty('reopen_disk_preflight_full') != (phaseName == 'reopen').toString()
+                            || !positive('oracle_block_reads') || !positive('oracle_height_reads')
+                            || !positive('light_samples') || !positive('snow_columns')
+                            || !(positive('snow_block_states') || positive('layered_snow_states'))
+                            || !(receipt.getProperty('surface_y_min', '') ==~ /-?[0-9]+/)
+                            || !(receipt.getProperty('surface_y_max', '') ==~ /-?[0-9]+/)
+                            || !(receipt.getProperty('snow_witness', '') ==~ /-?[0-9]+,-?[0-9]+,-?[0-9]+,[1-8]/)
+                            || !(receipt.getProperty('snow_witness_x', '') ==~ /-?[0-9]+/)
+                            || !(receipt.getProperty('snow_witness_y', '') ==~ /-?[0-9]+/)
+                            || !(receipt.getProperty('snow_witness_z', '') ==~ /-?[0-9]+/)
+                            || !(receipt.getProperty('snow_witness_layers', '') ==~ /[1-8]/)
+                            || receipt.getProperty('snow_witness') != [receipt.getProperty('snow_witness_x'),
+                                receipt.getProperty('snow_witness_y'), receipt.getProperty('snow_witness_z'),
+                                receipt.getProperty('snow_witness_layers')].join(',')
+                            || !(receipt.getProperty('semantic_sha256', '') ==~ /[a-f0-9]{64}/)
+                            || !(receipt.getProperty('disk_payload_sha256', '') ==~ /[a-f0-9]{64}/))
+                        throw new GradleException('S2 saved-world ' + phaseName + ' receipt is incomplete or mismatched')
+                    java.nio.file.Files.copy(log.toPath(), root.resolve(phaseName + '.log'))
+                    def product = project.tasks.named('jar', Jar).get().archiveFile.get().asFile
+                    def harness = qaJar.get().archiveFile.get().asFile
+                    if (digest(product) != ext.productSha || digest(harness) != ext.qaSha
+                            || digest(root.resolve('mods').resolve(product.name).toFile()) != ext.productSha
+                            || digest(root.resolve('mods').resolve(harness.name).toFile()) != ext.qaSha)
+                        throw new GradleException('Product or QA companion changed during ' + phaseName)
+                    logger.lifecycle('GEOLAB_S2_SNOW_WORLD_' + phaseName.toUpperCase() + '_VERIFIED ' + identity
+                            + ' snow_witness=' + receipt.getProperty('snow_witness')
+                            + ' surface_y=' + receipt.getProperty('surface_y_min') + '..' + receipt.getProperty('surface_y_max'))
+                }
+            }
+        }
+        validateRun(freshRun, 'fresh')
+        def reopenRun = project.tasks.named('runS2SnowWorldReopen')
+        validateRun(reopenRun, 'reopen')
+        project.tasks.register('verifyS2SnowWorld') { dependsOn reopenRun }
+    }
+}

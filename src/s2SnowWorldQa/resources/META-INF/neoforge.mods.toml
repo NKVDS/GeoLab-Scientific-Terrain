@@ -1,0 +1,18 @@
+license="All Rights Reserved"
+[[mods]]
+modId="geolab_s2_snow_world_qa"
+version="1"
+displayName="GeoLab isolated S2 saved-world snow QA - NOT FOR DISTRIBUTION"
+description='''Disposable fresh/save/reopen proof for the bounded S2 v8 snow world.'''
+[[dependencies.geolab_s2_snow_world_qa]]
+modId="geolab"
+type="required"
+versionRange="[0.3.8-playtest.41]"
+ordering="AFTER"
+side="SERVER"
+[[dependencies.geolab_s2_snow_world_qa]]
+modId="minecraft"
+type="required"
+versionRange="[26.2]"
+ordering="NONE"
+side="SERVER"
