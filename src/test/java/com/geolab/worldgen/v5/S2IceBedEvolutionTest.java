@@ -25,10 +25,15 @@ public final class S2IceBedEvolutionTest {
         var fixture = fixture(false);
         var result = S2IceBedEvolution.advance(fixture.input(), () -> false);
         check(result.cells().size() == fixture.mesh().bedEdges().size(), "one cell per real bed edge");
+        check(result.nodes().size() == result.cells().size() + 1, "one shared node more than bed cells");
         check(result.ledger().solidBalance().depositedCubicMetres() > 0,
                 "detached rock deposition remains explicit in ledger");
 
         double independentlyIntegrated = 0;
+        double sourceTotal = 0;
+        boolean redistributedAcrossCellLimits = false;
+        double[] expectedDualWidths = new double[result.nodes().size()];
+        double[] expectedAssigned = new double[result.nodes().size()];
         for (int i = 0; i < result.cells().size(); i++) {
             var cell = result.cells().get(i);
             var balance = result.ledger().edges().get(i);
@@ -36,13 +41,43 @@ public final class S2IceBedEvolutionTest {
             double leftDrop = cell.initialLeftBedMetres() - cell.finalLeftBedMetres();
             double rightDrop = cell.initialRightBedMetres() - cell.finalRightBedMetres();
             check(width > 0, "positive horizontal finite-volume footprint");
-            near(leftDrop, rightDrop, "each edge is shifted parallel without changing slope");
-            near(cell.verticalLoweringMetres(), balance.detachedCubicMetres() / width,
-                    "unit-along-flow width converts volume to vertical lowering");
-            near(cell.detachedCubicMetres(), fixture.stocks().get(i),
+            near(cell.meanVerticalLoweringMetres(), (leftDrop + rightDrop) / 2,
+                    "cell mean lowering comes from its two shared nodal limits");
+            near(cell.sourceDetachedCubicMetres(), balance.detachedCubicMetres(),
+                    "cell retains its source ledger volume");
+            near(cell.sourceDetachedCubicMetres(), fixture.stocks().get(i),
                     "finite inventory stock-limits each real edge to known volume");
-            independentlyIntegrated += width * (leftDrop + rightDrop) / 2;
+            double reconstructedCell = width * (leftDrop + rightDrop) / 2;
+            near(cell.geometryRemovedCubicMetres(), reconstructedCell,
+                    "cell geometry independently reconstructs its removed volume");
+            independentlyIntegrated += reconstructedCell;
+            sourceTotal += cell.sourceDetachedCubicMetres();
+            redistributedAcrossCellLimits |= cell.sourceDetachedCubicMetres()
+                    != cell.geometryRemovedCubicMetres();
+            expectedDualWidths[i] += width / 2;
+            expectedDualWidths[i + 1] += width / 2;
+            expectedAssigned[i] += cell.sourceDetachedCubicMetres() / 2;
+            expectedAssigned[i + 1] += cell.sourceDetachedCubicMetres() / 2;
         }
+        double assignedTotal = 0;
+        for (int i = 0; i < result.nodes().size(); i++) {
+            var node = result.nodes().get(i);
+            near(node.dualWidthMetres(), expectedDualWidths[i],
+                    "node dual width is the sum of adjacent half-cell widths");
+            near(node.assignedDetachedCubicMetres(), expectedAssigned[i],
+                    "node receives half of each adjacent source volume");
+            near(node.loweringMetres(), expectedAssigned[i] / expectedDualWidths[i],
+                    "node lowering is assigned volume divided by lumped dual width");
+            near(node.dualWidthMetres() * node.loweringMetres(),
+                    node.assignedDetachedCubicMetres(),
+                    "node dual integration reconstructs assigned detached volume");
+            assignedTotal += node.assignedDetachedCubicMetres();
+        }
+        check(redistributedAcrossCellLimits,
+                "mass lumping may move source volume across individual cell limits");
+        near(assignedTotal, sourceTotal, "nodal assignment preserves total source volume");
+        near(sourceTotal, independentlyIntegrated,
+                "edge source and redistributed geometry totals close globally");
         near(independentlyIntegrated, result.integratedRemovedCubicMetres(),
                 "geometry independently integrates removed volume");
         near(independentlyIntegrated, result.ledger().solidBalance().detachedCubicMetres(),
@@ -50,19 +85,20 @@ public final class S2IceBedEvolutionTest {
         check(independentlyIntegrated > result.ledger().solidBalance().exportedCubicMetres(),
                 "deposition is not falsely added back to evolved bed");
 
-        boolean discontinuity = false;
         for (int i = 0; i + 1 < result.cells().size(); i++) {
             var left = result.cells().get(i);
             var right = result.cells().get(i + 1);
             near(left.rightMetres(), right.leftMetres(), "cells meet at the original lateral boundary");
             near(left.initialRightBedMetres(), right.initialLeftBedMetres(),
                     "cells share the original bed limit");
-            discontinuity |= left.finalRightBedMetres() != right.finalLeftBedMetres();
+            check(left.finalRightBedMetres() == right.finalLeftBedMetres(),
+                    "adjacent cells expose the identical shared final node height");
+            check(left.finalRightBedMetres() == result.nodes().get(i + 1).finalBedMetres(),
+                    "shared cell limit is the reported nodal height");
         }
-        check(discontinuity, "unequal cell lowering remains discontinuous and is not nodally smoothed");
-        double minimumLowering = result.cells().stream().mapToDouble(S2IceBedEvolution.Cell::verticalLoweringMetres)
+        double minimumLowering = result.nodes().stream().mapToDouble(S2IceBedEvolution.Node::loweringMetres)
                 .min().orElseThrow();
-        double maximumLowering = result.cells().stream().mapToDouble(S2IceBedEvolution.Cell::verticalLoweringMetres)
+        double maximumLowering = result.nodes().stream().mapToDouble(S2IceBedEvolution.Node::loweringMetres)
                 .max().orElseThrow();
         System.out.println("bed evolution removed_m3=" + result.integratedRemovedCubicMetres()
                 + " lowering_m_range=" + minimumLowering + ".." + maximumLowering);
@@ -73,8 +109,13 @@ public final class S2IceBedEvolutionTest {
         var result = S2IceBedEvolution.advance(fixture.input(), () -> false);
         check(result.integratedRemovedCubicMetres() == 0, "zero flow removes exactly zero volume");
         check(result.ledger().solidBalance().detachedCubicMetres() == 0, "zero flow leaves ledger unchanged");
+        for (var node : result.nodes()) {
+            check(node.loweringMetres() == 0 && node.assignedDetachedCubicMetres() == 0,
+                    "zero flow gives identity nodal update");
+        }
         for (var cell : result.cells()) {
-            check(cell.verticalLoweringMetres() == 0 && cell.detachedCubicMetres() == 0,
+            check(cell.meanVerticalLoweringMetres() == 0 && cell.sourceDetachedCubicMetres() == 0
+                            && cell.geometryRemovedCubicMetres() == 0,
                     "zero flow gives identity cell update");
             check(cell.initialLeftBedMetres() == cell.finalLeftBedMetres()
                             && cell.initialRightBedMetres() == cell.finalRightBedMetres(),
@@ -94,8 +135,22 @@ public final class S2IceBedEvolutionTest {
             near(a.rightMetres(), -b.leftMetres(), "mirrored right limit");
             near(a.initialLeftBedMetres(), b.initialRightBedMetres(), "mirrored initial left height");
             near(a.initialRightBedMetres(), b.initialLeftBedMetres(), "mirrored initial right height");
-            near(a.verticalLoweringMetres(), b.verticalLoweringMetres(), "mirrored lowering");
-            near(a.detachedCubicMetres(), b.detachedCubicMetres(), "mirrored detached volume");
+            near(a.meanVerticalLoweringMetres(), b.meanVerticalLoweringMetres(), "mirrored lowering");
+            near(a.sourceDetachedCubicMetres(), b.sourceDetachedCubicMetres(),
+                    "mirrored source detached volume");
+            near(a.geometryRemovedCubicMetres(), b.geometryRemovedCubicMetres(),
+                    "mirrored geometry removed volume");
+        }
+        check(mirrored.nodes().size() == original.nodes().size(), "mirror preserves bed node count");
+        for (int i = 0; i < original.nodes().size(); i++) {
+            var a = original.nodes().get(i);
+            var b = mirrored.nodes().get(original.nodes().size() - 1 - i);
+            near(a.lateralMetres(), -b.lateralMetres(), "mirrored node lateral position");
+            near(a.initialBedMetres(), b.initialBedMetres(), "mirrored node initial height");
+            near(a.finalBedMetres(), b.finalBedMetres(), "mirrored node final height");
+            near(a.dualWidthMetres(), b.dualWidthMetres(), "mirrored node dual width");
+            near(a.assignedDetachedCubicMetres(), b.assignedDetachedCubicMetres(),
+                    "mirrored node assigned volume");
         }
         near(original.integratedRemovedCubicMetres(), mirrored.integratedRemovedCubicMetres(),
                 "mirror preserves total removed volume");
