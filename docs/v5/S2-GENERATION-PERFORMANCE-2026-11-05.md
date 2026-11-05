@@ -187,7 +187,23 @@ including a measured maximum of two active builders for a test cache configured
 with a build limit of two. One bounded serial 3x3 v8 probe with production caches
 untouched recorded 972.070 ms cold and 8.075 ms warm; both passes produced
 SHA-256 `d56c404b49797cd43ad28f15b1ae6c7a5a1c3cfd34857dae872b89824a26ff39`.
-This confirms unchanged deterministic output and normal serial cache reuse. It
-does not measure the new four-builder limit under Minecraft's concurrent chunk
-scheduler, client world-entry time, peak memory or GC. Those remain runtime
-gates before claiming that the observed client slowdown is fixed.
+
+The current source at `28081c526734aecdf03397b41b9eabba89915eb6` compiled into
+`build/libs/geolab-0.3.8-playtest.43.jar` (SHA-256
+`7ede785425bfe4c1b4118f180d0233c41c48f326f393734a87d6659471aacb17`). The
+isolated NeoForge fresh/save/reopen QA completed successfully as run
+`s2-perf43-20261105-b`. The fresh world generated 47 FULL chunks in
+`1,756,338,700 ns` (1,756 ms); the server's separate spawn-preparation counter
+was 1,247 ms. Reopen generated/validated the same batch in `305,179,400 ns`
+(305 ms), with the game counter at 12 ms. These counters have different timing
+boundaries and are not added together.
+
+Both phases preserved model `s2-finite-seasonal-snow-history-v8`, seed 73,
+the three-layer snow witness `(400,118,400)`, and semantic digest
+`68ad30ca7a4e7d4b884c8ddc9b3830a5fd6d5d2e097709f4a3a7d85e984edeae`.
+Against the earlier matched `.41` 47-chunk result of 46,266 ms, the fresh
+`.43` batch is about 26 times faster. This verifies the bounded-build source
+inside the real Minecraft server world-generation path and its save/reopen
+behavior. It is not a graphical-client first-entry measurement, and `.43` has
+not been installed into the user's PCL2 instance. The isolated QA companion's
+accepted product range was raised to include `.43` for this run only.

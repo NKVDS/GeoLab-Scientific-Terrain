@@ -7,7 +7,7 @@ description='''Disposable fresh/save/reopen proof for the bounded S2 v8 snow wor
 [[dependencies.geolab_s2_snow_world_qa]]
 modId="geolab"
 type="required"
-versionRange="[0.3.8-playtest.41,0.3.8-playtest.43)"
+versionRange="[0.3.8-playtest.41,0.3.8-playtest.44)"
 ordering="AFTER"
 side="SERVER"
 [[dependencies.geolab_s2_snow_world_qa]]
