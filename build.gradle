@@ -287,6 +287,17 @@ tasks.register('verifyS2SpatialSnowSourceHistory', JavaExec) {
 
 tasks.named('check') { dependsOn tasks.named('verifyS2SpatialSnowSourceHistory') }
 
+tasks.register('verifyS2SpatialGravitationalSnowRedistribution', JavaExec) {
+    group = 'verification'
+    description = 'Checks explicit bedrock-slope capacity snow redistribution and source-ledger closure.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2SpatialGravitationalSnowRedistributionTest'
+    maxHeapSize = '512m'
+}
+
+tasks.named('check') { dependsOn tasks.named('verifyS2SpatialGravitationalSnowRedistribution') }
+
 tasks.register('verifyS2SpatialIceHistory', JavaExec) {
     group = 'verification'
     description = 'Checks artificial lattice cell surface histories, finite melt and atomic execution.'

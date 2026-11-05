@@ -29,7 +29,8 @@ public final class S2SpatialSnowSourceHistory {
     public static final long MAXIMUM_OPERATIONS = 1_048_576;
     public static final int MAXIMUM_EVENTS = 262144;
     public enum Status { COMPLETE, REJECTED, WORK_BUDGET, CANCELLED }
-    public enum Kind { WIND_RELOCATION, AVALANCHE_RELOCATION, BOUNDARY_INPUT, BOUNDARY_OUTPUT }
+    public enum Kind { WIND_RELOCATION, AVALANCHE_RELOCATION, GRAVITATIONAL_RELOCATION,
+                       BOUNDARY_INPUT, BOUNDARY_OUTPUT }
     public enum Stage { AFTER_SNOWFALL_BEFORE_MELT }
     public enum EndpointKind { CELL, DOMAIN_BOUNDARY }
     public record Endpoint(EndpointKind kind, int gridX, int gridZ) {
@@ -120,7 +121,7 @@ public final class S2SpatialSnowSourceHistory {
                 boolean from = event.donor().kind() == EndpointKind.CELL;
                 boolean to = event.receiver().kind() == EndpointKind.CELL;
                 require(switch (event.kind()) {
-                    case WIND_RELOCATION, AVALANCHE_RELOCATION -> from && to;
+                    case WIND_RELOCATION, AVALANCHE_RELOCATION, GRAVITATIONAL_RELOCATION -> from && to;
                     case BOUNDARY_INPUT -> !from && to;
                     case BOUNDARY_OUTPUT -> from && !to;
                 });

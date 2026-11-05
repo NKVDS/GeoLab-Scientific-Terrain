@@ -252,6 +252,22 @@ S2SpatialSnowSourceHistoryTest` 通过 **256 项检查**，记录位于
 真实气候场、留雪范围与冰川存在判定仍未接入；本步没有地形
 侵蚀写回或游戏内生成证据。
 
+已准备 `S2SpatialGravitationalSnowRedistribution` 静态增量：要求调用方显式给出
+坡度触发与持雪容量曲线参数，在至少 3x3 的完整规则格网上采样同 seed 基岩中心
+及真实 8 邻域；按高程顺序把超容量雪以坡降权重搬向低邻点，对分析域外承接点
+显式记录 `BOUNDARY_OUTPUT`，洼地和平地不造出口。内部事件使用
+`GRAVITATIONAL_RELOCATION`，不冒称雪崩。域外输出只是所选分析域边界账，不是
+谷口或真实路径。逐期独立递推后，把全部有序
+事件交 `S2SpatialSnowSourceHistory` 重算并核对雪/冰收支。test-only U/V 谷与闭合
+洼地高度场专项通过 **203 项纯模型检查**；账本扩展回归通过 **268 项**。检查从真实
+S2 纯 Java 源码编译运行，不是 Gradle、Minecraft 或世界生成验证。参数、地形和
+气候未校准；没有雪层稳定性、雪崩动力或真实路径计算，本步不是雪崩预警，
+API 不检验海拔、裸岩覆盖或气候是否属于高寒区，不能认证输入区为真实高寒裸岩；
+降雪和消融也是调用方给定的显式情景，不是能量平衡预测。
+不推断真实冰川/谷地、不改 Minecraft terrain，也不处理压实、雪密度演化、风搬雪、
+夹带或层年龄。边界见
+[S2-SPATIAL-GRAVITATIONAL-SNOW-REDISTRIBUTION-2026-11-05.md](S2-SPATIAL-GRAVITATIONAL-SNOW-REDISTRIBUTION-2026-11-05.md)。
+
 先取得真实失败启动日志/崩溃报告和包身份，再决定相应崩溃修正与下一份可玩增量。
 正式环境应重跑受影响的 identity/native 探针，以及当前 v33、旧模型身份、创建、
 保存和独立 JVM 重开控制；仍不能开放已拒收的山脊、谷肩或湿耦合候选。

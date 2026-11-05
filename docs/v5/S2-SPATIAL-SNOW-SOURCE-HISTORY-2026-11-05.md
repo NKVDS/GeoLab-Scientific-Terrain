@@ -31,9 +31,10 @@ age/provenance tracing; it does not attach to `S2SpatialSnowLayerHistory`.
 ## Sources and endpoints
 
 Direct snowfall comes from the climate snow fraction, never a caller event.
-`WIND_RELOCATION` and `AVALANCHE_RELOCATION` prescribe positive finite snow
-water-equivalent cubic metres between two different selected cells. They do not
-predict wind, avalanche onset or transfer paths. `BOUNDARY_INPUT` and
+`WIND_RELOCATION`, `AVALANCHE_RELOCATION` and `GRAVITATIONAL_RELOCATION` prescribe
+positive finite snow water-equivalent cubic metres between two different selected
+cells. They record declared transfers; they do not predict wind, avalanche onset,
+or physical transfer paths. `BOUNDARY_INPUT` and
 `BOUNDARY_OUTPUT` require respectively an explicit domain boundary donor or
 receiver. The boundary is a tagged endpoint, not a virtual grid cell; its stock
 placeholders in event receipts are zero and do not claim an external inventory.

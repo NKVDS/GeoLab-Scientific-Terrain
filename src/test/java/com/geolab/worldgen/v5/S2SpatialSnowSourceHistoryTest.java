@@ -15,42 +15,43 @@ public final class S2SpatialSnowSourceHistoryTest {
         var cells = List.of(cell(A, 0, 10, seasons), cell(B, 0, 10, seasons));
         var events = List.of(event("wind", "winter", Kind.WIND_RELOCATION, A, B, 40),
                 event("slide", "winter", Kind.AVALANCHE_RELOCATION, B, A, 10),
+                event("gravity", "winter", Kind.GRAVITATIONAL_RELOCATION, A, B, 2),
                 event("import", "winter", Kind.BOUNDARY_INPUT, EDGE, A, 5),
                 event("export", "winter", Kind.BOUNDARY_OUTPUT, B, EDGE, 7));
-        var p = plan(cells, events, 12);
+        var p = plan(cells, events, 13);
         var result = complete(p);
-        check(result.operations() == 12, "two visits per cell-epoch plus transfers");
+        check(result.operations() == 13, "two visits per cell-epoch plus transfers");
         var baseline = S2SpatialSeasonalSnowIceHistory.evaluate(p.climatePlan(), () -> false);
         check(result.climateSpatialFingerprint().equals(baseline.fingerprint()), "exact climate and seed identity");
         check(result.cells().get(0).gridX() == -1, "canonical support order");
-        near(result.cells().get(0).epochs().get(0).finalSnowWater(), 75);
-        near(result.cells().get(1).epochs().get(0).finalSnowWater(), 123);
-        near(result.cells().get(0).epochs().get(1).finalSnowWater(), 55);
-        near(result.cells().get(1).epochs().get(1).finalSnowWater(), 103);
+        near(result.cells().get(0).epochs().get(0).finalSnowWater(), 73);
+        near(result.cells().get(1).epochs().get(0).finalSnowWater(), 125);
+        near(result.cells().get(0).epochs().get(1).finalSnowWater(), 53);
+        near(result.cells().get(1).epochs().get(1).finalSnowWater(), 105);
         near(result.events().get(0).donorSnowBefore(), 100);
         near(result.events().get(0).donorSnowAfter(), 60);
         near(result.events().get(0).receiverSnowBefore(), 100);
         near(result.events().get(0).receiverSnowAfter(), 140);
-        near(result.totals().get(0).internalInput(), 50);
-        near(result.totals().get(0).internalOutput(), 50);
+        near(result.totals().get(0).internalInput(), 52);
+        near(result.totals().get(0).internalOutput(), 52);
         near(result.totals().get(0).boundaryInput(), 5);
         near(result.totals().get(0).boundaryOutput(), 7);
         audit(result, .9);
         check(result.equals(complete(p)), "deterministic retry");
-        check(result.equals(complete(plan(List.of(cells.get(1), cells.get(0)), events, 12))), "cell order invariant");
+        check(result.equals(complete(plan(List.of(cells.get(1), cells.get(0)), events, 13))), "cell order invariant");
         check(result.fingerprint().matches("[0-9a-f]{64}"), "SHA-256 output");
-        check(!result.fingerprint().equals(complete(plan(cells, events, 13)).fingerprint()), "budget bound");
+        check(!result.fingerprint().equals(complete(plan(cells, events, 14)).fingerprint()), "budget bound");
         var seeded = new S2SpatialSeasonalSnowIceHistory.Plan(74, 10, 900, 1000, cells, 4);
-        check(!result.fingerprint().equals(complete(new Plan(seeded, events, 12)).fingerprint()), "seed bound");
-        var reordered = List.of(events.get(1), events.get(0), events.get(2), events.get(3));
-        var reorderedResult = complete(plan(cells, reordered, 12));
+        check(!result.fingerprint().equals(complete(new Plan(seeded, events, 13)).fingerprint()), "seed bound");
+        var reordered = List.of(events.get(1), events.get(0), events.get(2), events.get(3), events.get(4));
+        var reorderedResult = complete(plan(cells, reordered, 13));
         near(reorderedResult.totals().get(0).finalSnowWater(), result.totals().get(0).finalSnowWater());
         check(!result.fingerprint().equals(reorderedResult.fingerprint()), "ordered transfer identity");
         var changedEvidence = new ArrayList<>(events);
         var original = events.get(0);
         changedEvidence.set(0, new Event(original.id(), original.epochId(), original.stage(), original.kind(),
                 original.donor(), original.receiver(), original.snowWaterCubicMetres(), "other evidence"));
-        check(!result.fingerprint().equals(complete(plan(cells, changedEvidence, 12)).fingerprint()), "event evidence bound");
+        check(!result.fingerprint().equals(complete(plan(cells, changedEvidence, 13)).fingerprint()), "event evidence bound");
 
         // A transfer can shelter ice from a melt request which exhausted snow in the baseline.
         var warm = List.of(epoch("warm", 2, 0, .1), epoch("warm2", 2, 0, .1));
@@ -101,7 +102,7 @@ public final class S2SpatialSnowSourceHistoryTest {
             for (double bad : new double[] {-1, 0, Double.NaN, Double.POSITIVE_INFINITY})
                 failed(plan(cells, List.of(event("bad", "winter", kind, from, to, bad)), 9), Status.REJECTED);
         }
-        for (Kind kind : List.of(Kind.WIND_RELOCATION, Kind.AVALANCHE_RELOCATION)) {
+        for (Kind kind : List.of(Kind.WIND_RELOCATION, Kind.AVALANCHE_RELOCATION, Kind.GRAVITATIONAL_RELOCATION)) {
             failed(plan(cells, List.of(event("bad", "winter", kind, EDGE, B, 1)), 9), Status.REJECTED);
             failed(plan(cells, List.of(event("bad", "winter", kind, A, EDGE, 1)), 9), Status.REJECTED);
         }
@@ -137,7 +138,7 @@ public final class S2SpatialSnowSourceHistoryTest {
         check(result.equals(complete(p)), "retry after refusals and cancellation");
         immutable(() -> result.cells().clear()); immutable(() -> result.cells().get(0).epochs().clear());
         immutable(() -> result.events().clear()); immutable(() -> result.totals().clear());
-        var mutable = new ArrayList<>(events); var copiedPlan = plan(cells, mutable, 12); mutable.clear();
+        var mutable = new ArrayList<>(events); var copiedPlan = plan(cells, mutable, 13); mutable.clear();
         check(result.equals(complete(copiedPlan)), "defensive input event snapshot");
         System.out.println("S2SpatialSnowSourceHistoryTest passed: " + checks + " checks");
     }
