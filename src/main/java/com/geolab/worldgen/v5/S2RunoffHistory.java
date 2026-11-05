@@ -42,9 +42,31 @@ public final class S2RunoffHistory {
         }
     }
     private record Key(int x, int z) {}
+    private static final class SurfacePatch {
+        private final int minGridX, minGridZ, width, depth;
+        private final double[] finalCoverMetres;
+
+        private SurfacePatch(Patch patch) {
+            minGridX = patch.minGridX();
+            minGridZ = patch.minGridZ();
+            width = patch.width();
+            depth = patch.depth();
+            int size = Math.multiplyExact(width, depth);
+            finalCoverMetres = new double[size];
+            for (int i = 0; i < size; i++)
+                finalCoverMetres[i] = patch.nodes().get(i).finalCoverMetres();
+        }
+
+        private double finalCoverMetres(int gridX, int gridZ) {
+            long x = (long) gridX - minGridX, z = (long) gridZ - minGridZ;
+            if (x < 0 || z < 0 || x >= width || z >= depth)
+                throw new IllegalArgumentException("Outside runoff surface patch");
+            return finalCoverMetres[(int) z * width + (int) x];
+        }
+    }
     private final S2RockfallHistory frozen;
-    private final Map<Key, Patch> patches = new LinkedHashMap<>(16, .75f, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<Key, Patch> entry) { return size() > 16; }
+    private final Map<Key, SurfacePatch> patches = new LinkedHashMap<>(256, .75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<Key, SurfacePatch> entry) { return size() > 256; }
     };
     public S2RunoffHistory(S2RockfallHistory frozen) { this.frozen = Objects.requireNonNull(frozen); }
     public S2RockfallHistory.Column sample(int x, int z) {
@@ -63,24 +85,26 @@ public final class S2RunoffHistory {
     private S2RockfallHistory.Column evolvedColumn(int x, int z, S2RockfallHistory.Column base,
                                                   BooleanSupplier cancelled) {
         int gx = Math.floorDiv(x, SPACING), gz = Math.floorDiv(z, SPACING);
-        Patch patch = patch(new Key(Math.floorDiv(gx, 16), Math.floorDiv(gz, 16)), cancelled);
+        SurfacePatch patch = patch(new Key(Math.floorDiv(gx, 16), Math.floorDiv(gz, 16)), cancelled);
         double tx = Math.floorMod(x, SPACING) / 4.0, tz = Math.floorMod(z, SPACING) / 4.0;
         double cover = 0;
         // v6 cover already uses this bilinear grid. Replace it with the evolved cover;
         // preserve the actual continuous v6 bedrock, not an interpolated rock template.
         for (int iz = 0; iz < 2; iz++) for (int ix = 0; ix < 2; ix++) {
             double weight = (ix == 0 ? 1 - tx : tx) * (iz == 0 ? 1 - tz : tz);
-            cover += weight * patch.node(gx + ix, gz + iz).finalCoverMetres();
+            cover += weight * patch.finalCoverMetres(gx + ix, gz + iz);
         }
         check(cancelled);
         return new S2RockfallHistory.Column(base.bedrockY(), cover);
     }
-    private synchronized Patch patch(Key key, BooleanSupplier cancelled) {
+    private synchronized SurfacePatch patch(Key key, BooleanSupplier cancelled) {
         check(cancelled);
-        Patch found = patches.get(key);
+        SurfacePatch found = patches.get(key);
         if (found != null) return found;
-        Patch ready = evolve((x, z) -> frozen.sampleSupport(Math.multiplyExact(x, 4),
-                Math.multiplyExact(z, 4), cancelled), key.x() * 16, key.z() * 16, 17, 17, cancelled);
+        SurfacePatch ready = new SurfacePatch(evolve(
+                (x, z) -> frozen.sampleSupport(Math.multiplyExact(x, 4),
+                        Math.multiplyExact(z, 4), cancelled),
+                key.x() * 16, key.z() * 16, 17, 17, cancelled));
         check(cancelled);
         patches.put(key, ready);
         return ready;

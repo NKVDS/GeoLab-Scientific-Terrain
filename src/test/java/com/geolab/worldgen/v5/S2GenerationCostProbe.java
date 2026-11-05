@@ -30,8 +30,8 @@ public final class S2GenerationCostProbe {
         int baseChunk = argument(args, 2, DEFAULT_BASE_CHUNK, "baseChunk");
         int cacheLimit = argument(args, 3, DEFAULT_CACHE_LIMIT, "cacheLimit");
         if (side < 1 || side > MAX_SIDE) throw usage("sideChunks must be in [1, " + MAX_SIDE + "]");
-        if (cacheLimit < 1 || cacheLimit > MAX_CACHE_LIMIT)
-            throw usage("cacheLimit must be in [1, " + MAX_CACHE_LIMIT + "]");
+        if (cacheLimit < 0 || cacheLimit > MAX_CACHE_LIMIT)
+            throw usage("cacheLimit must be in [0, " + MAX_CACHE_LIMIT + "]");
         int chunks = Math.multiplyExact(side, side);
         int columns = Math.multiplyExact(chunks, 16 * 16);
         if (columns > MAX_COLUMNS) throw usage("columns per pass exceed " + MAX_COLUMNS);
@@ -42,19 +42,21 @@ public final class S2GenerationCostProbe {
         if (mode.equals("snow-flat")) {
             S2AlpineSnowHistory snow = new S2AlpineSnowHistory(SEED,
                     (x, z, cancelled) -> new S2RockfallHistory.Column(128, 0));
-            probes.add(instrument("snow", snow, cacheLimit));
+            if (cacheLimit != 0) probes.add(instrument("snow", snow, cacheLimit));
             sampler = (x, z, cancelled, digest) -> hash(digest, x, z, snow.sample(x, z, cancelled));
         } else {
             var inherited = new S2InheritedRelief(SEED);
             var rockfall = new S2RockfallHistory(inherited);
             var runoff = new S2RunoffHistory(rockfall);
-            probes.add(instrument("rockfall", rockfall, cacheLimit));
-            probes.add(instrument("runoff", runoff, cacheLimit));
+            if (cacheLimit != 0) {
+                probes.add(instrument("rockfall", rockfall, cacheLimit));
+                probes.add(instrument("runoff", runoff, cacheLimit));
+            }
             if (mode.equals("v7")) {
                 sampler = (x, z, cancelled, digest) -> hash(digest, x, z, runoff.sample(x, z, cancelled));
             } else {
                 var snow = new S2AlpineSnowHistory(SEED, runoff);
-                probes.add(instrument("snow", snow, cacheLimit));
+                if (cacheLimit != 0) probes.add(instrument("snow", snow, cacheLimit));
                 sampler = (x, z, cancelled, digest) -> hash(digest, x, z, snow.sample(x, z, cancelled));
             }
         }
@@ -62,9 +64,12 @@ public final class S2GenerationCostProbe {
         System.out.printf(Locale.ROOT,
                 "S2_GENERATION_COST_PROBE mode=%s seed=%d side_chunks=%d chunks=%d columns_per_pass=%d base_chunk_xz=%d cache_capacity=%d%n",
                 mode, SEED, side, chunks, columns, baseChunk, cacheLimit);
-        System.out.println("CAVEAT test-only reflection replaces fresh patch maps; owner synchronized methods still own all cache access");
+        if (cacheLimit == 0)
+            System.out.println("CAVEAT production caches are untouched and cache counters are omitted");
+        else
+            System.out.println("CAVEAT test-only reflection replaces fresh patch maps; owner synchronized methods still own all cache access");
         System.out.println("CAVEAT inherited cells are intentionally uncounted; elapsed time includes traversal and SHA-256, plus JVM/GC noise");
-        System.out.println("CAVEAT cache_capacity other than 16 is a diagnostic counterfactual, not a production proposal");
+        System.out.println("CAVEAT cache_capacity values other than 0 or 16 are diagnostic counterfactuals");
 
         var deadline = new Deadline();
         Pass cold = run("cold", sampler, probes, side, baseChunk, chunks, deadline);

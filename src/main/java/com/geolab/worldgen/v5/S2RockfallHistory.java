@@ -40,10 +40,42 @@ public final class S2RockfallHistory {
         public int surfaceTop() { return (int) Math.round(bedrockY + coverMetres); }
     }
     private record Key(int x, int z) {}
+    private static final class SurfacePatch {
+        private final int minGridX, minGridZ, width, depth;
+        private final double[] initialY, bedrockY, coverMetres;
+
+        private SurfacePatch(Patch patch) {
+            minGridX = patch.minGridX();
+            minGridZ = patch.minGridZ();
+            width = patch.width();
+            depth = patch.depth();
+            int size = Math.multiplyExact(width, depth);
+            initialY = new double[size];
+            bedrockY = new double[size];
+            coverMetres = new double[size];
+            for (int i = 0; i < size; i++) {
+                Node node = patch.nodes().get(i);
+                initialY[i] = node.initialY();
+                bedrockY[i] = node.bedrockY();
+                coverMetres[i] = node.coverMetres();
+            }
+        }
+
+        private int index(int gridX, int gridZ) {
+            long x = (long) gridX - minGridX, z = (long) gridZ - minGridZ;
+            if (x < 0 || z < 0 || x >= width || z >= depth)
+                throw new IllegalArgumentException("Outside published surface patch");
+            return (int) z * width + (int) x;
+        }
+
+        private double initialY(int index) { return initialY[index]; }
+        private double bedrockY(int index) { return bedrockY[index]; }
+        private double coverMetres(int index) { return coverMetres[index]; }
+    }
     private record Proposal(int receiver, double depth, double cover, double beta, double critical) {}
     private final S2InheritedRelief inherited;
-    private final Map<Key, Patch> patches = new LinkedHashMap<>(16, .75f, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<Key, Patch> entry) { return size() > 16; }
+    private final Map<Key, SurfacePatch> patches = new LinkedHashMap<>(256, .75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<Key, SurfacePatch> entry) { return size() > 256; }
     };
     public S2RockfallHistory(S2InheritedRelief inherited) { this.inherited = Objects.requireNonNull(inherited); }
     public Column sample(int x, int z) { return sample(x, z, () -> Thread.currentThread().isInterrupted()); }
@@ -59,22 +91,23 @@ public final class S2RockfallHistory {
     }
     private Column sampleColumn(int x, int z, double initial, BooleanSupplier cancelled) {
         int gx = Math.floorDiv(x, 4), gz = Math.floorDiv(z, 4);
-        Patch patch = patch(new Key(Math.floorDiv(gx, 16), Math.floorDiv(gz, 16)), cancelled);
+        SurfacePatch patch = patch(new Key(Math.floorDiv(gx, 16), Math.floorDiv(gz, 16)), cancelled);
         double tx = Math.floorMod(x, 4) / 4.0, tz = Math.floorMod(z, 4) / 4.0, cut = 0, cover = 0;
         for (int iz = 0; iz < 2; iz++) for (int ix = 0; ix < 2; ix++) {
-            Node node = patch.node(gx + ix, gz + iz);
+            int index = patch.index(gx + ix, gz + iz);
             double weight = (ix == 0 ? 1 - tx : tx) * (iz == 0 ? 1 - tz : tz);
-            cut += weight * (node.initialY() - node.bedrockY());
-            cover += weight * node.coverMetres();
+            cut += weight * (patch.initialY(index) - patch.bedrockY(index));
+            cover += weight * patch.coverMetres(index);
         }
         check(cancelled);
         return new Column(initial - cut, cover);
     }
-    private synchronized Patch patch(Key key, BooleanSupplier cancelled) {
+    private synchronized SurfacePatch patch(Key key, BooleanSupplier cancelled) {
         check(cancelled);
-        Patch found = patches.get(key);
+        SurfacePatch found = patches.get(key);
         if (found != null) return found;
-        Patch ready = evolve(inherited::supportElevation, key.x() * 16, key.z() * 16, 17, 17, cancelled);
+        SurfacePatch ready = new SurfacePatch(evolve(
+                inherited::supportElevation, key.x() * 16, key.z() * 16, 17, 17, cancelled));
         check(cancelled);
         patches.put(key, ready);
         return ready;

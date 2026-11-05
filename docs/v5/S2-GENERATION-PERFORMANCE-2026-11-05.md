@@ -1,4 +1,26 @@
-# S2 .41 generation slowdown: measured diagnosis
+# S2 .41 generation slowdown and .42 bounded-cache correction
+
+## Current result
+
+`.41` 的同范围 47 区块 fresh 批次需要 `46,266,790,400 ns`
+（回执记为 46,266 ms）。`.42` 候选包将相同范围降到 `2,000,823,600 ns`
+（回执记为 2,000 ms），同一存档独立进程重开为 `353,295,300 ns`
+（353 ms）。fresh 的 server level preparation 另由日志记录为 `.41` 12,771 ms、
+`.42` 1,532 ms；它与区块批次不是同一计时口径，不能相加或直接替代。
+
+47 区块批次在 global spawn selection 之后开始计时，因此不能描述成 JVM 内全部
+缓存都为空的全局冷启动。`.41` 和 `.42` 使用相同位置、顺序和固定 JAR 测试框架，
+这里成立的是匹配条件下的 fresh 新世界对照。
+
+本次修正没有改公式、历史或模型身份。它把落石和流水的完整历史对象从重复计算
+路径移出，只在有界缓存中保留后续采样真正需要的紧凑结果：落石/流水缓存容量均为
+256，另保留 64 个 `32x32` tile 的精确继承地表支持。本次改动的这三组缓存
+primitive 常驻载荷相加为 2,891,776 bytes；这不是全局所有缓存的总量，也不含
+Java 对象/容器开销或构造期间的临时历史。
+
+通俗地说，`.41` 不是单次公式特别慢，而是一个区块向外取邻域时，小缓存把刚算过的
+结果挤掉；相邻区块随后又需要这些结果，于是同一片落石和流水历史被反复重算。
+`.42` 保留有界、紧凑的可复用结果，避免这类重复工作，同时不无限保存完整历史。
 
 ## User-observed launch
 
@@ -61,16 +83,46 @@ This is a local nested-work amplification problem, not evidence that the old
 whole-region/8192-height V4 route has accidentally been selected. Its risk is
 similar: a small visible request triggers much larger hidden computation.
 
-## Required next correction
+## Implemented correction and remaining gates
 
-Stop adding terrain stages until the production chain has a bounded shared
-work plan and measured cold-generation budget. Reuse compact final surface
-results across overlapping local requests, preserve exact v8 output and
-reconstructable histories, and avoid retaining arbitrarily many full history
-objects. Treat larger-cache numbers only as causal evidence, not permission
-to ship a memory-only workaround. Then measure cold entry/player-spawn work,
-adjacent new chunks, eviction and concurrency; do not substitute a warm repeat
-or one detached chunk for that gate. No performance fix is claimed here.
+`.42` implements the bounded compact reuse described above rather than retaining
+arbitrarily many full history objects. The earlier capacity256 diagnostic remains
+causal evidence only; it is not itself the production implementation.
+
+The prior pure nine-chunk `.42` probe recorded 882.991 ms cold and 7.591 ms warm.
+Its continuous-column SHA-256 was
+`d56c404b49797cd43ad28f15b1ae6c7a5a1c3cfd34857dae872b89824a26ff39`,
+the same as `.41`. Earlier focused checks also passed: relief 11,757,
+rockfall 2,643, runoff 4,711, and snow 325.
+
+The subsequent direct-Java `S2SurfaceCacheEquivalenceTest`, using the isolated
+`.41` JAR as the reference, passed all 53 checks: 32 relief points, 8 column
+points, warm reuse, a shared four-thread case, cancellation/retry, and compact
+payload shape. `testClasses` also completed with `BUILD SUCCESSFUL`. These are
+targeted gates; no full repository suite was run.
+
+The fresh/reopen world task completed successfully for
+`build/s2-snow-world-runtime/trials/s2-perf42-20261105-a/`. Both receipts identify
+product SHA-256
+`e584834182cf9203dc13d03f42a7cb06551b69b8b3bfb27e998d5f215a83322d`,
+QA SHA-256
+`507b8d40edf2566a1763d56a228e00c4592c1a1e110df729403f671eed447a1d`,
+and target semantic SHA-256
+`68ad30ca7a4e7d4b884c8ddc9b3830a5fd6d5d2e097709f4a3a7d85e984edeae`.
+That target digest is also the recorded `.41` value. All 47 generated chunks
+reached FULL status, but only target chunk `(25,25)` received the detailed
+98,304 block, 1,024 height and 256 light reads. This is not a claim that all
+47 chunks were checked bit-for-bit.
+
+`.42` was deployed to the fixed PCL2 instance. The mods directory was read back
+with exactly one active GeoLab JAR whose SHA-256 matches the product above; the
+other three active mod hashes were unchanged. The replaced `.41` JAR is backed
+up under
+`playtest-backups/deploy-20261105-174159/original-geolab-jars/`.
+
+No GUI entry, long-distance flight, FPS, memory, long-running client, cold
+concurrency or eviction measurement exists yet. This engineering performance
+correction is separate from full S2 scientific acceptance.
 
 ## Reproduce
 

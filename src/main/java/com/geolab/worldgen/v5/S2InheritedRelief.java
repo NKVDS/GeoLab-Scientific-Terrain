@@ -16,6 +16,15 @@ public final class S2InheritedRelief {
     private static final double INTENSITY_PER_CELL = 2;
     private static final int CACHE_LIMIT = 256;
     private final long seed;
+    private static final int SUPPORT_TILE_SIDE = 32, SUPPORT_TILE_LIMIT = 64;
+    private record SupportKey(int x, int z) {}
+    // Local histories repeatedly request the same 4 m lattice through overlapping halos.
+    // Cache only exact evaluated heights, never an interpolation or a replacement field.
+    private final Map<SupportKey, double[]> supportTiles = new LinkedHashMap<>(64, .75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<SupportKey, double[]> entry) {
+            return size() > SUPPORT_TILE_LIMIT;
+        }
+    };
     private record Key(int band, long x, long z) {}
     private record Event(double x, double z, double radius, double mark) {}
     private final Map<Key, Event[]> cells = new LinkedHashMap<>(CACHE_LIMIT, .75f, true) {
@@ -37,6 +46,30 @@ public final class S2InheritedRelief {
     double supportElevation(double x, double z) {
         if (!Double.isFinite(x) || !Double.isFinite(z) || Math.abs(x)>30_001_024 || Math.abs(z)>30_001_024)
             throw new IllegalArgumentException("S2 history support out of bounds");
+        if (x == StrictMath.rint(x / 4) * 4 && z == StrictMath.rint(z / 4) * 4)
+            return supportLattice((int) (x / 4), (int) (z / 4));
+        return evaluateElevation(x, z);
+    }
+
+    private synchronized double supportLattice(int gx, int gz) {
+        var key = new SupportKey(Math.floorDiv(gx, SUPPORT_TILE_SIDE), Math.floorDiv(gz, SUPPORT_TILE_SIDE));
+        double[] tile = supportTiles.get(key);
+        if (tile == null) {
+            tile = new double[SUPPORT_TILE_SIDE * SUPPORT_TILE_SIDE];
+            java.util.Arrays.fill(tile, Double.NaN);
+            supportTiles.put(key, tile);
+        }
+        int index = Math.floorMod(gz, SUPPORT_TILE_SIDE) * SUPPORT_TILE_SIDE
+                + Math.floorMod(gx, SUPPORT_TILE_SIDE);
+        double value = tile[index];
+        if (Double.isNaN(value)) {
+            value = evaluateElevation(gx * 4.0, gz * 4.0);
+            tile[index] = value;
+        }
+        return value;
+    }
+
+    private double evaluateElevation(double x, double z) {
         double value = 0;
         for (int band = 0; band < SCALES.length; band++) {
             double scale = SCALES[band];

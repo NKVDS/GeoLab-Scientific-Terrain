@@ -48,7 +48,7 @@ import org.slf4j.LoggerFactory;
 @Mod("geolab_s2_snow_world_qa")
 public final class S2SnowWorldQaMod {
     private static final Logger LOGGER = LoggerFactory.getLogger(S2SnowWorldQaMod.class);
-    private static final String SCOPE = "s2_v8_seed73_chunk25_25_fresh_save_reopen";
+    private static final String SCOPE = "s2_v8_seed73_47chunk_fresh_save_reopen_v2";
     private static final String WORLD_NAME = "GeoLab-S2-Snow-World-QA";
     private static final String MODEL = S2AlpineSnowHistory.VERSION;
     private static final long SEED = 73L;
@@ -62,6 +62,9 @@ public final class S2SnowWorldQaMod {
     private static MinecraftServer server;
     private static Snapshot snapshot;
     private static String generatorCodecJson;
+    private static long chunkBatchNanos;
+    private static long chunkBatchMillis;
+    private static int chunkBatchCount;
     private static boolean passed;
     private static boolean halted;
 
@@ -121,10 +124,23 @@ public final class S2SnowWorldQaMod {
                             && encoded.has("model") && MODEL.equals(encoded.get("model").getAsString()),
                     "Runtime generator dispatch identity is not canonical S2 v8: " + encoded);
             generatorCodecJson = encoded.toString();
-            LevelChunk chunk = level.getChunk(TARGET.x(), TARGET.z());
-            require(chunk.getPersistedStatus() == ChunkStatus.FULL && chunk.isLightCorrect(),
-                    "Target runtime chunk is not FULL/light-correct");
-            snapshot = inspect(level, chunk);
+            LevelChunk targetChunk = null;
+            long batchStarted = System.nanoTime();
+            for (int dz = -3; dz <= 3; dz++) for (int dx = -3; dx <= 3; dx++) {
+                if ((dx == -3 && dz == -3) || (dx == 3 && dz == 3)) continue;
+                int chunkX = TARGET.x() + dx, chunkZ = TARGET.z() + dz;
+                LevelChunk loaded = level.getChunk(chunkX, chunkZ);
+                require(loaded.getPersistedStatus() == ChunkStatus.FULL,
+                        "Batch runtime chunk is not FULL: " + chunkX + "," + chunkZ);
+                chunkBatchCount++;
+                if (dx == 0 && dz == 0) targetChunk = loaded;
+            }
+            chunkBatchNanos = System.nanoTime() - batchStarted;
+            chunkBatchMillis = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(chunkBatchNanos);
+            require(chunkBatchCount == 47 && chunkBatchNanos > 0 && targetChunk != null,
+                    "Deterministic 47-chunk batch was not completed");
+            require(targetChunk.isLightCorrect(), "Target runtime chunk is not light-correct");
+            snapshot = inspect(level, targetChunk);
             if (phase.equals("reopen")) {
                 Properties fresh = loadReceipt(root.resolve("s2-snow-world-fresh.properties"));
                 require(snapshot.semanticSha256().equals(fresh.getProperty("semantic_sha256")),
@@ -133,8 +149,9 @@ public final class S2SnowWorldQaMod {
                         "Reopened generator codec identity differs from fresh phase");
             }
             passed = true;
-            LOGGER.info("GEOLAB_S2_SNOW_WORLD_OK run_id={} phase={} product_sha256={} qa_sha256={} scope={} seed=73 chunk=25,25 semantic_sha256={} snow_witness={} surface_y_min={} surface_y_max={}",
-                    runId, phase, productSha, qaSha, SCOPE, snapshot.semanticSha256(), snapshot.snowWitness(),
+            LOGGER.info("GEOLAB_S2_SNOW_WORLD_OK run_id={} phase={} product_sha256={} qa_sha256={} scope={} seed=73 chunk=25,25 chunk_batch_count={} chunk_batch_nanos={} chunk_batch_millis={} semantic_sha256={} snow_witness={} surface_y_min={} surface_y_max={}",
+                    runId, phase, productSha, qaSha, SCOPE, chunkBatchCount, chunkBatchNanos, chunkBatchMillis,
+                    snapshot.semanticSha256(), snapshot.snowWitness(),
                     snapshot.minSurfaceY(), snapshot.maxSurfaceY());
         } catch (Throwable failure) {
             passed = false;
@@ -163,6 +180,9 @@ public final class S2SnowWorldQaMod {
             receipt.setProperty("generator_codec_json", generatorCodecJson);
             receipt.setProperty("seed", Long.toString(SEED));
             receipt.setProperty("chunk", "25,25");
+            receipt.setProperty("chunk_batch_count", Integer.toString(chunkBatchCount));
+            receipt.setProperty("chunk_batch_nanos", Long.toString(chunkBatchNanos));
+            receipt.setProperty("chunk_batch_millis", Long.toString(chunkBatchMillis));
             receipt.setProperty("persisted_status", "minecraft:full");
             receipt.setProperty("light_correct", "true");
             receipt.setProperty("oracle_block_reads", Long.toString(snapshot.blockReads()));
@@ -366,6 +386,9 @@ public final class S2SnowWorldQaMod {
                         && receipt.getProperty("generator_codec_json", "").contains("\"type\":\"geolab:s2_seeded_alpine\"")
                         && receipt.getProperty("generator_codec_json", "").contains("\"model\":\"" + MODEL + "\"")
                         && "73".equals(receipt.getProperty("seed")) && "25,25".equals(receipt.getProperty("chunk"))
+                        && "47".equals(receipt.getProperty("chunk_batch_count"))
+                        && receipt.getProperty("chunk_batch_nanos", "").matches("[1-9][0-9]*")
+                        && receipt.getProperty("chunk_batch_millis", "").matches("[0-9]+")
                         && "minecraft:full".equals(receipt.getProperty("persisted_status"))
                         && "true".equals(receipt.getProperty("light_correct"))
                         && receipt.getProperty("semantic_sha256", "").matches("[a-f0-9]{64}")

@@ -8,10 +8,37 @@ allprojects { project ->
             throw new GradleException('A fresh -Ps2SnowWorldRunId (8..64 safe characters) is required')
         def workspace = project.projectDir.toPath().toAbsolutePath().normalize()
         def root = workspace.resolve('build/s2-snow-world-runtime/trials').resolve(runId)
-        def scope = 's2_v8_seed73_chunk25_25_fresh_save_reopen'
-        def pinnedProductSha = '6382a0d3093fbed423422e433b773b7d89c37cf5417c440fb212e8e4b333e405'
+        def scope = 's2_v8_seed73_47chunk_fresh_save_reopen_v2'
+        def defaultProductSha = '6382a0d3093fbed423422e433b773b7d89c37cf5417c440fb212e8e4b333e405'
+        def requestedProductSha = project.providers.gradleProperty('s2SnowWorldProductSha')
+                .getOrElse(defaultProductSha).trim()
+        if (!(requestedProductSha ==~ /[a-f0-9]{64}/))
+            throw new GradleException('-Ps2SnowWorldProductSha must be a lowercase SHA-256')
+        def requestedProductPath = project.providers.gradleProperty('s2SnowWorldProductJar').getOrElse('').trim()
+        def productJarTask = project.tasks.named('jar', Jar)
         def digest = { File file -> java.security.MessageDigest.getInstance('SHA-256')
                 .digest(file.bytes).encodeHex().toString() }
+        def resolveProduct = {
+            File product
+            if (requestedProductPath.isEmpty()) {
+                product = productJarTask.get().archiveFile.get().asFile
+            } else {
+                def relative = java.nio.file.Path.of(requestedProductPath)
+                if (relative.isAbsolute())
+                    throw new GradleException('-Ps2SnowWorldProductJar must be workspace-relative')
+                def candidate = workspace.resolve(relative).normalize()
+                if (!candidate.startsWith(workspace) || candidate == workspace)
+                    throw new GradleException('Requested product JAR escapes the workspace')
+                product = candidate.toFile()
+            }
+            def path = product.toPath().toAbsolutePath().normalize()
+            if (!path.startsWith(workspace) || !java.nio.file.Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                    || path.toRealPath() != path)
+                throw new GradleException('Requested product JAR is missing or redirected: ' + path)
+            if (digest(product) != requestedProductSha)
+                throw new GradleException('Requested product JAR does not match -Ps2SnowWorldProductSha')
+            product
+        }
 
         def qaSources = project.sourceSets.create('s2SnowWorldQa') {
             java.setSrcDirs(['src/s2SnowWorldQa/java'])
@@ -27,7 +54,8 @@ allprojects { project ->
         }
         def stage = project.tasks.register('stageS2SnowWorldCandidate') {
             notCompatibleWithConfigurationCache('QA stage captures isolated trial paths and artifact hashes')
-            dependsOn project.tasks.named('jar'), qaJar
+            dependsOn qaJar
+            if (requestedProductPath.isEmpty()) dependsOn productJarTask
             doLast {
                 if (java.nio.file.Files.exists(root, java.nio.file.LinkOption.NOFOLLOW_LINKS))
                     throw new GradleException('Refusing reused S2 saved-world trial: ' + root)
@@ -41,10 +69,10 @@ allprojects { project ->
                 java.nio.file.Files.createDirectories(root.parent)
                 java.nio.file.Files.createDirectory(root)
                 java.nio.file.Files.createDirectory(root.resolve('mods'))
-                def product = project.tasks.named('jar', Jar).get().archiveFile.get().asFile
+                def product = resolveProduct()
                 def harness = qaJar.get().archiveFile.get().asFile
-                if (digest(product) != pinnedProductSha)
-                    throw new GradleException('Product JAR is not the independently verified .41 artifact')
+                if (product.name == harness.name)
+                    throw new GradleException('Product and QA companion JAR names must differ')
                 java.nio.file.Files.copy(product.toPath(), root.resolve('mods').resolve(product.name))
                 java.nio.file.Files.copy(harness.toPath(), root.resolve('mods').resolve(harness.name))
                 java.nio.file.Files.writeString(root.resolve('server.properties'), '''server-ip=127.0.0.1
@@ -90,15 +118,15 @@ simulation-distance=2
                 ignoreExitValue = true
                 timeout = Duration.ofMinutes(4)
                 doFirst {
-                    def product = project.tasks.named('jar', Jar).get().archiveFile.get().asFile
+                    def product = resolveProduct()
                     def harness = qaJar.get().archiveFile.get().asFile
                     def staged = root.resolve('mods').toFile().listFiles().toList()
                     if (staged.size() != 2 || !staged*.name.containsAll([product.name, harness.name])
-                            || digest(product) != pinnedProductSha
-                            || digest(root.resolve('mods').resolve(product.name).toFile()) != pinnedProductSha
+                            || digest(root.resolve('mods').resolve(product.name).toFile()) != requestedProductSha
                             || digest(root.resolve('mods').resolve(harness.name).toFile()) != digest(harness))
                         throw new GradleException('QA requires the unchanged product and companion JARs')
-                    ext.productSha = pinnedProductSha
+                    ext.productName = product.name
+                    ext.productSha = requestedProductSha
                     ext.qaSha = digest(harness)
                     ext.startedAt = System.currentTimeMillis()
                     systemProperty 'geolab.s2SnowProductSha256', ext.productSha
@@ -135,6 +163,9 @@ simulation-distance=2
                             || !receipt.getProperty('generator_codec_json', '').contains('"type":"geolab:s2_seeded_alpine"')
                             || !receipt.getProperty('generator_codec_json', '').contains('"model":"s2-finite-seasonal-snow-history-v8"')
                             || receipt.getProperty('seed') != '73' || receipt.getProperty('chunk') != '25,25'
+                            || receipt.getProperty('chunk_batch_count') != '47'
+                            || !positive('chunk_batch_nanos')
+                            || !(receipt.getProperty('chunk_batch_millis', '') ==~ /[0-9]+/)
                             || receipt.getProperty('persisted_status') != 'minecraft:full'
                             || receipt.getProperty('light_correct') != 'true'
                             || receipt.getProperty('reopen_disk_preflight_full') != (phaseName == 'reopen').toString()
@@ -155,13 +186,17 @@ simulation-distance=2
                             || !(receipt.getProperty('disk_payload_sha256', '') ==~ /[a-f0-9]{64}/))
                         throw new GradleException('S2 saved-world ' + phaseName + ' receipt is incomplete or mismatched')
                     java.nio.file.Files.copy(log.toPath(), root.resolve(phaseName + '.log'))
-                    def product = project.tasks.named('jar', Jar).get().archiveFile.get().asFile
+                    def product = resolveProduct()
                     def harness = qaJar.get().archiveFile.get().asFile
                     if (digest(product) != ext.productSha || digest(harness) != ext.qaSha
-                            || digest(root.resolve('mods').resolve(product.name).toFile()) != ext.productSha
+                            || product.name != ext.productName
+                            || digest(root.resolve('mods').resolve(ext.productName).toFile()) != ext.productSha
                             || digest(root.resolve('mods').resolve(harness.name).toFile()) != ext.qaSha)
                         throw new GradleException('Product or QA companion changed during ' + phaseName)
                     logger.lifecycle('GEOLAB_S2_SNOW_WORLD_' + phaseName.toUpperCase() + '_VERIFIED ' + identity
+                            + ' chunk_batch_count=' + receipt.getProperty('chunk_batch_count')
+                            + ' chunk_batch_nanos=' + receipt.getProperty('chunk_batch_nanos')
+                            + ' chunk_batch_millis=' + receipt.getProperty('chunk_batch_millis')
                             + ' snow_witness=' + receipt.getProperty('snow_witness')
                             + ' surface_y=' + receipt.getProperty('surface_y_min') + '..' + receipt.getProperty('surface_y_max'))
                 }
