@@ -16,11 +16,13 @@ public final class S2DrySlabHistory {
     private static final int[] DX = {-1, 0, 1, -1, 1, -1, 0, 1};
     private static final int[] DZ = {-1, -1, -1, 0, 0, 1, 1, 1};
     @FunctionalInterface public interface Source { Frozen sample(int gridX, int gridZ); }
-    public record Frozen(S2RockfallHistory.Column terrain, double rockFloorY) {
+    public record Frozen(S2RockfallHistory.Column terrain, double rockFloorY, double cohesionPa) {
+        public Frozen(S2RockfallHistory.Column terrain, double rockFloorY) { this(terrain,rockFloorY,10_000); }
         public Frozen {
             Objects.requireNonNull(terrain);
             if (!Double.isFinite(terrain.bedrockY()) || !Double.isFinite(terrain.coverMetres())
-                    || terrain.coverMetres() < 0 || !Double.isFinite(rockFloorY))
+                    || terrain.coverMetres() < 0 || !Double.isFinite(rockFloorY)
+                    || !Double.isFinite(cohesionPa) || cohesionPa < 0)
                 throw new IllegalArgumentException("Invalid frozen slab source");
         }
         public double bedrockY() { return terrain.bedrockY(); }
@@ -82,9 +84,14 @@ public final class S2DrySlabHistory {
     private record Proposal(int receiver, double depth, double cover, double beta, double factor) {}
     private final S2InheritedRelief inherited;
     private final S2RunoffHistory frozen;
+    private final S2InheritedRockMass materials;
     private final S2BoundedPatchCache<Key, SurfacePatch> patches = new S2BoundedPatchCache<>(256);
     public S2DrySlabHistory(S2InheritedRelief inherited, S2RunoffHistory frozen) {
+        this(inherited,frozen,null);
+    }
+    public S2DrySlabHistory(S2InheritedRelief inherited, S2RunoffHistory frozen, S2InheritedRockMass materials) {
         this.inherited = Objects.requireNonNull(inherited); this.frozen = Objects.requireNonNull(frozen);
+        this.materials = materials;
     }
     public S2RockfallHistory.Column sample(int x, int z) {
         return sample(x, z, () -> Thread.currentThread().isInterrupted());
@@ -113,18 +120,28 @@ public final class S2DrySlabHistory {
     }
     private SurfacePatch patch(Key key, BooleanSupplier cancelled) {
         return patches.get(key, cancelled, () -> new SurfacePatch(evolve(
-                (x, z) -> new Frozen(frozen.sampleSupport(Math.multiplyExact(x, 4), Math.multiplyExact(z, 4), cancelled),
-                        inherited.supportElevation(x * 4.0, z * 4.0) - 2),
+                (x, z) -> frozenSource(x,z,cancelled),
                 key.x() * 16, key.z() * 16, 17, 17, cancelled)));
+    }
+    private Frozen frozenSource(int x,int z,BooleanSupplier cancelled) {
+        var terrain=frozen.sampleSupport(Math.multiplyExact(x,4),Math.multiplyExact(z,4),cancelled);
+        var properties=materials==null ? new S2InheritedRockMass.Properties(2,10_000)
+                : materials.sampleSupport(x*4.,z*4.);
+        return new Frozen(terrain,inherited.supportElevation(x*4.,z*4.)-properties.verticalThicknessMetres(),
+                properties.cohesionPa());
     }
     public static Patch evolve(Source source, int gx, int gz,
                                int width, int depth, BooleanSupplier cancelled) {
-        return evolve(source, gx, gz, width, depth, 10_000, cancelled);
+        return evolveInternal(source, gx, gz, width, depth, null, cancelled);
     }
     static Patch evolve(Source source, int gx, int gz,
                         int width, int depth, double cohesionPa, BooleanSupplier cancelled) {
+        return evolveInternal(source,gx,gz,width,depth,cohesionPa,cancelled);
+    }
+    private static Patch evolveInternal(Source source, int gx, int gz,
+                        int width, int depth, Double cohesionOverride, BooleanSupplier cancelled) {
         if (source == null || cancelled == null || width < 1 || depth < 1 || width > 17 || depth > 17
-                || !Double.isFinite(cohesionPa) || cohesionPa < 0
+                || (cohesionOverride != null && (!Double.isFinite(cohesionOverride) || cohesionOverride < 0))
                 || gx < Integer.MIN_VALUE + 64 || gz < Integer.MIN_VALUE + 64
                 || gx > Integer.MAX_VALUE - 64 || gz > Integer.MAX_VALUE - 64)
             throw new IllegalArgumentException("Unsupported dry release budget");
@@ -159,7 +176,7 @@ public final class S2DrySlabHistory {
             var node = frozen.get(i);
             double release = Math.max(0, node.bedrockY() - node.rockFloorY());
             double beta = Math.atan(grade);
-            double safety = factorOfSafety(grade, release, cohesionPa);
+            double safety = factorOfSafety(grade, release, cohesionOverride == null ? node.cohesionPa() : cohesionOverride);
             if (receiver < 0 || !(release > 0) || !(safety < 1)) continue;
             double cover = Math.min(stock[i], release * SOLID_AREA);
             proposals[i] = new Proposal(receiver, release, cover, beta, safety);
