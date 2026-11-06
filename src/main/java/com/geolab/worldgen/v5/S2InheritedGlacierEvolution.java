@@ -90,8 +90,10 @@ public final class S2InheritedGlacierEvolution {
 
     /**
      * Sample one fixed bounded window once, then rank its fixed-size subwindows by
-     * their steepest cardinal bed face. No solver is run, no height is altered and
-     * no search radius is retried. Future ice/bed slopes still need runtime checks.
+     * their steepest internal cardinal bed face. The one-cell exterior halo supplies
+     * the bare-bed datum for margins; actual ice-surface slopes are checked by the
+     * solver as ice evolves. No solver is run here, no height is altered and no
+     * search radius is retried.
      */
     public static BedSurvey surveyBed(Domain window, int width, int depth,
                                       double maximumBedSlope, BooleanSupplier cancelled) {
@@ -99,8 +101,9 @@ public final class S2InheritedGlacierEvolution {
             Objects.requireNonNull(cancelled);
             return PlanningCancellation.run(cancelled, () -> {
                 Objects.requireNonNull(window);
-                require(width >= 2 && depth >= 2 && width <= window.width() && depth <= window.depth(),
-                        "Candidate must fit the fixed survey window");
+                require(width >= 2 && depth >= 2 && width <= window.width() - 2
+                                && depth <= window.depth() - 2,
+                        "Candidate and one exterior bed cell must fit the fixed survey window");
                 require(Double.isFinite(maximumBedSlope) && maximumBedSlope > 0 && maximumBedSlope <= .3,
                         "Survey cannot relax the shallow bed-face bound");
                 var relief = new S2InheritedRelief(window.seed());
@@ -116,8 +119,8 @@ public final class S2InheritedGlacierEvolution {
                 long visits = 0;
                 double best = Double.POSITIVE_INFINITY;
                 Domain selected = null;
-                for (int z = 0; z <= window.depth() - depth; z++) {
-                    for (int x = 0; x <= window.width() - width; x++) {
+                for (int z = 1; z <= window.depth() - depth - 1; z++) {
+                    for (int x = 1; x <= window.width() - width - 1; x++) {
                         PlanningCancellation.checkpoint();
                         double steepest = 0;
                         for (int dz = 0; dz < depth; dz++) for (int dx = 0; dx < width; dx++) {

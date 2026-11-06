@@ -35,6 +35,8 @@ public final class S2InheritedGlacierEvolutionTest {
     private static final Limits LIMITS = new Limits(9, 24, 128, 200_000, .25, 1e-8, .2, 1e-10);
     private static final String HYPOTHESIS =
             "hypothesis-only:rectangular-no-flux-computational-boundary;not-a-real-ice-divide-survey";
+    private static final String MARGIN_HYPOTHESIS =
+            "hypothesis-only:absorbing-ice-free-exterior-margin;not-real-field-evidence";
     private static int checks;
     private static double measuredMinBed, measuredMaxBed, measuredCut, measuredDeposit;
     private static double measuredMaxSlope, measuredMaxLowering, measuredMaxDeposit;
@@ -43,16 +45,17 @@ public final class S2InheritedGlacierEvolutionTest {
         survey();
         Result reference = inheritedColdFlowWarmRetreat();
         System.out.printf(java.util.Locale.ROOT,
-                "S2_POSITIVE domain=%s bed_min=%.12f bed_max=%.12f max_cardinal_slope=%.12g cut_m3=%.12g deposit_m3=%.12g max_bed_lowering_m=%.12g max_deposit_thickness_m=%.12g work=%d steps=%d%n",
+                "S2_CONDITIONAL_CONTROL domain=%s bed_min=%.12f bed_max=%.12f max_internal_bed_slope=%.12g cut_m3=%.12g deposit_m3=%.12g max_bed_lowering_m=%.12g max_deposit_thickness_m=%.12g work=%d steps=%d%n",
                 DOMAIN, measuredMinBed, measuredMaxBed, measuredMaxSlope, measuredCut, measuredDeposit,
                 measuredMaxLowering, measuredMaxDeposit, reference.workConsumed(), reference.acceptedSteps());
+        openIceFreeMarginRefusal();
         controls();
         atomicRefusals();
         cancellationAndRetry(reference);
         deterministicBoundaryOrdering(reference);
         resourceCaps();
         System.out.printf(java.util.Locale.ROOT,
-                "S2_INHERITED_GLACIER_EVOLUTION_OK checks=%d domain=%s bed_min=%.12f bed_max=%.12f max_cardinal_slope=%.12g cut_m3=%.12g deposit_m3=%.12g max_bed_lowering_m=%.12g max_deposit_thickness_m=%.12g work=%d steps=%d minecraft_tested=false%n",
+                "S2_INHERITED_GLACIER_EVOLUTION_OK checks=%d domain=%s bed_min=%.12f bed_max=%.12f max_internal_bed_slope=%.12g cut_m3=%.12g deposit_m3=%.12g max_bed_lowering_m=%.12g max_deposit_thickness_m=%.12g work=%d steps=%d minecraft_tested=false%n",
                 checks, DOMAIN, measuredMinBed, measuredMaxBed, measuredMaxSlope, measuredCut, measuredDeposit,
                 measuredMaxLowering, measuredMaxDeposit, reference.workConsumed(), reference.acceptedSteps());
     }
@@ -60,27 +63,29 @@ public final class S2InheritedGlacierEvolutionTest {
     private static void survey() {
         Domain window = new Domain(73, 20, 20, 16, 16, 16);
         var survey = S2InheritedGlacierEvolution.surveyBed(window, 3, 3, .2, () -> false);
-        check(survey.sampledCells() == 256 && survey.faceVisits() == 2352, "fixed survey work is bounded");
+        check(survey.sampledCells() == 256 && survey.faceVisits() == 1728, "fixed internal-bed survey work is bounded");
         check(survey.equals(S2InheritedGlacierEvolution.surveyBed(window, 3, 3, .2, () -> false)),
                 "survey is deterministic");
         check(survey.status() == Status.COMPLETE && survey.selected() != null,
                 "fixed window has no suitable 3x3 patch: " + survey);
         DOMAIN = survey.selected();
+        check(DOMAIN.minGridX() >= window.minGridX() + 1
+                        && DOMAIN.minGridZ() >= window.minGridZ() + 1
+                        && DOMAIN.minGridX() + DOMAIN.width() <= window.minGridX() + window.width() - 1
+                        && DOMAIN.minGridZ() + DOMAIN.depth() <= window.minGridZ() + window.depth() - 1,
+                "selected candidate retains at least one surveyed exterior cell on every edge");
         var relief = new S2InheritedRelief(73);
-        double maximum = 0;
-        for (int z = 0; z < 3; z++) for (int x = 0; x < 3; x++) {
-            double px = (DOMAIN.minGridX() + x + .5) * 16;
-            double pz = (DOMAIN.minGridZ() + z + .5) * 16;
-            double bed = relief.elevation(px, pz);
-            if (x < 2) maximum = Math.max(maximum, Math.abs(bed - relief.elevation(px + 16, pz)) / 16);
-            if (z < 2) maximum = Math.max(maximum, Math.abs(bed - relief.elevation(px, pz + 16)) / 16);
-        }
-        equalBits(survey.maximumBedSlope(), maximum, "independently computed maximum cardinal slope");
+        double maximum = maximumBedSlope(DOMAIN, relief);
+        equalBits(survey.maximumBedSlope(), maximum,
+                "independently computed maximum covers every internal bed face");
+        check(maximumBedMarginSlope(DOMAIN, relief) > maximum,
+                "survey does not mistake potentially ice-free exterior bed faces for existing ice-surface slopes");
         check(maximum <= .2, "selected slope meets fixed threshold");
         var cancelled = S2InheritedGlacierEvolution.surveyBed(window, 3, 3, .2, () -> true);
         check(cancelled.status() == Status.CANCELLED && cancelled.selected() == null, "survey cancellation is atomic");
         var noFit = S2InheritedGlacierEvolution.surveyBed(ORIGINAL, 5, 5, .2, () -> false);
-        check(noFit.status() == Status.UNSUPPORTED && noFit.selected() == null, "original steep domain is unsuitable");
+        check(noFit.status() == Status.REJECTED && noFit.selected() == null,
+                "candidate cannot fit the required exterior datum halo");
         var invalid = S2InheritedGlacierEvolution.surveyBed(window, 3, 3, .300001, () -> false);
         check(invalid.status() == Status.REJECTED && invalid.selected() == null, "relaxed threshold is rejected");
         Limits originalLimits = new Limits(25, 60, 128, 200_000, .25, 1e-8, .2, 1e-10);
@@ -95,16 +100,13 @@ public final class S2InheritedGlacierEvolutionTest {
 
     private static Result inheritedColdFlowWarmRetreat() {
         var initialRelief = new S2InheritedRelief(73);
-        double[][] beds = new double[3][3];
         measuredMinBed = Double.POSITIVE_INFINITY;
         measuredMaxBed = Double.NEGATIVE_INFINITY;
+        measuredMaxSlope = maximumBedSlope(DOMAIN, initialRelief);
         for (int z = 0; z < 3; z++) for (int x = 0; x < 3; x++) {
             double bed = initialRelief.elevation((DOMAIN.minGridX() + x + .5) * 16, (DOMAIN.minGridZ() + z + .5) * 16);
-            beds[z][x] = bed;
             measuredMinBed = Math.min(measuredMinBed, bed);
             measuredMaxBed = Math.max(measuredMaxBed, bed);
-            if (x > 0) measuredMaxSlope = Math.max(measuredMaxSlope, Math.abs(bed - beds[z][x - 1]) / 16);
-            if (z > 0) measuredMaxSlope = Math.max(measuredMaxSlope, Math.abs(bed - beds[z - 1][x]) / 16);
         }
         Request request = request(.2, PARAMETERS, PHYSICS, boundaries(IceBoundaryMode.NO_FLUX),
                 List.of(epoch("cold", 4, -5), epoch("warm-retreat", 4, 10)), LIMITS);
@@ -131,7 +133,10 @@ public final class S2InheritedGlacierEvolutionTest {
                         && p.supportEvidence().contains("not-a-real-ice-divide-survey")),
                 "rectangular no-flux faces retain non-survey hypothesis qualifiers");
         check(mesh.ports().stream().allMatch(p -> p.mode() == BoundaryMode.NO_FLUX),
-                "resolved ice hypotheses do not promote disabled ground/water exchange to a supported outlet");
+                "ice-free margins do not invent a ground/water drainage outlet");
+        check(request.boundaries().stream().allMatch(b -> b.mode() == IceBoundaryMode.NO_FLUX
+                        && !b.allowIceAndDebrisExport()),
+                "conditional control keeps its explicitly hypothetical no-flux ice boundary");
 
         var relief = new S2InheritedRelief(73);
         measuredMinBed = Double.POSITIVE_INFINITY;
@@ -151,6 +156,9 @@ public final class S2InheritedGlacierEvolutionTest {
         check(history.iceBalance().initialIceCubicMetres() == 0, "zero initial-ice ledger is explicit");
         check(history.iceBalance().accumulatedIceCubicMetres() > 0,
                 "cold epoch numerically accumulates precipitation-derived ice");
+        check(history.transfers().stream().filter(t -> t.kind() == TransferKind.ICE_IMPORT)
+                        .allMatch(t -> t.iceCubicMetres() == 0),
+                "closed-boundary control contains no positive imported-ice transfer");
         check(history.transfers().stream().anyMatch(t -> t.kind() == TransferKind.ICE_FLOW
                         && t.iceCubicMetres() > 0), "cold accumulated ice numerically flows across an internal face");
         check(history.history().size() == 2, "cold and warm epochs both execute");
@@ -181,8 +189,26 @@ public final class S2InheritedGlacierEvolutionTest {
                         && n.sedimentSolidCubicMetres() > 0), "deposition changes actual cell geometry");
         check(history.solidBalance().debrisStorageCubicMetres() == 0,
                 "warm retreat deposits rather than retaining debris in vanished ice");
+        if (history.iceBalance().exportedIceCubicMetres() > 0) {
+            check(history.transfers().stream()
+                            .filter(t -> t.kind() == TransferKind.ICE_EXPORT || t.kind() == TransferKind.DEBRIS_EXPORT)
+                            .allMatch(t -> request.boundaries().stream().anyMatch(b -> b.portId().equals(t.toId()))),
+                    "observed exterior ice/debris exports retain declared exterior port identities");
+        }
         balances(history);
         return result;
+    }
+
+    private static void openIceFreeMarginRefusal() {
+        Request request = request(.2, PARAMETERS, PHYSICS, boundaries(IceBoundaryMode.ICE_FREE_MARGIN),
+                List.of(epoch("cold", 4, -5)), LIMITS);
+        Result result = S2InheritedGlacierEvolution.evaluate(request, () -> false);
+        atomic(result, Status.UNSUPPORTED,
+                "steep inherited exterior faces cannot be passed off as a valid ice-free margin");
+        check(result.acceptedSteps() == 0 && result.detail().contains("SHALLOW_ICE_SUPPORT_EXCEEDED"),
+                "actual open-margin ice-surface support is checked before publishing any step");
+        check(maximumBedMarginSlope(DOMAIN, new S2InheritedRelief(73)) > PHYSICS.maximumSurfaceSlope(),
+                "seed-73 candidate has an exterior bed face steeper than the unchanged shallow-ice limit");
     }
 
     private static void controls() {
@@ -238,6 +264,14 @@ public final class S2InheritedGlacierEvolutionTest {
         atomic(S2InheritedGlacierEvolution.evaluate(request(.2, PARAMETERS, PHYSICS, unknown,
                 List.of(epoch("cold", 4, -5)), LIMITS), () -> false), Status.UNSUPPORTED,
                 "unknown exterior ice face remains unsupported and atomic");
+
+        var mismatched = new ArrayList<>(boundaries(IceBoundaryMode.ICE_FREE_MARGIN));
+        IceBoundary margin = mismatched.get(0);
+        mismatched.set(0, IceBoundary.iceFreeMargin(margin.portId(),
+                Math.nextUp(margin.exteriorIceSurfaceYMetres()), margin.faceWidthMetres(), MARGIN_HYPOTHESIS));
+        atomic(S2InheritedGlacierEvolution.evaluate(request(.2, PARAMETERS, PHYSICS, mismatched,
+                List.of(epoch("cold", 4, -5)), LIMITS), () -> false), Status.REJECTED,
+                "ice-free datum mismatch against the canonical outside bare bed rejects atomically");
 
         Physics shallow = new Physics(917, 1000, 9.81, .3, 1e-5,
                 "hypothesis-only:deliberately-shallow-control", PHYSICS.debrisClosureEvidence());
@@ -321,6 +355,7 @@ public final class S2InheritedGlacierEvolutionTest {
 
     private static List<IceBoundary> boundaries(Domain domain, IceBoundaryMode mode) {
         var result = new ArrayList<IceBoundary>();
+        var relief = new S2InheritedRelief(domain.seed());
         for (int z = domain.minGridZ(); z < domain.minGridZ() + domain.depth(); z++) {
             for (int x = domain.minGridX(); x < domain.minGridX() + domain.width(); x++) {
                 for (Side side : Side.values()) {
@@ -328,12 +363,56 @@ public final class S2InheritedGlacierEvolutionTest {
                     int oz = z + (side == Side.NORTH ? -1 : side == Side.SOUTH ? 1 : 0);
                     if (ox >= domain.minGridX() && ox < domain.minGridX() + domain.width()
                             && oz >= domain.minGridZ() && oz < domain.minGridZ() + domain.depth()) continue;
-                    result.add(new IceBoundary(S2InheritedGlacierEvolution.portId(x, z, side), mode,
-                            HYPOTHESIS, 0, domain.cellSizeMetres(), 0, 0, false));
+                    String id = S2InheritedGlacierEvolution.portId(x, z, side);
+                    if (mode == IceBoundaryMode.ICE_FREE_MARGIN) {
+                        double outsideY = relief.elevation((ox + .5) * domain.cellSizeMetres(),
+                                (oz + .5) * domain.cellSizeMetres());
+                        result.add(IceBoundary.iceFreeMargin(id, outsideY, domain.cellSizeMetres(),
+                                MARGIN_HYPOTHESIS));
+                    } else if (mode == IceBoundaryMode.NO_FLUX) {
+                        result.add(IceBoundary.noFlux(id, domain.cellSizeMetres(), HYPOTHESIS));
+                    } else {
+                        result.add(new IceBoundary(id, mode, HYPOTHESIS, 0,
+                                domain.cellSizeMetres(), 0, 0, false));
+                    }
                 }
             }
         }
         return List.copyOf(result);
+    }
+
+    private static double maximumBedSlope(Domain domain, S2InheritedRelief relief) {
+        double maximum = 0;
+        int size = domain.cellSizeMetres();
+        for (int z = 0; z < domain.depth(); z++) for (int x = 0; x < domain.width(); x++) {
+            int gx = domain.minGridX() + x, gz = domain.minGridZ() + z;
+            double px = (gx + .5) * size, pz = (gz + .5) * size;
+            double bed = relief.elevation(px, pz);
+            if (x + 1 < domain.width())
+                maximum = Math.max(maximum, Math.abs(bed - relief.elevation(px + size, pz)) / size);
+            if (z + 1 < domain.depth())
+                maximum = Math.max(maximum, Math.abs(bed - relief.elevation(px, pz + size)) / size);
+        }
+        return maximum;
+    }
+
+    private static double maximumBedMarginSlope(Domain domain, S2InheritedRelief relief) {
+        double maximum = 0;
+        int size = domain.cellSizeMetres();
+        for (int z = 0; z < domain.depth(); z++) for (int x = 0; x < domain.width(); x++) {
+            int gx = domain.minGridX() + x, gz = domain.minGridZ() + z;
+            double px = (gx + .5) * size, pz = (gz + .5) * size;
+            double bed = relief.elevation(px, pz);
+            if (x == 0)
+                maximum = Math.max(maximum, Math.abs(bed - relief.elevation(px - size, pz)) / size);
+            if (x == domain.width() - 1)
+                maximum = Math.max(maximum, Math.abs(bed - relief.elevation(px + size, pz)) / size);
+            if (z == 0)
+                maximum = Math.max(maximum, Math.abs(bed - relief.elevation(px, pz - size)) / size);
+            if (z == domain.depth() - 1)
+                maximum = Math.max(maximum, Math.abs(bed - relief.elevation(px, pz + size)) / size);
+        }
+        return maximum;
     }
 
     private static Epoch epoch(String id, double years, double temperature) {

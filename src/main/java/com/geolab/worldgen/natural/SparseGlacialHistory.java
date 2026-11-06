@@ -115,13 +115,14 @@ public final class SparseGlacialHistory {
             if (durationYears <= 0) throw new IllegalArgumentException("Empty glacier epoch");
         }
     }
-    public enum IceBoundaryMode { SUPPORTED, NO_FLUX, UNKNOWN }
+    public enum IceBoundaryMode { SUPPORTED, ICE_FREE_MARGIN, NO_FLUX, UNKNOWN }
     /**
-     * A separate ice-specific observation on an inherited canonical mesh port.
+     * A separate ice-specific condition on an inherited canonical mesh port.
      * NO_FLUX requires real ice-divide/boundary evidence, not a sample rectangle.
-     * The supported exterior ice surface is a measured frozen datum, not an
-     * inexhaustible source. Only the finite pure-ice inventory can be imported.
-     * Export authorizes both ice and its actual advected debris.
+     * ICE_FREE_MARGIN fixes zero ice at the outside bare-bed datum and permits
+     * accounted downhill export; it is not a divide. SUPPORTED carries the
+     * caller's frozen external ice datum and may expose only finite ice stock.
+     * Export authorizes ice and its actual advected debris.
      */
     public record IceBoundary(String portId, IceBoundaryMode mode, String supportEvidence,
                               double exteriorIceSurfaceYMetres, double faceWidthMetres,
@@ -134,13 +135,22 @@ public final class SparseGlacialHistory {
             if (mode != IceBoundaryMode.UNKNOWN && faceWidthMetres <= 0)
                 throw new IllegalArgumentException("Every resolved ice face needs measured width");
             if (mode != IceBoundaryMode.SUPPORTED && (sourceIceCubicMetres != 0
-                    || deliveryIceCubicMetresPerYear != 0 || allowIceAndDebrisExport))
+                    || deliveryIceCubicMetresPerYear != 0
+                    || (allowIceAndDebrisExport && mode != IceBoundaryMode.ICE_FREE_MARGIN)))
                 throw new IllegalArgumentException("Unresolved/no-flux ice boundary cannot supply/export");
+            if (mode == IceBoundaryMode.ICE_FREE_MARGIN && !allowIceAndDebrisExport)
+                throw new IllegalArgumentException("An ice-free margin must allow downhill ice/debris export");
             if ((sourceIceCubicMetres == 0) != (deliveryIceCubicMetresPerYear == 0))
                 throw new IllegalArgumentException("Ice source requires inventory and delivery rate");
         }
         public static IceBoundary noFlux(String portId, double faceWidthMetres, String iceDivideEvidence) {
             return new IceBoundary(portId, IceBoundaryMode.NO_FLUX, iceDivideEvidence, 0, faceWidthMetres, 0, 0, false);
+        }
+        /** A conditional zero-ice exterior datum with downhill export and no ice import. */
+        public static IceBoundary iceFreeMargin(String portId, double exteriorIceSurfaceYMetres,
+                                                double faceWidthMetres, String marginEvidence) {
+            return new IceBoundary(portId, IceBoundaryMode.ICE_FREE_MARGIN, marginEvidence,
+                    exteriorIceSurfaceYMetres, faceWidthMetres, 0, 0, true);
         }
     }
     public record Plan(InitialConditions initialConditions, Physics physics, List<IceBoundary> boundaries,
@@ -416,9 +426,16 @@ public final class SparseGlacialHistory {
         if (!mesh.nodes().stream().map(Node::id).toList()
                 .equals(plan.initialConditions().cells().stream().map(Cell::nodeId).toList()))
             throw new IllegalArgumentException("Ice survey needs exactly the inherited node identities");
-        var ports = new HashSet<String>(); mesh.ports().forEach(p -> ports.add(p.id()));
-        for (IceBoundary b : plan.boundaries()) if (!ports.contains(b.portId()))
-            throw new IllegalArgumentException("Ice boundary is not an inherited canonical port");
+        var ports = new HashMap<String, SparseLandscapeEvolution.BoundaryPort>();
+        mesh.ports().forEach(p -> ports.put(p.id(), p));
+        for (IceBoundary b : plan.boundaries()) {
+            var port = ports.get(b.portId());
+            if (port == null) throw new IllegalArgumentException("Ice boundary is not an inherited canonical port");
+            if (b.mode() == IceBoundaryMode.ICE_FREE_MARGIN
+                    && Double.doubleToLongBits(b.exteriorIceSurfaceYMetres())
+                        != Double.doubleToLongBits(port.externalSurfaceYMetres()))
+                throw new IllegalArgumentException("Ice-free margin datum must equal its inherited outside bare-bed elevation");
+        }
     }
     private static boolean closed(Mesh mesh, Plan plan) {
         if (!mesh.completeExteriorSupport() || mesh.ports().stream().anyMatch(p -> p.mode() == BoundaryMode.UNKNOWN)
@@ -565,7 +582,8 @@ public final class SparseGlacialHistory {
             var p = inherited.get(b.portId());
             double distance = Math.hypot(p.inside().xMetres() - p.outside().xMetres(), p.inside().zMetres() - p.outside().zMetres());
             if (s.ice[from] > 0) applicability(plan, 0, s.thickness(mesh, from) / distance);
-            if (b.mode() != IceBoundaryMode.SUPPORTED || !b.allowIceAndDebrisExport()) continue;
+            if ((b.mode() != IceBoundaryMode.SUPPORTED && b.mode() != IceBoundaryMode.ICE_FREE_MARGIN)
+                    || !b.allowIceAndDebrisExport()) continue;
             double slope = (s.surface(mesh, from) - b.exteriorIceSurfaceYMetres()) / distance;
             if (s.ice[from] > 0) applicability(plan, Math.abs(slope), s.thickness(mesh, from) / distance);
             if (slope > 0) face(mesh, plan, s, faces, outgoing, sliding, from, -1, b.portId(), slope, b.faceWidthMetres());
@@ -651,7 +669,8 @@ public final class SparseGlacialHistory {
         for (int i = 0; i < s.iceSource.length; i++) {
             double source = s.iceSource[i]; IceBoundary b = plan.boundaries().get(i);
             work.tick(); computed(source); if (source < 0) throw new Halt(UnknownReason.NONFINITE_OR_UNBALANCED, "Overdrawn finite ice source");
-            if (b.mode() == IceBoundaryMode.SUPPORTED && (b.exteriorIceSurfaceYMetres() < mesh.context().world().naturalMinY()
+            if ((b.mode() == IceBoundaryMode.SUPPORTED || b.mode() == IceBoundaryMode.ICE_FREE_MARGIN)
+                    && (b.exteriorIceSurfaceYMetres() < mesh.context().world().naturalMinY()
                     || b.exteriorIceSurfaceYMetres() > mesh.context().world().naturalMaxY()))
                 throw new Halt(UnknownReason.ENVELOPE_EXCEEDED, "Surveyed exterior ice surface exceeded scientific envelope");
         }

@@ -23,6 +23,7 @@ public final class SparseGlacialHistoryTest {
         actualColdWarmAndNoIce();
         parameterSensitivityAndFrozenBed();
         ablationReleasesRealRock();
+        iceFreeMarginContractAndExport();
         independentIceBoundaryAndFiniteSupply();
         sharedEpochBudgetsAndAtomicFailure();
         versionBindingAndPriorLandscape();
@@ -89,6 +90,46 @@ public final class SparseGlacialHistoryTest {
         check(close(cut, result.solidBalance().detachedRockCubicMetres()), "only measured representable bedrock changes fund the removal ledger");
         check(close(finalDeposit, cut), "melted glacier deposits are funded, not free material credits");
         check(close(result.node("b").sedimentSolidCubicMetres(), result.node("b").sedimentBulkThicknessMetres() * 10000 * .65), "deposit porosity expands bulk without creating solid");
+    }
+    private static void iceFreeMarginContractAndExport() {
+        IceBoundary margin = IceBoundary.iceFreeMargin("margin", 85, 100,
+                "hypothesis-only:explicit-absorbing-ice-free-margin;not-real-field-evidence");
+        check(margin.mode() == IceBoundaryMode.ICE_FREE_MARGIN && margin.allowIceAndDebrisExport(),
+                "ice-free margin factory creates an explicit export boundary");
+        check(margin.faceWidthMetres() == 100 && margin.sourceIceCubicMetres() == 0
+                        && margin.deliveryIceCubicMetresPerYear() == 0,
+                "ice-free margin has positive width and cannot invent imported ice");
+        rejects(() -> IceBoundary.iceFreeMargin("margin", 85, 0, "hypothesis-only:margin"),
+                "ice-free margin requires positive measured face width");
+        rejects(() -> new IceBoundary("margin", IceBoundaryMode.ICE_FREE_MARGIN, "hypothesis-only:margin",
+                        85, 100, 0, 0, false),
+                "ice-free margin cannot disable its defining export condition");
+        rejects(() -> new IceBoundary("margin", IceBoundaryMode.ICE_FREE_MARGIN, "hypothesis-only:margin",
+                        85, 100, 1, 1, true),
+                "ice-free margin cannot import prescribed ice");
+
+        Mesh mesh = meshWithExteriorBedDatum(85);
+        List<Epoch> cold = List.of(epoch("cold-margin", 2, -5));
+        Result exported = evolve(mesh, plan(mesh, 5, parameters(), cold, List.of(margin), limits(100000, 1000)));
+        Result closed = evolve(mesh, plan(mesh, 5, parameters(), cold, noFlux(), limits(100000, 1000)));
+        complete(exported); complete(closed); balance(exported); balance(closed);
+        check(exported.iceBalance().exportedIceCubicMetres() > 0,
+                "explicit lower ice-free margin exports finite cold-history ice under this hypothesis");
+        double advectedDebris = exported.transfers().stream()
+                .filter(t -> t.kind() == TransferKind.DEBRIS_EXPORT)
+                .mapToDouble(Transfer::solidCubicMetres).sum();
+        check(advectedDebris > 0 && close(exported.solidBalance().exportedCubicMetres(), advectedDebris),
+                "solid export is exactly actual funded debris advected across the margin");
+        check(exported.transfers().stream()
+                        .filter(t -> t.kind() == TransferKind.ICE_EXPORT || t.kind() == TransferKind.DEBRIS_EXPORT)
+                        .allMatch(t -> t.toId().equals("margin")),
+                "every exterior ice/debris transfer retains the canonical destination port identity");
+        check(exported.transfers().stream().filter(t -> t.kind() == TransferKind.ICE_IMPORT)
+                        .allMatch(t -> t.iceCubicMetres() == 0),
+                "ice-free margin records no positive imported ice, including any zero-volume trace entries");
+        check(closed.iceBalance().exportedIceCubicMetres() == 0
+                        && closed.solidBalance().exportedCubicMetres() == 0,
+                "the same finite history exports nothing under the distinct explicit no-flux hypothesis");
     }
     private static void independentIceBoundaryAndFiniteSupply() {
         Mesh mesh = mesh(0, 0);
@@ -256,6 +297,14 @@ public final class SparseGlacialHistoryTest {
         return new Mesh(new Context("parent", "host-v1", "history", "contract", TallWorldSpec.scientificBareRock()), nodes,
                 List.of(new Edge("ab", "a", "b", 100, 100), new Edge("bc", "b", "c", 100, 100)), Set.of("c"), List.of(port),
                 "survey-v1:disjoint-metre-control-volumes-and-faces", true, "survey-v1:all-exterior-ground-faces-accounted");
+    }
+    private static Mesh meshWithExteriorBedDatum(double exteriorBedY) {
+        Mesh mesh = mesh(0, 0);
+        BoundaryPort port = mesh.ports().get(0);
+        BoundaryPort measured = new BoundaryPort(port.id(), port.canonicalContractId(), port.supportEvidence(),
+                port.inside(), port.outside(), port.mode(), exteriorBedY, 0, false, false, 0, 0, 0);
+        return new Mesh(mesh.context(), mesh.nodes(), mesh.edges(), mesh.boundaryNodeIds(), List.of(measured),
+                mesh.disjointAreaEvidence(), mesh.completeExteriorSupport(), mesh.completeBoundaryEvidence());
     }
     private static Parameters parameters() { return new Parameters(2.4e-24, 1e-17, .002); }
     private static List<IceBoundary> noFlux() { return List.of(IceBoundary.noFlux("margin", 100, "survey-v1:actual-ice-divide-closed-boundary")); }
