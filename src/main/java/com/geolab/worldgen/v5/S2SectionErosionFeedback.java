@@ -26,13 +26,14 @@ public final class S2SectionErosionFeedback {
     }
     public record BedPoint(double lateralMetres, double initialBedMetres, double finalBedMetres) {}
     public record Completed(List<BedPoint> bed, double geometryRemovedCubicMetres,
+                            double geometryResidualCubicMetres, double geometryRoundoffBoundCubicMetres,
                             S2IceErosionLedger.Result ledger, S2IceSectionRemap.Completed remap,
                             S2IceSectionFlow.Plan finalFlowPlan, S2IceSectionFlow.Result finalFlow) {
         public Completed { bed = List.copyOf(bed); }
     }
-    public record Result(Status status, Completed completed) {
+    public record Result(Status status, String detail, Completed completed) {
         public Result {
-            Objects.requireNonNull(status);
+            Objects.requireNonNull(status); Objects.requireNonNull(detail);
             require((status == Status.COMPLETE) == (completed != null));
         }
     }
@@ -79,14 +80,15 @@ public final class S2SectionErosionFeedback {
                     double before = interpolate(profile, x[i]);
                     double lowering = assigned[i] / dual[i];
                     double after = before - lowering;
-                    require(Double.isFinite(after) && (assigned[i] == 0 || after < before));
+                    require(Double.isFinite(after) && (assigned[i] == 0 || after < before),
+                            "Unrepresentable nodal bed lowering");
                     samples.put(x[i], new BedPoint(x[i], before, after));
                 }
             }
             require(samples.size() <= 255);
             var points = List.copyOf(samples.values());
             var lateral = new ArrayList<Double>(); var bed = new ArrayList<Double>();
-            double removed = 0;
+            double removed = 0, roundoffBound = 0;
             int axis = 0;
             for (int i = 0; i < points.size(); i++) {
                 poll(cancelled);
@@ -94,14 +96,22 @@ public final class S2SectionErosionFeedback {
                 if (p.finalBedMetres() < points.get(axis).finalBedMetres()) axis = i;
                 if (i > 0) {
                     var previous = points.get(i - 1);
-                    removed += (p.lateralMetres() - previous.lateralMetres()) * .5
-                            * ((previous.initialBedMetres() - previous.finalBedMetres())
+                    double halfWidth = (p.lateralMetres() - previous.lateralMetres()) * .5;
+                    double piece = halfWidth * ((previous.initialBedMetres() - previous.finalBedMetres())
                             + (p.initialBedMetres() - p.finalBedMetres()));
+                    removed += piece;
+                    // Absolute elevations round the stored lowered vertices. Account for their
+                    // ULPs separately from the relative conservation tolerance; never silently
+                    // compare tiny removal against a fixed metre/cubic-metre epsilon.
+                    roundoffBound += halfWidth * (heightRoundoff(previous) + heightRoundoff(p))
+                            + Math.ulp(piece) + Math.ulp(removed);
                 }
             }
             double detached = ledger.solidBalance().detachedCubicMetres();
-            require(Double.isFinite(removed) && (detached == 0 ? removed == 0
-                    : Math.abs(removed - detached) <= detached * 1e-8));
+            require(Double.isFinite(removed) && Double.isFinite(roundoffBound)
+                    && (detached == 0 ? removed == 0
+                    : roundoffBound < detached && Math.abs(removed - detached) <= detached * 1e-8 + roundoffBound),
+                    "Whole-profile rock volume mismatch: geometry=" + removed + ", ledger=" + detached);
             var remap = S2IceSectionRemap.remap(profile, lateral, bed, axis,
                     limits.storageIterations(), cancelled);
             poll(cancelled);
@@ -117,12 +127,18 @@ public final class S2SectionErosionFeedback {
             poll(cancelled);
             if (flow.status() != S2IceSectionFlow.Status.COMPLETE)
                 return failure(Status.valueOf(flow.status().name()));
-            return new Result(Status.COMPLETE, new Completed(points, removed, ledger,
+            return new Result(Status.COMPLETE, "Complete single-interval feedback", new Completed(points, removed, removed - detached, roundoffBound, ledger,
                     remap.completed(), nextPlan, flow));
         } catch (CancellationException stopped) { return failure(Status.CANCELLED); }
-        catch (IllegalArgumentException | NullPointerException invalid) { return failure(Status.REJECTED); }
+        catch (IllegalArgumentException | NullPointerException invalid) {
+            return new Result(Status.REJECTED, String.valueOf(invalid.getMessage()), null);
+        }
     }
 
+    private static double heightRoundoff(BedPoint p) {
+        return p.initialBedMetres() == p.finalBedMetres() ? 0
+                : Math.ulp(p.initialBedMetres()) + Math.ulp(p.finalBedMetres());
+    }
     private static double interpolate(S2IceSectionMesh.Profile profile, double x) {
         for (int i = 1; i < profile.lateralMetres().size(); i++) {
             double left = profile.lateralMetres().get(i - 1), right = profile.lateralMetres().get(i);
@@ -136,9 +152,12 @@ public final class S2SectionErosionFeedback {
         }
         throw new IllegalArgumentException("Bed contact outside profile");
     }
-    private static Result failure(Status status) { return new Result(status, null); }
+    private static Result failure(Status status) { return new Result(status, status.name(), null); }
     private static void require(boolean valid) {
         if (!valid) throw new IllegalArgumentException("Unsupported conservative section feedback");
+    }
+    private static void require(boolean valid, String detail) {
+        if (!valid) throw new IllegalArgumentException(detail);
     }
     private static void poll(BooleanSupplier cancelled) {
         if (cancelled.getAsBoolean() || Thread.currentThread().isInterrupted()) throw new CancellationException();

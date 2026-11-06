@@ -26,6 +26,13 @@ public final class S2GlacialSectionScenario {
             return evolved;
         }
 
+        /** Complete one erosion interval and recompute ice geometry/flow with the same forcing.
+         * This does not carry the old per-edge rock stock onto the new mesh. */
+        public S2SectionErosionFeedback.Result evolveAndResolve(S2IceErosionLedger.Inputs erosion,
+                S2SectionErosionFeedback.Limits limits, BooleanSupplier cancelled) {
+            return S2SectionErosionFeedback.advance(this, erosion, limits, cancelled);
+        }
+
         public Result {
             if (status == null) throw new IllegalArgumentException("Status required");
             if (status == Status.COMPLETE) {
