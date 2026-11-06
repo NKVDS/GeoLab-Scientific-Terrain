@@ -95,3 +95,7 @@ ULP、积分半宽、乘法与累加ULP计算保守舍入界，并把实际残�
 远端可读：[验证摘要、各组输出与源码哈希](evidence/section-erosion-feedback-2026-11-06/verification.json)，
 [真实种子剖面初末几何CSV](evidence/section-erosion-feedback-2026-11-06/section-feedback.csv)。
 未运行 Minecraft，没有构建新游戏包；默认世界生成模型保持既有行为。
+
+后续实现见[空间库存与分期历史](S2-SPATIAL-ROCK-HISTORY-2026-11-06.md)：在明确的一米宽
+剖面控制体内，已从固定底界重新积分剩余库存并接通有界多期反馈；未解决三维共享岩体、
+耗尽附近的侵蚀重建或长期收敛。上文记录的是单次反馈批次当时的边界。
