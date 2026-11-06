@@ -73,3 +73,6 @@ Minecraft适配器通过Java语法解析，预设JSON通过解析及v10身份检
 [远端验证摘要与逐组输出](evidence/talus-v10-2026-11-06/verification.json)及
 [未与本轮回归并行的性能原始记录](evidence/talus-v10-2026-11-06/surface-performance.txt)均可直接检查。
 绘图命令：`python tools/plot_s2_dry_slab.py <talus-surface.csv> <output.png> --before-label "Before: v9 one-hop deposits" --after-label "After: v10 downslope redistribution"`。
+
+后续[v11材料差异生成](S2-VARIABLE-ROCK-TERRAIN-V11-2026-11-07.md)已成为新建S2默认身份；
+复用本页颗粒搬运，但其上游滑塌改由显式空间材料条件决定。旧v10身份继续使用本页原行为。

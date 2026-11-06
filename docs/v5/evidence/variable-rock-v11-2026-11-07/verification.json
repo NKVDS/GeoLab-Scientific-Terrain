@@ -1,0 +1,389 @@
+{
+  "schema": "s2-variable-rock-v11-verification-v1",
+  "baseline_commit": "42c71be",
+  "core_commit": "f17d95c",
+  "passed": true,
+  "minecraft_tested": false,
+  "adapter_type_checked": false,
+  "adapter_syntax_checked": true,
+  "test_processes": 50,
+  "source_count": 99,
+  "sources_unchanged_during_verification": true,
+  "pure_source_sha256": {
+    "src/main/java/com/geolab/worldgen/v5/S2SeededAlpineRegion.java": "65eedc97b24db003a8a8845f37408b114c1f6f68205e6d14c528ff8c093735e1",
+    "src/main/java/com/geolab/worldgen/v5/S2BoundedPatchCache.java": "eef6967760993db1dc7d8eae4cb65bfbca3cec3d1f34edd8e9091494edbc31a3",
+    "src/main/java/com/geolab/worldgen/v5/S2InheritedRelief.java": "0eb7b99618a8e8f417c253591a74b3f3d2af55d91ed23350b07450facd7eacd1",
+    "src/main/java/com/geolab/worldgen/v5/S2WeatheringHistory.java": "7a40631b1af8986bc968bc2fc96c120307ed09a7a331720e570986164e35f552",
+    "src/main/java/com/geolab/worldgen/v5/S2HillslopeHistory.java": "e4c41f6dab6aa43d828a60a319c6b68b5c210b7ce6ff52c4d520227adda5f164",
+    "src/main/java/com/geolab/worldgen/v5/S2RockfallHistory.java": "6464009d181af492f79e45d9d7953549641da150b8dacfca04897e248c47047a",
+    "src/main/java/com/geolab/worldgen/v5/S2RunoffHistory.java": "c93b28f464ae735e837553735eaedff2a8110b88da69bb736fb111ec07f0481d",
+    "src/main/java/com/geolab/worldgen/v5/S2DrainageSurvey.java": "c0e6019a5799f540dae487b29149c98b8bc1157a242337ed08f0422ddfe995e5",
+    "src/main/java/com/geolab/worldgen/v5/S2GlenShear.java": "6001db4ad669e27671bc1934ff0a551e9a65031c92592cf9e2138477471e595b",
+    "src/main/java/com/geolab/worldgen/v5/S2IceSectionFlow.java": "7a3229d931b86cac22ea66c4e9fc888984069152c20aef735c889f825f3d6158",
+    "src/main/java/com/geolab/worldgen/v5/S2IceSectionMesh.java": "2196e71593d0866a9c0f7314d428e54d582b33c69fc92f5b7a13a590343cdb1d",
+    "src/main/java/com/geolab/worldgen/v5/S2IceSectionProfile.java": "aaf2ac3dd58b78024e1ae2bf8f1c7f2f8bcedba55c45fe8f6b909ff72d43512a",
+    "src/main/java/com/geolab/worldgen/v5/S2IceSectionStorage.java": "6e19de68fb19d960d473e74eea7703eaeff5df346c22b227b7e8296cf7f6639a",
+    "src/main/java/com/geolab/worldgen/v5/S2SharedSummitApproaches.java": "2ff18e7b1bdf49283ee2f400e0783ae8ce3b163be8f83208480bb435bdf577b3",
+    "src/test/java/com/geolab/worldgen/v5/S2SeededAlpineRegionTest.java": "a3abcddac3d0c6f774f0b8bd779d368353ff9ad98ef010809e6f2c2b6f4726a5",
+    "src/test/java/com/geolab/worldgen/v5/S2BoundedPatchCacheTest.java": "667e0ed57873e8835424a0258011a075c75d531f3286f3b377191b828521cb6b",
+    "src/test/java/com/geolab/worldgen/v5/S2SurfaceCacheEquivalenceTest.java": "b72e8d0f244b893c30a7c088dbb9898d60c58866a11e3df9bb5c1b5562c56974",
+    "src/test/java/com/geolab/worldgen/v5/S2InheritedReliefTest.java": "851f5ce399080bf610d3634d88787a96b8f2f7cba455e5eed3795a67784f3eb6",
+    "src/test/java/com/geolab/worldgen/v5/S2WeatheringHistoryTest.java": "7c4873bf0bc5d7575ca7ef840fdaa7d7b735fc86daf915769c94b0d86756f81c",
+    "src/test/java/com/geolab/worldgen/v5/S2HillslopeHistoryTest.java": "b88f37a956b4b66dcefa89cddbcbc083bd64f0eff62cccd3170f123a0ab764fb",
+    "src/test/java/com/geolab/worldgen/v5/S2RefinedHillslopeTest.java": "3cca8d82aff1f65d85f74316c73df1918d90797d92d1795dbd635b9fa09190b7",
+    "src/test/java/com/geolab/worldgen/v5/S2RockfallHistoryTest.java": "64b8977c7750e14ceda1866f0b5c8202222249e8dd37c3086ed75e1cc8173f0d",
+    "src/test/java/com/geolab/worldgen/v5/S2RunoffHistoryTest.java": "35b0a57534ca13ab735e249c9f1c99495a2facd0d4d936c416cabfd15713c7b2",
+    "src/test/java/com/geolab/worldgen/v5/S2DrainageSurveyTest.java": "35a82ad9e86349f7ce968523100cc264f1ab5c9bb0e52410c2f0416d48156a28",
+    "src/test/java/com/geolab/worldgen/v5/S2GlenShearTest.java": "92fb7222cdf6311aff394a8a4c020396cfb40097e37fb32e1b543356960c5407",
+    "src/test/java/com/geolab/worldgen/v5/S2IceSectionFlowTest.java": "f8f9f334e1c61f60d550ac54cd6e49a691d7738b188db5a0bf0e55ad0b14e02f",
+    "src/test/java/com/geolab/worldgen/v5/S2IceSectionMeshTest.java": "40b9f2d6394156c3b9336927255ba9bb711059b3e575f4715c25247d7adfca33",
+    "src/test/java/com/geolab/worldgen/v5/S2IceSectionProfileTest.java": "7ed107d34245d1c6e1e148698f0eb5a86f077b13bccb7490be927434b6fdd3f1",
+    "src/test/java/com/geolab/worldgen/v5/S2IceSectionStorageTest.java": "ea5368be801a8bfb28361c00121a712ce4b7c3b63b8b775aaef10d054a3662f9",
+    "src/test/java/com/geolab/worldgen/v5/S2SharedSummitApproachesTest.java": "d638de29d074cd4966ced5d73ded275eecea1785e663cb136380986fa381fac7",
+    "src/main/java/com/geolab/worldgen/natural/CoverLimitedWeathering.java": "de910d30aa4dd5570430e03991b65ff2e5efc8c09f99c40ce6d1679045f7b2e7",
+    "src/main/java/com/geolab/worldgen/natural/SedimentDiffusionFlux.java": "97c7108168427bb1f72caadbc2f4b6771879c2db64dd229c67f94f2bb9ea8018",
+    "src/main/java/com/geolab/worldgen/v5/S2IceErosionLedger.java": "7baa6f44e57c71a5dd12885115cc87e5a1dd1c276c13f4ae56d079abec7c5f5d",
+    "src/test/java/com/geolab/worldgen/v5/S2IceErosionLedgerTest.java": "3410130d095712852683dce578f6cfaccfd8f1be203bb46004bff0725df62636",
+    "src/main/java/com/geolab/worldgen/v5/S2TalusRedistribution.java": "f66761460dfc1bd3aea0ca01ab2e5056464000220341e00f6af7889289c52d13",
+    "src/test/java/com/geolab/worldgen/v5/S2TalusRedistributionTest.java": "ed9135a14b766dbb2f0a13f6dac04126c2b41d5c33895ec0afdd2154134d2b3a",
+    "src/test/java/com/geolab/worldgen/v5/S2SeededTalusTest.java": "601500c1805bf0f670368c6d43803584969543ad3d8f05ed56cc12bae11e4be3",
+    "src/main/java/com/geolab/worldgen/v5/S2InheritedRockMass.java": "eaab28c53ef32cb3957a39355f068c599c9d10566f9a8f21b4621522af27b9be",
+    "src/test/java/com/geolab/worldgen/v5/S2InheritedRockMassTest.java": "fbd3002943765d1b9ad4630ab033bc6564d4511e5a9ebe2609a70c3510be3475",
+    "src/test/java/com/geolab/worldgen/v5/S2VariableRockTerrainTest.java": "6f43223737fe57d4c987c1cc09fe2d53df176dbb92202c7d929fd97c1cbba987",
+    "src/main/java/com/geolab/worldgen/v5/S2DrySlabHistory.java": "27d1a791999d3374b67002b07f3ded40983a9ffb3acd6f6d90099818c4bbc425",
+    "src/test/java/com/geolab/worldgen/v5/S2DrySlabHistoryTest.java": "fe305cc3495604c6cc843ebc211ef2c0f0f603b9d57ff38c12fb79110d6315fe",
+    "src/test/java/com/geolab/worldgen/v5/S2SeededDrySlabTest.java": "1aec34b3bc30795323a6b0202c0f48b33152e0eaa1d6670ff46eae37f7f3c07d",
+    "src/main/java/com/geolab/worldgen/v5/S2SectionErosionHistory.java": "230aaf51980c0a49b4109bf5475019d438bb59a753201c327a7df7b44a0841f5",
+    "src/test/java/com/geolab/worldgen/v5/S2SectionErosionHistoryTest.java": "e6eb07ce3cd7c0e1f020d01c2bb4824720aa518f1fee1f71d6438da30b8a508e",
+    "src/test/java/com/geolab/worldgen/v5/S2SeededSectionHistoryTest.java": "cbd389b11128e0a084d6bc884c4578b70733794769d0b418750181f1525a6d5b",
+    "src/main/java/com/geolab/worldgen/v5/S2SectionRockInventory.java": "9e18a6b95ec423a3272277a6b5e5c57fffbc21a12d31c6b78f0a5d2b449cdee5",
+    "src/test/java/com/geolab/worldgen/v5/S2SectionRockInventoryTest.java": "cc032534fcffd90b5ab68f9bb07901e9dda1c090f4dcc92198be60bca905670d",
+    "src/main/java/com/geolab/worldgen/v5/S2SectionErosionFeedback.java": "ae1a249acf4e93b93d5c74dc4f7e846b85264127b47a95058536421cdb6c6895",
+    "src/test/java/com/geolab/worldgen/v5/S2SectionErosionFeedbackTest.java": "5f85fe068e89cb2ffccec3bc496cc715738a3bf296e99224439f9a05624f25e8",
+    "src/test/java/com/geolab/worldgen/v5/S2SeededSectionFeedbackTest.java": "5ca564104a24091a9eeb4877e4b6d1683b7430c4dce1e0568ac16724a1e79935",
+    "src/main/java/com/geolab/worldgen/v5/S2IceSectionRemap.java": "73f9795375f6d019b865e8e733344474200f9fc7378549bd0889cd1531c4dfcc",
+    "src/test/java/com/geolab/worldgen/v5/S2IceSectionRemapTest.java": "e5cb67d72f3e8674396d248b16f880a84e7debec5618de719de67a452cfcd55f",
+    "src/main/java/com/geolab/worldgen/v5/S2IceBedEvolution.java": "50e7cc02aab5290c2e8b2f8dda9f1b9377179b7131967f25bff87cfbc32008d7",
+    "src/test/java/com/geolab/worldgen/v5/S2IceBedEvolutionTest.java": "3ef9491c1d0f7234e79afeb26fbe25dd2fc73bec9858e2595e1bb4b82bfea7b1",
+    "src/main/java/com/geolab/worldgen/v5/S2GlacialSectionScenario.java": "925b017d6070090f6706b770b8e83dc68c36173d9ef46b81549fba97f4d35536",
+    "src/test/java/com/geolab/worldgen/v5/S2GlacialSectionScenarioTest.java": "c907c94c717a8cdca5b12e4fef62113729c3e97a08304a28a40a3f7268c226e9",
+    "src/main/java/com/geolab/worldgen/v5/S2SharedRockLedger.java": "ab3c91564acb4737f4415baf965668834f2be6c9e4a423dd7587bfe7b54eafad",
+    "src/test/java/com/geolab/worldgen/v5/S2SharedRockLedgerTest.java": "31c3cb4277c27342dfc74dd97fbbb6ebc211c12f2a1d97cd728d240fb40b9738",
+    "src/main/java/com/geolab/worldgen/v5/S2SectionRockFootprint.java": "11ed9227cdcdaa7ad0dacf72b71705f35058fa85e3a89d35b8aba15e7e87cd74",
+    "src/test/java/com/geolab/worldgen/v5/S2SectionRockFootprintTest.java": "cb3067f2f04a0d47ca3f357e8e0a7c0f8d1722eff39091dcd3549dfa7510dfdb",
+    "src/main/java/com/geolab/worldgen/v5/S2GlacialLongitudinalBalance.java": "1ecc1bc78c83e9ab863afdfc0042a4da4f9b616f637c78397e204e2a1d5bb3cb",
+    "src/test/java/com/geolab/worldgen/v5/S2GlacialLongitudinalBalanceTest.java": "c73f806f0c2ed8f554ebfba030962fb800239912f199669c8813c185aa3e80c7",
+    "src/main/java/com/geolab/worldgen/v5/S2InheritedValleyAxis.java": "cf38cf8309277e0c2066a4e06a908fbe47988a3b81335c498e1467cdb8a19a33",
+    "src/test/java/com/geolab/worldgen/v5/S2InheritedValleyAxisTest.java": "3980680d9f62f2fe39def561bec900bebe03f4c39a129c83600f272f5ea19ca9",
+    "src/main/java/com/geolab/worldgen/v5/S2InheritedAxisSections.java": "411de9b1faf3ac4a263de393c2c990bc34df19756cdfbc0de68c64f23f6352ff",
+    "src/test/java/com/geolab/worldgen/v5/S2InheritedAxisSectionsTest.java": "4413ee5d924521df38e73637139932297f7d7bad8084502f9bd522fcb0009388",
+    "src/main/java/com/geolab/worldgen/v5/S2InheritedAxisGlacialScenario.java": "6aef4e63a67b734e9dde24482ea548902a454c014c1aec897a8d95bd3455a2e6",
+    "src/test/java/com/geolab/worldgen/v5/S2InheritedAxisGlacialScenarioTest.java": "fe825dc96efc541802af1a94f58975207a4952e446b10c9a1459f4f2ce5fadf0",
+    "src/test/java/com/geolab/worldgen/v5/S2InheritedAxisOccupancyTest.java": "d1bc82104cc9422f3493f2ab4f1a3d411396c521afbd211f85ae706c0089e3b2",
+    "src/main/java/com/geolab/worldgen/v5/S2SurfaceIceHistory.java": "3cf309281f3cd81a315e8bdebfbb1281151b8605279b7e6143ae3e1414c4be19",
+    "src/test/java/com/geolab/worldgen/v5/S2SurfaceIceHistoryTest.java": "6d4c151101b6941522b02cad83be23017e71aed5efc508fc14a887fa96694d08",
+    "src/main/java/com/geolab/worldgen/v5/S2SeasonalSnowIceHistory.java": "5c2924c4f642e1ac829937ca5c4ffe78606e6f60e5047c7f4fe3e95bb0d5ada6",
+    "src/test/java/com/geolab/worldgen/v5/S2SeasonalSnowIceHistoryTest.java": "5847e840d832e3394d5c87cf8cccb7122e2034ed5a0f6c8c1a53a4ff8f25c7ed",
+    "src/main/java/com/geolab/worldgen/v5/S2AlpineSnowHistory.java": "b31b20d9479b5d1bcc84b0cb6d9c902772be040a39bd3cc12642c31fb7bcfb29",
+    "src/test/java/com/geolab/worldgen/v5/S2AlpineSnowHistoryTest.java": "6b500461e161600208a1d21726c51e11236d7bfedfae36d6bec2bb2131526c22",
+    "src/main/java/com/geolab/worldgen/v5/S2SnowLayerHistory.java": "3b45944e4a2792756fea2442c0472f77868e27c8c3ccc6b41bd686e1720b05e5",
+    "src/test/java/com/geolab/worldgen/v5/S2SnowLayerHistoryTest.java": "df05c04459eaa6ecc5d2e9ed589cb4ff511f95401254e2c2ecaa1e028f850450",
+    "src/main/java/com/geolab/worldgen/v5/S2SpatialSnowLayerHistory.java": "fb3cdf7edc85e5a2c77642b58b319d87eb5f6feea816f03c23d045973f050d7a",
+    "src/test/java/com/geolab/worldgen/v5/S2SpatialSnowLayerHistoryTest.java": "b8f9281bd364fd09a2c43de0c4392e14ed0c6fa1d1f707019009cc3f80f6a8dd",
+    "src/main/java/com/geolab/worldgen/v5/S2SpatialSnowSourceHistory.java": "ed8deffc914a799854e8c0385bc1a9da325d8efe5b0bbaf4306fc546fbd3645a",
+    "src/test/java/com/geolab/worldgen/v5/S2SpatialSnowSourceHistoryTest.java": "2b9ce5028192f49bee327bd032a1cb208373b9a3fc71616ab01ab666a352ea4f",
+    "src/main/java/com/geolab/worldgen/v5/S2TransportedSnowLayerHistory.java": "b26e781659fbb71abe073c9f33f97ab71363c64dbe4045954a77171123b289d7",
+    "src/test/java/com/geolab/worldgen/v5/S2TransportedSnowLayerHistoryTest.java": "b31c98aada5efb8e2cb52e9d1fa18bf4a45ba1d97da505d34bb8348137817160",
+    "src/main/java/com/geolab/worldgen/v5/S2SpatialGravitationalSnowRedistribution.java": "dbe94609b8b15f8f2da27b7f49676f820b4b3ba2e12a70a82d3dcd23a3ed036b",
+    "src/test/java/com/geolab/worldgen/v5/S2SpatialGravitationalSnowRedistributionTest.java": "b1e57ab9165ae348625712a78749892d8a7d8b81566ca887646cc8f345df27c9",
+    "src/main/java/com/geolab/worldgen/v5/S2RunoffGravitationalSnowRedistribution.java": "d78d7226264c84ad72b9ad504a99b2f3943fe8d07e402ed37118e391c36e7dec",
+    "src/test/java/com/geolab/worldgen/v5/S2RunoffGravitationalSnowRedistributionTest.java": "5be4a72c6032385bbd828ba02576105d0e2bbb5a50260da48d241c96904c2327",
+    "src/test/java/com/geolab/worldgen/v5/S2GravitationalSnowProvenanceTest.java": "fa262daa7f109547353990fcc1624ef5318adcf7320cef5ca91d65116a18be43",
+    "src/main/java/com/geolab/worldgen/v5/S2SpatialIceHistory.java": "502bd26a4c57ff0fea77c00d3973db1a08d0c4c436cd753198ac1bfab0f02589",
+    "src/test/java/com/geolab/worldgen/v5/S2SpatialIceHistoryTest.java": "92173e18034a7fa3ed4aa9ca8b03da80162ff6374740f9aaf211527c2f9c6c1a",
+    "src/main/java/com/geolab/worldgen/v5/S2SpatialSeasonalSnowIceHistory.java": "b29d9f41c4adbad163915aa5ebd93a314ce4933c32e41720273895b18fd48c1a",
+    "src/test/java/com/geolab/worldgen/v5/S2SpatialSeasonalSnowIceHistoryTest.java": "569ec586f7c54a06746b3a81d94663ffdcf3bd41f485653faa00ce4f5610c231",
+    "src/main/java/com/geolab/worldgen/v5/S2IceReachTransport.java": "6730cc1fd2eb9e004312eddbfe5b529a423d343dec8c7af06da37a520f116f1d",
+    "src/test/java/com/geolab/worldgen/v5/S2IceReachTransportTest.java": "6c709603dfe303574407fa774d88e0d541b4f1fbc02dff6aa1795cb55ccbbd25",
+    "src/main/java/com/geolab/worldgen/v5/S2VariableIceReachTransport.java": "03803cb13c30a9d954dcce6cfaac9b57ab5b29885e49839713b2d12b9fdfdeed",
+    "src/test/java/com/geolab/worldgen/v5/S2VariableIceReachTransportTest.java": "9573bce9465d4a8826edb65ba8023e7b82d73c20e8fa86fdc64d15096bff0efe",
+    "src/main/java/com/geolab/worldgen/v5/S2IceReachClimateStep.java": "cdd559d5a78de229f48bfd62e24514531d320326af95fde51eba75a98d237805",
+    "src/test/java/com/geolab/worldgen/v5/S2IceReachClimateStepTest.java": "ab3714bd6043fbee3d37ebaaceb4dc2fc48cd5e6dd60d9a525579b2825dc3e9b"
+  },
+  "adapter_resource_plot_legacy_fixture_sha256": {
+    "src/main/java/com/geolab/worldgen/v5/S2SeededAlpineChunkGenerator.java": "4cf19f9c3868db268abf60609bda1cf213255e2940cbea8d52de123f7f9ac16f",
+    "src/main/resources/data/geolab/worldgen/world_preset/s2_seeded_alpine.json": "ed81a70b5026b420c1cbb028f4a520e88aca8acf3e0ad55d6448bdcda9c3b201",
+    "tools/plot_s2_dry_slab.py": "dc9cb98c3bdd5d3657ad18d092d7f7739c9e1da57b8cb4d864d6ff9cf1eea1c5",
+    "docs/v5/evidence/talus-v10-2026-11-06/talus-surface.csv": "2432a534cb2f4608a8127fb5941b89a11e2112d463b7ca3796bf6a084dad4092"
+  },
+  "tests": [
+    {
+      "class": "com.geolab.worldgen.v5.S2SeededAlpineRegionTest",
+      "exit_code": 0,
+      "output": "S2_SEEDED_ALPINE_REGION_OK\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2InheritedReliefTest",
+      "exit_code": 0,
+      "output": "S2_INHERITED_RELIEF_OK checks=11757 min=-47.990 max=303.990 gradient_xz_ratio=1.00019 cross=0.03030\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2WeatheringHistoryTest",
+      "exit_code": 0,
+      "output": "S2_WEATHERING_OK checks=278534 projected_changes=1160/16384 loss_m=0.04650777418321883\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2HillslopeHistoryTest",
+      "exit_code": 0,
+      "output": "S2_HILLSLOPE_OK checks=12580 cover_delta=[-0.055621837,0.095997197] time4to8=0.034059559 time8to16=0.008461172 space8to4=0.046246701 source=869.483997093 final=654.875726669 boundary=214.608270424\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2RefinedHillslopeTest",
+      "exit_code": 0,
+      "output": "S2_REFINEMENT seed=73 max8to2=0.028435496 max4to2=0.011141789 mae8to2=0.001721953 mae4to2=0.000592411 old_vs_ref=0.017677294 new_vs_ref=0.008383440 time4m16to32=0.005297216 time2m32to64=0.003167595 changed_nodes=0/289 changed_columns=35/16384\nS2_REFINEMENT seed=74 max8to2=0.000825892 max4to2=0.000188073 mae8to2=0.000066357 mae4to2=0.000015882 old_vs_ref=0.001037316 new_vs_ref=0.000399931 time4m16to32=0.000241801 time2m32to64=0.000122865 changed_nodes=0/289 changed_columns=6/16384\nS2_REFINEMENT seed=0 max8to2=0.041326875 max4to2=0.015761380 mae8to2=0.001080065 mae4to2=0.000371143 old_vs_ref=0.031165681 new_vs_ref=0.010770235 time4m16to32=0.005862251 time2m32to64=0.003374844 changed_nodes=0/289 changed_columns=25/16384\nS2_REFINED_HILLSLOPE_OK checks=308289 legacy_sha256=8ceb4b2defd66a45d80f47e9d8388671af9f78ba4345491c0ffda9a1f77f571d\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2RockfallHistoryTest",
+      "exit_code": 0,
+      "output": "S2 v6 seed 73 small-patch release events=0\nS2 v6 seed 74 small-patch release events=0\nS2 v6 seed 0 small-patch release events=0\nS2RockfallHistoryTest checks=2643\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2RunoffHistoryTest",
+      "exit_code": 0,
+      "output": "S2 v7 seed 73 grid [99..101]^2: events=1, cover changes=2, rounded surface-column changes=0; bedrock preserved; sample=(400,400)\nS2RunoffHistoryTest checks=4711, synthetic certified=81, events=81, cover changes=81, tributary merges=2\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2DrainageSurveyTest",
+      "exit_code": 0,
+      "output": "S2 inherited seed73 upstreamOf(100,100): incomplete, reason=MEMBER_BUDGET at Point[gridX=109, gridZ=106]\nS2 v7 seed73 upstreamOf(100,100): complete, members=120, max chain=26, area=1920\nS2DrainageSurveyTest checks=11538, analytic members=17, max chain=16, area=272\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2InheritedValleyAxisTest",
+      "exit_code": 0,
+      "output": "S2InheritedValleyAxisTest checks=178, nodes=8, axes=4\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2InheritedAxisSectionsTest",
+      "exit_code": 0,
+      "output": "S2InheritedAxisSectionsTest checks=456, real nodes=118, sections=3; descriptive inherited geometry only\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2InheritedAxisOccupancyTest",
+      "exit_code": 0,
+      "output": "S2InheritedAxisOccupancyTest checks=13; TEST-only synthetic positive; seed=73 observation=(100,100) axis=root:400,400 station=4 negative only\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2InheritedAxisGlacialScenarioTest",
+      "exit_code": 0,
+      "output": "S2InheritedAxisGlacialScenarioTest checks=67; TEST-only synthetic adapter positive; lower-level off-axis seed=73 observation=(100,100) axis=root:400,400 station=4 centre=Point3[x=420.0, y=199.33968567428587, z=472.0] iceLevel=77.78010446459373 nodes=32 triangles=30 sweeps=9 localResidual=2.6364902012708854E-10 totalResidual=1.7898560650792355E-16 maxSpeed=1.7660972848019287E-10 ledgerTotals=SolidBalance[initialCubicMetres=160.0, detachedCubicMetres=160.0, depositedCubicMetres=40.0, exportedCubicMetres=120.0, remainingCubicMetres=0.0]; TEST-ONLY hypothetical ice/forcing\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2GlenShearTest",
+      "exit_code": 0,
+      "output": "S2GlenShearTest checks=110\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2IceSectionFlowTest",
+      "exit_code": 0,
+      "output": "section rotated residual=3.191126868662409E-10 force imbalance=1.5930726658552895E-10 sweeps=10\nS2IceSectionFlowTest checks=253\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2IceSectionMeshTest",
+      "exit_code": 0,
+      "output": "S2IceSectionMeshTest checks=120\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2IceSectionProfileTest",
+      "exit_code": 0,
+      "output": "S2IceSectionProfileTest checks=55\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2IceSectionStorageTest",
+      "exit_code": 0,
+      "output": "S2IceSectionStorageTest checks=101\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2IceReachTransportTest",
+      "exit_code": 0,
+      "output": "S2IceReachTransportTest checks=267 receipt=57c9dadec819c79ecbd9473bae0f5c66f77489a87d6aa8d4966d398f68268e13 transfer=0.026504041559823825\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2VariableIceReachTransportTest",
+      "exit_code": 0,
+      "output": "S2VariableIceReachTransportTest checks=110 receipt=8a45f304202606966b2e34e1f66e2a8c05c496cc93b7229b3f1609b9dfb99513 transfer=0.23853638900795157\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2IceReachClimateStepTest",
+      "exit_code": 0,
+      "output": "S2IceReachClimateStepTest checks=98 receipt=91eaadd76d51ba5834d8a51b7ab02432e7723d90a1b8ae9c7d5290e3b14ec5ad transfer=0.008554976270722211\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2IceErosionLedgerTest",
+      "exit_code": 0,
+      "output": "S2IceErosionLedgerTest checks=49\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2IceBedEvolutionTest",
+      "exit_code": 0,
+      "output": "bed evolution removed_m3=6.000000000000001E-5 lowering_m_range=4.166666666804986E-6..1.0000000000065512E-5\nS2IceBedEvolutionTest checks=132\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2IceSectionRemapTest",
+      "exit_code": 0,
+      "output": "S2IceSectionRemapTest checks=18\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2SectionErosionFeedbackTest",
+      "exit_code": 0,
+      "output": "S2SectionErosionFeedbackTest checks=49 removed_m3=6.000000000039307E-5 ice_residual_m3=-4.5010040139459306E-10\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2SectionRockInventoryTest",
+      "exit_code": 0,
+      "output": "S2SectionRockInventoryTest checks=29\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2DrySlabHistoryTest",
+      "exit_code": 0,
+      "output": "S2DrySlabHistoryTest checks=249 synthetic_events=9\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2InheritedRockMassTest",
+      "exit_code": 0,
+      "output": "S2InheritedRockMassTest checks=4749 thickness_range_m=1.0026674256211598..3.758054116006595\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2VariableRockTerrainTest",
+      "exit_code": 0,
+      "output": "seed=0 grid=-64,-16 slab_events=0 changed_ground_columns=1490 layer_range_m=1.169225540441383..1.7362921075392048 active_release_range_m=none\nseed=73 grid=-32,0 slab_events=0 changed_ground_columns=1372 layer_range_m=1.2124396529920856..1.6736681380581588 active_release_range_m=none\nseed=74 grid=-32,64 slab_events=24 changed_ground_columns=414 layer_range_m=1.8773684152054184..2.758137857359977 active_release_range_m=1.040541156625352..2.4304729207926528\nS2VariableRockTerrainTest checks=31619\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2TalusRedistributionTest",
+      "exit_code": 0,
+      "output": "S2TalusRedistributionTest checks=1031 downstream_cells_beyond_one_hop=40 retained_solid_m3=41.6\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2SeededTalusTest",
+      "exit_code": 0,
+      "output": "seed=0 grid=-64,-16 changed_surface_columns=1524 newly_covered_columns=484 max_cover_lowering_m=4.334988235727945 max_cover_rise_m=1.2593731236239465 max_cover_before_m=5.185922381579203 max_cover_after_m=1.2854260166066238\nseed=73 grid=-32,0 changed_surface_columns=1380 newly_covered_columns=775 max_cover_lowering_m=2.973893490562399 max_cover_rise_m=1.4113527944813213 max_cover_before_m=3.0807032157453444 max_cover_after_m=1.4113527944813213\nseed=74 grid=-32,64 changed_surface_columns=1102 newly_covered_columns=311 max_cover_lowering_m=2.9585536210164918 max_cover_rise_m=1.48326874735001 max_cover_before_m=3.1186652410539537 max_cover_after_m=1.48326874735001\nS2SeededTalusTest checks=27501\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2SeededDrySlabTest",
+      "exit_code": 0,
+      "output": "seed=0 grid=-64,-16 area_m=64x64 events=48 changed_surface_columns=1444 maximum_rock_cut_m=1.9523146722359144 maximum_surface_rise_m=4.9545093698648754\nseed=73 grid=-32,0 area_m=64x64 events=33 changed_surface_columns=1087 maximum_rock_cut_m=1.9526544934974766 maximum_surface_rise_m=3.0426334979529996\nseed=74 grid=-32,64 area_m=64x64 events=27 changed_surface_columns=960 maximum_rock_cut_m=1.953331001146509 maximum_surface_rise_m=3.0671035742938857\nS2SeededDrySlabTest checks=39309\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2SectionErosionHistoryTest",
+      "exit_code": 0,
+      "output": "S2SectionErosionHistoryTest checks=40 epochs=3 detached_m3=0.0019575000000773835 flow_visits=6512\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2SeededSectionHistoryTest",
+      "exit_code": 0,
+      "output": "S2SeededSectionHistoryTest checks=26 seed=73 epochs=3 initial_rock_m3=1024.0 remaining_rock_m3=1023.9999847558449 detached_m3=1.52441537552073E-5 geometry_removed_m3=1.524415489469273E-5 ice_residual_m3=1.4360612112795934E-6 flow_visits=111864; explicit off-axis ice and rock hypotheses, no natural glacier/horn claim\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2SeededSectionFeedbackTest",
+      "exit_code": 0,
+      "output": "S2SeededSectionFeedbackTest checks=80 seed=73 request=Request[centreX=420.0, centreZ=472.0, flowX=4, flowZ=-4, halfWidthMetres=512.0, spacingMetres=16.0] removed_m3=5.0813849654892045E-6 max_lowering_m=4.336816061822901E-8 rock_roundoff_bound_m3=4.108475487270948E-12 rock_residual_m3=3.808987918504274E-13 initial_ice_m3=5081.384584590411 ice_residual_m3=4.786888894159347E-7 final_flow_visits=27966; hypothetical off-axis ice, NOT natural glacier or horn\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2GlacialSectionScenarioTest",
+      "exit_code": 0,
+      "output": "S2GlacialSectionScenarioTest checks=52\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2SharedRockLedgerTest",
+      "exit_code": 0,
+      "output": "S2SharedRockLedgerTest checks=127\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2SectionRockFootprintTest",
+      "exit_code": 0,
+      "output": "S2SectionRockFootprintTest checks=96; seed=73 computational one-metre strip overlap only; uniform-within-edge model; no authentic ice, headwall, horn, or 3D-fracture claim\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2GlacialLongitudinalBalanceTest",
+      "exit_code": 0,
+      "output": "S2GlacialLongitudinalBalanceTest checks=52\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2SurfaceIceHistoryTest",
+      "exit_code": 0,
+      "output": "S2SurfaceIceHistoryTest checks=153\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2SpatialIceHistoryTest",
+      "exit_code": 0,
+      "output": "S2SpatialIceHistoryTest checks=172\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2SpatialSeasonalSnowIceHistoryTest",
+      "exit_code": 0,
+      "output": "S2SpatialSeasonalSnowIceHistoryTest checks=465\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2SeasonalSnowIceHistoryTest",
+      "exit_code": 0,
+      "output": "S2SeasonalSnowIceHistoryTest passed: 238 checks\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2AlpineSnowHistoryTest",
+      "exit_code": 0,
+      "output": "S2AlpineSnowHistoryTest passed: 325 checks\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2SnowLayerHistoryTest",
+      "exit_code": 0,
+      "output": "S2SnowLayerHistoryTest passed: 143 checks\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2SpatialSnowLayerHistoryTest",
+      "exit_code": 0,
+      "output": "S2SpatialSnowLayerHistoryTest passed: 161 checks\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2SpatialSnowSourceHistoryTest",
+      "exit_code": 0,
+      "output": "S2SpatialSnowSourceHistoryTest passed: 268 checks\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2TransportedSnowLayerHistoryTest",
+      "exit_code": 0,
+      "output": "S2TransportedSnowLayerHistoryTest passed: 71 checks\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2SpatialGravitationalSnowRedistributionTest",
+      "exit_code": 0,
+      "output": "S2SpatialGravitationalSnowRedistributionTest passed: 211 checks\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2RunoffGravitationalSnowRedistributionTest",
+      "exit_code": 0,
+      "output": "S2RunoffGravitationalSnowRedistributionTest passed: 26 checks\n"
+    },
+    {
+      "class": "com.geolab.worldgen.v5.S2GravitationalSnowProvenanceTest",
+      "exit_code": 0,
+      "output": "S2GravitationalSnowProvenanceTest passed: 216 checks\n"
+    }
+  ],
+  "compile_exit_code": 0,
+  "original_receipt": "work/s2-model/run-4it_9dcz/results.json",
+  "artifacts_sha256": {
+    "variable-release-comparison.png": "3d9eac234406d477ee0b225ec2c45912ac057a17af1fe93cd77c7862aa501e54",
+    "variable-rock-seed-74.csv": "60bb22150388ff4f7113b1292b1897430b282f4429df4ed3b600b353edc1d20f",
+    "surface-performance.txt": "0ca4a31044625ebc030f89c63942aaa32c7ccdaed44e6fa5513c19fd09ec4c04",
+    "VariableRockPerformance.java": "fc36d63083023e7cbab675be3cd35a39836a5443bc4e486ad723f55561d8d087",
+    "variable-rock-surface.csv": "ecf1684557614e1000bd3a9f06eece442537a6a855ad78db571bfc05c02cd6e3",
+    "variable-rock-seed-0.csv": "ff9c205ec6ad46bc635b31bb6925e95b0de3053ddfcd788e9d47864e80c93fbf",
+    "strong-rock-comparison.png": "bf36284839371acc824e5372406c331e2e514c2fc7cd4c68e891ef98aafda662"
+  },
+  "limitations": [
+    "uncalibrated inherited layer/strength and correlation assumptions",
+    "selected steep-slope witnesses, not world frequency",
+    "D8/four-metre physics and bounded relaxation retained",
+    "no Minecraft compile/startup/reopen verification",
+    "large-scale mountain skeleton and horn formation not completed"
+  ]
+}

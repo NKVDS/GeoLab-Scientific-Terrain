@@ -1,0 +1,8 @@
+warmup, excluded:
+model=v10 cold_9_chunks_surface_ms=2945.239414 checksum=489705
+model=v11 cold_9_chunks_surface_ms=2315.198552 checksum=489827
+measured, fresh samplers; no Minecraft:
+model=v11 cold_9_chunks_surface_ms=2334.495747 checksum=489827
+model=v10 cold_9_chunks_surface_ms=2280.103366 checksum=489705
+model=v10 cold_9_chunks_surface_ms=2203.966432 checksum=489705
+model=v11 cold_9_chunks_surface_ms=2360.764596 checksum=489827

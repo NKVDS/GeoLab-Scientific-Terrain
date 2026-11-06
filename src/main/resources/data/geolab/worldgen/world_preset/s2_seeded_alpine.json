@@ -5,7 +5,7 @@
       "generator": {
         "type": "geolab:s2_seeded_alpine",
         "biome_source": {"type": "minecraft:fixed", "biome": "geolab:alpine_bare_rock"},
-        "model": "s2-dry-talus-redistribution-v10"
+        "model": "s2-variable-rock-slab-talus-v11"
       }
     },
     "minecraft:the_nether": {
