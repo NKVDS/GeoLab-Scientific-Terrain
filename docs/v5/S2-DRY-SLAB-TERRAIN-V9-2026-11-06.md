@@ -85,3 +85,6 @@
 [冷表面计算原始记录](evidence/dry-slab-v9-2026-11-06/surface-performance.txt)可直接复核。
 性能探针源码也保存在同目录；绘图命令为
 `python tools/plot_s2_dry_slab.py <dry-slab-surface.csv> <output.png>`。
+
+后续[v10覆盖物下移](S2-TALUS-REDISTRIBUTION-V10-2026-11-06.md)已成为新建S2默认模型，
+在本批岩面上继续展开堆积；v9存档仍保持本页所述单跳行为。

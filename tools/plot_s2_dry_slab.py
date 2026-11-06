@@ -11,6 +11,8 @@ from matplotlib.colors import LightSource
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('csv')
 parser.add_argument('output')
+parser.add_argument('--before-label', default='Before: v7 ground')
+parser.add_argument('--after-label', default='After: v9 dry slab + deposit')
 args = parser.parse_args()
 a = np.genfromtxt(args.csv, delimiter=',', names=True)
 x = np.unique(a['x']); z = np.unique(a['z'])
@@ -24,7 +26,7 @@ extent = (x[0]-.5, x[-1]+.5, z[0]-.5, z[-1]+.5)
 fig, axes = plt.subplots(2, 2, figsize=(12, 9), layout='constrained')
 light = LightSource(315, 45)
 lo = min(before.min(), after.min()); hi = max(before.max(), after.max())
-for axis, height, title in zip(axes[0], (before, after), ('Before: v7 ground', 'After: v9 dry slab + deposit')):
+for axis, height, title in zip(axes[0], (before, after), (args.before_label, args.after_label)):
     rgb = light.shade(height, cmap=plt.get_cmap('gist_earth'), vert_exag=1, dx=1, dy=1, vmin=lo, vmax=hi)
     axis.imshow(rgb, extent=extent, origin='lower')
     axis.set(title=title, xlabel='World X (m)', ylabel='World Z (m)')
