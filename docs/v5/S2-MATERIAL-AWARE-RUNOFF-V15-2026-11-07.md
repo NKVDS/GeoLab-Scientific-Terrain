@@ -46,7 +46,12 @@ v15 复用 v14 的同一条链：继承地形、风化/滑塌、碎屑重排、�
 - `compileJava compileTestJava jar` 的 clean rebuild 成功。产品为
   `build/libs/geolab-0.3.8-playtest.44.jar`，SHA-256 为
   `924CE2BDEE98A78A50F727F397CAEFDAA8425F58A247F47010E090659B785160`，包内含 v15
-  类。加载目录只完成脚本预检，尚未写入新包；旧实例文件未改动。
+  类。2026-11-07 23:57（Asia/Shanghai）经用户明确授权，使用部署脚本写入固定实例
+  `C:/Users/aaabb/Desktop/.minecraft/versions/26.2-NeoForge_26.2.0.76/mods/`。
+  安装后独立回读的 JAR 哈希与上述产品一致，目录内仅有一个活动 GeoLab；原有 `.43`
+  和旧 `.44` 均备份于实例内
+  `playtest-backups/deploy-20261107-235706/original-geolab-jars/`。
+  部署脚本核对 Sodium、Iris、Xaero 世界地图三个其他模组哈希未变；没有启动游戏或操作存档。
 - 未运行完整验证套件、Minecraft 新世界、保存重开、视觉或玩家卡顿验收。
 
 主谷、U 形谷、悬谷、冰斗和角峰仍需要独立的古冰历史、冰量/边界条件和侵蚀证据；
