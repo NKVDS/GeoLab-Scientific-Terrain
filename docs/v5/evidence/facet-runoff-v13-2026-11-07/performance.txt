@@ -1,0 +1,12 @@
+world_edge=-30000000,-30000000 top=-25 passed
+world_edge=30000000,-30000000 top=71 passed
+world_edge=-30000000,30000000 top=246 passed
+world_edge=30000000,30000000 top=-13 passed
+warmup, excluded:
+model=v12 cold_9_chunks_surface_ms=3389.430391 checksum=490241
+model=v13 cold_9_chunks_surface_ms=5035.724117 checksum=490614
+measured, fresh samplers; no Minecraft:
+model=v13 cold_9_chunks_surface_ms=4851.689012 checksum=490614
+model=v12 cold_9_chunks_surface_ms=3299.873167 checksum=490241
+model=v12 cold_9_chunks_surface_ms=3246.424591 checksum=490241
+model=v13 cold_9_chunks_surface_ms=5050.890231 checksum=490614

@@ -182,6 +182,11 @@ public final class S2DistributedRunoff {
                     "Invalid upstream surface");return height;
         }
         private Flow flow(int x,int z) {
+            // Reserve the remaining inherited-field halo for the older weathering,
+            // slab and talus dependencies. Near the world edge an unsupported upstream
+            // continuation is unknown, never a made-up closed divide or an out-of-range read.
+            if(Math.abs((long)x)>=7_500_128 || Math.abs((long)z)>=7_500_128)
+                return new Flow(new double[8],false);
             long key=key(x,z);var f=flows.get(key);if(f!=null)return f;
             double h=height(x,z);double[] drops=new double[8];boolean resolved=true;
             for(int d=0;d<8;d++){drops[d]=h-height(x+DX[d],z+DZ[d]);if(drops[d]==0)resolved=false;}

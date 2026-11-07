@@ -68,6 +68,12 @@ public final class S2DistributedRunoffTest {
         check(!S2BedrockRunoffHistory.evolve(longHill,20,0,1,1,()->false).node(20,0).upstreamComplete(),
                 "fixture must exceed legacy upstream support");
         check(!evolve(longHill,200,0,1,1).node(200,0).upstreamComplete(),"depth ceiling cannot invent a closed basin");
+        var edge=evolve((x,z)-> {
+            check(Math.abs((long)x)<=7_500_128 && Math.abs((long)z)<=7_500_128,"upstream support halo respected");
+            double bed=100+x+.12345*z;
+            return new S2BedrockRunoffHistory.Frozen(new S2RockfallHistory.Column(bed,0),bed-2);
+        },7_500_000,0,1,1).node(7_500_000,0);
+        check(!edge.upstreamComplete() && edge.cutMetres()==0,"unsupported world-edge upstream stays unknown");
         final int[] polls={0};try{S2DistributedRunoff.evolve(HILL,0,0,3,3,()->++polls[0]>750);throw new AssertionError("cancel ignored");}
         catch(CancellationException expected){checks++;}
         check(evolve(HILL,-4,-4,9,9).equals(p),"retry");
