@@ -22,17 +22,27 @@ public final class S2BedrockRunoffHistory {
     @FunctionalInterface public interface Source { Frozen sample(int gridX, int gridZ); }
     private record Key(int x,int z) {}
     private record Surface(double[] cut,double[] cover) {
+        Surface(S2DistributedRunoff.Patch p) {
+            this(p.nodes().stream().mapToDouble(S2DistributedRunoff.Node::cutMetres).toArray(),
+                    p.nodes().stream().mapToDouble(S2DistributedRunoff.Node::finalCoverMetres).toArray());
+        }
         Surface(S2RunoffHistory.Patch p) {
             this(p.nodes().stream().mapToDouble(n->n.detachedRock()/16).toArray(),
                     p.nodes().stream().mapToDouble(S2RunoffHistory.Node::finalCoverMetres).toArray());
         }
     }
+    private final boolean distributed;
     private final S2TalusRedistribution source;
     private final S2InheritedRelief inherited;
     private final S2InheritedRockMass materials;
     private final S2BoundedPatchCache<Key,Surface> patches = new S2BoundedPatchCache<>(256);
     public S2BedrockRunoffHistory(S2TalusRedistribution source,S2InheritedRelief inherited,
                                   S2InheritedRockMass materials) {
+        this(source,inherited,materials,false);
+    }
+    public S2BedrockRunoffHistory(S2TalusRedistribution source,S2InheritedRelief inherited,
+                                  S2InheritedRockMass materials,boolean distributed) {
+        this.distributed=distributed;
         this.source=Objects.requireNonNull(source);this.inherited=Objects.requireNonNull(inherited);
         this.materials=Objects.requireNonNull(materials);
     }
@@ -48,11 +58,15 @@ public final class S2BedrockRunoffHistory {
     private S2RockfallHistory.Column column(int x,int z,S2RockfallHistory.Column base,BooleanSupplier cancelled) {
         int gx=Math.floorDiv(x,4),gz=Math.floorDiv(z,4);
         var key=new Key(Math.floorDiv(gx,16),Math.floorDiv(gz,16));
-        var patch=patches.get(key,cancelled,()->new Surface(evolve((ix,iz)-> {
-            int wx=Math.multiplyExact(ix,4),wz=Math.multiplyExact(iz,4);
-            return new Frozen(source.sampleSupport(wx,wz,cancelled), inherited.supportElevation(wx,wz)
-                    -materials.sampleSupport(wx,wz).verticalThicknessMetres());
-        },key.x()*16,key.z()*16,17,17,cancelled)));
+        var patch=patches.get(key,cancelled,()-> {
+            Source input=(ix,iz)-> {
+                int wx=Math.multiplyExact(ix,4),wz=Math.multiplyExact(iz,4);
+                return new Frozen(source.sampleSupport(wx,wz,cancelled), inherited.supportElevation(wx,wz)
+                        -materials.sampleSupport(wx,wz).verticalThicknessMetres());
+            };
+            return distributed ? new Surface(S2DistributedRunoff.evolve(input,key.x()*16,key.z()*16,17,17,cancelled))
+                    : new Surface(evolve(input,key.x()*16,key.z()*16,17,17,cancelled));
+        });
         int lx=Math.floorMod(gx,16),lz=Math.floorMod(gz,16);
         double tx=Math.floorMod(x,4)/4.,tz=Math.floorMod(z,4)/4.,cut=0,cover=0;
         for(int dz=0;dz<2;dz++)for(int dx=0;dx<2;dx++) {
