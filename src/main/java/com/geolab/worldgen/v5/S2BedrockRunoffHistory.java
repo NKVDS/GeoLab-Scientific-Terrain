@@ -32,17 +32,25 @@ public final class S2BedrockRunoffHistory {
         }
     }
     private final boolean distributed;
+    private final boolean postRunoffTalus;
     private final S2TalusRedistribution source;
     private final S2InheritedRelief inherited;
     private final S2InheritedRockMass materials;
     private final S2BoundedPatchCache<Key,Surface> patches = new S2BoundedPatchCache<>(256);
     public S2BedrockRunoffHistory(S2TalusRedistribution source,S2InheritedRelief inherited,
                                   S2InheritedRockMass materials) {
-        this(source,inherited,materials,false);
+        this(source,inherited,materials,false,false);
     }
     public S2BedrockRunoffHistory(S2TalusRedistribution source,S2InheritedRelief inherited,
                                   S2InheritedRockMass materials,boolean distributed) {
+        this(source,inherited,materials,distributed,false);
+    }
+    public S2BedrockRunoffHistory(S2TalusRedistribution source,S2InheritedRelief inherited,
+                                  S2InheritedRockMass materials,boolean distributed,boolean postRunoffTalus) {
+        if(postRunoffTalus&&!distributed)
+            throw new IllegalArgumentException("Post-runoff talus requires distributed runoff");
         this.distributed=distributed;
+        this.postRunoffTalus=postRunoffTalus;
         this.source=Objects.requireNonNull(source);this.inherited=Objects.requireNonNull(inherited);
         this.materials=Objects.requireNonNull(materials);
     }
@@ -64,6 +72,11 @@ public final class S2BedrockRunoffHistory {
                 return new Frozen(source.sampleSupport(wx,wz,cancelled), inherited.supportElevation(wx,wz)
                         -materials.sampleSupport(wx,wz).verticalThicknessMetres());
             };
+            if(postRunoffTalus) {
+                var reworked=S2RunoffTalusRedistribution.evolve(input,key.x()*16,key.z()*16,17,17,cancelled);
+                return new Surface(reworked.nodes().stream().mapToDouble(n->n.runoff().cutMetres()).toArray(),
+                        reworked.nodes().stream().mapToDouble(S2RunoffTalusRedistribution.Node::finalCoverMetres).toArray());
+            }
             return distributed ? new Surface(S2DistributedRunoff.evolve(input,key.x()*16,key.z()*16,17,17,cancelled))
                     : new Surface(evolve(input,key.x()*16,key.z()*16,17,17,cancelled));
         });

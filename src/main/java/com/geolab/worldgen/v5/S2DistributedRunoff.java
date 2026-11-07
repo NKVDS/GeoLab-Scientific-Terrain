@@ -15,6 +15,7 @@ import java.util.function.BooleanSupplier;
  * No channel initiation threshold or full watershed solution is implied. */
 public final class S2DistributedRunoff {
     public static final String VERSION="s2-distributed-headwater-incision-v13";
+    private static final int MAX_WIDTH=19,MAX_DEPTH=19;
     private static final int HALO=12;
     public static final int MAX_UPSTREAM_DEPTH=128;
     private static final double AREA=16,SOLID_AREA=10.4;
@@ -64,7 +65,7 @@ public final class S2DistributedRunoff {
     public static Patch evolve(S2BedrockRunoffHistory.Source source,int gx,int gz,int width,int depth,
                                BooleanSupplier cancelled) {
         Objects.requireNonNull(source);poll(cancelled);
-        require(width>=1&&depth>=1&&width<=17&&depth<=17&&gx>Integer.MIN_VALUE+256&&gz>Integer.MIN_VALUE+256
+        require(width>=1&&depth>=1&&width<=MAX_WIDTH&&depth<=MAX_DEPTH&&gx>Integer.MIN_VALUE+256&&gz>Integer.MIN_VALUE+256
                 &&gx<Integer.MAX_VALUE-256&&gz<Integer.MAX_VALUE-256,"Unsupported distributed runoff extent");
         int w=width+2*HALO,h=depth+2*HALO,n=w*h;
         var base=new S2BedrockRunoffHistory.Frozen[n];
