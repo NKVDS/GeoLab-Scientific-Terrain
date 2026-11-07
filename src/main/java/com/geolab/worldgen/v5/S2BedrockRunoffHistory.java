@@ -13,10 +13,15 @@ public final class S2BedrockRunoffHistory {
     // Reference discharge is 1 m3/year; coefficient is metres/year at Qref and unit slope.
     // Explicit uncalibrated hypothesis, not fitted observations or a time-converged solution.
     public static final double INCISION_METRES_PER_YEAR = .001, SHIELDING_METRES = .5;
-    public record Frozen(S2RockfallHistory.Column terrain, double rockFloorY) {
+    public record Frozen(S2RockfallHistory.Column terrain, double rockFloorY, double erodibilityMultiplier) {
+        public Frozen(S2RockfallHistory.Column terrain,double rockFloorY) {
+            this(terrain,rockFloorY,1.0);
+        }
         public Frozen {
             Objects.requireNonNull(terrain);
             if (!Double.isFinite(rockFloorY)) throw new IllegalArgumentException("Invalid rock floor");
+            if (!Double.isFinite(erodibilityMultiplier) || erodibilityMultiplier<0)
+                throw new IllegalArgumentException("Invalid erodibility multiplier");
         }
     }
     @FunctionalInterface public interface Source { Frozen sample(int gridX, int gridZ); }
@@ -33,6 +38,7 @@ public final class S2BedrockRunoffHistory {
     }
     private final boolean distributed;
     private final boolean postRunoffTalus;
+    private final boolean materialErodibility;
     private final S2TalusRedistribution source;
     private final S2InheritedRelief inherited;
     private final S2InheritedRockMass materials;
@@ -47,10 +53,16 @@ public final class S2BedrockRunoffHistory {
     }
     public S2BedrockRunoffHistory(S2TalusRedistribution source,S2InheritedRelief inherited,
                                   S2InheritedRockMass materials,boolean distributed,boolean postRunoffTalus) {
+        this(source,inherited,materials,distributed,postRunoffTalus,false);
+    }
+    public S2BedrockRunoffHistory(S2TalusRedistribution source,S2InheritedRelief inherited,
+                                  S2InheritedRockMass materials,boolean distributed,boolean postRunoffTalus,
+                                  boolean materialErodibility) {
         if(postRunoffTalus&&!distributed)
             throw new IllegalArgumentException("Post-runoff talus requires distributed runoff");
         this.distributed=distributed;
         this.postRunoffTalus=postRunoffTalus;
+        this.materialErodibility=materialErodibility;
         this.source=Objects.requireNonNull(source);this.inherited=Objects.requireNonNull(inherited);
         this.materials=Objects.requireNonNull(materials);
     }
@@ -69,8 +81,12 @@ public final class S2BedrockRunoffHistory {
         var patch=patches.get(key,cancelled,()-> {
             Source input=(ix,iz)-> {
                 int wx=Math.multiplyExact(ix,4),wz=Math.multiplyExact(iz,4);
-                return new Frozen(source.sampleSupport(wx,wz,cancelled), inherited.supportElevation(wx,wz)
-                        -materials.sampleSupport(wx,wz).verticalThicknessMetres());
+                var material=materials.sampleSupport(wx,wz);
+                var terrain=source.sampleSupport(wx,wz,cancelled);
+                double floor=inherited.supportElevation(wx,wz)-material.verticalThicknessMetres();
+                return materialErodibility ? new Frozen(terrain,floor,
+                        S2MaterialAwareRunoffHistory.erodibilityMultiplier(material.cohesionPa()))
+                        : new Frozen(terrain,floor);
             };
             if(postRunoffTalus) {
                 var reworked=S2RunoffTalusRedistribution.evolve(input,key.x()*16,key.z()*16,17,17,cancelled);
@@ -96,14 +112,23 @@ public final class S2BedrockRunoffHistory {
         // floor metadata. Source must be a deterministic frozen field, as in other histories.
         return S2RunoffHistory.evolve((x,z)->source.sample(x,z).terrain(),gx,gz,width,depth,
                 S2RunoffHistory.RUNOFF_METRES_PER_YEAR,START_YEAR,END_YEAR,
-                (x,z,c,q,s)->detachmentDepth(c,source.sample(x,z).rockFloorY(),q,s),cancelled);
+                (x,z,c,q,s)-> {
+                    var frozen=source.sample(x,z);
+                    return detachmentDepth(c,frozen.rockFloorY(),q,s,frozen.erodibilityMultiplier());
+                },cancelled);
     }
     static double detachmentDepth(S2RockfallHistory.Column c,double floor,double runoff,double slope) {
+        return detachmentDepth(c,floor,runoff,slope,1.0);
+    }
+    static double detachmentDepth(S2RockfallHistory.Column c,double floor,double runoff,double slope,
+                                  double erodibilityMultiplier) {
         if (!Double.isFinite(floor) || !Double.isFinite(runoff) || runoff<0
                 || !Double.isFinite(slope) || slope<0) throw new IllegalArgumentException("Invalid incision input");
+        if (!Double.isFinite(erodibilityMultiplier) || erodibilityMultiplier<0)
+            throw new IllegalArgumentException("Invalid erodibility multiplier");
         double remaining=Math.max(0,c.bedrockY()-floor);
         double capacity=INCISION_METRES_PER_YEAR*StrictMath.sqrt(runoff)*slope*(END_YEAR-START_YEAR)
-                *StrictMath.exp(-c.coverMetres()/SHIELDING_METRES);
+                *StrictMath.exp(-c.coverMetres()/SHIELDING_METRES)*erodibilityMultiplier;
         return Math.min(remaining,capacity);
     }
     private static void poll(BooleanSupplier cancelled) {

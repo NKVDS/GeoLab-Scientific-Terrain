@@ -99,7 +99,8 @@ public final class S2DistributedRunoff {
             for(int d=0;d<8;d++)if(flow[i][d]>0)
                 slope+=flow[i][d]*(height[i]-height[i+DZ[d]*w+DX[d]])/(4*Math.hypot(DX[d],DZ[d]));
             double q=S2RunoffHistory.RUNOFF_METRES_PER_YEAR*area[i];
-            double rock=S2BedrockRunoffHistory.detachmentDepth(c,base[i].rockFloorY(),q,slope)*AREA;
+            double rock=S2BedrockRunoffHistory.detachmentDepth(c,base[i].rockFloorY(),q,slope,
+                    base[i].erodibilityMultiplier())*AREA;
             double potential=S2RunoffHistory.TRANSPORT_EFFICIENCY*q*slope
                     *(S2BedrockRunoffHistory.END_YEAR-S2BedrockRunoffHistory.START_YEAR);
             double budget=Math.min(c.coverMetres()*SOLID_AREA+rock,potential);
