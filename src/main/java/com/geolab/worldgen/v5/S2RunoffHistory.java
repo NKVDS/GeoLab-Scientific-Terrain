@@ -22,13 +22,25 @@ public final class S2RunoffHistory {
     public record Point(int gridX, int gridZ) {}
     public record Event(Point source, Point receiver, double contributingAreaSquareMetres,
                         double runoffCubicMetresPerYear, double slope,
-                        double startYear, double endYear, double solidCubicMetres) {}
+                        double startYear, double endYear, double solidCubicMetres,
+                        double detachedRockCubicMetres) {
+        public Event(Point source, Point receiver, double area, double runoff, double slope,
+                     double start, double end, double solid) {
+            this(source, receiver, area, runoff, slope, start, end, solid, 0);
+        }
+    }
+    /** Optional detachment capacity in vertical metres, evaluated only on certified drainage. */
+    @FunctionalInterface interface Detachment {
+        double depth(int gridX, int gridZ, S2RockfallHistory.Column base, double runoff, double slope);
+    }
     public record Node(S2RockfallHistory.Column frozen, Point receiver,
                        double observedAreaSquareMetres, boolean upstreamComplete,
                        Event outgoing, List<Event> incoming, double finalCoverMetres) {
         public Node { incoming = List.copyOf(incoming); }
         public double incomingSolid() { return incoming.stream().mapToDouble(Event::solidCubicMetres).sum(); }
         public double outgoingSolid() { return outgoing == null ? 0 : outgoing.solidCubicMetres(); }
+        public double detachedRock() { return outgoing == null ? 0 : outgoing.detachedRockCubicMetres(); }
+        public double bedrockY() { return frozen.bedrockY() - detachedRock() / AREA; }
     }
     public record Patch(int minGridX, int minGridZ, int width, int depth, List<Node> nodes) {
         public Patch { nodes = List.copyOf(nodes); }
@@ -106,6 +118,13 @@ public final class S2RunoffHistory {
     }
     static Patch evolve(FrozenSource source, int gx, int gz, int width, int depth,
                         double runoffMetresPerYear, BooleanSupplier cancelled) {
+        return evolve(source, gx, gz, width, depth, runoffMetresPerYear, START_YEAR, END_YEAR, null, cancelled);
+    }
+    static Patch evolve(FrozenSource source, int gx, int gz, int width, int depth,
+                        double runoffMetresPerYear, double startYear, double endYear,
+                        Detachment detachment, BooleanSupplier cancelled) {
+        if (!Double.isFinite(startYear) || !Double.isFinite(endYear) || endYear <= startYear)
+            throw new IllegalArgumentException("Invalid runoff interval");
         if (source == null || cancelled == null || width < 1 || depth < 1 || width > 17 || depth > 17
                 || gx < Integer.MIN_VALUE + 64 || gz < Integer.MIN_VALUE + 64
                 || gx > Integer.MAX_VALUE - 64 || gz > Integer.MAX_VALUE - 64
@@ -162,15 +181,21 @@ public final class S2RunoffHistory {
             }
             area = next; complete = closed;
         }
-        double[] proposal = new double[n], scale = new double[n];
+        double[] proposal = new double[n], scale = new double[n], rock = new double[n];
         for (int i = 0; i < n; i++) {
             if (!complete[i] || receiver[i] < 0) continue;
             // Q is prescribed effective runoff, NOT observed water. Dimensionless efficiency
             // times Q times slope times duration is an uncalibrated solid-volume capacity.
+            if (detachment != null) {
+                double cut = detachment.depth(gx - HALO + i % w, gz - HALO + i / w, base[i],
+                        runoffMetresPerYear * area[i], grade[i]);
+                if (!Double.isFinite(cut) || cut < 0) throw new IllegalArgumentException("Invalid detachment capacity");
+                rock[i] = cut * AREA;
+            }
             double potential = TRANSPORT_EFFICIENCY * runoffMetresPerYear * area[i] * grade[i]
-                    * (END_YEAR - START_YEAR);
+                    * (endYear - startYear);
             double headroom = .25 * (surface[i] - surface[receiver[i]]) * SOLID_AREA;
-            proposal[i] = Math.min(base[i].coverMetres() * SOLID_AREA, Math.min(potential, headroom));
+            proposal[i] = Math.min(base[i].coverMetres() * SOLID_AREA + rock[i], Math.min(potential, headroom));
         }
         for (int z = 1; z < h - 1; z++) for (int x = 1; x < w - 1; x++) {
             int i = z * w + x;
@@ -192,17 +217,31 @@ public final class S2RunoffHistory {
             int j = receiver[i];
             if (j < 0 || !(proposal[i] > 0) || !(scale[j] > 0)) continue;
             double stock = base[i].coverMetres() * SOLID_AREA;
-            double actual = stock - (stock - proposal[i] * scale[j]);
+            double requested = proposal[i] * scale[j];
+            double cover = stock - (stock - Math.min(stock, requested));
+            double detached = 0;
+            if (detachment != null && requested > stock) {
+                // Quantize to an actual representable bed lowering; never create sediment
+                // for a sub-ULP cut, or round the cut above its stock/capacity budget.
+                double limit = Math.min(rock[i], requested - stock) / AREA;
+                double bed = base[i].bedrockY() - limit;
+                if (base[i].bedrockY() - bed > limit) bed = Math.nextUp(bed);
+                detached = Math.max(0, base[i].bedrockY() - bed) * AREA;
+            }
+            double actual = cover + detached;
             if (!(actual > 0)) continue;
             events[i] = new Event(point(i, w, gx, gz), point(j, w, gx, gz), area[i],
-                    runoffMetresPerYear * area[i], grade[i], START_YEAR, END_YEAR, actual);
+                    runoffMetresPerYear * area[i], grade[i], startYear, endYear, actual, detached);
         }
         var nodes = new ArrayList<Node>(width * depth);
         for (int z = HALO; z < h - HALO; z++) for (int x = HALO; x < w - HALO; x++) {
             int i = z * w + x;
             var incoming = new ArrayList<Event>();
             double stock = base[i].coverMetres() * SOLID_AREA;
-            if (events[i] != null) stock -= events[i].solidCubicMetres();
+            if (events[i] != null) {
+                // Cover is entrained first. Bedrock becomes porous cover only at the receiver.
+                stock -= Math.min(stock, events[i].solidCubicMetres() - events[i].detachedRockCubicMetres());
+            }
             for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
                 if (dx == 0 && dz == 0) continue;
                 int donor = i + dz * w + dx;
