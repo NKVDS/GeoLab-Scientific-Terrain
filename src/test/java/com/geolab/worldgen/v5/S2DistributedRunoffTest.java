@@ -29,6 +29,13 @@ public final class S2DistributedRunoffTest {
             check(error<1e-14,"planar routing orientation");
         }
         var p=evolve(HILL,-4,-4,9,9);var big=evolve(HILL,-8,-8,17,17);
+        var hillCalls=new HashMap<S2RunoffHistory.Point,Integer>();
+        var reused=evolve((x,z)->{hillCalls.merge(new S2RunoffHistory.Point(x,z),1,Integer::sum);return HILL.sample(x,z);},
+                -4,-4,9,9);
+        check(reused.equals(p),"materialized surface reuse preserves the full patch");
+        for(int z=-16;z<=16;z++)for(int x=-16;x<=16;x++)
+            check(hillCalls.getOrDefault(new S2RunoffHistory.Point(x,z),0)==1,
+                    "materialized surface coordinate sampled exactly once");
         var mirrored=evolve((x,z)->HILL.sample(-x,z),-4,-4,9,9);
         int split=0,cuts=0;double delta=0,boundary=0;
         var memo=new HashMap<S2RunoffHistory.Point,Double>();
@@ -63,8 +70,14 @@ public final class S2DistributedRunoffTest {
             double bed=1000-.05*(x-.23)*(x-.23)-.001*(z+.37)*(z+.37);
             return new S2BedrockRunoffHistory.Frozen(new S2RockfallHistory.Column(bed,0),bed-2);
         };
-        var extended=evolve(longHill,20,0,1,1).node(20,0);
+        var extendedPatch=evolve(longHill,20,0,1,1);var extended=extendedPatch.node(20,0);
         check(extended.upstreamComplete()&&extended.cutMetres()>0,"real headwaters beyond eight hops are closed and incised");
+        var longHillCalls=new HashMap<S2RunoffHistory.Point,Integer>();
+        var reusedExtended=evolve((x,z)->{longHillCalls.merge(new S2RunoffHistory.Point(x,z),1,Integer::sum);
+            return longHill.sample(x,z);},20,0,1,1);
+        check(reusedExtended.equals(extendedPatch),"outside-rectangle upstream reuse preserves the full patch");
+        check(longHillCalls.keySet().stream().anyMatch(q->q.gridX()<8||q.gridX()>32||q.gridZ()<-12||q.gridZ()>12),
+                "real upstream dependencies still sample outside the materialized rectangle");
         check(!S2BedrockRunoffHistory.evolve(longHill,20,0,1,1,()->false).node(20,0).upstreamComplete(),
                 "fixture must exceed legacy upstream support");
         check(!evolve(longHill,200,0,1,1).node(200,0).upstreamComplete(),"depth ceiling cannot invent a closed basin");
@@ -74,8 +87,17 @@ public final class S2DistributedRunoffTest {
             return new S2BedrockRunoffHistory.Frozen(new S2RockfallHistory.Column(bed,0),bed-2);
         },7_500_000,0,1,1).node(7_500_000,0);
         check(!edge.upstreamComplete() && edge.cutMetres()==0,"unsupported world-edge upstream stays unknown");
-        final int[] polls={0};try{S2DistributedRunoff.evolve(HILL,0,0,3,3,()->++polls[0]>750);throw new AssertionError("cancel ignored");}
+        final int materialized=(3+24)*(3+24);final int[] samples={0};final boolean[] cancelledInHeight={false};
+        S2BedrockRunoffHistory.Source cancellationSource=(x,z)->{samples[0]++;return HILL.sample(x,z);};
+        try{S2DistributedRunoff.evolve(cancellationSource,0,0,3,3,()-> {
+            if(samples[0]!=materialized)return false;
+            boolean inHeight=StackWalker.getInstance().walk(frames->frames.anyMatch(frame->
+                    frame.getClassName().equals(S2DistributedRunoff.class.getName()+"$Drainage")
+                            &&frame.getMethodName().equals("height")));
+            cancelledInHeight[0]|=inHeight;return inHeight;
+        });throw new AssertionError("cancel ignored");}
         catch(CancellationException expected){checks++;}
+        check(cancelledInHeight[0]&&samples[0]==materialized,"cached drainage height polls before surface access");
         check(evolve(HILL,-4,-4,9,9).equals(p),"retry");
         System.out.println("S2DistributedRunoffTest checks="+checks+" split_nodes="+split+" incised="+cuts
                 +" planar_max_angle_degrees old="+Math.toDegrees(maxOld)+" new="+Math.toDegrees(maxNew));

@@ -85,7 +85,7 @@ public final class S2DistributedRunoff {
         // Follow actual upstream dependencies, rather than treating eight grid hops as
         // the drainage extent. The bounded cache only memoizes exact global field values.
         // The depth ceiling is a failure budget, not a closed watershed boundary.
-        var drainage=new Drainage(source,cancelled);
+        var drainage=new Drainage(source,cancelled,height,gx-HALO,gz-HALO,w,h);
         for(int z=HALO-3;z<h-HALO+3;z++)for(int x=HALO-3;x<w-HALO+3;x++) {
             poll(cancelled);int i=z*w+x;
             var result=drainage.close(gx-HALO+x,gz-HALO+z,MAX_UPSTREAM_DEPTH);
@@ -167,15 +167,25 @@ public final class S2DistributedRunoff {
      * depth d is reusable only for budgets <= d; it never certifies a truncated basin. */
     private static final class Drainage {
         private final S2BedrockRunoffHistory.Source source;private final BooleanSupplier cancelled;
+        private final double[] materializedHeight;private final int materializedX,materializedZ,materializedWidth,materializedDepth;
         private final Map<Long,Flow> flows=new LinkedHashMap<>(256,.75f,true){
             @Override protected boolean removeEldestEntry(Map.Entry<Long,Flow> e){return size()>32768;}
         };
         private final Map<Long,S2BedrockRunoffHistory.Frozen> terrain=new LinkedHashMap<>(256,.75f,true){
             @Override protected boolean removeEldestEntry(Map.Entry<Long,S2BedrockRunoffHistory.Frozen> e){return size()>32768;}
         };
-        Drainage(S2BedrockRunoffHistory.Source source,BooleanSupplier cancelled){this.source=source;this.cancelled=cancelled;}
+        Drainage(S2BedrockRunoffHistory.Source source,BooleanSupplier cancelled,double[] materializedHeight,
+                 int materializedX,int materializedZ,int materializedWidth,int materializedDepth) {
+            this.source=source;this.cancelled=cancelled;this.materializedHeight=materializedHeight;
+            this.materializedX=materializedX;this.materializedZ=materializedZ;
+            this.materializedWidth=materializedWidth;this.materializedDepth=materializedDepth;
+        }
         private double height(int x,int z) {
-            poll(cancelled);long key=key(x,z);var f=terrain.get(key);
+            poll(cancelled);long dx=(long)x-materializedX,dz=(long)z-materializedZ;
+            // The frozen, validated surface already exists; only external dependencies need sampling.
+            if(dx>=0&&dz>=0&&dx<materializedWidth&&dz<materializedDepth)
+                return materializedHeight[(int)dz*materializedWidth+(int)dx];
+            long key=key(x,z);var f=terrain.get(key);
             if(f==null){f=Objects.requireNonNull(source.sample(x,z));terrain.put(key,f);}
             var c=f.terrain();double height=c.bedrockY()+c.coverMetres();
             require(Double.isFinite(c.bedrockY())&&Double.isFinite(c.coverMetres())&&c.coverMetres()>=0&&Double.isFinite(height),

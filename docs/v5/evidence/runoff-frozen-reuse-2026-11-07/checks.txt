@@ -1,0 +1,26 @@
+Baseline: python tools/verify_s2_model.py --only S2DistributedRunoffTest
+S2DistributedRunoffTest checks=6788 split_nodes=81 incised=81 planar_max_angle_degrees old=22.173000000000002 new=8.51472573765225E-15
+report=work/s2-model/run-u93n117v/results.json passed=true minecraft_tested=false source_hashes_unchanged=true
+
+Optimized: python tools/verify_s2_model.py --only S2DistributedRunoffTest
+S2DistributedRunoffTest checks=7701 split_nodes=81 incised=81 planar_max_angle_degrees old=22.173000000000002 new=8.51472573765225E-15
+report=work/s2-model/run-m80s5pui/results.json passed=true minecraft_tested=false source_hashes_unchanged=true
+
+Reused optimized compiled classes: java -Xmx512m -cp work/s2-model/run-m80s5pui/classes com.geolab.worldgen.v5.S2SeededDistributedRunoffTest work/s2-model/run-m80s5pui/distributed.csv
+seed=0 grid=-64,-16 incised_nodes=280 detached_m3=4745.124193205898 max_cut_m=1.6731476562556793 changed_ground_columns=1074
+seed=73 grid=-32,0 incised_nodes=289 detached_m3=4541.333259465575 max_cut_m=1.4276581251762934 changed_ground_columns=1106
+seed=74 grid=-32,64 incised_nodes=269 detached_m3=5739.267801993296 max_cut_m=2.382824671551198 changed_ground_columns=2152
+seed=73 grid=96,96 incised_nodes=288 detached_m3=3549.539009071575 max_cut_m=1.3130119280532284 changed_ground_columns=1470
+S2SeededDistributedRunoffTest checks=70589
+
+Line comparisons against docs/v5/evidence/facet-runoff-v13-2026-11-07 CSVs, ignoring line-ending differences:
+distributed-0--64--16.csv: all 4096 columns exactly unchanged
+distributed-73--32-0.csv: all 4096 columns exactly unchanged
+distributed-73-96-96.csv: all 4096 columns exactly unchanged
+distributed-74--32-64.csv: all 4096 columns exactly unchanged
+
+Pre-existing user-modified S2SurfaceCacheEquivalenceTest.java SHA256 before and after:
+C38E7AF473629D31FD173CD0A503C06CECBBC477F0113414C75E982B8B9C2E6E
+
+Sandbox attempts failed to create/read work directories (WinError 5); authorized elevated retries succeeded.
+No full suite, Gradle/Minecraft adapter build, game run, package build or installation was performed.
