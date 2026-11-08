@@ -17,6 +17,7 @@ public final class S2DistributedRunoff {
     public static final String VERSION="s2-distributed-headwater-incision-v13";
     private static final int MAX_EXTENT=19;
     private static final int HALO=12;
+    private static final int SLOPE_FEEDBACK_HALO=4;
     public static final int MAX_UPSTREAM_DEPTH=128;
     private static final double AREA=16,SOLID_AREA=10.4;
     static final int[] DX={-1,0,1,-1,1,-1,0,1},DZ={-1,-1,-1,0,0,1,1,1};
@@ -64,24 +65,26 @@ public final class S2DistributedRunoff {
     }
     public static Patch evolve(S2BedrockRunoffHistory.Source source,int gx,int gz,int width,int depth,
                                BooleanSupplier cancelled) {
-        return evolveInternal(source,gx,gz,width,depth,MAX_EXTENT,cancelled);
+        return evolveInternal(source,gx,gz,width,depth,MAX_EXTENT,HALO,cancelled);
     }
     static Patch evolveForSlopeFeedback(S2BedrockRunoffHistory.Source source,int gx,int gz,int width,int depth,
                                        BooleanSupplier cancelled) {
-        return evolveInternal(source,gx,gz,width,depth,27,cancelled);
+        return evolveInternal(source,gx,gz,width,depth,27,SLOPE_FEEDBACK_HALO,cancelled);
     }
     private static Patch evolveInternal(S2BedrockRunoffHistory.Source source,int gx,int gz,int width,int depth,
-                                        int maxExtent,BooleanSupplier cancelled) {
+                                        int maxExtent,int halo,BooleanSupplier cancelled) {
         Objects.requireNonNull(source);poll(cancelled);
         require(width>=1&&depth>=1&&width<=maxExtent&&depth<=maxExtent&&gx>Integer.MIN_VALUE+256&&gz>Integer.MIN_VALUE+256
                 &&gx<Integer.MAX_VALUE-256&&gz<Integer.MAX_VALUE-256,"Unsupported distributed runoff extent");
-        int w=width+2*HALO,h=depth+2*HALO,n=w*h;
+        // Four rings cover published donor/receiver/proposal/height dependencies;
+        // Drainage still follows external upstream dependencies dynamically.
+        int w=width+2*halo,h=depth+2*halo,n=w*h;
         var base=new S2BedrockRunoffHistory.Frozen[n];
         double[] height=new double[n],area=new double[n];Arrays.fill(area,AREA);
         double[][] flow=new double[n][8],proposal=new double[n][8];
         boolean[] complete=new boolean[n];
         for(int z=0;z<h;z++)for(int x=0;x<w;x++) {
-            poll(cancelled);int i=z*w+x;base[i]=Objects.requireNonNull(source.sample(gx-HALO+x,gz-HALO+z));
+            poll(cancelled);int i=z*w+x;base[i]=Objects.requireNonNull(source.sample(gx-halo+x,gz-halo+z));
             var c=base[i].terrain();height[i]=c.bedrockY()+c.coverMetres();
             require(Double.isFinite(c.bedrockY())&&Double.isFinite(c.coverMetres())&&c.coverMetres()>=0
                     &&Double.isFinite(height[i])&&Double.isFinite(c.coverMetres()*SOLID_AREA),"Invalid distributed runoff surface");
@@ -94,10 +97,10 @@ public final class S2DistributedRunoff {
         // Follow actual upstream dependencies, rather than treating eight grid hops as
         // the drainage extent. The bounded cache only memoizes exact global field values.
         // The depth ceiling is a failure budget, not a closed watershed boundary.
-        var drainage=new Drainage(source,cancelled,height,gx-HALO,gz-HALO,w,h);
-        for(int z=HALO-3;z<h-HALO+3;z++)for(int x=HALO-3;x<w-HALO+3;x++) {
+        var drainage=new Drainage(source,cancelled,height,gx-halo,gz-halo,w,h);
+        for(int z=halo-3;z<h-halo+3;z++)for(int x=halo-3;x<w-halo+3;x++) {
             poll(cancelled);int i=z*w+x;
-            var result=drainage.close(gx-HALO+x,gz-HALO+z,MAX_UPSTREAM_DEPTH);
+            var result=drainage.close(gx-halo+x,gz-halo+z,MAX_UPSTREAM_DEPTH);
             if(result!=null){area[i]=result.area();complete[i]=true;}
         }
         double[] totalProposal=new double[n],scale=new double[n];
@@ -152,12 +155,12 @@ public final class S2DistributedRunoff {
             // at arithmetic precision; no branch or receiver gets an extra stock allocation.
             for(int d=0;d<8;d++)if(proposal[i][d]>0&&actual>0) {
                 double share=proposal[i][d]/requested;
-                events[i][d]=new Event(point(i,w,gx,gz),point(i+DZ[d]*w+DX[d],w,gx,gz),
+                events[i][d]=new Event(point(i,w,gx,gz,halo),point(i+DZ[d]*w+DX[d],w,gx,gz,halo),
                         flow[i][d],actual*share,rock*share);
             }
         }
         var nodes=new ArrayList<Node>(width*depth);
-        for(int z=HALO;z<h-HALO;z++)for(int x=HALO;x<w-HALO;x++) {
+        for(int z=halo;z<h-halo;z++)for(int x=halo;x<w-halo;x++) {
             poll(cancelled);int i=z*w+x;var incoming=new ArrayList<Event>();var outgoing=new ArrayList<Event>();double in=0;
             for(int d=0;d<8;d++) {
                 if(events[i][d]!=null)outgoing.add(events[i][d]);
@@ -231,7 +234,7 @@ public final class S2DistributedRunoff {
         }
         private static long key(int x,int z){return ((long)x<<32)^(z&0xffffffffL);}
     }
-    private static S2RunoffHistory.Point point(int i,int w,int gx,int gz){return new S2RunoffHistory.Point(gx-HALO+i%w,gz-HALO+i/w);}
+    private static S2RunoffHistory.Point point(int i,int w,int gx,int gz,int halo){return new S2RunoffHistory.Point(gx-halo+i%w,gz-halo+i/w);}
     private static void require(boolean ok,String why){if(!ok)throw new IllegalArgumentException(why);}
     private static void poll(BooleanSupplier cancelled){Objects.requireNonNull(cancelled);
         if(cancelled.getAsBoolean()||Thread.currentThread().isInterrupted())throw new CancellationException("Distributed runoff cancelled");}

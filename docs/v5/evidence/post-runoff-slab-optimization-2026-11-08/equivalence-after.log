@@ -1,0 +1,13 @@
+hill-negative-9 origin=-4,-4 extent=9x9 sha256=a677905b532cf28cd5bb071e208a6e03a69dbd6d1915d346c3877fdacfe5f3be calls=841 unique=841
+hill-asymmetric-3x7 origin=-2,-3 extent=3x7 sha256=1a3c8b9a2fc759fecc4b46d0281288a3dedfbf95baa6290f419b1f7e9c9dc38e calls=621 unique=621
+hill-positive-17 origin=2,3 extent=17x17 sha256=8706691e95914b2303c4909cf6207e29bd5310db5c1625e82d465cf632e3530f calls=1369 unique=1369
+hill-negative-1 origin=-7,-5 extent=1x1 sha256=5a0c2020375d5f3d1af0fd55eca0301e2525e0c923dd4659c19a34f96eb18549 calls=441 unique=441
+finite-steep-weak-9 origin=-3,-3 extent=9x9 sha256=7c95c4beb213f77da38a46f07760f9187c4e377cf195bbe518af1e82bacfcee8 calls=729 unique=729
+flat-positive-1 origin=4,6 extent=1x1 sha256=c320ed92c434a6a739b50a1cefefbd7a5ae9018a6da59d547902cbbc58becbc5 calls=361 unique=361
+infinite-plane-3x7 origin=-2,3 extent=3x7 sha256=96088e283e0e55604be8a4f438031284139ed4af476bfdd651907e85a93d1b8b calls=6330 unique=6330
+long-headwater-9 origin=2,100 extent=9x9 sha256=19b7632f0216bb75d616061b6d2637434011697b875829681bdbc47b071cad4f calls=1302 unique=1302
+strong-control-9 origin=-3,-3 extent=9x9 sha256=0b12b50a87bda0bc10a4868a35f57feb66bb319008c0b8c4ffc42fca5e4a35a9 calls=729 unique=729
+exhausted-control-9 origin=-3,-3 extent=9x9 sha256=fd8a3e47e80a40e282c04558928af3d5e3e92add53397eaf7b11912551f7a602 calls=729 unique=729
+cancellation=observed polls=201
+finite-steep-weak-retry origin=-3,-3 extent=9x9 sha256=7c95c4beb213f77da38a46f07760f9187c4e377cf195bbe518af1e82bacfcee8 calls=729 unique=729
+overlap=equal retry=equal cases=10 status=PASS
