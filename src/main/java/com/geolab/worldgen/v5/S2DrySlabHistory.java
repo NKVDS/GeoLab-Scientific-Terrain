@@ -132,15 +132,21 @@ public final class S2DrySlabHistory {
     }
     public static Patch evolve(Source source, int gx, int gz,
                                int width, int depth, BooleanSupplier cancelled) {
-        return evolveInternal(source, gx, gz, width, depth, null, cancelled);
+        return evolveInternal(source, gx, gz, width, depth, null, 17, 1100, cancelled);
     }
     static Patch evolve(Source source, int gx, int gz,
                         int width, int depth, double cohesionPa, BooleanSupplier cancelled) {
-        return evolveInternal(source,gx,gz,width,depth,cohesionPa,cancelled);
+        return evolveInternal(source,gx,gz,width,depth,cohesionPa,17,1100,cancelled);
+    }
+    static Patch evolveAtYear(Source source, int gx, int gz,
+                             int width, int depth, double endYear, BooleanSupplier cancelled) {
+        return evolveInternal(source, gx, gz, width, depth, null, 19, endYear, cancelled);
     }
     private static Patch evolveInternal(Source source, int gx, int gz,
-                        int width, int depth, Double cohesionOverride, BooleanSupplier cancelled) {
-        if (source == null || cancelled == null || width < 1 || depth < 1 || width > 17 || depth > 17
+                        int width, int depth, Double cohesionOverride, int maxExtent,
+                        double endYear, BooleanSupplier cancelled) {
+        if (source == null || cancelled == null || width < 1 || depth < 1 || width > maxExtent || depth > maxExtent
+                || !Double.isFinite(endYear) || endYear < 0
                 || (cohesionOverride != null && (!Double.isFinite(cohesionOverride) || cohesionOverride < 0))
                 || gx < Integer.MIN_VALUE + 64 || gz < Integer.MIN_VALUE + 64
                 || gx > Integer.MAX_VALUE - 64 || gz > Integer.MAX_VALUE - 64)
@@ -222,7 +228,7 @@ public final class S2DrySlabHistory {
             double cover = stock[i] - (stock[i] - requestedCover);
             int receiverX = p.receiver() % w, receiverZ = p.receiver() / w;
             events[i] = new Event(gx - 4 + x, gz - 4 + z, gx - 4 + receiverX, gz - 4 + receiverZ,
-                    p.beta(), p.factor(), 1100, actual, actual * AREA, cover);
+                    p.beta(), p.factor(), endYear, actual, actual * AREA, cover);
         }
         var nodes = new ArrayList<Node>(width * depth);
         for (int z = 4; z < h - 4; z++) for (int x = 4; x < w - 4; x++) {

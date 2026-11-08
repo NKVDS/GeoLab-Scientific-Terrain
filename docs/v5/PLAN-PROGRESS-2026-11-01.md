@@ -1,5 +1,13 @@
 # V5 云端计划推进与验证边界
 
+2026-11-08 v16 径流后浅层滑塌实验：[实现、定向验证与性能决定](S2-POST-RUNOFF-SLAB-V16-2026-11-08.md)。
+在材料感知径流后的地面重新评估干燥浅层失稳，只用原始弱化层的剩余库存，随后一轮
+保守坡积与季节雪；四项定向测试及 `compileJava compileTestJava` 通过。seed73 四窗口中
+一处有 3 个新增事件，最大切深约 0.078 米、1 个整数顶面变化；不单独归因于径流触发。
+新 sampler 的两对冷 9 区块计时约 4.82/4.87 秒，v15 约 3.42/3.44 秒，慢约 41%。
+性能门槛未通过，生成器与生产预设默认继续 v15，v16 仅显式实验选择；未打包、部署或
+运行 Minecraft。计时为纯 Java 采样，扩大邻域只是待核验的开销线索，不能当作已证实根因。
+
 2026-11-08 预设身份修正：生产 `s2_seeded_alpine.json` 仍显式选择 v14，现改为
 `s2-material-aware-headwater-incision-v15`，与生成器 `MODEL` 指向的
 `S2MaterialAwareRunoffHistory.VERSION` 一致。PowerShell 解析 JSON 并核对预设类型、

@@ -37,7 +37,7 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(S2SeededAlpineChunkGenerator::getBiomeSource),
             com.mojang.serialization.Codec.STRING.optionalFieldOf("model", S2SeededAlpineRegion.VERSION).forGetter(g -> g.model)
     ).apply(i, (biomes, model) -> {
-        if (!MODEL.equals(model) && !S2RunoffTalusRedistribution.VERSION.equals(model) && !S2DistributedRunoff.VERSION.equals(model) && !S2BedrockRunoffHistory.VERSION.equals(model) && !S2InheritedRockMass.VERSION.equals(model) && !S2TalusRedistribution.VERSION.equals(model) && !S2DrySlabHistory.VERSION.equals(model) && !S2AlpineSnowHistory.VERSION.equals(model) && !S2RunoffHistory.VERSION.equals(model) && !S2RockfallHistory.VERSION.equals(model) && !S2HillslopeHistory.REFINED_VERSION.equals(model) && !S2HillslopeHistory.VERSION.equals(model) && !S2WeatheringHistory.VERSION.equals(model) && !S2InheritedRelief.VERSION.equals(model) && !S2SeededAlpineRegion.VERSION.equals(model)) throw new IllegalArgumentException("Unsupported S2 model: " + model);
+        if (!MODEL.equals(model) && !S2PostRunoffSlabHistory.VERSION.equals(model) && !S2RunoffTalusRedistribution.VERSION.equals(model) && !S2DistributedRunoff.VERSION.equals(model) && !S2BedrockRunoffHistory.VERSION.equals(model) && !S2InheritedRockMass.VERSION.equals(model) && !S2TalusRedistribution.VERSION.equals(model) && !S2DrySlabHistory.VERSION.equals(model) && !S2AlpineSnowHistory.VERSION.equals(model) && !S2RunoffHistory.VERSION.equals(model) && !S2RockfallHistory.VERSION.equals(model) && !S2HillslopeHistory.REFINED_VERSION.equals(model) && !S2HillslopeHistory.VERSION.equals(model) && !S2WeatheringHistory.VERSION.equals(model) && !S2InheritedRelief.VERSION.equals(model) && !S2SeededAlpineRegion.VERSION.equals(model)) throw new IllegalArgumentException("Unsupported S2 model: " + model);
         return new S2SeededAlpineChunkGenerator(biomes, model);
     }));
 
@@ -58,7 +58,7 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
     }
     private Projection project(int x, int z) {
         long seed = requireSeed();
-        if (MODEL.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model) || S2DrySlabHistory.VERSION.equals(model) || S2AlpineSnowHistory.VERSION.equals(model)) {
+        if (MODEL.equals(model) || S2PostRunoffSlabHistory.VERSION.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model) || S2DrySlabHistory.VERSION.equals(model) || S2AlpineSnowHistory.VERSION.equals(model)) {
             var column = snow.sample(x,z);
             return new Projection(column.terrain().rockTop(), column.terrain().surfaceTop(),
                     column.snowBlocks(), column.snowLayers());
@@ -99,19 +99,22 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
             inheritedRelief = new S2InheritedRelief(seed);
             hillslope = S2HillslopeHistory.REFINED_VERSION.equals(model) ? S2HillslopeHistory.refined(inheritedRelief)
                     : new S2HillslopeHistory(inheritedRelief);
-            rockfall = MODEL.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model) || S2DrySlabHistory.VERSION.equals(model) || S2AlpineSnowHistory.VERSION.equals(model) || S2RunoffHistory.VERSION.equals(model) || S2RockfallHistory.VERSION.equals(model)
+            rockfall = MODEL.equals(model) || S2PostRunoffSlabHistory.VERSION.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model) || S2DrySlabHistory.VERSION.equals(model) || S2AlpineSnowHistory.VERSION.equals(model) || S2RunoffHistory.VERSION.equals(model) || S2RockfallHistory.VERSION.equals(model)
                     ? new S2RockfallHistory(inheritedRelief) : null;
-            runoff = MODEL.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model) || S2DrySlabHistory.VERSION.equals(model) || S2AlpineSnowHistory.VERSION.equals(model) || S2RunoffHistory.VERSION.equals(model)
+            runoff = MODEL.equals(model) || S2PostRunoffSlabHistory.VERSION.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model) || S2DrySlabHistory.VERSION.equals(model) || S2AlpineSnowHistory.VERSION.equals(model) || S2RunoffHistory.VERSION.equals(model)
                     ? new S2RunoffHistory(rockfall) : null;
-            if (MODEL.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model) || S2DrySlabHistory.VERSION.equals(model)) {
-                var materials = (MODEL.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model))
+            if (MODEL.equals(model) || S2PostRunoffSlabHistory.VERSION.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model) || S2DrySlabHistory.VERSION.equals(model)) {
+                var materials = (MODEL.equals(model) || S2PostRunoffSlabHistory.VERSION.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model))
                         ? new S2InheritedRockMass(seed) : null;
                 var slab = new S2DrySlabHistory(inheritedRelief, runoff, materials);
-                if (MODEL.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model)) {
+                if (MODEL.equals(model) || S2PostRunoffSlabHistory.VERSION.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model)) {
                     var talus = new S2TalusRedistribution(slab);
                     if (MODEL.equals(model)) {
                         var incision = new S2MaterialAwareRunoffHistory(talus, inheritedRelief, materials);
                         snow = new S2AlpineSnowHistory(seed, incision::sampleSupport);
+                    } else if (S2PostRunoffSlabHistory.VERSION.equals(model)) {
+                        var candidate = new S2PostRunoffSlabHistory(talus, inheritedRelief, materials);
+                        snow = new S2AlpineSnowHistory(seed, candidate::sampleSupport);
                     } else if (S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model)) {
                         var incision = new S2BedrockRunoffHistory(talus, inheritedRelief, materials,
                                 S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model), S2RunoffTalusRedistribution.VERSION.equals(model));
