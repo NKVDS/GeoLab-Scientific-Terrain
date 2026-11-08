@@ -1,5 +1,11 @@
 # V5 云端计划推进与验证边界
 
+2026-11-08 预设身份修正：生产 `s2_seeded_alpine.json` 仍显式选择 v14，现改为
+`s2-material-aware-headwater-incision-v15`，与生成器 `MODEL` 指向的
+`S2MaterialAwareRunoffHistory.VERSION` 一致。PowerShell 解析 JSON 并核对预设类型、
+模型值与源码常量接线通过；未运行 Gradle、Minecraft、重新打包或部署，因此上次已安装
+`.44` 的预设身份尚未由本次修正更新。旧 v14 存档路径和算法未改。
+
 2026-11-07 v15 材料差异影响末端径流下切：[实现与验收记录](S2-MATERIAL-AWARE-RUNOFF-V15-2026-11-07.md)。
 在 v14 链上只新增 `sqrt(10000 Pa / cohesionPa)` 的有界无量纲剥离倍率，旧身份构造默认
 为 1.0；纯模型 500 项、真实种子接线 1029 项检查通过。四个真实 v14 窗口仍由覆盖物
