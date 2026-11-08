@@ -97,6 +97,30 @@ public final class S2InheritedGlacierEvolution {
      */
     public static BedSurvey surveyBed(Domain window, int width, int depth,
                                       double maximumBedSlope, BooleanSupplier cancelled) {
+        return surveyBed(window, width, depth, maximumBedSlope, null, cancelled);
+    }
+
+    /**
+     * Rank the same fixed subwindows using internal faces AND every exterior
+     * bare-bed face of a proposed ice-free margin. The land-obstacle mode uses
+     * only outward downhill bed slopes at exterior faces; its higher bare-bed
+     * faces may become exposed as ice rises and are still checked by the solver.
+     * This is a geometric filter,
+     * not evidence of a past glacier or approval of subsequent ice evolution.
+     * Ice thickness and the evolving ice-surface slopes remain solver checks.
+     */
+    public static BedSurvey surveyIceFreeMarginBed(Domain window, int width, int depth,
+                                                   double maximumBedSlope,
+                                                   SparseGlacialHistory.IceBoundaryMode mode,
+                                                   BooleanSupplier cancelled) {
+        if (mode == null || !mode.isIceFreeMargin())
+            return new BedSurvey(Status.REJECTED, null, -1, 0, 0);
+        return surveyBed(window, width, depth, maximumBedSlope, mode, cancelled);
+    }
+
+    private static BedSurvey surveyBed(Domain window, int width, int depth,
+                                       double maximumBedSlope, SparseGlacialHistory.IceBoundaryMode marginMode,
+                                       BooleanSupplier cancelled) {
         try {
             Objects.requireNonNull(cancelled);
             return PlanningCancellation.run(cancelled, () -> {
@@ -136,6 +160,18 @@ public final class S2InheritedGlacierEvolution {
                                     return new BedSurvey(Status.WORK_BUDGET, null, -1, bed.length, visits);
                                 visits++;
                                 steepest = Math.max(steepest, Math.abs(bed[i + window.width()] - bed[i]) / size);
+                            }
+                            if (marginMode != null) for (Side side : Side.values()) {
+                                int ox = dx + side.dx, oz = dz + side.dz;
+                                if (ox >= 0 && ox < width && oz >= 0 && oz < depth) continue;
+                                if (visits == MAX_SURVEY_FACE_VISITS)
+                                    return new BedSurvey(Status.WORK_BUDGET, null, -1, bed.length, visits);
+                                visits++;
+                                int outside = (z + oz) * window.width() + x + ox;
+                                double slope = (bed[i] - bed[outside]) / size;
+                                steepest = Math.max(steepest,
+                                        marginMode == SparseGlacialHistory.IceBoundaryMode.ICE_FREE_LAND_MARGIN
+                                                ? slope : Math.abs(slope));
                             }
                         }
                         if (steepest < best) {

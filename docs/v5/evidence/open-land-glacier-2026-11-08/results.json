@@ -1,0 +1,1132 @@
+{
+  "candidate_hash_manifest_sha256_before_compile": "a5a71f25f2b4c162c55cee84647df7197b1298f702f235f30491bfa3713017d6",
+  "candidate_source_count": 606,
+  "candidate_sources_changed_during_run": [],
+  "commands": [
+    {
+      "argv": [
+        "javac",
+        "-J-Xmx512m",
+        "-J-Duser.language=en",
+        "-J-Duser.country=US",
+        "-verbose",
+        "-proc:none",
+        "-encoding",
+        "UTF-8",
+        "-implicit:none",
+        "-classpath",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\work\\s2-glacier-evolution\\run-355bn27o\\classes",
+        "-sourcepath",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java",
+        "-d",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\work\\s2-glacier-evolution\\run-355bn27o\\classes",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\natural\\SedimentDiffusionFlux.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\natural\\CoverLimitedWeathering.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\geology\\GeologicalHistory.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\height\\TallWorldSpec.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\natural\\NaturalDigests.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\natural\\SparseDryBedrockSlopeFailure.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\natural\\SparseHistoryReconstruction.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\natural\\SparseLandscapeEvolution.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\natural\\SparseProcessChronology.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\natural\\SparseRegolithProduction.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\natural\\SparseSingleBasinReservoir.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\natural\\SparseTalusRelaxation.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\performance\\PlanningCancellation.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1Archive.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1BlockColumn.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1BlockMapper.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1BufferedRidgeSaddle.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1Checks.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1DebrisFeatureWitness.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1FailureProvenance.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1DebrisCorridor.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1DrainageConstrainedMainProfile.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1FinalWater.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1FootSlopePostprocess.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1InheritedHangingValley.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1InheritedMainProfile.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1InheritedOpenHollow.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1InheritedRidgeSaddle.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1InheritedRockSill.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1InheritedTributaries.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1InheritedValleyShoulders.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1InheritedWeakBand.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1HeterogeneousFailureLayer.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1Lithology.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1ObservationSearch.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1Part1Field.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1PlayableContinuation.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1ProductionAdmission.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1RaisedRidgeSaddle.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1Scene.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1SceneGenerator.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1SceneRequest.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1SnowSnapshot.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1TalusRouteCompiler.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1ValleyFillTransport.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S1WorldAccess.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S2PaleoGlacierChecks.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\V5S2PaleoGlacierScene.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\natural\\SparseFinalHydrology.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\natural\\SparseFinalWaterVoxelPlan.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\metre\\StagedMetrePatch.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\natural\\SparseGlacialHistory.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\S2InheritedRelief.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\main\\java\\com\\geolab\\worldgen\\v5\\S2InheritedGlacierEvolution.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\test\\java\\com\\geolab\\worldgen\\v5\\S2InheritedGlacierEvolutionTest.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\test\\java\\com\\geolab\\worldgen\\natural\\SparseGlacialHistoryTest.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\test\\java\\com\\geolab\\worldgen\\v5\\S2OpenLandGlacierEvolutionTest.java",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\src\\test\\java\\com\\geolab\\worldgen\\natural\\SparseGlacialLandMarginTest.java"
+      ],
+      "duration_seconds": 3.964495,
+      "error": null,
+      "exit_code": 0,
+      "log": "00-javac.log",
+      "timed_out": false,
+      "timeout_seconds": 120
+    },
+    {
+      "argv": [
+        "java",
+        "-Xms16m",
+        "-Xmx256m",
+        "-XX:ActiveProcessorCount=2",
+        "-cp",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\work\\s2-glacier-evolution\\run-355bn27o\\classes",
+        "com.geolab.worldgen.v5.S2InheritedGlacierEvolutionTest"
+      ],
+      "duration_seconds": 0.554295,
+      "error": null,
+      "exit_code": 0,
+      "log": "01-s2-inherited-glacier-evolution-test.log",
+      "timed_out": false,
+      "timeout_seconds": 45
+    },
+    {
+      "argv": [
+        "java",
+        "-Xms16m",
+        "-Xmx256m",
+        "-XX:ActiveProcessorCount=2",
+        "-cp",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\work\\s2-glacier-evolution\\run-355bn27o\\classes",
+        "com.geolab.worldgen.natural.SparseGlacialHistoryTest"
+      ],
+      "duration_seconds": 0.649077,
+      "error": null,
+      "exit_code": 0,
+      "log": "02-sparse-glacial-history-test.log",
+      "timed_out": false,
+      "timeout_seconds": 45
+    },
+    {
+      "argv": [
+        "java",
+        "-Xms16m",
+        "-Xmx256m",
+        "-XX:ActiveProcessorCount=2",
+        "-cp",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\work\\s2-glacier-evolution\\run-355bn27o\\classes",
+        "com.geolab.worldgen.v5.S2OpenLandGlacierEvolutionTest"
+      ],
+      "duration_seconds": 0.512242,
+      "error": null,
+      "exit_code": 0,
+      "log": "03-s2-open-land-glacier-evolution-test.log",
+      "timed_out": false,
+      "timeout_seconds": 45
+    },
+    {
+      "argv": [
+        "java",
+        "-Xms16m",
+        "-Xmx256m",
+        "-XX:ActiveProcessorCount=2",
+        "-cp",
+        "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\work\\s2-glacier-evolution\\run-355bn27o\\classes",
+        "com.geolab.worldgen.natural.SparseGlacialLandMarginTest"
+      ],
+      "duration_seconds": 0.336602,
+      "error": null,
+      "exit_code": 0,
+      "log": "04-sparse-glacial-land-margin-test.log",
+      "timed_out": false,
+      "timeout_seconds": 45
+    }
+  ],
+  "limits": {
+    "active_processors": 2,
+    "compile_timeout_seconds": 120,
+    "javac_heap": "512m",
+    "test_heap": "256m",
+    "test_timeout_seconds": 45
+  },
+  "minecraft_tested": false,
+  "parsed_sources": [
+    {
+      "path": "src/main/java/com/geolab/worldgen/ScientificGenerationOptions.java",
+      "sha256_after_all_tests": "5e9ea432201fa83b697372b6af6261e87c7968cd2cb915d562da6ea3c8fe196c",
+      "sha256_before_compile": "5e9ea432201fa83b697372b6af6261e87c7968cd2cb915d562da6ea3c8fe196c",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/SeededV4SolidAssembler.java",
+      "sha256_after_all_tests": "191d412845a893eda9f3c8c3f0e78edb050a654093be914ee5c3031f2a4e653a",
+      "sha256_before_compile": "191d412845a893eda9f3c8c3f0e78edb050a654093be914ee5c3031f2a4e653a",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/causal/CausalDryCompiler.java",
+      "sha256_after_all_tests": "664bb6fcb03913df100e09f6e5202ff13b57fb28ee669e8712ffa4020434053d",
+      "sha256_before_compile": "664bb6fcb03913df100e09f6e5202ff13b57fb28ee669e8712ffa4020434053d",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/causal/CausalDryProgram.java",
+      "sha256_after_all_tests": "1607c1fd70e5c80cf2f612caf6d07c8cd8ea61392dc37dba011dee54b6e5e1f1",
+      "sha256_before_compile": "1607c1fd70e5c80cf2f612caf6d07c8cd8ea61392dc37dba011dee54b6e5e1f1",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/causal/CausalFixedBedCatchments.java",
+      "sha256_after_all_tests": "43bd440e0009ac46fc0ee85f94bfecf4d38cce5d8c7dcf97fc876af79eaf1f8b",
+      "sha256_before_compile": "43bd440e0009ac46fc0ee85f94bfecf4d38cce5d8c7dcf97fc876af79eaf1f8b",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/causal/CausalFixedBedGeometry.java",
+      "sha256_after_all_tests": "f661ab057034e226f2c784a9fb359ad969b019458cc48a582e8c974be173fa6f",
+      "sha256_before_compile": "f661ab057034e226f2c784a9fb359ad969b019458cc48a582e8c974be173fa6f",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/causal/CausalFixedBedRunoffHistory.java",
+      "sha256_after_all_tests": "ecf1cb817484925ea31d4ac393151976276122099b4a49a25818b20ffe855d70",
+      "sha256_before_compile": "ecf1cb817484925ea31d4ac393151976276122099b4a49a25818b20ffe855d70",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/causal/CausalFixedBedSupport.java",
+      "sha256_after_all_tests": "bbd7153f5fcfcc4e851a13ff24a7ff00c9b023f7dc198befe7da4f25617c791c",
+      "sha256_before_compile": "bbd7153f5fcfcc4e851a13ff24a7ff00c9b023f7dc198befe7da4f25617c791c",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/causal/CausalRockEvolutionCompiler.java",
+      "sha256_after_all_tests": "f8a7589c09dad4c36842653bf310a827bde1058653c9d3c819dabe1d1d7b9b0a",
+      "sha256_before_compile": "f8a7589c09dad4c36842653bf310a827bde1058653c9d3c819dabe1d1d7b9b0a",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/causal/CausalWetCompiler.java",
+      "sha256_after_all_tests": "830d05ef1ff11315c6636dfaece406e6b04338b2f9945229931feffe24363177",
+      "sha256_before_compile": "830d05ef1ff11315c6636dfaece406e6b04338b2f9945229931feffe24363177",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/contract/ActivationProfile.java",
+      "sha256_after_all_tests": "e98fda3a8ef17061da88328cbe52338eeac288de78b38418740c4f47dd53efc4",
+      "sha256_before_compile": "e98fda3a8ef17061da88328cbe52338eeac288de78b38418740c4f47dd53efc4",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/contract/BoundaryContract.java",
+      "sha256_after_all_tests": "01357e11031413cacbe778e6520963935ba4b606bf1f76945293877f00b046b0",
+      "sha256_before_compile": "01357e11031413cacbe778e6520963935ba4b606bf1f76945293877f00b046b0",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/contract/Candidate.java",
+      "sha256_after_all_tests": "b749dabceb8f1904d95ad30cdddc669fdb138450fd611b99a4c2b757bf65f72d",
+      "sha256_before_compile": "b749dabceb8f1904d95ad30cdddc669fdb138450fd611b99a4c2b757bf65f72d",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/contract/DetectorPhase.java",
+      "sha256_after_all_tests": "1a1165649e68e443f31c017addfcd78b35453fa69c6d74938ad49e4bbbe1fb73",
+      "sha256_before_compile": "1a1165649e68e443f31c017addfcd78b35453fa69c6d74938ad49e4bbbe1fb73",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/contract/FrozenTerrainPlan.java",
+      "sha256_after_all_tests": "02dac7f1d51388b3502b238bcc73e74c2b87484f9cf9ca356fd6ea65d0b6d4a9",
+      "sha256_before_compile": "02dac7f1d51388b3502b238bcc73e74c2b87484f9cf9ca356fd6ea65d0b6d4a9",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/contract/GateResult.java",
+      "sha256_after_all_tests": "886454fcdc2267670f744dfe5511242a140889b62e78adc7447b7ffe1d58d0b7",
+      "sha256_before_compile": "886454fcdc2267670f744dfe5511242a140889b62e78adc7447b7ffe1d58d0b7",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/contract/LayerAvailability.java",
+      "sha256_after_all_tests": "90ae5d9125941f8fd1b4d7a957f9c3cf8f1bd1ea87269c3542a68a829c0f970d",
+      "sha256_before_compile": "90ae5d9125941f8fd1b4d7a957f9c3cf8f1bd1ea87269c3542a68a829c0f970d",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/contract/PlanningLayer.java",
+      "sha256_after_all_tests": "c586f1fe3c4c1b0fd490dd5871e0f67c81635d199f5706b4739fc36b7b5e2870",
+      "sha256_before_compile": "c586f1fe3c4c1b0fd490dd5871e0f67c81635d199f5706b4739fc36b7b5e2870",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/contract/RecipeFingerprint.java",
+      "sha256_after_all_tests": "bbb116dd563bd63fdac9f93436f5295e8ec60699e2a69fe803726d95c5efd400",
+      "sha256_before_compile": "bbb116dd563bd63fdac9f93436f5295e8ec60699e2a69fe803726d95c5efd400",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/contract/ResolvedRecipe.java",
+      "sha256_after_all_tests": "f8d71a914e05630cb9f1f4ba3f1be96f4be301cf86b3c0fdb24513e981eec3be",
+      "sha256_before_compile": "f8d71a914e05630cb9f1f4ba3f1be96f4be301cf86b3c0fdb24513e981eec3be",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/contract/TerrainArchetype.java",
+      "sha256_after_all_tests": "602a3bee1536ecc153f2f4c04d60c361e1ea97e7d624ca2e3588a129b0fed681",
+      "sha256_before_compile": "602a3bee1536ecc153f2f4c04d60c361e1ea97e7d624ca2e3588a129b0fed681",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/contract/WorldFacts.java",
+      "sha256_after_all_tests": "e474f4fc0584b553fa8b9a5ca763639fd25d45c8b3cb313e37d4ab05097ce59a",
+      "sha256_before_compile": "e474f4fc0584b553fa8b9a5ca763639fd25d45c8b3cb313e37d4ab05097ce59a",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/contract/WorldScope.java",
+      "sha256_after_all_tests": "98696a29f2cf431de193f0c804dfb6cb23ebfe45da9511342c164ca6b242ca5e",
+      "sha256_before_compile": "98696a29f2cf431de193f0c804dfb6cb23ebfe45da9511342c164ca6b242ca5e",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/exhibit/ApprovedPlan.java",
+      "sha256_after_all_tests": "8006067da3267b1e2b232d3aeba836c3c80333ed32ee8db6436fffaaf60db502",
+      "sha256_before_compile": "8006067da3267b1e2b232d3aeba836c3c80333ed32ee8db6436fffaaf60db502",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/exhibit/ApprovedPlanProvider.java",
+      "sha256_after_all_tests": "d53994a4256b5d7338b9a38389689da143dd41c1d38fbdb7c8e1eefcfe474504",
+      "sha256_before_compile": "d53994a4256b5d7338b9a38389689da143dd41c1d38fbdb7c8e1eefcfe474504",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/exhibit/ExhibitSelection.java",
+      "sha256_after_all_tests": "dd7f8d10b7bdd5122ae3c4d4341c635dbc919b57daa50c7a0bed87efb8b8529b",
+      "sha256_before_compile": "dd7f8d10b7bdd5122ae3c4d4341c635dbc919b57daa50c7a0bed87efb8b8529b",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/exhibit/WorldRecipe.java",
+      "sha256_after_all_tests": "bfff5b084382be48594549db7def2bda77193da5593dd73c388b4fa119f89b77",
+      "sha256_before_compile": "bfff5b084382be48594549db7def2bda77193da5593dd73c388b4fa119f89b77",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/geology/CryosphereMaterial.java",
+      "sha256_after_all_tests": "499e925ffcd8be928c77455eac591a9f7820ec9814445447ef6c8cee8b799f0f",
+      "sha256_before_compile": "499e925ffcd8be928c77455eac591a9f7820ec9814445447ef6c8cee8b799f0f",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/geology/GeologicalChecks.java",
+      "sha256_after_all_tests": "113f62ce8871cf90ba14534e6c5aa430a5589fd3848ae0a5fb7fb105b72871da",
+      "sha256_before_compile": "113f62ce8871cf90ba14534e6c5aa430a5589fd3848ae0a5fb7fb105b72871da",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/geology/GeologicalContinuousProfile.java",
+      "sha256_after_all_tests": "c20c385d4bae19a12ebd6cc5f099983794729623366c5dc5a718eb227e7e056f",
+      "sha256_before_compile": "c20c385d4bae19a12ebd6cc5f099983794729623366c5dc5a718eb227e7e056f",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/geology/GeologicalCubeMaterialQuery.java",
+      "sha256_after_all_tests": "5e8df3f00f12000d8d1d03b83f7985b20bce7af6936e701d3c6efce2e3481e34",
+      "sha256_before_compile": "5e8df3f00f12000d8d1d03b83f7985b20bce7af6936e701d3c6efce2e3481e34",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/geology/GeologicalField.java",
+      "sha256_after_all_tests": "9b6295cb8a90226d2b3378a226568a8db66393d590f7ec4e613cb05d3b4bde3f",
+      "sha256_before_compile": "9b6295cb8a90226d2b3378a226568a8db66393d590f7ec4e613cb05d3b4bde3f",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/geology/GeologicalFrame.java",
+      "sha256_after_all_tests": "64de03c743ee11c1da75aa684bc1a6f2194b96a80710162bd596a7cc86a453e4",
+      "sha256_before_compile": "64de03c743ee11c1da75aa684bc1a6f2194b96a80710162bd596a7cc86a453e4",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/geology/GeologicalHistory.java",
+      "sha256_after_all_tests": "3833e70f416671c0eac3362976c380301e8bd7f5a49049ba6a709cdf457f5b48",
+      "sha256_before_compile": "3833e70f416671c0eac3362976c380301e8bd7f5a49049ba6a709cdf457f5b48",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/geology/GeologicalMaterial.java",
+      "sha256_after_all_tests": "3f41e02b2a8bc702ca4c545935814645017c7cfa92608f0722aee6f9de4a15e2",
+      "sha256_before_compile": "3f41e02b2a8bc702ca4c545935814645017c7cfa92608f0722aee6f9de4a15e2",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/geology/GeologicalMaterialQueryProgram.java",
+      "sha256_after_all_tests": "412f90e10944fb586a9c65f3867ca7246665d5dc04a2366f37c3d0cb7755cab2",
+      "sha256_before_compile": "412f90e10944fb586a9c65f3867ca7246665d5dc04a2366f37c3d0cb7755cab2",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/geology/GeologicalPropertyQuery.java",
+      "sha256_after_all_tests": "c62614be056187cbe318002e4f00e3edfca35d2a13ae386d6993467060c1a9bc",
+      "sha256_before_compile": "c62614be056187cbe318002e4f00e3edfca35d2a13ae386d6993467060c1a9bc",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/geology/GeologicalRayCompiler.java",
+      "sha256_after_all_tests": "9e35030f56f4bd08acbb9e0c0a1296e0e5a8dc7544db616753c77a8d6add4015",
+      "sha256_before_compile": "9e35030f56f4bd08acbb9e0c0a1296e0e5a8dc7544db616753c77a8d6add4015",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/geology/GeologicalSourcePartition.java",
+      "sha256_after_all_tests": "d2df257881228f096b038bcc65ca8bc3d798572834ad4fe20efebf041599e8a8",
+      "sha256_before_compile": "d2df257881228f096b038bcc65ca8bc3d798572834ad4fe20efebf041599e8a8",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/geology/PaleoVolcanicSection.java",
+      "sha256_after_all_tests": "5169881ffcfc005329e7ced59b694eaa4f16e6a4f83fd0ac181a9187c57347e6",
+      "sha256_before_compile": "5169881ffcfc005329e7ced59b694eaa4f16e6a4f83fd0ac181a9187c57347e6",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/geology/RegionalMetamorphism.java",
+      "sha256_after_all_tests": "58899ba0cdcb61ed97bfd449c777e842eb5e3b03b945c90b8c655b997a438db4",
+      "sha256_before_compile": "58899ba0cdcb61ed97bfd449c777e842eb5e3b03b945c90b8c655b997a438db4",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/geology/SeasonalSurfaceCover.java",
+      "sha256_after_all_tests": "f0ef3ed5d1cba352c9fa3a14185be0d8433a46949268612f5f01eeef52de708a",
+      "sha256_before_compile": "f0ef3ed5d1cba352c9fa3a14185be0d8433a46949268612f5f01eeef52de708a",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/geology/SedimentMaterial.java",
+      "sha256_after_all_tests": "cb5227787b5ae51dc5e2ff7284036a70eac0dc91f0ebd01f8d3fa512a6bc2bd2",
+      "sha256_before_compile": "cb5227787b5ae51dc5e2ff7284036a70eac0dc91f0ebd01f8d3fa512a6bc2bd2",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/geology/SourcedRockInventory.java",
+      "sha256_after_all_tests": "9c4600a205cb554b2fb22a380546f47c09c9df251b2a752261d5a3601f38b75c",
+      "sha256_before_compile": "9c4600a205cb554b2fb22a380546f47c09c9df251b2a752261d5a3601f38b75c",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/geology/SurfaceWeathering.java",
+      "sha256_after_all_tests": "c224ed59c48bc86341e6f8daf5a83439b4c6571295b681f2c7ba6ff8d00942a7",
+      "sha256_before_compile": "c224ed59c48bc86341e6f8daf5a83439b4c6571295b681f2c7ba6ff8d00942a7",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldCapabilities.java",
+      "sha256_after_all_tests": "7adbb63e70d332ad197af9f75f100594de8cd067d5ec16226c63a515846319e8",
+      "sha256_before_compile": "7adbb63e70d332ad197af9f75f100594de8cd067d5ec16226c63a515846319e8",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/height/TallWorldSpec.java",
+      "sha256_after_all_tests": "aeed6e25ecb5ff39dda2f23d8302ac8d34cf859d5aab7f2f72736d9423ba40cc",
+      "sha256_before_compile": "aeed6e25ecb5ff39dda2f23d8302ac8d34cf859d5aab7f2f72736d9423ba40cc",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/ChunkColumnSnapshot.java",
+      "sha256_after_all_tests": "b91490173e763fa7a97431dcbedb0eafc8b1382d4175a1891ca05ee6a035eeff",
+      "sha256_before_compile": "b91490173e763fa7a97431dcbedb0eafc8b1382d4175a1891ca05ee6a035eeff",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreAncientIceHistory.java",
+      "sha256_after_all_tests": "2a38793ca96639e442ad99c2d4507858cb29f8bc36ad569a71200fa5f411f356",
+      "sha256_before_compile": "2a38793ca96639e442ad99c2d4507858cb29f8bc36ad569a71200fa5f411f356",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreCatchmentCompiler.java",
+      "sha256_after_all_tests": "0c6c4c50fdcdf2123868b12920f23bef9468bf5ca7fc8bfb9b892c4ef100d34d",
+      "sha256_before_compile": "0c6c4c50fdcdf2123868b12920f23bef9468bf5ca7fc8bfb9b892c4ef100d34d",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreCatchmentDiscovery.java",
+      "sha256_after_all_tests": "302b1fe7a72d2f4c2122bbe268df1f64d8bb9d3ed6c8f37eddc0a79bba912415",
+      "sha256_before_compile": "302b1fe7a72d2f4c2122bbe268df1f64d8bb9d3ed6c8f37eddc0a79bba912415",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreDebrisBatchCompiler.java",
+      "sha256_after_all_tests": "67ffe61fffa7cf563879117c7eb402e1d703da24c529d030840d52aa24bec0c0",
+      "sha256_before_compile": "67ffe61fffa7cf563879117c7eb402e1d703da24c529d030840d52aa24bec0c0",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreDebrisDetachment.java",
+      "sha256_after_all_tests": "66041531f42385eb42764183f6e3f79b5281af5199289bc201483386e9e0ee89",
+      "sha256_before_compile": "66041531f42385eb42764183f6e3f79b5281af5199289bc201483386e9e0ee89",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreDebrisGeometry.java",
+      "sha256_after_all_tests": "4f6babd50b949944396d349a21d24681e71d3db39e81f51425553a5016659426",
+      "sha256_before_compile": "4f6babd50b949944396d349a21d24681e71d3db39e81f51425553a5016659426",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreDebrisRouting.java",
+      "sha256_after_all_tests": "295eed1d879e4ab89d73b59dcbdf196df66d2f1d2e4ea42c763733dc441f550d",
+      "sha256_before_compile": "295eed1d879e4ab89d73b59dcbdf196df66d2f1d2e4ea42c763733dc441f550d",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreDepositProfiles.java",
+      "sha256_after_all_tests": "6e2dba64058000f39b1797ba909ca871a3e5319e873079facb060dff6e142f58",
+      "sha256_before_compile": "6e2dba64058000f39b1797ba909ca871a3e5319e873079facb060dff6e142f58",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreDepositReworking.java",
+      "sha256_after_all_tests": "3488d77d16174eb5cb9595ae9abfd25ea3ba740a351272f091550e6a08250932",
+      "sha256_before_compile": "3488d77d16174eb5cb9595ae9abfd25ea3ba740a351272f091550e6a08250932",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreErosionInventory.java",
+      "sha256_after_all_tests": "c2c495250af307358dde8e3a129fcf72809237b899a03deda7c5300a8c15db24",
+      "sha256_before_compile": "c2c495250af307358dde8e3a129fcf72809237b899a03deda7c5300a8c15db24",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreFluvialBatchCompiler.java",
+      "sha256_after_all_tests": "29e126a49f264e3fa99040095165360e28b7d062d817764f77a5efc1bd179461",
+      "sha256_before_compile": "29e126a49f264e3fa99040095165360e28b7d062d817764f77a5efc1bd179461",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreFluvialErosion.java",
+      "sha256_after_all_tests": "d3f0f313ad28ccb93ee31cdf73f30d3127c5b58d01bd0104a1690917f2f537ad",
+      "sha256_before_compile": "d3f0f313ad28ccb93ee31cdf73f30d3127c5b58d01bd0104a1690917f2f537ad",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreFluvialSedimentRouting.java",
+      "sha256_after_all_tests": "d677ed4fe07a5ec97dfc9b02dda8205b1651bea44d11224730b7819edfacbc80",
+      "sha256_before_compile": "d677ed4fe07a5ec97dfc9b02dda8205b1651bea44d11224730b7819edfacbc80",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreGenerationEvents.java",
+      "sha256_after_all_tests": "a8d290f6d74fd929e8df3b328fc5bff4281921b6b4c897cf8c8be75593774644",
+      "sha256_before_compile": "a8d290f6d74fd929e8df3b328fc5bff4281921b6b4c897cf8c8be75593774644",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreInheritedDepositCompiler.java",
+      "sha256_after_all_tests": "778bd20cc8da9f65171062027b8c35afd697eb223cc9d4ee0692bf11b0762240",
+      "sha256_before_compile": "778bd20cc8da9f65171062027b8c35afd697eb223cc9d4ee0692bf11b0762240",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreLakeBatchCompiler.java",
+      "sha256_after_all_tests": "eb47d14f7647ad907100107caf2a2df14521723c8649ded48d1b7863fbcfd504",
+      "sha256_before_compile": "eb47d14f7647ad907100107caf2a2df14521723c8649ded48d1b7863fbcfd504",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreLakeFloorCompiler.java",
+      "sha256_after_all_tests": "6de0d30cc3b1e7005dc725989a988aa1066c8ad4eeaf34b209d4d33fe1a51cf9",
+      "sha256_before_compile": "6de0d30cc3b1e7005dc725989a988aa1066c8ad4eeaf34b209d4d33fe1a51cf9",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreLakeHistory.java",
+      "sha256_after_all_tests": "9a6a112aed0ea325cba9a257ffafd8674a176b7c56499f77f7364d8b0f90174f",
+      "sha256_before_compile": "9a6a112aed0ea325cba9a257ffafd8674a176b7c56499f77f7364d8b0f90174f",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreLakeObservation.java",
+      "sha256_after_all_tests": "42e2c365f113bc4c90c2aa327107ed0f6038f17f4a08b7dd0e737b6320c3e63e",
+      "sha256_before_compile": "42e2c365f113bc4c90c2aa327107ed0f6038f17f4a08b7dd0e737b6320c3e63e",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreRegionalEnvironment.java",
+      "sha256_after_all_tests": "4a95a8f6059c93122837b80442b4b98800b29135b8e661dd71afd5e6351ae840",
+      "sha256_before_compile": "4a95a8f6059c93122837b80442b4b98800b29135b8e661dd71afd5e6351ae840",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreRelictTongueCompiler.java",
+      "sha256_after_all_tests": "c19681a87a1e59cd1c46cbadc36bedb43047aff9b46d0a6eaf89cf5d05a51463",
+      "sha256_before_compile": "c19681a87a1e59cd1c46cbadc36bedb43047aff9b46d0a6eaf89cf5d05a51463",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreSurfaceFlowCompiler.java",
+      "sha256_after_all_tests": "43cffc320acf6ccd9585f9d84abf2d21110c784f1746faade5a233beb628c19c",
+      "sha256_before_compile": "43cffc320acf6ccd9585f9d84abf2d21110c784f1746faade5a233beb628c19c",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreValleyGrade.java",
+      "sha256_after_all_tests": "8be2f304de46d7dbc10656290ba1ea4845f3b8bfb03fe58e1248cefcef09d06e",
+      "sha256_before_compile": "8be2f304de46d7dbc10656290ba1ea4845f3b8bfb03fe58e1248cefcef09d06e",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreValleyNetwork.java",
+      "sha256_after_all_tests": "47058fe38d960ef0b3a69d7d97f5d82fa4973120436d91a3956bc7b0d9cdd2e1",
+      "sha256_before_compile": "47058fe38d960ef0b3a69d7d97f5d82fa4973120436d91a3956bc7b0d9cdd2e1",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/MetreValleySection.java",
+      "sha256_after_all_tests": "10ebb5a742e7ac2d9f28561c5a5e84f0aa36f55a28a34d917e1616fa234b18ff",
+      "sha256_before_compile": "10ebb5a742e7ac2d9f28561c5a5e84f0aa36f55a28a34d917e1616fa234b18ff",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/NativeMetreColumnSource.java",
+      "sha256_after_all_tests": "2389746b092201f640f5502ed58c8b72885f00e29289aec4f8bc603f4708c039",
+      "sha256_before_compile": "2389746b092201f640f5502ed58c8b72885f00e29289aec4f8bc603f4708c039",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/SeededV4WetAssembler.java",
+      "sha256_after_all_tests": "5e4791d38666ca11f308c5085ba5944f02997662591cd8fd9b1df9a9d52e6149",
+      "sha256_before_compile": "5e4791d38666ca11f308c5085ba5944f02997662591cd8fd9b1df9a9d52e6149",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/SpatialMetreMaterialLedger.java",
+      "sha256_after_all_tests": "39e4dd3323cec30f614df060ad8970c4d068beb17abe542508a90cdc0d7afbdc",
+      "sha256_before_compile": "39e4dd3323cec30f614df060ad8970c4d068beb17abe542508a90cdc0d7afbdc",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/SpatialMetrePlanCompiler.java",
+      "sha256_after_all_tests": "546962b033ad7fd89a8cf3dfc9f37af59a66ed69f258dcde9094decbcca52246",
+      "sha256_before_compile": "546962b033ad7fd89a8cf3dfc9f37af59a66ed69f258dcde9094decbcca52246",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/StagedMetreHydrology.java",
+      "sha256_after_all_tests": "dac062806d671464dfcf1d268940de0a34999a002d86a7150fdff927095faf4c",
+      "sha256_before_compile": "dac062806d671464dfcf1d268940de0a34999a002d86a7150fdff927095faf4c",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/StagedMetrePatch.java",
+      "sha256_after_all_tests": "a2e25bc2dba025c7bd80de8ab0ed8fe207ce1a7f053cfde887bbd68913561265",
+      "sha256_before_compile": "a2e25bc2dba025c7bd80de8ab0ed8fe207ce1a7f053cfde887bbd68913561265",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/metre/VanillaWaterColumn.java",
+      "sha256_after_all_tests": "61f0ef01c22bfb7fe56fa1d443cdb894d4c90759c08148ea733e337d7373fae6",
+      "sha256_before_compile": "61f0ef01c22bfb7fe56fa1d443cdb894d4c90759c08148ea733e337d7373fae6",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/CoverLimitedWeathering.java",
+      "sha256_after_all_tests": "de910d30aa4dd5570430e03991b65ff2e5efc8c09f99c40ce6d1679045f7b2e7",
+      "sha256_before_compile": "de910d30aa4dd5570430e03991b65ff2e5efc8c09f99c40ce6d1679045f7b2e7",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/ExactRational.java",
+      "sha256_after_all_tests": "bd0d48d7e83504caec520eb279af5e4a126da00a2514f58fbf708ff3421eedbf",
+      "sha256_before_compile": "bd0d48d7e83504caec520eb279af5e4a126da00a2514f58fbf708ff3421eedbf",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/GlobalHistoryObservation.java",
+      "sha256_after_all_tests": "5fc3cdf54b0263a3d884b4f610be4de2275ba113d9d41e783972cbcbd6643d79",
+      "sha256_before_compile": "5fc3cdf54b0263a3d884b4f610be4de2275ba113d9d41e783972cbcbd6643d79",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/GlobalNaturalHistory.java",
+      "sha256_after_all_tests": "74138777d7ab5d986b103487745984b9ae15dd5c5f87ffc29bbfa12fb9188657",
+      "sha256_before_compile": "74138777d7ab5d986b103487745984b9ae15dd5c5f87ffc29bbfa12fb9188657",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/InitialDrainageGraph.java",
+      "sha256_after_all_tests": "c18ebe4a8663e4502cae5a64d8ed298175aa8b856f49e30f4d30682622059f35",
+      "sha256_before_compile": "c18ebe4a8663e4502cae5a64d8ed298175aa8b856f49e30f4d30682622059f35",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/NaturalDigests.java",
+      "sha256_after_all_tests": "94454329398eb13b35b3fcf6f4aa133e4761f8aa447d90dd98b05f97c8420066",
+      "sha256_before_compile": "94454329398eb13b35b3fcf6f4aa133e4761f8aa447d90dd98b05f97c8420066",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/NaturalLandformWitness.java",
+      "sha256_after_all_tests": "07fff1d9dc3fd4f7ccc27ac87933a215ee00c973d08d207e118b6ca0d034fd1b",
+      "sha256_before_compile": "07fff1d9dc3fd4f7ccc27ac87933a215ee00c973d08d207e118b6ca0d034fd1b",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/NaturalSparseParentPlan.java",
+      "sha256_after_all_tests": "f98f7779088d221104e8ecdfbe9b89ffa947fe88333e579ed8bfce8c1919fc13",
+      "sha256_before_compile": "f98f7779088d221104e8ecdfbe9b89ffa947fe88333e579ed8bfce8c1919fc13",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/NaturalTerrainField.java",
+      "sha256_after_all_tests": "55e975ce37be6bc031da2f8e4fca17723838ed01fbf560287216763f10db0f41",
+      "sha256_before_compile": "55e975ce37be6bc031da2f8e4fca17723838ed01fbf560287216763f10db0f41",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/RegionalLakeClosure.java",
+      "sha256_after_all_tests": "3df5f564f6e2539eb485a0ae8d30164a86c9cb472c31e9223ff5d00fe3d93805",
+      "sha256_before_compile": "3df5f564f6e2539eb485a0ae8d30164a86c9cb472c31e9223ff5d00fe3d93805",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/RegionalLakeControls.java",
+      "sha256_after_all_tests": "a70b65f875b117c5e27ed32e54ba5c9618448c5a6eb4c5d4e749f4d3dbeb8b04",
+      "sha256_before_compile": "a70b65f875b117c5e27ed32e54ba5c9618448c5a6eb4c5d4e749f4d3dbeb8b04",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/RegionalParentDrainage.java",
+      "sha256_after_all_tests": "b6070f32097d504da2943c6bdeadc3ba1a9b53656dff6fbd0222742e7c9d2c80",
+      "sha256_before_compile": "b6070f32097d504da2943c6bdeadc3ba1a9b53656dff6fbd0222742e7c9d2c80",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SedimentDiffusionFlux.java",
+      "sha256_after_all_tests": "97c7108168427bb1f72caadbc2f4b6771879c2db64dd229c67f94f2bb9ea8018",
+      "sha256_before_compile": "97c7108168427bb1f72caadbc2f4b6771879c2db64dd229c67f94f2bb9ea8018",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseCertifiedPhaseColumnPlan.java",
+      "sha256_after_all_tests": "92e9c6c54815c5d10ba3f8a8ce8f32760d842f4d32298990d41fdc7b0a9c2b4c",
+      "sha256_before_compile": "92e9c6c54815c5d10ba3f8a8ce8f32760d842f4d32298990d41fdc7b0a9c2b4c",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseDryBedrockSlopeFailure.java",
+      "sha256_after_all_tests": "245929b4a94281b059b205888e20eb50a9d6c3383f6a13477bfd59910bd5a81e",
+      "sha256_before_compile": "245929b4a94281b059b205888e20eb50a9d6c3383f6a13477bfd59910bd5a81e",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseFinalHydrology.java",
+      "sha256_after_all_tests": "28fdc256e1a9533333dd360d76d3e26a3c181de2660b25e59c0501c98788a7da",
+      "sha256_before_compile": "28fdc256e1a9533333dd360d76d3e26a3c181de2660b25e59c0501c98788a7da",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseFinalPhaseColumnPlan.java",
+      "sha256_after_all_tests": "c23745f3e9e9133998fbb56d1d0abda39864f0010613df35f5eba90d721079b0",
+      "sha256_before_compile": "c23745f3e9e9133998fbb56d1d0abda39864f0010613df35f5eba90d721079b0",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseFinalSedimentQuery.java",
+      "sha256_after_all_tests": "b88b4f3dca854ce1f2726bbe467423b04d39df40967e45fe874c487b414fea1d",
+      "sha256_before_compile": "b88b4f3dca854ce1f2726bbe467423b04d39df40967e45fe874c487b414fea1d",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseFinalWaterVoxelPlan.java",
+      "sha256_after_all_tests": "0db5a35808587f2fe9670f8d5ca49c2ff8b8fb8a399a8a7ee82a5132996c5e6f",
+      "sha256_before_compile": "0db5a35808587f2fe9670f8d5ca49c2ff8b8fb8a399a8a7ee82a5132996c5e6f",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseFootSlopeAccumulation.java",
+      "sha256_after_all_tests": "95af133d72e41ad05cd31e5ab7fec29c23bb6a76f93db1a4246d8ba1f5b623d0",
+      "sha256_before_compile": "95af133d72e41ad05cd31e5ab7fec29c23bb6a76f93db1a4246d8ba1f5b623d0",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseFootSlopeColumnAllocation.java",
+      "sha256_after_all_tests": "360524ca755dda346a59cf96337f7b1699b80c11c1e8ba05d30b34fa7daae3b3",
+      "sha256_before_compile": "360524ca755dda346a59cf96337f7b1699b80c11c1e8ba05d30b34fa7daae3b3",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseFootSlopeNativeProjection.java",
+      "sha256_after_all_tests": "b065cb0488775ed2af5382f831440930493af7304a860f78e4ee730f4468687d",
+      "sha256_before_compile": "b065cb0488775ed2af5382f831440930493af7304a860f78e4ee730f4468687d",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseGlacialHistory.java",
+      "sha256_after_all_tests": "4f5f5c0d380563b0c7e78f57e8826fdbc04e9fa06071226a55cc98dfa380a5dc",
+      "sha256_before_compile": "4f5f5c0d380563b0c7e78f57e8826fdbc04e9fa06071226a55cc98dfa380a5dc",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseHistoryReconstruction.java",
+      "sha256_after_all_tests": "65b4295fbc2750c434b9f8284ec6cb908b69d7114aaa51590776e16c36c4ee6e",
+      "sha256_before_compile": "65b4295fbc2750c434b9f8284ec6cb908b69d7114aaa51590776e16c36c4ee6e",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseLandscapeEvolution.java",
+      "sha256_after_all_tests": "bf34005e375920b43fc9cbc58a6a4c32b41016903fbd5107114b9aca53c248db",
+      "sha256_before_compile": "bf34005e375920b43fc9cbc58a6a4c32b41016903fbd5107114b9aca53c248db",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseProcessChronology.java",
+      "sha256_after_all_tests": "df36dd7ca5008d351f73b61893633650c165baf63e3f7a444967f8d0781dc799",
+      "sha256_before_compile": "df36dd7ca5008d351f73b61893633650c165baf63e3f7a444967f8d0781dc799",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseRegolithProduction.java",
+      "sha256_after_all_tests": "3eac5967d2d10aa755065ec27b7325cc0861a87169436295f71d8292f73b3590",
+      "sha256_before_compile": "3eac5967d2d10aa755065ec27b7325cc0861a87169436295f71d8292f73b3590",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseRockModel.java",
+      "sha256_after_all_tests": "e545cf7f91728da81f81ad554a95cb632a68df52546864d5ef115b03df860803",
+      "sha256_before_compile": "e545cf7f91728da81f81ad554a95cb632a68df52546864d5ef115b03df860803",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseRockProvenance.java",
+      "sha256_after_all_tests": "fd8c611b46ec72d1d6aedc466f954c8209f63edc6869e578b97f0aba90231d33",
+      "sha256_before_compile": "fd8c611b46ec72d1d6aedc466f954c8209f63edc6869e578b97f0aba90231d33",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseSedimentSlabIntegrator.java",
+      "sha256_after_all_tests": "911fea63a2e13b37198261e2a1e0377a241538e25fe18518e586a62d7b8d08b9",
+      "sha256_before_compile": "911fea63a2e13b37198261e2a1e0377a241538e25fe18518e586a62d7b8d08b9",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseSedimentStratigraphy.java",
+      "sha256_after_all_tests": "98bf6a229fa9494c071c11a2cc0a7022ab7b8c9f6ac970b362915847d238157e",
+      "sha256_before_compile": "98bf6a229fa9494c071c11a2cc0a7022ab7b8c9f6ac970b362915847d238157e",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseSingleBasinReservoir.java",
+      "sha256_after_all_tests": "f8783ab7ca290bce52e85ec49aa546acc3ecdd3e3fd85f7c82f075eae43c2925",
+      "sha256_before_compile": "f8783ab7ca290bce52e85ec49aa546acc3ecdd3e3fd85f7c82f075eae43c2925",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/natural/SparseTalusRelaxation.java",
+      "sha256_after_all_tests": "526da58bd817e74ac9ce5a1ec67ea020ea9d9d797f358485917976f4adcc2882",
+      "sha256_before_compile": "526da58bd817e74ac9ce5a1ec67ea020ea9d9d797f358485917976f4adcc2882",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/performance/ByteBudgetSingleFlightCache.java",
+      "sha256_after_all_tests": "41734a2a6d521e155fa8665141ee96b7851eb8965078c3ecb42ed26470090aa2",
+      "sha256_before_compile": "41734a2a6d521e155fa8665141ee96b7851eb8965078c3ecb42ed26470090aa2",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/performance/MetreSupportIndex.java",
+      "sha256_after_all_tests": "632827b25d26dc3aab7bf82240905c77cdef2b067ed33c39c21cfea5d767a20c",
+      "sha256_before_compile": "632827b25d26dc3aab7bf82240905c77cdef2b067ed33c39c21cfea5d767a20c",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/performance/PlanningCancellation.java",
+      "sha256_after_all_tests": "9d48397b2e3d779b7b5d37c0de3d4fedf8d183a1827578bc11811c356f19d214",
+      "sha256_before_compile": "9d48397b2e3d779b7b5d37c0de3d4fedf8d183a1827578bc11811c356f19d214",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/MaterialLedger.java",
+      "sha256_after_all_tests": "b2d9858e3baf5e173600d7d4540ce69bdddd614c8dcb79fa81ea26790e39f106",
+      "sha256_before_compile": "b2d9858e3baf5e173600d7d4540ce69bdddd614c8dcb79fa81ea26790e39f106",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/NearestLandformSearch.java",
+      "sha256_after_all_tests": "ac0112b35eca6f35f54aae0612dfeaba5a0181ed6f6939780d036049566ca5f5",
+      "sha256_before_compile": "ac0112b35eca6f35f54aae0612dfeaba5a0181ed6f6939780d036049566ca5f5",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v3/StaticBasinSolver.java",
+      "sha256_after_all_tests": "7e78f16c6e782e26028c777132148a00aae079092342fd74458410bdffbfc4f8",
+      "sha256_before_compile": "7e78f16c6e782e26028c777132148a00aae079092342fd74458410bdffbfc4f8",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/S2InheritedGlacierEvolution.java",
+      "sha256_after_all_tests": "24f4054dbbd03191e0629d6c4e01a1fbc5253dc44b6b6a237410f03add1cc128",
+      "sha256_before_compile": "24f4054dbbd03191e0629d6c4e01a1fbc5253dc44b6b6a237410f03add1cc128",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/S2InheritedRelief.java",
+      "sha256_after_all_tests": "0eb7b99618a8e8f417c253591a74b3f3d2af55d91ed23350b07450facd7eacd1",
+      "sha256_before_compile": "0eb7b99618a8e8f417c253591a74b3f3d2af55d91ed23350b07450facd7eacd1",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1Archive.java",
+      "sha256_after_all_tests": "2404cf3180570fa087fc6aa94dce195e8cc220d79389e96f7273dd41f25a264d",
+      "sha256_before_compile": "2404cf3180570fa087fc6aa94dce195e8cc220d79389e96f7273dd41f25a264d",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1BlockColumn.java",
+      "sha256_after_all_tests": "ead21ab9c44b0e6bd935311608185b81b47f9dd2a00b5ff489c50fdda855b2fc",
+      "sha256_before_compile": "ead21ab9c44b0e6bd935311608185b81b47f9dd2a00b5ff489c50fdda855b2fc",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1BlockMapper.java",
+      "sha256_after_all_tests": "bf91807d85a84a86f6a533ebce90ef1ec8c99fe53d7682f7b8cc0a3fef859222",
+      "sha256_before_compile": "bf91807d85a84a86f6a533ebce90ef1ec8c99fe53d7682f7b8cc0a3fef859222",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1BufferedRidgeSaddle.java",
+      "sha256_after_all_tests": "1f7d4a9a59b47128afd9af981df6f6cf735c61d5cf12e015ec60d776cdf7c9df",
+      "sha256_before_compile": "1f7d4a9a59b47128afd9af981df6f6cf735c61d5cf12e015ec60d776cdf7c9df",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1Checks.java",
+      "sha256_after_all_tests": "b2a88a5ab311f7a63c497af1206103b58682c8e3539b7c95bde6e03fef98bc4f",
+      "sha256_before_compile": "b2a88a5ab311f7a63c497af1206103b58682c8e3539b7c95bde6e03fef98bc4f",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1DebrisCorridor.java",
+      "sha256_after_all_tests": "f36d9689630595c7ea6b5f12f33aba9499ec54e3b575b3d30b70e837be0916b0",
+      "sha256_before_compile": "f36d9689630595c7ea6b5f12f33aba9499ec54e3b575b3d30b70e837be0916b0",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1DebrisFeatureWitness.java",
+      "sha256_after_all_tests": "a641ee60f58f058863e33b95bd59de7899512a6656ae082a1a3d043b6bfc8504",
+      "sha256_before_compile": "a641ee60f58f058863e33b95bd59de7899512a6656ae082a1a3d043b6bfc8504",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1DrainageConstrainedMainProfile.java",
+      "sha256_after_all_tests": "84c89791ab372eda929a688ac296be5a4a1d19feb7d8ba46efeddd48611009e3",
+      "sha256_before_compile": "84c89791ab372eda929a688ac296be5a4a1d19feb7d8ba46efeddd48611009e3",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1FailureProvenance.java",
+      "sha256_after_all_tests": "658cbb4c646962bae7b4d7e33fafda2b963da3bce7d6cab827d95b614dd6225f",
+      "sha256_before_compile": "658cbb4c646962bae7b4d7e33fafda2b963da3bce7d6cab827d95b614dd6225f",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1FinalWater.java",
+      "sha256_after_all_tests": "233a9113f8443db56da7f03e6b3e4a1de7ef240ea4f9bbdf9855f0dfdf18bb77",
+      "sha256_before_compile": "233a9113f8443db56da7f03e6b3e4a1de7ef240ea4f9bbdf9855f0dfdf18bb77",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1FootSlopePostprocess.java",
+      "sha256_after_all_tests": "c86cc88ee67d9a6c7988ff8da5447984b71767f7caf49d53390bacdf909982f5",
+      "sha256_before_compile": "c86cc88ee67d9a6c7988ff8da5447984b71767f7caf49d53390bacdf909982f5",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1HeterogeneousFailureLayer.java",
+      "sha256_after_all_tests": "7c229919c9bd6d49bc234821f95ba4f69cb7f65287d39de56f217201f8eac0cf",
+      "sha256_before_compile": "7c229919c9bd6d49bc234821f95ba4f69cb7f65287d39de56f217201f8eac0cf",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1InheritedHangingValley.java",
+      "sha256_after_all_tests": "dc78c8583f7930dc63d7d30e0cb7a547aac722c6fac210e4f1c2cb039cdf07e6",
+      "sha256_before_compile": "dc78c8583f7930dc63d7d30e0cb7a547aac722c6fac210e4f1c2cb039cdf07e6",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1InheritedMainProfile.java",
+      "sha256_after_all_tests": "21f827443a3ffc2dfaeb8d00a9c1c823ef59102b82310c2cec744ebb6ec436a4",
+      "sha256_before_compile": "21f827443a3ffc2dfaeb8d00a9c1c823ef59102b82310c2cec744ebb6ec436a4",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1InheritedOpenHollow.java",
+      "sha256_after_all_tests": "7c29ceed0ec4a2e0d1842594ca009647edba1b8874b08e1def0cfa560a3f2bb5",
+      "sha256_before_compile": "7c29ceed0ec4a2e0d1842594ca009647edba1b8874b08e1def0cfa560a3f2bb5",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1InheritedRidgeSaddle.java",
+      "sha256_after_all_tests": "6dcb0f6aa4e25e0bec5add448b47b035c4b8f71e32c9b3c6d8308fe60a64e784",
+      "sha256_before_compile": "6dcb0f6aa4e25e0bec5add448b47b035c4b8f71e32c9b3c6d8308fe60a64e784",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1InheritedRockSill.java",
+      "sha256_after_all_tests": "bea8ec228fd95e09455730a4f27973a4e679e19d0cd22cb2f52eb78910ce2968",
+      "sha256_before_compile": "bea8ec228fd95e09455730a4f27973a4e679e19d0cd22cb2f52eb78910ce2968",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1InheritedTributaries.java",
+      "sha256_after_all_tests": "d8898320dfd671313b94d78b022f44cb700e4dc70b901f84b12a2815ae56735d",
+      "sha256_before_compile": "d8898320dfd671313b94d78b022f44cb700e4dc70b901f84b12a2815ae56735d",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1InheritedValleyShoulders.java",
+      "sha256_after_all_tests": "eccd1663dc0a442903283075e13654d455fef12ef8eb2ae4117c2145bf45526e",
+      "sha256_before_compile": "eccd1663dc0a442903283075e13654d455fef12ef8eb2ae4117c2145bf45526e",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1InheritedWeakBand.java",
+      "sha256_after_all_tests": "55253f6d8a4b819183d3fc516f4a98fab10fdd788cb57968d0722f38d5a9dd05",
+      "sha256_before_compile": "55253f6d8a4b819183d3fc516f4a98fab10fdd788cb57968d0722f38d5a9dd05",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1Lithology.java",
+      "sha256_after_all_tests": "c06f5e7d3567df533c41e6df59a74de2b7e40a61d99e2dc3ff838b10eea12a3d",
+      "sha256_before_compile": "c06f5e7d3567df533c41e6df59a74de2b7e40a61d99e2dc3ff838b10eea12a3d",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1ObservationSearch.java",
+      "sha256_after_all_tests": "b4a51ab9da27ad9c81adef63d13009a6eec642ba3e14a2b550099f7347344719",
+      "sha256_before_compile": "b4a51ab9da27ad9c81adef63d13009a6eec642ba3e14a2b550099f7347344719",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1Part1Field.java",
+      "sha256_after_all_tests": "f35348c11f82349d69c6ead379a4d2b3b3358f1b662e4918ce3d3881bd004bc9",
+      "sha256_before_compile": "f35348c11f82349d69c6ead379a4d2b3b3358f1b662e4918ce3d3881bd004bc9",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1PlayableContinuation.java",
+      "sha256_after_all_tests": "99486a8b917f5cb31499d85d647e8de4f895531445f95212af910d3287ba3f12",
+      "sha256_before_compile": "99486a8b917f5cb31499d85d647e8de4f895531445f95212af910d3287ba3f12",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1ProductionAdmission.java",
+      "sha256_after_all_tests": "295818fc2937e050654e295c720d261f723504ba8542fc246fcdf86c2cb415db",
+      "sha256_before_compile": "295818fc2937e050654e295c720d261f723504ba8542fc246fcdf86c2cb415db",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1RaisedRidgeSaddle.java",
+      "sha256_after_all_tests": "bc89b6f442d3d68d434f7b9410efaa822f0f061a0676c78b8f33b2bd4e04d829",
+      "sha256_before_compile": "bc89b6f442d3d68d434f7b9410efaa822f0f061a0676c78b8f33b2bd4e04d829",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1Scene.java",
+      "sha256_after_all_tests": "d3dee1c4f61bd7caae61d3ef04d30bfd5c0f8fb2848bcba7d5fcdc529f88387e",
+      "sha256_before_compile": "d3dee1c4f61bd7caae61d3ef04d30bfd5c0f8fb2848bcba7d5fcdc529f88387e",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1SceneGenerator.java",
+      "sha256_after_all_tests": "404486b8debbabdea10d8ce4d1e823736c27ba5c6d784a88096416c6566b9405",
+      "sha256_before_compile": "404486b8debbabdea10d8ce4d1e823736c27ba5c6d784a88096416c6566b9405",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1SceneRequest.java",
+      "sha256_after_all_tests": "dd1b6ac275a995cecaa5b9fc2e2b12e6b2078f090066924f47154c1b9eb9588d",
+      "sha256_before_compile": "dd1b6ac275a995cecaa5b9fc2e2b12e6b2078f090066924f47154c1b9eb9588d",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1SnowSnapshot.java",
+      "sha256_after_all_tests": "38a397ea4f7732546d6ec145a4ea077afca7d2971bf6d6aada6013d3a3a728a7",
+      "sha256_before_compile": "38a397ea4f7732546d6ec145a4ea077afca7d2971bf6d6aada6013d3a3a728a7",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1TalusRouteCompiler.java",
+      "sha256_after_all_tests": "2b27623bec063982aca409ef9ff33ce345e89cdd76c49dd6581b716a4bd15a6a",
+      "sha256_before_compile": "2b27623bec063982aca409ef9ff33ce345e89cdd76c49dd6581b716a4bd15a6a",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1ValleyFillTransport.java",
+      "sha256_after_all_tests": "e592f48733776f090d00e019ac8eb3e73bab20b2e340decd1eda9eee85587f61",
+      "sha256_before_compile": "e592f48733776f090d00e019ac8eb3e73bab20b2e340decd1eda9eee85587f61",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S1WorldAccess.java",
+      "sha256_after_all_tests": "4165acd848c5bee6491a02c2c70cff08843f93a1cc63dbfaa436903d60f53a6d",
+      "sha256_before_compile": "4165acd848c5bee6491a02c2c70cff08843f93a1cc63dbfaa436903d60f53a6d",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S2PaleoGlacierChecks.java",
+      "sha256_after_all_tests": "a200d096370720740ee769c3cd5275ba4afaa006ca7a8b91a5bba1f1c15ac612",
+      "sha256_before_compile": "a200d096370720740ee769c3cd5275ba4afaa006ca7a8b91a5bba1f1c15ac612",
+      "unchanged": true
+    },
+    {
+      "path": "src/main/java/com/geolab/worldgen/v5/V5S2PaleoGlacierScene.java",
+      "sha256_after_all_tests": "63cb4339960f8c81ebfb4bf3f9f5023be433f60e026690542c483848459cb6be",
+      "sha256_before_compile": "63cb4339960f8c81ebfb4bf3f9f5023be433f60e026690542c483848459cb6be",
+      "unchanged": true
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/natural/SparseGlacialHistoryTest.java",
+      "sha256_after_all_tests": "47cd20cf787c94cb5f8bd8f4c88521b8dd56b1d73df67e9e79d38a8278ee976b",
+      "sha256_before_compile": "47cd20cf787c94cb5f8bd8f4c88521b8dd56b1d73df67e9e79d38a8278ee976b",
+      "unchanged": true
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/natural/SparseGlacialLandMarginTest.java",
+      "sha256_after_all_tests": "e4b92d5e347f03061bd4562124a0489b6dfe1e8e29003244ab08c51a75dc301d",
+      "sha256_before_compile": "e4b92d5e347f03061bd4562124a0489b6dfe1e8e29003244ab08c51a75dc301d",
+      "unchanged": true
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v5/S2InheritedGlacierEvolutionTest.java",
+      "sha256_after_all_tests": "c91ca2b80a27a4636ce132837e9f09b59eb23721a0a96f78dbab929d1ac75c18",
+      "sha256_before_compile": "c91ca2b80a27a4636ce132837e9f09b59eb23721a0a96f78dbab929d1ac75c18",
+      "unchanged": true
+    },
+    {
+      "path": "src/test/java/com/geolab/worldgen/v5/S2OpenLandGlacierEvolutionTest.java",
+      "sha256_after_all_tests": "5ffddc2c30d6a7ef0e8e4f4f8468ae94945c47e65a9253de2c500ea150d3b6d3",
+      "sha256_before_compile": "5ffddc2c30d6a7ef0e8e4f4f8468ae94945c47e65a9253de2c500ea150d3b6d3",
+      "unchanged": true
+    }
+  ],
+  "passed": true,
+  "run_directory": "C:\\Users\\aaabb\\Desktop\\codex\\MCmod-Scientific teaching geography system generation module\\work\\s2-glacier-evolution\\run-355bn27o",
+  "schema": "s2-glacier-evolution-verification-v1",
+  "unmatched_javac_parsing_lines": []
+}

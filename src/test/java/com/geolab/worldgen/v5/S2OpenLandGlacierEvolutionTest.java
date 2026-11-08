@@ -1,0 +1,329 @@
+package com.geolab.worldgen.v5;
+
+import com.geolab.worldgen.natural.SparseGlacialHistory.Climate;
+import com.geolab.worldgen.natural.SparseGlacialHistory.Epoch;
+import com.geolab.worldgen.natural.SparseGlacialHistory.IceBoundary;
+import com.geolab.worldgen.natural.SparseGlacialHistory.IceBoundaryMode;
+import com.geolab.worldgen.natural.SparseGlacialHistory.Parameters;
+import com.geolab.worldgen.natural.SparseGlacialHistory.Physics;
+import com.geolab.worldgen.natural.SparseGlacialHistory.TransferKind;
+import com.geolab.worldgen.natural.SparseLandscapeEvolution.BoundaryMode;
+import com.geolab.worldgen.natural.SparseLandscapeEvolution.Limits;
+import com.geolab.worldgen.v5.S2InheritedGlacierEvolution.BedSurvey;
+import com.geolab.worldgen.v5.S2InheritedGlacierEvolution.Domain;
+import com.geolab.worldgen.v5.S2InheritedGlacierEvolution.Request;
+import com.geolab.worldgen.v5.S2InheritedGlacierEvolution.Result;
+import com.geolab.worldgen.v5.S2InheritedGlacierEvolution.Status;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** Fixed-window conditional open-land experiment; no Minecraft or voxel-publication acceptance. */
+public final class S2OpenLandGlacierEvolutionTest {
+    private static final Domain WINDOW = new Domain(73, 20, 20, 16, 16, 16);
+    private static final IceBoundaryMode LAND = IceBoundaryMode.ICE_FREE_LAND_MARGIN;
+    private static final String EVIDENCE = "hypothesis-only:explicit-open-land-margin;not-real-field-evidence";
+    private static final Parameters PARAMETERS = new Parameters(2.4e-24, 1e-17, .01);
+    private static final Physics PHYSICS = new Physics(917, 1000, 9.81, .3, .1,
+            "hypothesis-only:grounded-isothermal-shallow-ice", "hypothesis-only:mixed-ablation-settlement");
+    private static final Limits LIMITS = new Limits(9, 24, 128, 200000, .25, 1e-8, .2, 1e-10);
+    private static int checks;
+
+    public static void main(String[] args) {
+        Domain selected = survey();
+        Request request = request(selected, boundaries(selected));
+        Result reference = S2InheritedGlacierEvolution.evaluate(request, () -> false);
+        completedGeometryAndBudgets(request, reference);
+        causalControls(request);
+        refusalsAndReplay(request, reference);
+        System.out.println("S2_OPEN_LAND_GLACIER_EVOLUTION_OK checks=" + checks + " minecraft_tested=false");
+    }
+
+    private static Domain survey() {
+        BedSurvey strict = S2InheritedGlacierEvolution.surveyIceFreeMarginBed(WINDOW, 3, 3, .3,
+                IceBoundaryMode.ICE_FREE_MARGIN, () -> false);
+        check(strict.status() == Status.UNSUPPORTED && strict.selected() == null,
+                "strict exterior absolute slopes cannot fit unchanged .3 threshold");
+        check(close(strict.maximumBedSlope(), .348029306017299), "strict best score remains measured");
+        BedSurvey land = S2InheritedGlacierEvolution.surveyIceFreeMarginBed(WINDOW, 3, 3, .3, LAND, () -> false);
+        check(land.status() == Status.COMPLETE && land.selected().equals(new Domain(73, 28, 24, 3, 3, 16)),
+                "land survey selects fixed outward-supported bed: " + land);
+        check(close(land.maximumBedSlope(), .2716407717963829), "land best score remains measured");
+        check(strict.sampledCells() == 256 && land.sampledCells() == 256
+                && strict.faceVisits() == 3456 && land.faceVisits() == 3456,
+                "both surveys include exactly bounded internal and exterior work");
+        assertBruteForceMinimum(strict, IceBoundaryMode.ICE_FREE_MARGIN);
+        assertBruteForceMinimum(land, LAND);
+        BedSurvey old = S2InheritedGlacierEvolution.surveyBed(WINDOW, 3, 3, .2, () -> false);
+        check(old.selected().equals(new Domain(73, 27, 23, 3, 3, 16))
+                        && close(old.maximumBedSlope(), .163976927576) && old.faceVisits() == 1728,
+                "internal-only survey remains unchanged");
+        Result oldDomain = S2InheritedGlacierEvolution.evaluate(request(old.selected(), boundaries(old.selected())), () -> false);
+        atomic(oldDomain, Status.UNSUPPORTED, "new land condition cannot bypass old patch's steep outward exits");
+        check(oldDomain.detail().contains("SHALLOW_ICE_SUPPORT_EXCEEDED") && oldDomain.acceptedSteps() == 0,
+                "unsupported outward face stops before an accepted step");
+        for (IceBoundaryMode mode : IceBoundaryMode.values()) if (!mode.isIceFreeMargin()) {
+            BedSurvey invalid = S2InheritedGlacierEvolution.surveyIceFreeMarginBed(WINDOW, 3, 3, .3, mode, () -> false);
+            check(invalid.status() == Status.REJECTED && invalid.selected() == null,
+                    "non-margin mode rejects: " + mode);
+        }
+        check(S2InheritedGlacierEvolution.surveyIceFreeMarginBed(WINDOW, 3, 3, .3, null, () -> false)
+                .status() == Status.REJECTED, "null mode rejects");
+        for (double threshold : new double[] {0, -.1, .300001, Double.NaN, Double.POSITIVE_INFINITY})
+            check(S2InheritedGlacierEvolution.surveyIceFreeMarginBed(WINDOW, 3, 3, threshold, LAND, () -> false)
+                    .status() == Status.REJECTED, "invalid threshold rejects without relaxing physics");
+        check(S2InheritedGlacierEvolution.surveyIceFreeMarginBed(WINDOW, 16, 16, .3, LAND, () -> false)
+                .status() == Status.REJECTED, "candidate and exterior halo must fit");
+        BedSurvey noSuitable = S2InheritedGlacierEvolution.surveyIceFreeMarginBed(WINDOW, 3, 3, .1, LAND, () -> false);
+        check(noSuitable.status() == Status.UNSUPPORTED && noSuitable.selected() == null,
+                "fixed window is not enlarged when no patch meets threshold");
+        check(S2InheritedGlacierEvolution.surveyIceFreeMarginBed(WINDOW, 3, 3, .3, LAND, () -> true)
+                .status() == Status.CANCELLED, "survey pre-cancellation is atomic");
+        AtomicInteger visits = new AtomicInteger();
+        BedSurvey cancelled = S2InheritedGlacierEvolution.surveyIceFreeMarginBed(WINDOW, 3, 3, .3, LAND,
+                () -> visits.incrementAndGet() >= 20);
+        check(cancelled.status() == Status.CANCELLED && cancelled.selected() == null && visits.get() == 20,
+                "mid-survey cancellation cannot publish its current best candidate");
+        check(land.equals(S2InheritedGlacierEvolution.surveyIceFreeMarginBed(WINDOW, 3, 3, .3, LAND, () -> false)),
+                "cancelled survey scratch state cannot perturb retry");
+        System.out.println("S2_MARGIN_SURVEY old_internal_filter_threshold=.2 new_margin_rank_threshold=.3"
+                + " unchanged_physical_slope_cap=.3 old=" + old + " strict=" + strict + " land=" + land);
+        return land.selected();
+    }
+
+    private static void assertBruteForceMinimum(BedSurvey survey, IceBoundaryMode mode) {
+        double best = Double.POSITIVE_INFINITY;
+        Domain bestDomain = null;
+        // Query the relief independently at global centres, without the survey's sampled-array indexing.
+        for (int z = 21; z <= 32; z++) for (int x = 21; x <= 32; x++) {
+            Domain candidate = new Domain(73, x, z, 3, 3, 16);
+            double score = score(candidate, mode);
+            if (score < best) { best = score; bestDomain = candidate; }
+            if (survey.selected() != null)
+                check(score >= survey.maximumBedSlope(), "no eligible fixed-window candidate has lower measured score");
+        }
+        bits(survey.maximumBedSlope(), best, "independent exhaustive minimum uses every required face");
+        if (survey.selected() != null) check(survey.selected().equals(bestDomain), "canonical first minimum wins ties");
+    }
+
+    private static double score(Domain d, IceBoundaryMode mode) {
+        var relief = new S2InheritedRelief(d.seed());
+        double maximum = 0;
+        for (int z = d.minGridZ(); z < d.minGridZ() + d.depth(); z++)
+            for (int x = d.minGridX(); x < d.minGridX() + d.width(); x++)
+                for (var side : S2InheritedGlacierEvolution.Side.values()) {
+                    int ox = x + side.dx, oz = z + side.dz;
+                    boolean inside = inside(d, ox, oz);
+                    if (inside && (side.dx < 0 || side.dz < 0)) continue;
+                    double difference = bed(relief, d, x, z) - bed(relief, d, ox, oz);
+                    maximum = Math.max(maximum, (inside || mode == IceBoundaryMode.ICE_FREE_MARGIN
+                            ? Math.abs(difference) : Math.max(0, difference)) / d.cellSizeMetres());
+                }
+        return maximum;
+    }
+
+    private static void completedGeometryAndBudgets(Request request, Result result) {
+        complete(result);
+        Domain d = request.domain();
+        var mesh = result.completed().inheritedMesh();
+        var history = result.completed().history();
+        var relief = new S2InheritedRelief(d.seed());
+        check(mesh.nodes().size() == 9 && mesh.edges().size() == 12 && mesh.ports().size() == 12,
+                "3x3 physical support contains all 12 internal and 12 exterior faces");
+        var expectedPorts = new HashSet<String>();
+        var faceCounts = new HashMap<String, Integer>();
+        for (int z = d.minGridZ(); z < d.minGridZ() + 3; z++) for (int x = d.minGridX(); x < d.minGridX() + 3; x++)
+            for (var side : S2InheritedGlacierEvolution.Side.values()) if (!inside(d, x + side.dx, z + side.dz)) {
+                String id = S2InheritedGlacierEvolution.portId(x, z, side);
+                check(expectedPorts.add(id), "canonical exterior identity is unique");
+                faceCounts.merge(x + ":" + z, 1, Integer::sum);
+                IceBoundary boundary = request.boundaries().stream().filter(b -> b.portId().equals(id)).findFirst().orElseThrow();
+                var port = mesh.ports().stream().filter(p -> p.id().equals(id)).findFirst().orElseThrow();
+                double outsideBed = bed(relief, d, x + side.dx, z + side.dz);
+                bits(boundary.exteriorIceSurfaceYMetres(), outsideBed, "explicit boundary inherits exact outside bare bed");
+                bits(port.externalSurfaceYMetres(), outsideBed, "canonical mesh port inherits same datum");
+                check(boundary.mode() == LAND && boundary.faceWidthMetres() == 16
+                                && boundary.sourceIceCubicMetres() == 0 && boundary.deliveryIceCubicMetresPerYear() == 0,
+                        "every exterior face is explicit, measured-width, finite no-import land condition");
+                check(port.mode() == BoundaryMode.NO_FLUX && !port.allowWaterExport() && !port.allowSolidExport(),
+                        "ice export does not authenticate an unrelated ground or water outlet");
+            }
+        check(expectedPorts.size() == 12 && faceCounts.size() == 8
+                        && faceCounts.values().stream().filter(n -> n == 2).count() == 4,
+                "four corners retain two faces and four other perimeter cells retain one");
+        for (var node : mesh.nodes()) {
+            bits(node.bedrockYMetres(), relief.elevation(node.xMetres(), node.zMetres()),
+                    "initial bed is exact unflattened inherited midpoint source");
+            check(node.areaSquareMetres() == 256, "numeric support uses declared square-cell area");
+        }
+        check(history.initialNodes().stream().allMatch(n -> n.iceThicknessMetres() == 0
+                        && n.sedimentSolidCubicMetres() == 0), "initial ice and sediments are zero, never surveyed in by the filter");
+        check(history.iceBalance().accumulatedIceCubicMetres() > 0 && history.iceBalance().exportedIceCubicMetres() > 0
+                && history.iceBalance().finalIceCubicMetres() == 0, "cold ice accumulates and exports, warm retreat exhausts it");
+        check(history.transfers().stream().noneMatch(t -> t.kind() == TransferKind.ICE_IMPORT && t.iceCubicMetres() > 0),
+                "no prescribed imported ice funds the result");
+        check(history.history().size() == 2 && history.history().stream().allMatch(h -> h.complete() && h.executedYears() == 4),
+                "both four-year epochs execute fully");
+        var first = history.history().get(0);
+        var second = history.history().get(1);
+        check(first.after().equals(second.before()) && first.afterFingerprint().equals(second.beforeFingerprint())
+                && first.sourcesAfter().equals(second.sourcesBefore()), "epochs inherit exact numeric state and source inventories");
+        double cut = 0, deposit = 0, maxCut = 0, maxDeposit = 0;
+        int changedIntegerMidpoints = 0;
+        for (var initial : history.initialNodes()) {
+            var end = history.node(initial.id());
+            double lowering = initial.bedrockYMetres() - end.bedrockYMetres();
+            check(lowering >= 0 && lowering <= 1 && end.remainingErodibleRockCubicMetres() >= 0,
+                    "measured cell cut respects its finite one-metre rock inventory");
+            cut += lowering * initial.areaSquareMetres();
+            deposit += end.sedimentSolidCubicMetres();
+            maxCut = Math.max(maxCut, lowering);
+            maxDeposit = Math.max(maxDeposit, end.sedimentBulkThicknessMetres());
+            if (Math.floor(initial.groundYMetres()) != Math.floor(end.groundYMetres())) changedIntegerMidpoints++;
+        }
+        var ice = history.iceBalance();
+        var solid = history.solidBalance();
+        check(cut > 0 && deposit > 0 && solid.exportedCubicMetres() > 0 && solid.debrisStorageCubicMetres() == 0,
+                "actual rock debit funds both exported debris and positive retreat deposits");
+        check(close(cut, solid.detachedRockCubicMetres()) && close(deposit, solid.depositedCubicMetres())
+                && close(cut, deposit + solid.exportedCubicMetres()), "open solid budget includes exported rock, not deposit-only equality");
+        check(close(ice.initialIceCubicMetres() + ice.accumulatedIceCubicMetres() + ice.suppliedIceCubicMetres(),
+                ice.finalIceCubicMetres() + ice.ablatedIceCubicMetres() + ice.exportedIceCubicMetres()), "open ice budget closes explicitly");
+        check(close(ice.residualIceCubicMetres(), 0) && close(solid.residualCubicMetres(), 0)
+                && close(history.waterEquivalentBalance().precipitationResidualCubicMetres(), 0)
+                && close(history.liquidWaterBalance().residualCubicMetres(), 0), "ice, solid and both water ledgers close");
+        double debrisExport = history.transfers().stream().filter(t -> t.kind() == TransferKind.DEBRIS_EXPORT)
+                .mapToDouble(t -> t.solidCubicMetres()).sum();
+        check(close(debrisExport, solid.exportedCubicMetres()) && history.transfers().stream()
+                        .filter(t -> t.kind() == TransferKind.ICE_EXPORT || t.kind() == TransferKind.DEBRIS_EXPORT)
+                        .allMatch(t -> expectedPorts.contains(t.toId())), "actual exports retain exhaustive canonical destination identities");
+        System.out.printf(java.util.Locale.ROOT,
+                "S2_OPEN_LAND domain=%s ice_export_m3=%.12g cut_m3=%.12g deposit_m3=%.12g debris_export_m3=%.12g max_bed_lowering_m=%.12g max_deposit_thickness_m=%.12g changed_integer_ground_midpoints=%d midpoint_diagnostic_only=true work=%d steps=%d%n",
+                d, ice.exportedIceCubicMetres(), cut, deposit, debrisExport, maxCut, maxDeposit,
+                changedIntegerMidpoints, result.workConsumed(), result.acceptedSteps());
+    }
+
+    private static void refusalsAndReplay(Request request, Result reference) {
+        var wrong = new ArrayList<>(request.boundaries());
+        IceBoundary first = wrong.get(0);
+        wrong.set(0, IceBoundary.iceFreeLandMargin(first.portId(), Math.nextUp(first.exteriorIceSurfaceYMetres()), 16, EVIDENCE));
+        atomic(S2InheritedGlacierEvolution.evaluate(request(request.domain(), wrong), () -> false), Status.REJECTED,
+                "noncanonical outside datum rejects atomically");
+        var missing = new ArrayList<>(request.boundaries());
+        missing.remove(0);
+        atomic(S2InheritedGlacierEvolution.evaluate(request(request.domain(), missing), () -> false), Status.REJECTED,
+                "every exterior face is mandatory");
+        atomic(S2InheritedGlacierEvolution.evaluate(request, () -> true), Status.CANCELLED, "pre-run cancellation");
+        AtomicInteger census = new AtomicInteger();
+        Result counted = S2InheritedGlacierEvolution.evaluate(request, () -> { census.incrementAndGet(); return false; });
+        complete(counted);
+        int middle = Math.max(2, census.get() / 2);
+        AtomicInteger visits = new AtomicInteger();
+        atomic(S2InheritedGlacierEvolution.evaluate(request, () -> visits.incrementAndGet() >= middle),
+                Status.CANCELLED, "mid-run cancellation exposes no partial terrain");
+        check(visits.get() == middle, "cancelled execution stops at observed checkpoint");
+        Result retry = S2InheritedGlacierEvolution.evaluate(request, () -> false);
+        same(reference, retry, "clean retry after cancelled scratch state");
+        var reverse = new ArrayList<>(request.boundaries());
+        Collections.reverse(reverse);
+        same(reference, S2InheritedGlacierEvolution.evaluate(request(request.domain(), reverse), () -> false),
+                "boundary order cannot affect the executed result");
+    }
+
+    private static void causalControls(Request base) {
+        Request dry = new Request(base.domain(), 0, 1, .35, PARAMETERS, PHYSICS,
+                base.boundaries(), base.epochs(), LIMITS, EVIDENCE);
+        Result dryResult = S2InheritedGlacierEvolution.evaluate(dry, () -> false);
+        complete(dryResult);
+        var dryHistory = dryResult.completed().history();
+        check(dryHistory.iceBalance().accumulatedIceCubicMetres() == 0
+                        && dryHistory.iceBalance().exportedIceCubicMetres() == 0
+                        && dryHistory.solidBalance().detachedRockCubicMetres() == 0
+                        && dryHistory.nodes().equals(dryHistory.initialNodes()),
+                "zero precipitation control creates no ice, export or erosion");
+
+        Request noRock = new Request(base.domain(), .2, 0, .35, PARAMETERS, PHYSICS,
+                base.boundaries(), base.epochs(), LIMITS, EVIDENCE);
+        Result noRockResult = S2InheritedGlacierEvolution.evaluate(noRock, () -> false);
+        complete(noRockResult);
+        var noRockHistory = noRockResult.completed().history();
+        check(noRockHistory.iceBalance().exportedIceCubicMetres() > 0
+                        && noRockHistory.solidBalance().detachedRockCubicMetres() == 0
+                        && noRockHistory.solidBalance().exportedCubicMetres() == 0
+                        && noRockHistory.solidBalance().depositedCubicMetres() == 0,
+                "zero erodible stock permits ice export but cannot fund debris or deposits");
+
+        Request still = new Request(base.domain(), .2, 1, .35, new Parameters(0, 0, .01), PHYSICS,
+                base.boundaries(), base.epochs(), LIMITS, EVIDENCE);
+        Result stillResult = S2InheritedGlacierEvolution.evaluate(still, () -> false);
+        complete(stillResult);
+        var stillHistory = stillResult.completed().history();
+        check(stillHistory.history().get(0).after().stream().anyMatch(n -> n.iceThicknessMetres() > 0)
+                        && stillHistory.iceBalance().exportedIceCubicMetres() == 0
+                        && stillHistory.solidBalance().detachedRockCubicMetres() == 0,
+                "disabled deformation and sliding still accumulate cold ice but cannot erode or export it");
+    }
+
+    private static List<IceBoundary> boundaries(Domain d) {
+        var result = new ArrayList<IceBoundary>();
+        var relief = new S2InheritedRelief(d.seed());
+        for (int z = d.minGridZ(); z < d.minGridZ() + d.depth(); z++)
+            for (int x = d.minGridX(); x < d.minGridX() + d.width(); x++)
+                for (var side : S2InheritedGlacierEvolution.Side.values()) if (!inside(d, x + side.dx, z + side.dz))
+                    result.add(IceBoundary.iceFreeLandMargin(S2InheritedGlacierEvolution.portId(x, z, side),
+                            bed(relief, d, x + side.dx, z + side.dz), d.cellSizeMetres(), EVIDENCE));
+        return List.copyOf(result);
+    }
+
+    private static Request request(Domain d, List<IceBoundary> boundaries) {
+        return new Request(d, .2, 1, .35, PARAMETERS, PHYSICS, boundaries,
+                List.of(epoch("cold", -5), epoch("warm-retreat", 10)), LIMITS, EVIDENCE);
+    }
+
+    private static Epoch epoch(String id, double temperature) {
+        return new Epoch(id, 4, new Climate(temperature, 128, 0, 1, 0, 2, 0, .8, EVIDENCE));
+    }
+
+    private static boolean inside(Domain d, int x, int z) {
+        return x >= d.minGridX() && x < d.minGridX() + d.width()
+                && z >= d.minGridZ() && z < d.minGridZ() + d.depth();
+    }
+
+    private static double bed(S2InheritedRelief relief, Domain d, int x, int z) {
+        return relief.elevation((x + .5) * d.cellSizeMetres(), (z + .5) * d.cellSizeMetres());
+    }
+
+    private static void same(Result reference, Result actual, String message) {
+        complete(actual);
+        check(reference.completed().fingerprint().equals(actual.completed().fingerprint())
+                        && reference.completed().history().nodes().equals(actual.completed().history().nodes())
+                        && reference.completed().history().transfers().equals(actual.completed().history().transfers())
+                        && reference.workConsumed() == actual.workConsumed() && reference.acceptedSteps() == actual.acceptedSteps(), message);
+    }
+
+    private static void complete(Result result) {
+        check(result.status() == Status.COMPLETE && result.completed() != null,
+                "expected complete, got " + result.status() + ": " + result.detail());
+    }
+
+    private static void atomic(Result result, Status status, String message) {
+        check(result.status() == status && result.completed() == null,
+                message + ": " + result.status() + " " + result.detail());
+    }
+
+    private static void bits(double actual, double expected, String message) {
+        check(Double.doubleToLongBits(actual) == Double.doubleToLongBits(expected), message);
+    }
+
+    private static boolean close(double a, double b) {
+        return Math.abs(a - b) <= 1e-8 + 1e-10 * Math.max(Math.abs(a), Math.abs(b));
+    }
+
+    private static void check(boolean condition, String message) {
+        checks++;
+        if (!condition) throw new AssertionError(message);
+    }
+}

@@ -18,6 +18,8 @@ MAIN_ROOT = ROOT / "src/main/java"
 TEST_ROOT = ROOT / "src/test/java"
 NEW_TEST = TEST_ROOT / "com/geolab/worldgen/v5/S2InheritedGlacierEvolutionTest.java"
 NATURAL_TEST = TEST_ROOT / "com/geolab/worldgen/natural/SparseGlacialHistoryTest.java"
+LAND_TEST = TEST_ROOT / "com/geolab/worldgen/v5/S2OpenLandGlacierEvolutionTest.java"
+NATURAL_LAND_TEST = TEST_ROOT / "com/geolab/worldgen/natural/SparseGlacialLandMarginTest.java"
 BASE = ROOT / "work/s2-glacier-evolution"
 COMPILE_TIMEOUT_SECONDS = 120
 TEST_TIMEOUT_SECONDS = 45
@@ -32,8 +34,8 @@ def relative(path: Path) -> str:
 
 
 def candidate_sources() -> list[Path]:
-    # Production sources are transitive javac candidates; only the two requested tests are candidates.
-    return sorted([*MAIN_ROOT.rglob("*.java"), NEW_TEST, NATURAL_TEST], key=relative)
+    # Production sources are transitive javac candidates; all four executed tests are explicit candidates.
+    return sorted([*MAIN_ROOT.rglob("*.java"), NEW_TEST, NATURAL_TEST, LAND_TEST, NATURAL_LAND_TEST], key=relative)
 
 
 def parsed_sources(verbose_log: str, candidates: list[Path]) -> tuple[list[Path], list[str]]:
@@ -116,7 +118,7 @@ def main() -> int:
         MAIN_ROOT / "com/geolab/worldgen/natural/SparseGlacialHistory.java",
         MAIN_ROOT / "com/geolab/worldgen/v5/S2InheritedRelief.java",
         MAIN_ROOT / "com/geolab/worldgen/v5/S2InheritedGlacierEvolution.java",
-        NEW_TEST, NATURAL_TEST,
+        NEW_TEST, NATURAL_TEST, LAND_TEST, NATURAL_LAND_TEST,
     ]
     compile_argv = [
         "javac", "-J-Xmx512m", "-J-Duser.language=en", "-J-Duser.country=US",
@@ -141,8 +143,16 @@ def main() -> int:
             [*java_common, "com.geolab.worldgen.natural.SparseGlacialHistoryTest"],
             run / "02-sparse-glacial-history-test.log", TEST_TIMEOUT_SECONDS,
         ))
+        commands.append(run_command(
+            [*java_common, "com.geolab.worldgen.v5.S2OpenLandGlacierEvolutionTest"],
+            run / "03-s2-open-land-glacier-evolution-test.log", TEST_TIMEOUT_SECONDS,
+        ))
+        commands.append(run_command(
+            [*java_common, "com.geolab.worldgen.natural.SparseGlacialLandMarginTest"],
+            run / "04-sparse-glacial-land-margin-test.log", TEST_TIMEOUT_SECONDS,
+        ))
 
-    # Final hashes are deliberately taken after both test processes, so source drift during tests is visible.
+    # Final hashes follow all four test processes, so source drift during tests is visible.
     final_hashes = {relative(source): digest(source) for source in candidates}
     changed = sorted(path for path, hash_before in before.items() if final_hashes.get(path) != hash_before)
     parsed_evidence = [
@@ -159,7 +169,7 @@ def main() -> int:
     explicit_parsed = {relative(source) for source in parsed}
     expected_explicit = {relative(source) for source in explicit}
     passed = (
-        len(commands) == 3
+        len(commands) == 5
         and all(command["exit_code"] == 0 for command in commands)
         and expected_explicit.issubset(explicit_parsed)
         and not unmatched
