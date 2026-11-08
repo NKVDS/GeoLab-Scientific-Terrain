@@ -112,14 +112,17 @@ public final class S2HillslopeHistory {
         }
         for(int step=0;step<steps;step++) {
             check(cancelled);
+            // Weathering, donor requests and funded updates need successive 0/1/2 rings.
+            int inset=reference?0:2*step,requestInset=reference?0:inset+1,updateInset=reference?0:inset+2;
             double[] produced=new double[n],surface=new double[n],scale=new double[n];
             double[][] request=new double[4][n];
-            for(int i=0;i<n;i++) {
+            for(int z=inset;z<h-inset;z++)for(int x=inset;x<w-inset;x++) {
+                int i=z*w+x;
                 double loss=CoverLimitedWeathering.bedrockLoss(rate,.5,solid[i]/(area*SOLID_FRACTION),.35,dt);
                 produced[i]=loss*area;rock[i]-=loss;solid[i]+=produced[i];
                 surface[i]=rock[i]+solid[i]/(area*SOLID_FRACTION);
             }
-            for(int z=0;z<h;z++)for(int x=0;x<w;x++) {
+            for(int z=requestInset;z<h-requestInset;z++)for(int x=requestInset;x<w-requestInset;x++) {
                 int i=z*w+x;double outgoing=0;
                 for(int d=0;d<4;d++) {
                     int xx=x+DX[d],zz=z+DZ[d];if(xx<0||zz<0||xx>=w||zz>=h)continue;
@@ -133,9 +136,9 @@ public final class S2HillslopeHistory {
                 scale[i]=outgoing>0?Math.min(1,solid[i]/outgoing):1;
             }
             double[] next=new double[n],flux=new double[4];
-            for(int z=0;z<h;z++) {
+            for(int z=updateInset;z<h-updateInset;z++) {
                 check(cancelled);
-                for(int x=0;x<w;x++) {
+                for(int x=updateInset;x<w-updateInset;x++) {
                 int i=z*w+x;java.util.Arrays.fill(flux,0);double outgoing=0,incoming=0;
                 for(int d=0;d<4;d++) {
                     int xx=x+DX[d],zz=z+DZ[d];if(xx<0||zz<0||xx>=w||zz>=h)continue;

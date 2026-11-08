@@ -25,6 +25,7 @@ SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/v5/S2IceErosionLedger.j
 SOURCES.append(ROOT / 'src/test/java/com/geolab/worldgen/v5/S2IceErosionLedgerTest.java')
 SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/v5/S2TalusRedistribution.java')
 SOURCES.append(ROOT / 'src/test/java/com/geolab/worldgen/v5/S2TalusRedistributionTest.java')
+SOURCES.append(ROOT / 'src/test/java/com/geolab/worldgen/v5/S2HillslopeCausalHaloTest.java')
 SOURCES.append(ROOT / 'src/test/java/com/geolab/worldgen/v5/S2SeededTalusTest.java')
 SOURCES.append(ROOT / 'src/main/java/com/geolab/worldgen/v5/S2InheritedRockMass.java')
 SOURCES.append(ROOT / 'src/test/java/com/geolab/worldgen/v5/S2InheritedRockMassTest.java')
@@ -107,12 +108,13 @@ SOURCES.append(ROOT / 'src/test/java/com/geolab/worldgen/v5/S2PostRunoffSlabHist
 SOURCES.append(ROOT / 'src/test/java/com/geolab/worldgen/v5/S2SeededPostRunoffSlabTest.java')
 
 POST_RUNOFF_TESTS = ('S2PostRunoffSlabHistoryTest', 'S2SeededPostRunoffSlabTest')
+SUPPORT_TESTS = ('S2HillslopeCausalHaloTest',)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--java', default='java')
     parser.add_argument('--export', action='store_true')
-    parser.add_argument('--only', choices=POST_RUNOFF_TESTS + ('S2AlpineSnowHistoryTest', 'S2GravitationalSnowProvenanceTest', 'S2RunoffGravitationalSnowRedistributionTest', 'S2TransportedSnowLayerHistoryTest', 'S2SpatialGravitationalSnowRedistributionTest', 'S2SpatialSnowSourceHistoryTest', 'S2SpatialSnowLayerHistoryTest', 'S2SpatialSeasonalSnowIceHistoryTest', 'S2VariableIceReachTransportTest', 'S2SeasonalSnowIceHistoryTest', 'S2SnowLayerHistoryTest', 'S2IceReachClimateStepTest', 'S2IceReachTransportTest', 'S2SpatialIceHistoryTest', 'S2SurfaceIceHistoryTest', 'S2InheritedAxisOccupancyTest', 'S2InheritedAxisGlacialScenarioTest', 'S2InheritedAxisSectionsTest', 'S2InheritedValleyAxisTest', 'S2SharedSummitApproachesTest', 'S2SectionRockFootprintTest', 'S2SharedRockLedgerTest', 'S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest', 'S2GlenShearTest', 'S2IceSectionFlowTest', 'S2IceSectionMeshTest', 'S2IceSectionProfileTest', 'S2IceSectionStorageTest', 'S2IceErosionLedgerTest', 'S2IceBedEvolutionTest', 'S2IceSectionRemapTest', 'S2SectionErosionFeedbackTest', 'S2SectionRockInventoryTest', 'S2DrySlabHistoryTest', 'S2InheritedRockMassTest', 'S2VariableRockTerrainTest', 'S2BedrockRunoffHistoryTest', 'S2DistributedRunoffTest', 'S2SeededDistributedRunoffTest', 'S2MaterialAwareRunoffHistoryTest', 'S2SeededMaterialAwareRunoffTest', 'S2RunoffTalusRedistributionTest', 'S2SeededRunoffTalusTest', 'S2SeededBedrockRunoffTest', 'S2TalusRedistributionTest', 'S2SeededTalusTest', 'S2SeededDrySlabTest', 'S2SectionErosionHistoryTest', 'S2SeededSectionHistoryTest', 'S2SeededSectionFeedbackTest', 'S2GlacialSectionScenarioTest', 'S2GlacialLongitudinalBalanceTest'),
+    parser.add_argument('--only', choices=SUPPORT_TESTS + POST_RUNOFF_TESTS + ('S2AlpineSnowHistoryTest', 'S2GravitationalSnowProvenanceTest', 'S2RunoffGravitationalSnowRedistributionTest', 'S2TransportedSnowLayerHistoryTest', 'S2SpatialGravitationalSnowRedistributionTest', 'S2SpatialSnowSourceHistoryTest', 'S2SpatialSnowLayerHistoryTest', 'S2SpatialSeasonalSnowIceHistoryTest', 'S2VariableIceReachTransportTest', 'S2SeasonalSnowIceHistoryTest', 'S2SnowLayerHistoryTest', 'S2IceReachClimateStepTest', 'S2IceReachTransportTest', 'S2SpatialIceHistoryTest', 'S2SurfaceIceHistoryTest', 'S2InheritedAxisOccupancyTest', 'S2InheritedAxisGlacialScenarioTest', 'S2InheritedAxisSectionsTest', 'S2InheritedValleyAxisTest', 'S2SharedSummitApproachesTest', 'S2SectionRockFootprintTest', 'S2SharedRockLedgerTest', 'S2RockfallHistoryTest', 'S2RunoffHistoryTest', 'S2DrainageSurveyTest', 'S2GlenShearTest', 'S2IceSectionFlowTest', 'S2IceSectionMeshTest', 'S2IceSectionProfileTest', 'S2IceSectionStorageTest', 'S2IceErosionLedgerTest', 'S2IceBedEvolutionTest', 'S2IceSectionRemapTest', 'S2SectionErosionFeedbackTest', 'S2SectionRockInventoryTest', 'S2DrySlabHistoryTest', 'S2InheritedRockMassTest', 'S2VariableRockTerrainTest', 'S2BedrockRunoffHistoryTest', 'S2DistributedRunoffTest', 'S2SeededDistributedRunoffTest', 'S2MaterialAwareRunoffHistoryTest', 'S2SeededMaterialAwareRunoffTest', 'S2RunoffTalusRedistributionTest', 'S2SeededRunoffTalusTest', 'S2SeededBedrockRunoffTest', 'S2TalusRedistributionTest', 'S2SeededTalusTest', 'S2SeededDrySlabTest', 'S2SectionErosionHistoryTest', 'S2SeededSectionHistoryTest', 'S2SeededSectionFeedbackTest', 'S2GlacialSectionScenarioTest', 'S2GlacialLongitudinalBalanceTest'),
                         help='Run only the selected checks after compiling all S2 sources')
     args = parser.parse_args()
     base = ROOT / 'work/s2-model'
@@ -146,7 +148,7 @@ def main():
                          'com.geolab.worldgen.v5.S2SurfaceCacheEquivalenceTest',
                          str(ROOT / 'build/libs/geolab-0.3.8-playtest.41.jar')])
     if not args.only:
-        for name in POST_RUNOFF_TESTS:
+        for name in SUPPORT_TESTS + POST_RUNOFF_TESTS:
             commands.append([args.java, '-Xmx512m', '-cp', str(classes),
                              'com.geolab.worldgen.v5.' + name])
         commands.append([args.java, '-Xmx512m', '-cp', str(classes),
