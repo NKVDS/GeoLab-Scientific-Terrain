@@ -29,3 +29,16 @@ C1 独立核对连续地面、雪层量化和高度范围；G2 落块后，C2 �
 可重复运行：`python tools/verify_integrated_alpine.py S2AlpineColumnCheckTest S2MetreSnowRedistributionTest S2LoadedColumnObservationTest`。四项也注册为 Gradle `verify<ClassName>` 任务。
 
 正式构建已尝试：环境Java21，项目Java25自动下载被代理403拒绝；NeoForge Maven地址也返回403。Minecraft编译、实际入世、保存重开、客户端及C2原生读回均未通过运行验证。本次不提供JAR，不替换玩家实例。
+
+## 后续：可复现米级对照预览
+
+新增 `python tools/preview_integrated_alpine.py --seed 73 --x 400 --z 400 --side 16`。任意种子与有效坐标可选，窗口边长上限64米；每次新编译真实模型，输出 `work/alpine-preview/` 下的CSV、SVG和JSON回执。不会以另一套绘图高度函数替换生产模型。
+
+SVG并列显示v15雪、v17雪与变化，前两图共用雪厚色阶；每格1米，悬停显示坐标、实际投影地面顶面及前后雪层。CSV另含连续岩面、覆盖厚度、输入/入流/出流/终态雪水和量化余量。完成整窗口物量检查后才写CSV。它是模型投影预览，不是Minecraft截图，也未实现玩家步行路线或奇观编排。
+
+本次实跑及XML解析通过：
+
+- [seed73 对照图](evidence/integrated-alpine-preview-2026-11-10/seed-73/comparison.svg)，(400,400)起256柱，21柱改变；雪水残差 -3.91e-14 m³。
+- [seed74 对照图](evidence/integrated-alpine-preview-2026-11-10/seed-74/comparison.svg)，(-128,256)起256柱，30柱改变；雪水残差 2.13e-14 m³。
+
+雪层向下取整造成的未表示水当量分别约5.4721、5.7036 m³，单独保留，不作为消融、外流或科学过程损失。物理库存守恒不意味着离散方块体积精确相等。本轮扩充观察与反馈能力，没有改变地形算法或提升v17默认地位。

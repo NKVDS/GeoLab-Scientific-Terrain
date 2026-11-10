@@ -1,0 +1,8 @@
+{
+  "seed": 73,
+  "min_x": 400,
+  "min_z": 400,
+  "side": 16,
+  "minecraft_tested": false,
+  "receipt": "seed=73 columns=256 changed=21 water_residual_m3=-3.90798504668e-14 quantization_loss_m3=5.47212567746 minecraft_tested=false"
+}
