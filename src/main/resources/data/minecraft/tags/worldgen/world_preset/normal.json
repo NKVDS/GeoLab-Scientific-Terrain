@@ -9,6 +9,7 @@
     "geolab:scientific_region_terrain_playable_finite_source_fill",
     "geolab:scientific_region_terrain_playable_sheltered_snow",
     "geolab:scientific_region_terrain_playable_heterogeneous_snow",
-    "geolab:scientific_region_terrain_playable_expanded_draining"
+    "geolab:scientific_region_terrain_playable_expanded_draining",
+    "geolab:s2_integrated_alpine_experiment"
   ]
 }

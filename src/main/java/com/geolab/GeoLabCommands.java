@@ -15,6 +15,8 @@ import com.geolab.worldgen.performance.PlanningCancellation;
 import com.geolab.worldgen.v5.V5S1ObservationSearch;
 import com.geolab.worldgen.v5.V5S1LiveObservation;
 import com.geolab.worldgen.v5.V5S1WorldLifecycle;
+import com.geolab.worldgen.v5.S2SeededAlpineChunkGenerator;
+import com.geolab.worldgen.v5.S2LoadedColumnObservation;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -43,6 +45,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -73,8 +76,14 @@ public final class GeoLabCommands {
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("geolab")
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .then(Commands.literal("inspect").executes(c -> inspectS2(c.getSource())))
                 .then(Commands.literal("list").executes(c -> {
                     try {
+                        if (c.getSource().getLevel().getChunkSource().getGenerator() instanceof S2SeededAlpineChunkGenerator) {
+                            c.getSource().sendSuccess(() -> Component.literal("S2 高山高寒现场反馈：/geolab inspect\n"
+                                    + "读取脚下已加载方块柱，并显示种子、生成版本及坐标供复现。"), false);
+                            return 1;
+                        }
                         if (c.getSource().getLevel().getChunkSource().getGenerator() instanceof V5S1ChunkGenerator) {
                             var labels = V5S1ObservationSearch.LABELS;
                             c.getSource().sendSuccess(() -> Component.literal("V5 S1 冻结投影观测点候选：\n"
@@ -117,6 +126,48 @@ public final class GeoLabCommands {
                                                         .executes(c -> beginCorridor(c, IntegerArgumentType.getInteger(c, "radius"),
                                                                 IntegerArgumentType.getInteger(c, "route"),
                                                                 IntegerArgumentType.getInteger(c, "station")))))))));
+    }
+
+    /** A single loaded column costs at most 384 block reads; no history work or chunk ticket. */
+    private static int inspectS2(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        ServerLevel level = source.getLevel();
+        if (!(level.getChunkSource().getGenerator() instanceof S2SeededAlpineChunkGenerator generator)) {
+            source.sendFailure(Component.literal("/geolab inspect 用于 S2 高山高寒世界。"));
+            return 0;
+        }
+        BlockPos position = player.blockPosition();
+        int x = position.getX(), z = position.getZ();
+        var chunk = level.getChunkSource().getChunkNow(Math.floorDiv(x, 16), Math.floorDiv(z, 16));
+        if (chunk == null) {
+            source.sendFailure(Component.literal("当前位置区块尚未加载；本命令不会请求生成区块。"));
+            return 0;
+        }
+        if (level.getHeight() != generator.getGenDepth()) {
+            source.sendFailure(Component.literal("当前维度高度与 S2 生成器不匹配，未读取地形。"));
+            return 0;
+        }
+        var observed = S2LoadedColumnObservation.read(level.getMinY(), level.getMaxY(), y -> {
+            var state = chunk.getBlockState(new BlockPos(x, y, z));
+            var material = state.isAir() ? S2LoadedColumnObservation.Material.AIR
+                    : state.is(Blocks.STONE) ? S2LoadedColumnObservation.Material.STONE
+                    : state.is(Blocks.GRAVEL) ? S2LoadedColumnObservation.Material.GRAVEL
+                    : state.is(Blocks.SNOW_BLOCK) ? S2LoadedColumnObservation.Material.SNOW_BLOCK
+                    : state.is(Blocks.SNOW) ? S2LoadedColumnObservation.Material.SNOW_LAYER
+                    : S2LoadedColumnObservation.Material.OTHER;
+            return new S2LoadedColumnObservation.Block(material,
+                    state.is(Blocks.SNOW) ? state.getValue(SnowLayerBlock.LAYERS) : 0, state.toString());
+        });
+        String top = observed.topY().isPresent() ? Integer.toString(observed.topY().getAsInt()) : "无非空气方块";
+        String text = String.format(Locale.ROOT,
+                "S2 现场反馈：seed=%d，model=%s\n位置=%d %d %d；实际最高方块 Y=%s，%s\n"
+                        + "全柱统计：石头=%d，砂砾=%d，雪块=%d，雪层合计=%d/8，其他方块=%d；雪厚合计=%.3f 米。\n"
+                        + "仅读取当前已加载方块，包含玩家改动；未重算初始生成，不判定冰川、奇观或 3:2。",
+                level.getSeed(), generator.model(), x, position.getY(), z, top, observed.topDescription(),
+                observed.stoneBlocks(), observed.gravelBlocks(), observed.snowBlocks(),
+                observed.snowLayerEighths(), observed.otherBlocks(), observed.snowMetres());
+        source.sendSuccess(() -> Component.literal(text), false);
+        return 1;
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> branch(String name, boolean teleport) {

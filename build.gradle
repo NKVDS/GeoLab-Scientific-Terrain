@@ -3749,3 +3749,25 @@ tasks.register('verifyCausalJointIntactRockArchive', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.causal.CausalJointIntactRockArchiveTest'
 }
+
+// Focused integrated-alpine checks; Minecraft acceptance remains separate.
+tasks.register('verifyS2AlpineColumnCheck', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2AlpineColumnCheckTest'
+}
+tasks.register('verifyS2MetreSnowRedistribution', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2MetreSnowRedistributionTest'
+}
+tasks.register('verifyS2LoadedColumnObservation', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2LoadedColumnObservationTest'
+}
+tasks.register('verifyS2GlacialGroundReconstruction', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2GlacialGroundReconstructionTest'
+}

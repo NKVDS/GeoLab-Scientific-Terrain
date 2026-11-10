@@ -27,17 +27,19 @@ import net.minecraft.world.level.levelgen.structure.StructureSet;
 /** Small, ordinary-height S2 visual prototype; it has no V5 save lifecycle. */
 public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
     public static final String MODEL = S2MaterialAwareRunoffHistory.VERSION;
+    public static final String METRE_SNOW_MODEL = S2MetreSnowRedistribution.VERSION;
     private final String model;
     private volatile S2InheritedRelief inheritedRelief;
     private volatile S2HillslopeHistory hillslope;
     private volatile S2RockfallHistory rockfall;
     private volatile S2RunoffHistory runoff;
     private volatile S2AlpineSnowHistory snow;
+    private volatile S2MetreSnowRedistribution metreSnow;
     public static final MapCodec<S2SeededAlpineChunkGenerator> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(S2SeededAlpineChunkGenerator::getBiomeSource),
             com.mojang.serialization.Codec.STRING.optionalFieldOf("model", S2SeededAlpineRegion.VERSION).forGetter(g -> g.model)
     ).apply(i, (biomes, model) -> {
-        if (!MODEL.equals(model) && !S2PostRunoffSlabHistory.VERSION.equals(model) && !S2RunoffTalusRedistribution.VERSION.equals(model) && !S2DistributedRunoff.VERSION.equals(model) && !S2BedrockRunoffHistory.VERSION.equals(model) && !S2InheritedRockMass.VERSION.equals(model) && !S2TalusRedistribution.VERSION.equals(model) && !S2DrySlabHistory.VERSION.equals(model) && !S2AlpineSnowHistory.VERSION.equals(model) && !S2RunoffHistory.VERSION.equals(model) && !S2RockfallHistory.VERSION.equals(model) && !S2HillslopeHistory.REFINED_VERSION.equals(model) && !S2HillslopeHistory.VERSION.equals(model) && !S2WeatheringHistory.VERSION.equals(model) && !S2InheritedRelief.VERSION.equals(model) && !S2SeededAlpineRegion.VERSION.equals(model)) throw new IllegalArgumentException("Unsupported S2 model: " + model);
+        if (!MODEL.equals(model) && !METRE_SNOW_MODEL.equals(model) && !S2PostRunoffSlabHistory.VERSION.equals(model) && !S2RunoffTalusRedistribution.VERSION.equals(model) && !S2DistributedRunoff.VERSION.equals(model) && !S2BedrockRunoffHistory.VERSION.equals(model) && !S2InheritedRockMass.VERSION.equals(model) && !S2TalusRedistribution.VERSION.equals(model) && !S2DrySlabHistory.VERSION.equals(model) && !S2AlpineSnowHistory.VERSION.equals(model) && !S2RunoffHistory.VERSION.equals(model) && !S2RockfallHistory.VERSION.equals(model) && !S2HillslopeHistory.REFINED_VERSION.equals(model) && !S2HillslopeHistory.VERSION.equals(model) && !S2WeatheringHistory.VERSION.equals(model) && !S2InheritedRelief.VERSION.equals(model) && !S2SeededAlpineRegion.VERSION.equals(model)) throw new IllegalArgumentException("Unsupported S2 model: " + model);
         return new S2SeededAlpineChunkGenerator(biomes, model);
     }));
 
@@ -46,6 +48,12 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
     public S2SeededAlpineChunkGenerator(BiomeSource biomes) { this(biomes, MODEL); }
     private S2SeededAlpineChunkGenerator(BiomeSource biomes, String model) {
         super(biomes); this.model = model;
+    }
+
+    public String model() { return model; }
+
+    private boolean usesMaterialRunoff() {
+        return MODEL.equals(model) || METRE_SNOW_MODEL.equals(model);
     }
 
     private long requireSeed() {
@@ -58,7 +66,11 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
     }
     private Projection project(int x, int z) {
         long seed = requireSeed();
-        if (MODEL.equals(model) || S2PostRunoffSlabHistory.VERSION.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model) || S2DrySlabHistory.VERSION.equals(model) || S2AlpineSnowHistory.VERSION.equals(model)) {
+        if (usesMaterialRunoff() || S2PostRunoffSlabHistory.VERSION.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model) || S2DrySlabHistory.VERSION.equals(model) || S2AlpineSnowHistory.VERSION.equals(model)) {
+            if (METRE_SNOW_MODEL.equals(model)) {
+                var checked = S2AlpineColumnCheck.check(metreSnow.sample(x, z), getMinY(), getGenDepth());
+                return new Projection(checked.rockTop(), checked.groundTop(), checked.snowBlocks(), checked.snowLayers());
+            }
             var column = snow.sample(x,z);
             return new Projection(column.terrain().rockTop(), column.terrain().surfaceTop(),
                     column.snowBlocks(), column.snowLayers());
@@ -99,17 +111,17 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
             inheritedRelief = new S2InheritedRelief(seed);
             hillslope = S2HillslopeHistory.REFINED_VERSION.equals(model) ? S2HillslopeHistory.refined(inheritedRelief)
                     : new S2HillslopeHistory(inheritedRelief);
-            rockfall = MODEL.equals(model) || S2PostRunoffSlabHistory.VERSION.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model) || S2DrySlabHistory.VERSION.equals(model) || S2AlpineSnowHistory.VERSION.equals(model) || S2RunoffHistory.VERSION.equals(model) || S2RockfallHistory.VERSION.equals(model)
+            rockfall = usesMaterialRunoff() || S2PostRunoffSlabHistory.VERSION.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model) || S2DrySlabHistory.VERSION.equals(model) || S2AlpineSnowHistory.VERSION.equals(model) || S2RunoffHistory.VERSION.equals(model) || S2RockfallHistory.VERSION.equals(model)
                     ? new S2RockfallHistory(inheritedRelief) : null;
-            runoff = MODEL.equals(model) || S2PostRunoffSlabHistory.VERSION.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model) || S2DrySlabHistory.VERSION.equals(model) || S2AlpineSnowHistory.VERSION.equals(model) || S2RunoffHistory.VERSION.equals(model)
+            runoff = usesMaterialRunoff() || S2PostRunoffSlabHistory.VERSION.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model) || S2DrySlabHistory.VERSION.equals(model) || S2AlpineSnowHistory.VERSION.equals(model) || S2RunoffHistory.VERSION.equals(model)
                     ? new S2RunoffHistory(rockfall) : null;
-            if (MODEL.equals(model) || S2PostRunoffSlabHistory.VERSION.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model) || S2DrySlabHistory.VERSION.equals(model)) {
-                var materials = (MODEL.equals(model) || S2PostRunoffSlabHistory.VERSION.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model))
+            if (usesMaterialRunoff() || S2PostRunoffSlabHistory.VERSION.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model) || S2DrySlabHistory.VERSION.equals(model)) {
+                var materials = (usesMaterialRunoff() || S2PostRunoffSlabHistory.VERSION.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model))
                         ? new S2InheritedRockMass(seed) : null;
                 var slab = new S2DrySlabHistory(inheritedRelief, runoff, materials);
-                if (MODEL.equals(model) || S2PostRunoffSlabHistory.VERSION.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model)) {
+                if (usesMaterialRunoff() || S2PostRunoffSlabHistory.VERSION.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model)) {
                     var talus = new S2TalusRedistribution(slab);
-                    if (MODEL.equals(model)) {
+                    if (usesMaterialRunoff()) {
                         var incision = new S2MaterialAwareRunoffHistory(talus, inheritedRelief, materials);
                         snow = new S2AlpineSnowHistory(seed, incision::sampleSupport);
                     } else if (S2PostRunoffSlabHistory.VERSION.equals(model)) {
@@ -128,6 +140,7 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
             } else {
                 snow = S2AlpineSnowHistory.VERSION.equals(model) ? new S2AlpineSnowHistory(seed, runoff) : null;
             }
+            if (METRE_SNOW_MODEL.equals(model)) metreSnow = new S2MetreSnowRedistribution(snow::sample);
             worldSeed = seed; // publish the complete sampler before exposing the bound seed
         }
         return ChunkGeneratorStructureState.createForFlat(random, seed, biomeSource, java.util.stream.Stream.empty());
@@ -151,8 +164,30 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
             for (int y = getMinY(); y <= column.top(); y++)
                 chunk.setBlockState(new BlockPos(wx,y,wz), stateAt(column, y), 0);
         }
+        // C2 reads actual native states before the new experiment can return its chunk.
+        // Scope is the changed snow column and its ground/material interfaces.
+        if (METRE_SNOW_MODEL.equals(model)) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+            var column = columns[z * 16 + x];
+            int wx = chunk.getPos().getMinBlockX() + x, wz = chunk.getPos().getMinBlockZ() + z;
+            checkNativeState(chunk, wx, column.rockTop(), wz, ROCK);
+            if (column.groundTop() > column.rockTop()) {
+                checkNativeState(chunk, wx, column.rockTop() + 1, wz, Blocks.GRAVEL.defaultBlockState());
+                checkNativeState(chunk, wx, column.groundTop(), wz, Blocks.GRAVEL.defaultBlockState());
+            }
+            for (int dy = 1; dy <= column.snowBlocks(); dy++)
+                checkNativeState(chunk, wx, column.groundTop() + dy, wz, Blocks.SNOW_BLOCK.defaultBlockState());
+            if (column.snowLayers() > 0)
+                checkNativeState(chunk, wx, column.top(), wz,
+                        Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, column.snowLayers()));
+            if (column.top() + 1 < getMinY() + getGenDepth())
+                checkNativeState(chunk, wx, column.top() + 1, wz, Blocks.AIR.defaultBlockState());
+        }
         Heightmap.primeHeightmaps(chunk, java.util.EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG, Heightmap.Types.OCEAN_FLOOR_WG));
         return CompletableFuture.completedFuture(chunk);
+    }
+    private static void checkNativeState(ChunkAccess chunk, int x, int y, int z, BlockState expected) {
+        if (!chunk.getBlockState(new BlockPos(x, y, z)).equals(expected))
+            throw new IllegalStateException("S2 native alpine projection mismatch at " + x + "," + y + "," + z);
     }
     @Override public int getBaseHeight(int x, int z, Heightmap.Types type, LevelHeightAccessor level, RandomState random) {
         var column = project(x,z);

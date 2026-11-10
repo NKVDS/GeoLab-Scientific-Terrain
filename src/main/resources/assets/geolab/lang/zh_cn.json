@@ -113,5 +113,6 @@
   "block.geolab.hornfels": "角岩",
   "block.geolab.marble": "大理岩",
   "block.geolab.schist": "片岩",
-  "block.geolab.gneiss": "片麻岩"
+  "block.geolab.gneiss": "片麻岩",
+  "generator.geolab.s2_integrated_alpine_experiment": "S2 高山高寒综合（米级积雪实验）"
 }
