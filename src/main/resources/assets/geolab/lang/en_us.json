@@ -114,5 +114,5 @@
   "block.geolab.marble": "Marble",
   "block.geolab.schist": "Schist",
   "block.geolab.gneiss": "Gneiss",
-  "generator.geolab.s2_integrated_alpine_experiment": "S2 Integrated Alpine (debris runout experiment)"
+  "generator.geolab.s2_integrated_alpine_experiment": "S2 Integrated Alpine (slope failure and runout experiment)"
 }

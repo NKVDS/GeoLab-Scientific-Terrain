@@ -1,0 +1,5 @@
+seed=73 grid_window=-64,-16 natural_outgoing_events=0 max_post_runoff_slab_cut=0.0 changed_nodes=0 visible_integer_top_changes=0
+seed=73 grid_window=-32,0 natural_outgoing_events=0 max_post_runoff_slab_cut=0.0 changed_nodes=0 visible_integer_top_changes=0
+seed=73 grid_window=-32,64 natural_outgoing_events=3 max_post_runoff_slab_cut=0.07792617726957474 changed_nodes=16 visible_integer_top_changes=1
+seed=73 grid_window=96,96 natural_outgoing_events=0 max_post_runoff_slab_cut=0.0 changed_nodes=0 visible_integer_top_changes=0
+S2SeededPostRunoffSlabTest checks=146 natural_outgoing_events=3 max_post_runoff_slab_cut=0.07792617726957474 changed_nodes=16 visible_integer_top_changes=1

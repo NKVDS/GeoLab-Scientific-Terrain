@@ -3,12 +3,13 @@ package com.geolab.worldgen.v5;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
 
-/** Continue the v15 post-runoff single pass to the same eight-pass numerical
+/** Continue the v15 or v16 post-runoff single pass to the same eight-pass numerical
  * relaxation already used before runoff. Existing loose stock alone travels;
  * bedrock, climate and runoff are not rerun or retuned. This is finite dry cover
  * reworking, not calibrated travel time, slope equilibrium or primary valley origin. */
 public final class S2PostRunoffRunoutHistory {
     public static final String VERSION = "s2-post-runoff-cover-runout-v18";
+    public static final String COUPLED_VERSION = "s2-post-runoff-failure-and-runout-v19";
     public static final int ADDITIONAL_PASSES = S2TalusRedistribution.PASSES - 1;
     private static final int TILE = 16;
     @FunctionalInterface public interface Source {

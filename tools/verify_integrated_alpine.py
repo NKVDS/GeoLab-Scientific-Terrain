@@ -13,6 +13,7 @@ mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 extra_names = ('S2AlpineColumnCheck', 'S2MetreSnowRedistribution', 'S2LoadedColumnObservation', 'S2LoadedSurfaceSurvey', 'S2PostRunoffRunoutHistory')
 args.extra_source += [f'src/{kind}/java/com/geolab/worldgen/v5/{name}{suffix}.java' for name in extra_names for kind,suffix in [('main',''),('test','Test')]]
+args.extra_source.append('src/test/java/com/geolab/worldgen/v5/S2CoupledSlopeRunoutTest.java')
 sources = list(dict.fromkeys([*mod.SOURCES, *(ROOT/p for p in args.extra_source)]))
 base=ROOT/'work/integrated-alpine'; base.mkdir(parents=True,exist_ok=True)
 run=Path(tempfile.mkdtemp(prefix='run-',dir=base)); classes=run/'classes'; classes.mkdir()

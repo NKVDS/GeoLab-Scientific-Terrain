@@ -1,0 +1,4 @@
+seed=73 origin=-128,256 columns=256 changed_bed=117 changed_ground=3 lower=2 higher=1 max_additional_cut_m=0.07792617726957474 paired_models_and_snow_ms=9950.276808
+seed=73 origin=-128,0 columns=256 changed_bed=0 changed_ground=0 lower=0 higher=0 max_additional_cut_m=0.0 paired_models_and_snow_ms=6583.691591
+seed=0 origin=-256,-64 columns=256 changed_bed=0 changed_ground=0 lower=0 higher=0 max_additional_cut_m=0.0 paired_models_and_snow_ms=6028.333857
+S2CoupledSlopeRunoutTest checks=2408 changed_bed=117 changed_ground=3 minecraft_tested=false

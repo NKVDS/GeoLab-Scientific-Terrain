@@ -27,6 +27,7 @@ import net.minecraft.world.level.levelgen.structure.StructureSet;
 /** Small, ordinary-height S2 visual prototype; it has no V5 save lifecycle. */
 public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
     public static final String MODEL = S2MaterialAwareRunoffHistory.VERSION;
+    public static final String COUPLED_SLOPE_MODEL = S2PostRunoffRunoutHistory.COUPLED_VERSION;
     public static final String RUNOUT_MODEL = S2PostRunoffRunoutHistory.VERSION;
     public static final String METRE_SNOW_MODEL = S2MetreSnowRedistribution.VERSION;
     private final String model;
@@ -40,7 +41,7 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(S2SeededAlpineChunkGenerator::getBiomeSource),
             com.mojang.serialization.Codec.STRING.optionalFieldOf("model", S2SeededAlpineRegion.VERSION).forGetter(g -> g.model)
     ).apply(i, (biomes, model) -> {
-        if (!MODEL.equals(model) && !METRE_SNOW_MODEL.equals(model) && !RUNOUT_MODEL.equals(model) && !S2PostRunoffSlabHistory.VERSION.equals(model) && !S2RunoffTalusRedistribution.VERSION.equals(model) && !S2DistributedRunoff.VERSION.equals(model) && !S2BedrockRunoffHistory.VERSION.equals(model) && !S2InheritedRockMass.VERSION.equals(model) && !S2TalusRedistribution.VERSION.equals(model) && !S2DrySlabHistory.VERSION.equals(model) && !S2AlpineSnowHistory.VERSION.equals(model) && !S2RunoffHistory.VERSION.equals(model) && !S2RockfallHistory.VERSION.equals(model) && !S2HillslopeHistory.REFINED_VERSION.equals(model) && !S2HillslopeHistory.VERSION.equals(model) && !S2WeatheringHistory.VERSION.equals(model) && !S2InheritedRelief.VERSION.equals(model) && !S2SeededAlpineRegion.VERSION.equals(model)) throw new IllegalArgumentException("Unsupported S2 model: " + model);
+        if (!MODEL.equals(model) && !METRE_SNOW_MODEL.equals(model) && !RUNOUT_MODEL.equals(model) && !COUPLED_SLOPE_MODEL.equals(model) && !S2PostRunoffSlabHistory.VERSION.equals(model) && !S2RunoffTalusRedistribution.VERSION.equals(model) && !S2DistributedRunoff.VERSION.equals(model) && !S2BedrockRunoffHistory.VERSION.equals(model) && !S2InheritedRockMass.VERSION.equals(model) && !S2TalusRedistribution.VERSION.equals(model) && !S2DrySlabHistory.VERSION.equals(model) && !S2AlpineSnowHistory.VERSION.equals(model) && !S2RunoffHistory.VERSION.equals(model) && !S2RockfallHistory.VERSION.equals(model) && !S2HillslopeHistory.REFINED_VERSION.equals(model) && !S2HillslopeHistory.VERSION.equals(model) && !S2WeatheringHistory.VERSION.equals(model) && !S2InheritedRelief.VERSION.equals(model) && !S2SeededAlpineRegion.VERSION.equals(model)) throw new IllegalArgumentException("Unsupported S2 model: " + model);
         return new S2SeededAlpineChunkGenerator(biomes, model);
     }));
 
@@ -54,7 +55,7 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
     public String model() { return model; }
 
     private boolean usesMaterialRunoff() {
-        return MODEL.equals(model) || METRE_SNOW_MODEL.equals(model) || RUNOUT_MODEL.equals(model);
+        return MODEL.equals(model) || METRE_SNOW_MODEL.equals(model) || RUNOUT_MODEL.equals(model) || COUPLED_SLOPE_MODEL.equals(model);
     }
 
     private long requireSeed() {
@@ -68,7 +69,7 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
     private Projection project(int x, int z) {
         long seed = requireSeed();
         if (usesMaterialRunoff() || S2PostRunoffSlabHistory.VERSION.equals(model) || S2RunoffTalusRedistribution.VERSION.equals(model) || S2DistributedRunoff.VERSION.equals(model) || S2BedrockRunoffHistory.VERSION.equals(model) || S2InheritedRockMass.VERSION.equals(model) || S2TalusRedistribution.VERSION.equals(model) || S2DrySlabHistory.VERSION.equals(model) || S2AlpineSnowHistory.VERSION.equals(model)) {
-            if (METRE_SNOW_MODEL.equals(model) || RUNOUT_MODEL.equals(model)) {
+            if (METRE_SNOW_MODEL.equals(model) || RUNOUT_MODEL.equals(model) || COUPLED_SLOPE_MODEL.equals(model)) {
                 var checked = S2AlpineColumnCheck.check(metreSnow.sample(x, z), getMinY(), getGenDepth());
                 return new Projection(checked.rockTop(), checked.groundTop(), checked.snowBlocks(), checked.snowLayers());
             }
@@ -124,7 +125,11 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
                     var talus = new S2TalusRedistribution(slab);
                     if (usesMaterialRunoff()) {
                         var incision = new S2MaterialAwareRunoffHistory(talus, inheritedRelief, materials);
-                        if (RUNOUT_MODEL.equals(model)) {
+                        if (COUPLED_SLOPE_MODEL.equals(model)) {
+                            var failure = new S2PostRunoffSlabHistory(talus, inheritedRelief, materials);
+                            var runout = new S2PostRunoffRunoutHistory(failure::sampleSupport);
+                            snow = new S2AlpineSnowHistory(seed, runout::sampleSupport);
+                        } else if (RUNOUT_MODEL.equals(model)) {
                             var runout = new S2PostRunoffRunoutHistory(incision::sampleSupport);
                             snow = new S2AlpineSnowHistory(seed, runout::sampleSupport);
                         } else snow = new S2AlpineSnowHistory(seed, incision::sampleSupport);
@@ -144,7 +149,7 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
             } else {
                 snow = S2AlpineSnowHistory.VERSION.equals(model) ? new S2AlpineSnowHistory(seed, runoff) : null;
             }
-            if (METRE_SNOW_MODEL.equals(model) || RUNOUT_MODEL.equals(model)) metreSnow = new S2MetreSnowRedistribution(snow::sample);
+            if (METRE_SNOW_MODEL.equals(model) || RUNOUT_MODEL.equals(model) || COUPLED_SLOPE_MODEL.equals(model)) metreSnow = new S2MetreSnowRedistribution(snow::sample);
             worldSeed = seed; // publish the complete sampler before exposing the bound seed
         }
         return ChunkGeneratorStructureState.createForFlat(random, seed, biomeSource, java.util.stream.Stream.empty());
@@ -170,7 +175,7 @@ public final class S2SeededAlpineChunkGenerator extends ChunkGenerator {
         }
         // C2 reads actual native states before the new experiment can return its chunk.
         // Scope is the changed snow column and its ground/material interfaces.
-        if (METRE_SNOW_MODEL.equals(model) || RUNOUT_MODEL.equals(model)) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+        if (METRE_SNOW_MODEL.equals(model) || RUNOUT_MODEL.equals(model) || COUPLED_SLOPE_MODEL.equals(model)) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
             var column = columns[z * 16 + x];
             int wx = chunk.getPos().getMinBlockX() + x, wz = chunk.getPos().getMinBlockZ() + z;
             checkNativeState(chunk, wx, column.rockTop(), wz, ROCK);
