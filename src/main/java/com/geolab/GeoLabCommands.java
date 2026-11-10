@@ -17,6 +17,7 @@ import com.geolab.worldgen.v5.V5S1LiveObservation;
 import com.geolab.worldgen.v5.V5S1WorldLifecycle;
 import com.geolab.worldgen.v5.S2SeededAlpineChunkGenerator;
 import com.geolab.worldgen.v5.S2LoadedColumnObservation;
+import com.geolab.worldgen.v5.S2LoadedSurfaceSurvey;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -81,7 +82,7 @@ public final class GeoLabCommands {
                     try {
                         if (c.getSource().getLevel().getChunkSource().getGenerator() instanceof S2SeededAlpineChunkGenerator) {
                             c.getSource().sendSuccess(() -> Component.literal("S2 高山高寒现场反馈：/geolab inspect\n"
-                                    + "读取脚下已加载方块柱，并显示种子、生成版本及坐标供复现。"), false);
+                                    + "读取脚下已加载方块柱，并显示种子、生成版本及坐标供复现。\n附近表面观察点：/geolab observe alpine"), false);
                             return 1;
                         }
                         if (c.getSource().getLevel().getChunkSource().getGenerator() instanceof V5S1ChunkGenerator) {
@@ -112,6 +113,7 @@ public final class GeoLabCommands {
                 }))
                 .then(branch("locate", false)).then(branch("tp", true))
                 .then(Commands.literal("observe")
+                        .then(Commands.literal("alpine").executes(c -> surveyS2(c.getSource())))
                         .then(Commands.literal("corridor")
                                 .executes(c -> beginCorridor(c, 512, 0, 0))
                                 .then(Commands.argument("radius", IntegerArgumentType.integer(1, 32768))
@@ -126,6 +128,52 @@ public final class GeoLabCommands {
                                                         .executes(c -> beginCorridor(c, IntegerArgumentType.getInteger(c, "radius"),
                                                                 IntegerArgumentType.getInteger(c, "route"),
                                                                 IntegerArgumentType.getInteger(c, "station")))))))));
+    }
+
+    private static int surveyS2(CommandSourceStack source) throws CommandSyntaxException {
+        var level = source.getLevel();
+        var player = source.getPlayerOrException();
+        if (!(level.getChunkSource().getGenerator() instanceof S2SeededAlpineChunkGenerator generator)
+                || level.getHeight() != 384) {
+            source.sendFailure(Component.literal("此观察命令用于普通高度的 S2 高山高寒世界。"));
+            return 0;
+        }
+        var origin = player.blockPosition();
+        if (Math.abs((long) origin.getX()) > 29_999_968 || Math.abs((long) origin.getZ()) > 29_999_968) {
+            source.sendFailure(Component.literal("当前位置过于接近世界边界，未开始调查。"));
+            return 0;
+        }
+        var result = S2LoadedSurfaceSurvey.survey(origin.getX(), origin.getZ(), (x, z) -> {
+            var chunk = level.getChunkSource().getChunkNow(Math.floorDiv(x, 16), Math.floorDiv(z, 16));
+            if (chunk == null) return null;
+            return S2LoadedSurfaceSurvey.top(level.getMinY(), level.getMaxY(), y -> {
+                var state = chunk.getBlockState(new BlockPos(x, y, z));
+                return state.isAir() ? S2LoadedSurfaceSurvey.Kind.EMPTY
+                        : state.is(Blocks.STONE) ? S2LoadedSurfaceSurvey.Kind.ROCK
+                        : state.is(Blocks.GRAVEL) ? S2LoadedSurfaceSurvey.Kind.DEBRIS
+                        : state.is(Blocks.SNOW) || state.is(Blocks.SNOW_BLOCK) ? S2LoadedSurfaceSurvey.Kind.SNOW
+                        : S2LoadedSurfaceSurvey.Kind.OTHER;
+            });
+        });
+        var text = new StringBuilder("S2 附近表面观察点：seed=").append(level.getSeed())
+                .append("，model=").append(generator.model())
+                .append("\n中心 ").append(origin.getX()).append(",").append(origin.getZ())
+                .append("；±32米方窗，每8米采样；已加载=").append(result.loaded())
+                .append("，未加载=").append(result.unavailable());
+        for (var point : result.points()) {
+            String label = switch (point.kind()) {
+                case ROCK -> "石头裸露表面";
+                case DEBRIS -> "砂砾表面";
+                case SNOW -> "积雪表面";
+                default -> throw new IllegalStateException("Unexpected observation kind");
+            };
+            text.append("\n").append(label).append("：").append(point.x()).append(' ')
+                    .append(point.y()).append(' ').append(point.z()).append("（表面方块坐标）");
+        }
+        if (result.points().isEmpty()) text.append("\n本次采样没有找到对应表面。");
+        text.append("\n仅为采样点中水平最近的现场表面，包含玩家改动；未验证步行通路、落脚安全或地貌成因。未找到不代表周围不存在。");
+        source.sendSuccess(() -> Component.literal(text.toString()), false);
+        return result.points().size();
     }
 
     /** A single loaded column costs at most 384 block reads; no history work or chunk ticket. */
