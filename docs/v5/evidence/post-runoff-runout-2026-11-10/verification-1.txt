@@ -1,0 +1,4 @@
+seed=73 origin=-128,0 columns=1024 changed_ground=331 lower=307 higher=24 max_cover_change_m=0.7045080736038911 baseline_cold_ms=4478.092801 additional_rework_ms=2924.38697
+seed=0 origin=-256,-64 columns=1024 changed_ground=529 lower=522 higher=7 max_cover_change_m=1.6482170425164093 baseline_cold_ms=742.103418 additional_rework_ms=674.791262
+seed=74 origin=-128,256 columns=1024 changed_ground=543 lower=69 higher=474 max_cover_change_m=1.5899892753576426 baseline_cold_ms=1192.951707 additional_rework_ms=1583.670898
+S2PostRunoffRunoutHistoryTest checks=3332 minecraft_tested=false

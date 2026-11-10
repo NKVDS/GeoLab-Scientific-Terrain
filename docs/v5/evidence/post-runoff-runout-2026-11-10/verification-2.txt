@@ -1,0 +1,1 @@
+S2RunoffTalusRedistributionTest checks=352 transferred_nodes=72 cancelled_after_polls=201

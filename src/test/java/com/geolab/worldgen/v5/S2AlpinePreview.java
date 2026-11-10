@@ -7,7 +7,7 @@ import java.util.Locale;
 /** Bounded export of the actual v15/v17 column samplers, not a separate terrain renderer. */
 public final class S2AlpinePreview {
     public static void main(String[] args) throws Exception {
-        if (args.length != 5) throw new IllegalArgumentException("seed minX minZ side output.csv");
+        if (args.length != 5 && args.length != 6) throw new IllegalArgumentException("seed minX minZ side output.csv");
         long seed = Long.parseLong(args[0]);
         int minX = Integer.parseInt(args[1]), minZ = Integer.parseInt(args[2]), side = Integer.parseInt(args[3]);
         if (side < 1 || side > 64 || Math.abs((long) minX) > 29_999_900
@@ -18,30 +18,36 @@ public final class S2AlpinePreview {
                 new S2RunoffHistory(new S2RockfallHistory(relief)), materials));
         var ground = new S2MaterialAwareRunoffHistory(talus, relief, materials);
         var snow = new S2AlpineSnowHistory(seed, ground::sampleSupport);
-        var settled = new S2MetreSnowRedistribution(snow::sample);
-        var csv = new StringBuilder("x,z,rock_y,cover_m,ground_top,before_eighths,after_eighths,original_water_m3,incoming_water_m3,outgoing_water_m3,final_water_m3,quantization_loss_m3\n");
+        boolean runoutMode = args.length == 6 && args[5].equals("runout");
+        var runout = new S2PostRunoffRunoutHistory(ground::sampleSupport);
+        var modernSnow = runoutMode ? new S2AlpineSnowHistory(seed, runout::sampleSupport) : snow;
+        var settled = new S2MetreSnowRedistribution(modernSnow::sample);
+        var csv = new StringBuilder("x,z,rock_y,cover_m,ground_top,before_ground_top,before_eighths,after_eighths,original_water_m3,incoming_water_m3,outgoing_water_m3,final_water_m3,quantization_loss_m3\n");
         double initial = 0, incoming = 0, outgoing = 0, end = 0, discarded = 0;
-        int changed = 0;
+        int changed = 0, groundChanged = 0;
         for (int z = minZ; z < minZ + side; z++) for (int x = minX; x < minX + side; x++) {
             var cell = settled.cell(x, z, () -> Thread.currentThread().isInterrupted());
             var old = snow.sample(x, z); var column = cell.column();
-            if (!old.terrain().equals(column.terrain())) throw new AssertionError("Ground changed");
+            if (Double.doubleToLongBits(old.terrain().bedrockY()) != Double.doubleToLongBits(column.terrain().bedrockY()))
+                throw new AssertionError("Bedrock changed during cover reworking");
+            if (!runoutMode && !old.terrain().equals(column.terrain())) throw new AssertionError("Ground changed");
+            if (old.terrain().surfaceTop() != column.terrain().surfaceTop()) groundChanged++;
             var checked = S2AlpineColumnCheck.check(column, -64, 384);
             int units = checked.snowBlocks() * 8 + checked.snowLayers();
             if (units != old.snowEighths()) changed++;
             initial += cell.originalSnowWater(); incoming += cell.incomingSnowWater();
             outgoing += cell.outgoingSnowWater(); end += cell.finalSnowWater();
             discarded += checked.unrepresentedSnowWaterMetres();
-            csv.append(String.format(Locale.ROOT,"%d,%d,%.17g,%.17g,%d,%d,%d,%.17g,%.17g,%.17g,%.17g,%.17g%n",
+            csv.append(String.format(Locale.ROOT,"%d,%d,%.17g,%.17g,%d,%d,%d,%d,%.17g,%.17g,%.17g,%.17g,%.17g%n",
                     x,z,column.terrain().bedrockY(),column.terrain().coverMetres(),checked.groundTop(),
-                    old.snowEighths(),units,cell.originalSnowWater(),cell.incomingSnowWater(),
+                    old.terrain().surfaceTop(),old.snowEighths(),units,cell.originalSnowWater(),cell.incomingSnowWater(),
                     cell.outgoingSnowWater(),cell.finalSnowWater(),checked.unrepresentedSnowWaterMetres()));
         }
         double residual = initial + incoming - outgoing - end;
         if (Math.abs(residual) > 1e-10 * Math.max(1, initial + incoming)) throw new AssertionError("Window water budget failed");
         // Write only after all columns and the owned-window balance have passed.
         Files.writeString(Path.of(args[4]), csv);
-        System.out.printf(Locale.ROOT,"seed=%d columns=%d changed=%d water_residual_m3=%.12g quantization_loss_m3=%.12g minecraft_tested=false%n",
-                seed,side*side,changed,residual,discarded);
+        System.out.printf(Locale.ROOT,"seed=%d columns=%d changed=%d changed_ground=%d water_residual_m3=%.12g quantization_loss_m3=%.12g minecraft_tested=false%n",
+                seed,side*side,changed,groundChanged,residual,discarded);
     }
 }

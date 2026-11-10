@@ -11,7 +11,7 @@ args = parser.parse_args()
 spec = importlib.util.spec_from_file_location('verify_s2', ROOT / 'tools/verify_s2_model.py')
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
-extra_names = ('S2AlpineColumnCheck', 'S2MetreSnowRedistribution', 'S2LoadedColumnObservation', 'S2LoadedSurfaceSurvey')
+extra_names = ('S2AlpineColumnCheck', 'S2MetreSnowRedistribution', 'S2LoadedColumnObservation', 'S2LoadedSurfaceSurvey', 'S2PostRunoffRunoutHistory')
 args.extra_source += [f'src/{kind}/java/com/geolab/worldgen/v5/{name}{suffix}.java' for name in extra_names for kind,suffix in [('main',''),('test','Test')]]
 sources = list(dict.fromkeys([*mod.SOURCES, *(ROOT/p for p in args.extra_source)]))
 base=ROOT/'work/integrated-alpine'; base.mkdir(parents=True,exist_ok=True)

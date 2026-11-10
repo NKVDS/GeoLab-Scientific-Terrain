@@ -3777,3 +3777,9 @@ tasks.register('verifyS2LoadedSurfaceSurvey', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.v5.S2LoadedSurfaceSurveyTest'
 }
+
+tasks.register('verifyS2PostRunoffRunoutHistory', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2PostRunoffRunoutHistoryTest'
+}

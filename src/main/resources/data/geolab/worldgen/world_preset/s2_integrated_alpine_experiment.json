@@ -8,7 +8,7 @@
           "type": "minecraft:fixed",
           "biome": "geolab:alpine_bare_rock"
         },
-        "model": "s2-metre-snow-redistribution-v17"
+        "model": "s2-post-runoff-cover-runout-v18"
       }
     },
     "minecraft:the_nether": {
