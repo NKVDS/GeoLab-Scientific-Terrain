@@ -1,6 +1,6 @@
 import java.time.Duration
 
-// Isolated two-JVM fresh/save/reopen proof for the real S2 v8 world preset.
+// Isolated two-JVM fresh/save/reopen proof for the archived v8 and current v17 S2 world presets.
 allprojects { project ->
     project.afterEvaluate {
         def runId = project.providers.gradleProperty('s2SnowWorldRunId').getOrElse('')
@@ -8,7 +8,11 @@ allprojects { project ->
             throw new GradleException('A fresh -Ps2SnowWorldRunId (8..64 safe characters) is required')
         def workspace = project.projectDir.toPath().toAbsolutePath().normalize()
         def root = workspace.resolve('build/s2-snow-world-runtime/trials').resolve(runId)
-        def scope = 's2_v8_seed73_47chunk_fresh_save_reopen_v2'
+        def ridge = project.providers.gradleProperty('s2RidgeSnowWorldQa').getOrElse('false').toBoolean()
+        def model = ridge ? 's2-ridge-snow-drift-v17' : 's2-finite-seasonal-snow-history-v8'
+        def scope = ridge ? 's2_v17_seed73_ridge_snow_reopen_v1' : 's2_v8_seed73_47chunk_fresh_save_reopen_v2'
+        def expectedChunk = ridge ? '-7,-7' : '25,25'
+        def expectedCount = ridge ? '1' : '47'
         def defaultProductSha = '6382a0d3093fbed423422e433b773b7d89c37cf5417c440fb212e8e4b333e405'
         def requestedProductSha = project.providers.gradleProperty('s2SnowWorldProductSha')
                 .getOrElse(defaultProductSha).trim()
@@ -101,6 +105,7 @@ simulation-distance=2
                 // No eula.txt write: the pinned NeoForge development server accepts
                 // its IDE launch context, as do the repository's existing server QAs.
                 systemProperty 'geolab.s2SnowWorldQa', 'true'
+                systemProperty 'geolab.s2RidgeSnowWorldQa', ridge.toString()
                 systemProperty 'geolab.s2SnowWorldRunId', runId
                 systemProperty 'geolab.s2SnowWorldPhase', phaseName
                 if (phaseName == 'fresh') taskBefore stage
@@ -159,11 +164,11 @@ simulation-distance=2
                             || receipt.getProperty('product_sha256') != ext.productSha
                             || receipt.getProperty('qa_sha256') != ext.qaSha
                             || receipt.getProperty('generator_type') != 'geolab:s2_seeded_alpine'
-                            || receipt.getProperty('generator_model') != 's2-finite-seasonal-snow-history-v8'
+                            || receipt.getProperty('generator_model') != model
                             || !receipt.getProperty('generator_codec_json', '').contains('"type":"geolab:s2_seeded_alpine"')
-                            || !receipt.getProperty('generator_codec_json', '').contains('"model":"s2-finite-seasonal-snow-history-v8"')
-                            || receipt.getProperty('seed') != '73' || receipt.getProperty('chunk') != '25,25'
-                            || receipt.getProperty('chunk_batch_count') != '47'
+                            || !receipt.getProperty('generator_codec_json', '').contains('"model":"' + model + '"')
+                            || receipt.getProperty('seed') != '73' || receipt.getProperty('chunk') != expectedChunk
+                            || receipt.getProperty('chunk_batch_count') != expectedCount
                             || !positive('chunk_batch_nanos')
                             || !(receipt.getProperty('chunk_batch_millis', '') ==~ /[0-9]+/)
                             || receipt.getProperty('persisted_status') != 'minecraft:full'

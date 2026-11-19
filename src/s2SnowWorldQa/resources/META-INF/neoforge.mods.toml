@@ -3,11 +3,11 @@ license="All Rights Reserved"
 modId="geolab_s2_snow_world_qa"
 version="1"
 displayName="GeoLab isolated S2 saved-world snow QA - NOT FOR DISTRIBUTION"
-description='''Disposable fresh/save/reopen proof for the bounded S2 v8 snow world.'''
+description='''Disposable fresh/save/reopen proof for the S2 v8 and v17 snow worlds.'''
 [[dependencies.geolab_s2_snow_world_qa]]
 modId="geolab"
 type="required"
-versionRange="[0.3.8-playtest.41,0.3.8-playtest.44)"
+versionRange="[0.3.8-playtest.41,0.3.8-playtest.44),[0.3.8.6]"
 ordering="AFTER"
 side="SERVER"
 [[dependencies.geolab_s2_snow_world_qa]]

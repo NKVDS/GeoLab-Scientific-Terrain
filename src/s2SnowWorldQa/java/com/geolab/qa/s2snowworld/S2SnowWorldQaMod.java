@@ -7,6 +7,8 @@ import com.geolab.worldgen.v5.S2InheritedRelief;
 import com.geolab.worldgen.v5.S2RockfallHistory;
 import com.geolab.worldgen.v5.S2RunoffHistory;
 import com.geolab.worldgen.v5.S2SeededAlpineChunkGenerator;
+import com.geolab.worldgen.v5.S2WorldNbt;
+import com.geolab.worldgen.v5.dag.S2MacroPatchEngine;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import java.io.ByteArrayInputStream;
@@ -49,11 +51,15 @@ import org.slf4j.LoggerFactory;
 @Mod("geolab_s2_snow_world_qa")
 public final class S2SnowWorldQaMod {
     private static final Logger LOGGER = LoggerFactory.getLogger(S2SnowWorldQaMod.class);
-    private static final String SCOPE = "s2_v8_seed73_47chunk_fresh_save_reopen_v2";
+    private static final boolean RIDGE = Boolean.getBoolean("geolab.s2RidgeSnowWorldQa");
+    private static final String SCOPE = RIDGE ? "s2_v17_seed73_ridge_snow_reopen_v1"
+            : "s2_v8_seed73_47chunk_fresh_save_reopen_v2";
     private static final String WORLD_NAME = "GeoLab-S2-Snow-World-QA";
-    private static final String MODEL = S2AlpineSnowHistory.VERSION;
+    private static final String MODEL = RIDGE ? "s2-ridge-snow-drift-v17" : S2AlpineSnowHistory.VERSION;
     private static final long SEED = 73L;
-    private static final ChunkPos TARGET = new ChunkPos(25, 25);
+    private static final ChunkPos TARGET = RIDGE ? new ChunkPos(-7, -7) : new ChunkPos(25, 25);
+    private static final String TARGET_COORDS = TARGET.x() + "," + TARGET.z();
+    private static final int EXPECTED_CHUNKS = RIDGE ? 1 : 47;
     private static final int MAX_CHUNK_BYTES = 64 * 1024 * 1024;
     private static Path root;
     private static String runId;
@@ -124,11 +130,12 @@ public final class S2SnowWorldQaMod {
                     .getOrThrow().getAsJsonObject();
             require(encoded.has("type") && "geolab:s2_seeded_alpine".equals(encoded.get("type").getAsString())
                             && encoded.has("model") && MODEL.equals(encoded.get("model").getAsString()),
-                    "Runtime generator dispatch identity is not canonical S2 v8: " + encoded);
+                    "Runtime generator dispatch identity is not the requested S2 model: " + encoded);
             generatorCodecJson = encoded.toString();
             LevelChunk targetChunk = null;
             long batchStarted = System.nanoTime();
-            for (int dz = -3; dz <= 3; dz++) for (int dx = -3; dx <= 3; dx++) {
+            int radius = RIDGE ? 0 : 3;
+            for (int dz = -radius; dz <= radius; dz++) for (int dx = -radius; dx <= radius; dx++) {
                 if ((dx == -3 && dz == -3) || (dx == 3 && dz == 3)) continue;
                 int chunkX = TARGET.x() + dx, chunkZ = TARGET.z() + dz;
                 LevelChunk loaded = level.getChunk(chunkX, chunkZ);
@@ -139,8 +146,8 @@ public final class S2SnowWorldQaMod {
             }
             chunkBatchNanos = System.nanoTime() - batchStarted;
             chunkBatchMillis = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(chunkBatchNanos);
-            require(chunkBatchCount == 47 && chunkBatchNanos > 0 && targetChunk != null,
-                    "Deterministic 47-chunk batch was not completed");
+            require(chunkBatchCount == EXPECTED_CHUNKS && chunkBatchNanos > 0 && targetChunk != null,
+                    "Requested chunk batch was not completed");
             require(targetChunk.isLightCorrect(), "Target runtime chunk is not light-correct");
             snapshot = inspect(level, targetChunk);
             if (phase.equals("reopen")) {
@@ -151,8 +158,8 @@ public final class S2SnowWorldQaMod {
                         "Reopened generator codec identity differs from fresh phase");
             }
             passed = true;
-            LOGGER.info("GEOLAB_S2_SNOW_WORLD_OK run_id={} phase={} product_sha256={} qa_sha256={} scope={} seed=73 chunk=25,25 chunk_batch_count={} chunk_batch_nanos={} chunk_batch_millis={} semantic_sha256={} snow_witness={} surface_y_min={} surface_y_max={}",
-                    runId, phase, productSha, qaSha, SCOPE, chunkBatchCount, chunkBatchNanos, chunkBatchMillis,
+            LOGGER.info("GEOLAB_S2_SNOW_WORLD_OK run_id={} phase={} product_sha256={} qa_sha256={} scope={} seed=73 chunk={} chunk_batch_count={} chunk_batch_nanos={} chunk_batch_millis={} semantic_sha256={} snow_witness={} surface_y_min={} surface_y_max={}",
+                    runId, phase, productSha, qaSha, SCOPE, TARGET_COORDS, chunkBatchCount, chunkBatchNanos, chunkBatchMillis,
                     snapshot.semanticSha256(), snapshot.snowWitness(),
                     snapshot.minSurfaceY(), snapshot.maxSurfaceY());
         } catch (Throwable failure) {
@@ -181,7 +188,7 @@ public final class S2SnowWorldQaMod {
             receipt.setProperty("generator_model", MODEL);
             receipt.setProperty("generator_codec_json", generatorCodecJson);
             receipt.setProperty("seed", Long.toString(SEED));
-            receipt.setProperty("chunk", "25,25");
+            receipt.setProperty("chunk", TARGET_COORDS);
             receipt.setProperty("chunk_batch_count", Integer.toString(chunkBatchCount));
             receipt.setProperty("chunk_batch_nanos", Long.toString(chunkBatchNanos));
             receipt.setProperty("chunk_batch_millis", Long.toString(chunkBatchMillis));
@@ -217,8 +224,13 @@ public final class S2SnowWorldQaMod {
     }
 
     private static Snapshot inspect(net.minecraft.server.level.ServerLevel level, LevelChunk chunk) throws Exception {
-        var oracle = new S2AlpineSnowHistory(SEED,
+        var oracle = RIDGE ? null : new S2AlpineSnowHistory(SEED,
                 new S2RunoffHistory(new S2RockfallHistory(new S2InheritedRelief(SEED))));
+        var horizons = RIDGE ? S2MacroPatchEngine.createDefault(SEED).projectChunkColumns(TARGET.x(), TARGET.z()) : null;
+        if (RIDGE) {
+            requireSnowLayers(chunk, -103, 2959, -102, 5);
+            requireSnowLayers(chunk, -104, 2960, -97, 6);
+        }
         MessageDigest semantic = MessageDigest.getInstance("SHA-256");
         long blockReads = 0, heightReads = 0;
         int snowColumns = 0, snowBlocks = 0, layered = 0;
@@ -227,10 +239,11 @@ public final class S2SnowWorldQaMod {
         BlockPos.MutableBlockPos mutable = new BlockPos.MutableBlockPos();
         for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
             int wx = TARGET.getMinBlockX() + x, wz = TARGET.getMinBlockZ() + z;
-            var column = oracle.sample(wx, wz);
+            var column = RIDGE ? null : oracle.sample(wx, wz);
+            var horizon = RIDGE ? horizons[z * 16 + x] : null;
             boolean snowColumn = false;
             for (int y = level.getMinY(); y <= level.getMaxY(); y++) {
-                BlockState expected = oracleState(column, y);
+                BlockState expected = RIDGE ? horizon.stateAt(y) : oracleState(column, y);
                 BlockState actual = chunk.getBlockState(mutable.set(wx, y, wz));
                 require(actual.equals(expected), "Oracle mismatch at " + wx + "," + y + "," + wz
                         + ": expected " + expected + " found " + actual);
@@ -253,7 +266,7 @@ public final class S2SnowWorldQaMod {
                     Heightmap.Types.MOTION_BLOCKING, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES}) {
                 int expectedFirst = level.getMinY();
                 for (int y = level.getMaxY(); y >= level.getMinY(); y--) {
-                    if (type.isOpaque().test(oracleState(column, y))) { expectedFirst = y + 1; break; }
+                    if (type.isOpaque().test(RIDGE ? horizon.stateAt(y) : oracleState(column, y))) { expectedFirst = y + 1; break; }
                 }
                 int actualFirst = chunk.getOrCreateHeightmapUnprimed(type).getFirstAvailable(x, z);
                 require(actualFirst == expectedFirst, "Heightmap mismatch " + type + " at " + wx + "," + wz);
@@ -277,6 +290,12 @@ public final class S2SnowWorldQaMod {
                 snowColumns, snowBlocks, layered, minSurface, maxSurface, witness);
     }
 
+    private static void requireSnowLayers(LevelChunk chunk, int x, int y, int z, int layers) {
+        BlockState actual = chunk.getBlockState(new BlockPos(x, y, z));
+        require(actual.is(Blocks.SNOW) && actual.getValue(SnowLayerBlock.LAYERS) == layers,
+                "Native ridge snow witness mismatch at " + x + "," + y + "," + z + ": " + actual);
+    }
+
     private static BlockState oracleState(S2AlpineSnowHistory.Column column, int y) {
         if (y <= column.terrain().rockTop()) return Blocks.STONE.defaultBlockState();
         if (y <= column.terrain().surfaceTop()) return Blocks.GRAVEL.defaultBlockState();
@@ -295,6 +314,11 @@ public final class S2SnowWorldQaMod {
                 .getCompound("Data").orElseThrow();
         require(WORLD_NAME.equals(levelData.getString("LevelName").orElseThrow()), "Saved level name mismatch");
 
+        if (RIDGE) {
+            var saved = S2WorldNbt.read(levelData).orElseThrow();
+            require(saved.equals(S2WorldNbt.prepare(SEED, MODEL, S2WorldNbt.generationIdentity(MODEL))),
+                    "Saved planetary generation identity differs from the tested default");
+        }
         Path settingsDir = world;
         for (String segment : new String[]{"data", "minecraft"}) {
             settingsDir = settingsDir.resolve(segment);
@@ -311,7 +335,7 @@ public final class S2SnowWorldQaMod {
                 .getCompoundOrEmpty("minecraft:overworld").getCompoundOrEmpty("generator");
         require("geolab:s2_seeded_alpine".equals(generator.getStringOr("type", ""))
                         && MODEL.equals(generator.getStringOr("model", "")),
-                "Saved world-gen settings lost S2 v8 generator identity");
+                "Saved world-gen settings lost requested S2 generator identity");
     }
 
     private static DiskChunk readDiskChunk(Path world) throws Exception {
@@ -323,7 +347,8 @@ public final class S2SnowWorldQaMod {
             require(Files.isDirectory(regionDir) && regionDir.toRealPath().equals(regionDir),
                     "Pinned overworld region directory missing/aliased: " + regionDir);
         }
-        Path region = regionDir.resolve("r.0.0.mca");
+        Path region = regionDir.resolve("r." + Math.floorDiv(TARGET.x(), 32) + "."
+                + Math.floorDiv(TARGET.z(), 32) + ".mca");
         require(Files.isRegularFile(region) && region.toRealPath().equals(region), "Saved target region missing/aliased");
         try (var input = new RandomAccessFile(region.toFile(), "r")) {
             require(input.length() >= 8192, "Truncated MCA header");
@@ -387,8 +412,8 @@ public final class S2SnowWorldQaMod {
                         && qaSha.equals(receipt.getProperty("qa_sha256")) && MODEL.equals(receipt.getProperty("generator_model"))
                         && receipt.getProperty("generator_codec_json", "").contains("\"type\":\"geolab:s2_seeded_alpine\"")
                         && receipt.getProperty("generator_codec_json", "").contains("\"model\":\"" + MODEL + "\"")
-                        && "73".equals(receipt.getProperty("seed")) && "25,25".equals(receipt.getProperty("chunk"))
-                        && "47".equals(receipt.getProperty("chunk_batch_count"))
+                        && "73".equals(receipt.getProperty("seed")) && TARGET_COORDS.equals(receipt.getProperty("chunk"))
+                        && Integer.toString(EXPECTED_CHUNKS).equals(receipt.getProperty("chunk_batch_count"))
                         && receipt.getProperty("chunk_batch_nanos", "").matches("[1-9][0-9]*")
                         && receipt.getProperty("chunk_batch_millis", "").matches("[0-9]+")
                         && "minecraft:full".equals(receipt.getProperty("persisted_status"))
