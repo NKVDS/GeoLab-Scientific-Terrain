@@ -34,6 +34,7 @@ public final class S2ObservationSearch {
     public static final int MAX_COLD_PATCH_BUDGET = 48;
 
     public static final Map<String, String> LANDFORM_LABELS;
+    private static final Map<String, String> LEGACY_DAG_LABELS;
     public static final Map<String, ScientificRockType> ROCK_TYPES_BY_KEY;
 
     static {
@@ -50,6 +51,9 @@ public final class S2ObservationSearch {
         labels.put("snowline_edge", "雪线—裸岩过渡边缘带");
         labels.put("lithology_contact", "构造基岩岩性接触带");
         labels.put("bare_bedrock", "高度暴露裸露基岩面");
+        LEGACY_DAG_LABELS = Collections.unmodifiableMap(new LinkedHashMap<>(labels));
+        labels.put("lee_snow_patch", "F30 背风积雪斑");
+        labels.put("wind_scoured_crest", "F31 风吹少雪脊面");
         LANDFORM_LABELS = Collections.unmodifiableMap(labels);
 
         Map<String, ScientificRockType> rocks = new LinkedHashMap<>();
@@ -96,6 +100,10 @@ public final class S2ObservationSearch {
 
     private S2ObservationSearch() {}
 
+    public static Map<String, String> landformLabels(String model) {
+        return S2MacroPatchEngine.VERSION.equals(model) ? LANDFORM_LABELS : LEGACY_DAG_LABELS;
+    }
+
     public static Optional<ScientificRockType> parseRockType(String raw) {
         if (raw == null || raw.isBlank()) return Optional.empty();
         String key = raw.trim().toLowerCase(Locale.ROOT);
@@ -117,9 +125,9 @@ public final class S2ObservationSearch {
         Objects.requireNonNull(queryKey, "queryKey");
         Objects.requireNonNull(bounds, "bounds");
         String normKey = normalizeTargetKey(queryKey);
-        String humanLabel = LANDFORM_LABELS.get(normKey);
+        String humanLabel = landformLabels(engine.worldIdentity().model()).get(normKey);
         if (humanLabel == null) {
-            throw new IllegalArgumentException("Unsupported S2 v16 landform target: " + queryKey);
+            throw new IllegalArgumentException("Unsupported S2 landform target: " + queryKey);
         }
         return runBoundedSearch(engine, normKey, humanLabel, null, originX, originZ, radius, bounds, cancelled);
     }
@@ -413,6 +421,11 @@ public final class S2ObservationSearch {
                     ? String.format(Locale.ROOT, "原地残积层厚=%.2fm", reg) : null;
             case "snowpack" -> (swe >= 0.08)
                     ? String.format(Locale.ROOT, "SWE=%.3fm", swe) : null;
+            case "lee_snow_patch", "wind_scoured_crest" -> {
+                double net = patch.netSnowDrift(wx, wz);
+                boolean matches = "lee_snow_patch".equals(searchKey) ? net >= .01 : net <= -.01;
+                yield matches ? String.format(Locale.ROOT, "四期风吹雪净收支 %+.3f m 水当量", net) : null;
+            }
             case "snowline_edge" -> {
                 if (swe < 0.04) yield null;
                 boolean hasBareNeighbor = (cx > 0 && patch.wSnow(idx - 1) <= 1e-4)
@@ -450,7 +463,8 @@ public final class S2ObservationSearch {
             case "alluvial_gravel" -> cols.gravelTop() > cols.tillTop();
             case "alluvial_silt" -> cols.siltTop() > cols.gravelTop();
             case "regolith_mantle" -> cols.regolithTop() > cols.bedrockTop();
-            case "snowpack" -> cols.snowBlocks() > 0 || cols.snowLayers() >= 2;
+            case "wind_scoured_crest" -> cols.snowBlocks() == 0;
+            case "snowpack", "lee_snow_patch" -> cols.snowBlocks() > 0 || cols.snowLayers() >= 2;
             case "bare_bedrock" -> cols.top() == cols.bedrockTop();
             default -> true;
         };

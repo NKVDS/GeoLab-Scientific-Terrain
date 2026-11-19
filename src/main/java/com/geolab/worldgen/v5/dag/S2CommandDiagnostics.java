@@ -139,6 +139,11 @@ public final class S2CommandDiagnostics {
                 expl.spillwayKeepout() ? " [⚠ 泄水主槽保护带 Q≥220: 屏蔽巨砾堵塞]" : "",
                 expl.snowWaterEquivalentMetres(), snowDispM, cols.snowBlocks(), cols.snowLayers()));
 
+        if (S2MacroPatchEngine.VERSION.equals(id.model())) {
+            lines.add(String.format(Locale.ROOT, "· 四期风吹雪净收支 %+.3f m 水当量（正值为净接收，负值为净移出）",
+                    patch.netSnowDrift(wx, wz)));
+        }
+
         // Check overlying planned sub-grid microforms
         List<FrozenMacroPatch.PlannedMicroform> hits = new ArrayList<>();
         for (FrozenMacroPatch.PlannedMicroform mf : patch.microforms()) {

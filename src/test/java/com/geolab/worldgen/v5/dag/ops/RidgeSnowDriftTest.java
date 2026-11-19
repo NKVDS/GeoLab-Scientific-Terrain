@@ -42,7 +42,10 @@ public final class RidgeSnowDriftTest {
 
     private static double[] credits(RidgeSnowDrift route, double loose) {
         double[] received = new double[9];
-        double removed = route.redistribute(loose, 1, 1, 3, 3, received);
+        double[] net = new double[9];
+        double removed = route.redistribute(loose, 1, 1, 3, 3, received, net);
+        check(Math.abs(Arrays.stream(net).sum()) <= Math.ulp(loose) && net[4] == -removed,
+                "signed wind ledger records one donor and its recipients");
         check(Math.abs(Arrays.stream(received).sum() - removed) <= Math.ulp(loose), "source and sinks close");
         return received;
     }

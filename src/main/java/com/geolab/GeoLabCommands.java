@@ -190,7 +190,7 @@ public final class GeoLabCommands {
                                 ChunkGenerator gen = level.getChunkSource().getGenerator();
                                 if (gen instanceof S2SeededAlpineChunkGenerator s2Gen) {
                                     return s2Gen.macroPatchEngine().isPresent()
-                                            ? SharedSuggestionProvider.suggest(S2ObservationSearch.LANDFORM_LABELS.keySet(), b)
+                                            ? SharedSuggestionProvider.suggest(S2ObservationSearch.landformLabels(s2Gen.modelVersion()).keySet(), b)
                                             : SharedSuggestionProvider.suggest(List.<String>of(), b);
                                 }
                                 if (gen instanceof V5S1ChunkGenerator) {
@@ -225,7 +225,7 @@ public final class GeoLabCommands {
             if (hasMacroPatch) {
                 lines.add("· /geolab explain — 剖析脚下列地质岩性、三源剥蚀与地层层序");
                 lines.add("· /geolab fields [id] — 查看开放物理场 FieldKey 与 DAG 算子光环");
-                lines.add("· /geolab list — 查看当前模型支持搜寻的 12 类地貌与 16 种基岩");
+                lines.add("· /geolab list — 查看当前模型支持搜寻的地貌与基岩");
             }
             if (isOp && hasMacroPatch) {
                 lines.add("· /geolab locate|tp <地貌> [半径] 及 locate|tp rock <岩石名> [半径]");
@@ -421,14 +421,15 @@ public final class GeoLabCommands {
             ChunkGenerator gen = level.getChunkSource().getGenerator();
             if (gen instanceof S2SeededAlpineChunkGenerator s2Gen) {
                 if (s2Gen.macroPatchEngine().isPresent()) {
+                    var labels = S2ObservationSearch.landformLabels(s2Gen.modelVersion());
                     StringBuilder sb = new StringBuilder("【S2 宏分片地貌观测目录】共 ")
-                            .append(S2ObservationSearch.LANDFORM_LABELS.size()).append(" 类：\n");
-                    S2ObservationSearch.LANDFORM_LABELS.forEach((k, v) ->
+                            .append(labels.size()).append(" 类：\n");
+                    labels.forEach((k, v) ->
                             sb.append("  ").append(k).append(" — ").append(v).append('\n'));
                     sb.append("【16 种自有基岩专项搜索】/geolab locate|tp rock <rock_type> [半径]：\n  ")
                             .append(String.join(", ", S2ObservationSearch.ROCK_TYPES_BY_KEY.keySet()));
                     source.sendSuccess(() -> Component.literal(sb.toString()), false);
-                    return S2ObservationSearch.LANDFORM_LABELS.size();
+                    return labels.size();
                 }
                 source.sendSuccess(() -> Component.literal(
                         "当前 S2 存档运行在历史模型 " + s2Gen.modelVersion() + "（未采用宏分片 DAG）；支持 /geolab status 与 /geolab climate。"), false);
@@ -498,7 +499,7 @@ public final class GeoLabCommands {
         if (ctxOpt.isEmpty()) return 0;
 
         String normKey = targetRaw.startsWith("geolab:") ? targetRaw.substring(7) : targetRaw;
-        if (!S2ObservationSearch.LANDFORM_LABELS.containsKey(normKey)) {
+        if (!S2ObservationSearch.landformLabels(ctxOpt.get().generator().modelVersion()).containsKey(normKey)) {
             source.sendFailure(Component.literal("未知的 S2 宏分片地貌目标 '" + targetRaw + "'，请先运行 /geolab list 查看目录。"));
             return 0;
         }

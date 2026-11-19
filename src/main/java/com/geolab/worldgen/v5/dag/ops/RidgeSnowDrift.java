@@ -29,14 +29,21 @@ record RidgeSnowDrift(int stepX, int stepZ, double fractionX, double fractionZ) 
     }
 
     /** Scatter from frozen donor inventory. Every booked interior export is a receiver credit. */
-    double redistribute(double loose, int x, int z, int width, int depth, double[] incoming) {
+    double redistribute(double loose, int x, int z, int width, int depth, double[] incoming, double[] netDrift) {
         if (this == STILL || loose == 0) return 0;
         double eastWest = loose * fractionX;
         double northSouth = loose * fractionZ;
         int nx = x + stepX;
         int nz = z + stepZ;
-        if (nx >= 0 && nx < width) incoming[z * width + nx] += eastWest;
-        if (nz >= 0 && nz < depth) incoming[nz * width + x] += northSouth;
+        if (nx >= 0 && nx < width) {
+            incoming[z * width + nx] += eastWest;
+            netDrift[z * width + nx] += eastWest;
+        }
+        if (nz >= 0 && nz < depth) {
+            incoming[nz * width + x] += northSouth;
+            netDrift[nz * width + x] += northSouth;
+        }
+        netDrift[z * width + x] -= eastWest + northSouth;
         return eastWest + northSouth;
     }
 }

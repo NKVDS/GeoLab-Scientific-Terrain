@@ -58,7 +58,7 @@ public final class SeasonalSnowOperator implements GeoOperator {
 
     @Override
     public Set<FieldKey> writes() {
-        return Set.of(FieldKey.W_SNOW);
+        return enableRidgeDrift ? Set.of(FieldKey.W_SNOW, FieldKey.NET_SNOW_DRIFT) : Set.of(FieldKey.W_SNOW);
     }
 
     @Override
@@ -109,6 +109,7 @@ public final class SeasonalSnowOperator implements GeoOperator {
         boolean ridgeDrift = id != null && enableRidgeDrift;
         var fieldsAt = new L7ClimateFields.PhysicalFields[w * h];
         var driftAt = ridgeDrift ? new RidgeSnowDrift[w * h] : null;
+        double[] netDrift = ridgeDrift ? new double[w * h] : null;
         double[] capacity = new double[w * h];
         double[] weights = new double[w * h * 8];
         for (int z = 0; z < h; z++) {
@@ -223,7 +224,7 @@ public final class SeasonalSnowOperator implements GeoOperator {
                     if (ridgeDrift) {
                         // Gravity has first claim. Only fresh snow left at the donor is wind-mobile.
                         double loose = Math.max(0.0, snowfall[i] - remaining);
-                        outgoing[i] += driftAt[i].redistribute(loose, x, z, w, h, incoming);
+                        outgoing[i] += driftAt[i].redistribute(loose, x, z, w, h, incoming, netDrift);
                     }
                     int wBase = i * 8;
                     int last = -1;
@@ -289,6 +290,7 @@ public final class SeasonalSnowOperator implements GeoOperator {
         var snowPatch = new S2AlpineSnowHistory.Patch(minCellX16, minCellZ16, width16, depth16, result);
         S2Checks.requireC1SnowPatch(snowPatch);
 
+        double[] nodeDrift = window.channel(FieldKey.NET_SNOW_DRIFT);
         double[] wSnow = window.channel(FieldKey.W_SNOW);
         int side = window.side();
         for (int cz4 = 0; cz4 < GeoStateWindow.CORE_NODES_SIDE; cz4++) {
@@ -302,6 +304,7 @@ public final class SeasonalSnowOperator implements GeoOperator {
                 int sx = Math.floorDiv(wx - 8, 16);
                 double tx = Math.floorMod(wx - 8, 16) / 16.0;
                 double water = 0.0;
+                double drift = 0.0;
                 for (int iz = 0; iz < 2; iz++) {
                     double wzWeight = (iz == 0) ? (1.0 - tz) : tz;
                     for (int ix = 0; ix < 2; ix++) {
@@ -309,6 +312,7 @@ public final class SeasonalSnowOperator implements GeoOperator {
                         double weight = wxWeight * wzWeight;
                         if (weight != 0.0) {
                             water += weight * snowPatch.cell(sx + ix, sz + iz).snowWaterDepth();
+                            if (ridgeDrift) drift += weight * netDrift[(sz + iz - originZ16) * w + sx + ix - originX16];
                         }
                     }
                 }
@@ -318,6 +322,7 @@ public final class SeasonalSnowOperator implements GeoOperator {
                         (TallWorldSpec.NATURAL_MAX_Y - 1.0 - groundY)
                                 * S2AlpineSnowHistory.DISPLAY_SNOW_DENSITY
                                 / S2AlpineSnowHistory.WATER_DENSITY);
+                if (ridgeDrift) nodeDrift[winIdx] = drift;
                 wSnow[winIdx] = Math.clamp(water, 0.0, maxWaterAtNode);
             }
         }

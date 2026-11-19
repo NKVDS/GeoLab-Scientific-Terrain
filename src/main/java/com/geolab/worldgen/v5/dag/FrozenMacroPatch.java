@@ -10,7 +10,7 @@ import net.minecraft.core.Direction;
  * Immutable frozen {@code 128m x 128m} ({@code 33 x 33} 4m-lattice nodes = {@code 8 x 8 = 64} chunks)
  * publication unit retained in {@code ByteBudgetSingleFlightCache}.
  *
- * <p>Retains compact {@code float[]} provenance channels (~44 KB per 64 chunks, &lt;700 bytes/chunk)
+ * <p>Retains compact {@code float[]} provenance channels (12 float channels per 64 chunks)
  * plus deterministic planned microform anchors (boulders/erratics/shore-ice) and spillway keep-out
  * flags so {@code G2a} ({@code fillFromNoise}) and {@code G2b} ({@code S2PlannedMicroformFeature})
  * execute with zero neighbor-chunk reads/writes and zero cross-thread locks.</p>
@@ -56,6 +56,7 @@ public final class FrozenMacroPatch {
     private final float[] cutFluvial;
     private final float[] qDischarge;
     private final float[] wSnow;
+    private final float[] netSnowDrift;
     private final byte[] spillwayKeepout;
     private final List<PlannedMicroform> microforms;
     private final long estimatedBytes;
@@ -76,6 +77,28 @@ public final class FrozenMacroPatch {
             float[] wSnow,
             byte[] spillwayKeepout,
             List<PlannedMicroform> microforms) {
+        this(patchX, patchZ, zInitial, zBedrock, hRegolith, hTalus, hGlacialTill, hAlluvialGravel,
+                hAlluvialSilt, cutMassWasting, cutFluvial, qDischarge, wSnow, new float[CORE_AREA],
+                spillwayKeepout, microforms);
+    }
+
+    private FrozenMacroPatch(
+            int patchX,
+            int patchZ,
+            float[] zInitial,
+            float[] zBedrock,
+            float[] hRegolith,
+            float[] hTalus,
+            float[] hGlacialTill,
+            float[] hAlluvialGravel,
+            float[] hAlluvialSilt,
+            float[] cutMassWasting,
+            float[] cutFluvial,
+            float[] qDischarge,
+            float[] wSnow,
+            float[] netSnowDrift,
+            byte[] spillwayKeepout,
+            List<PlannedMicroform> microforms) {
         this.patchX = patchX;
         this.patchZ = patchZ;
         this.minGridX = Math.multiplyExact(patchX, CORE_SIDE - 1);
@@ -90,12 +113,13 @@ public final class FrozenMacroPatch {
         this.cutMassWasting = requireLength(cutMassWasting, "cutMassWasting");
         this.cutFluvial = requireLength(cutFluvial, "cutFluvial");
         this.qDischarge = requireLength(qDischarge, "qDischarge");
+        this.netSnowDrift = requireLength(netSnowDrift, "netSnowDrift");
         this.wSnow = requireLength(wSnow, "wSnow");
         if (spillwayKeepout == null || spillwayKeepout.length != CORE_AREA)
             throw new IllegalArgumentException("Invalid spillwayKeepout length");
         this.spillwayKeepout = spillwayKeepout;
         this.microforms = List.copyOf(Objects.requireNonNull(microforms, "microforms"));
-        this.estimatedBytes = 256L + (11L * CORE_AREA * Float.BYTES) + CORE_AREA + (microforms.size() * 48L);
+        this.estimatedBytes = 256L + (12L * CORE_AREA * Float.BYTES) + CORE_AREA + (microforms.size() * 48L);
     }
 
     private static float[] requireLength(float[] arr, String name) {
@@ -120,6 +144,7 @@ public final class FrozenMacroPatch {
         double[] cCutM = window.channel(FieldKey.CUT_MASS_WASTING);
         double[] cCutF = window.channel(FieldKey.CUT_FLUVIAL);
         double[] cDis = window.channel(FieldKey.Q_DISCHARGE);
+        double[] cDrift = window.channel(FieldKey.NET_SNOW_DRIFT);
         double[] cSnw = window.channel(FieldKey.W_SNOW);
 
         float[] fInit = new float[CORE_AREA];
@@ -132,6 +157,7 @@ public final class FrozenMacroPatch {
         float[] fCutM = new float[CORE_AREA];
         float[] fCutF = new float[CORE_AREA];
         float[] fDis = new float[CORE_AREA];
+        float[] fDrift = new float[CORE_AREA];
         float[] fSnw = new float[CORE_AREA];
 
         for (int cz = 0; cz < CORE_SIDE; cz++) {
@@ -150,11 +176,12 @@ public final class FrozenMacroPatch {
                 fCutM[ci] = (float) Math.max(0.0, cCutM[wi]);
                 fCutF[ci] = (float) Math.max(0.0, cCutF[wi]);
                 fDis[ci] = (float) Math.max(0.0, cDis[wi]);
+                fDrift[ci] = (float) cDrift[wi];
                 fSnw[ci] = (float) Math.max(0.0, cSnw[wi]);
             }
         }
         return new FrozenMacroPatch(window.patchX(), window.patchZ(),
-                fInit, fBed, fReg, fTal, fTil, fGrv, fSlt, fCutM, fCutF, fDis, fSnw,
+                fInit, fBed, fReg, fTal, fTil, fGrv, fSlt, fCutM, fCutF, fDis, fSnw, fDrift,
                 spillwayKeepout, microforms);
     }
 
@@ -189,6 +216,17 @@ public final class FrozenMacroPatch {
     public float cutFluvial(int idx) { return cutFluvial[idx]; }
     public float qDischarge(int idx) { return qDischarge[idx]; }
     public float wSnow(int idx) { return wSnow[idx]; }
+
+    /** Wind-only ledger at the requested 1 m column on the same lattice as the SWE projection. */
+    public double netSnowDrift(int wx, int wz) {
+        int i = nodeIndex(Math.floorDiv(wx, 4), Math.floorDiv(wz, 4));
+        if (i % CORE_SIDE == CORE_SIDE - 1 || i / CORE_SIDE == CORE_SIDE - 1)
+            throw new IllegalArgumentException("Column belongs to the adjacent MacroPatch");
+        double x = Math.floorMod(wx, 4) * .25;
+        double z = Math.floorMod(wz, 4) * .25;
+        return (1 - z) * ((1 - x) * netSnowDrift[i] + x * netSnowDrift[i + 1])
+                + z * ((1 - x) * netSnowDrift[i + CORE_SIDE] + x * netSnowDrift[i + CORE_SIDE + 1]);
+    }
 
     /**
      * Positive-weight convex bilinear delta reconstruction from 4m grid to 1m voxel column.

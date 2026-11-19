@@ -75,6 +75,9 @@ public final class FieldKey {
     /** Seasonal snowpack water-equivalent depth w_snow >= 0 (m water equivalent). */
     public static final FieldKey W_SNOW = register("w_snow", ConservationGroup.WATER_EQUIVALENT, 0.0, true);
 
+    /** Four-epoch wind-only imports minus exports (m water equivalent), separate from final SWE. */
+    public static final FieldKey NET_SNOW_DRIFT = register("net_snow_drift", ConservationGroup.NONE, 0.0, false);
+
     private final int slot;
     private final String id;
     private final ConservationGroup conservationGroup;
