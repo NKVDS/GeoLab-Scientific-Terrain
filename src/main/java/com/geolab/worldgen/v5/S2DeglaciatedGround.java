@@ -1,6 +1,7 @@
 package com.geolab.worldgen.v5;
 
 import com.geolab.worldgen.height.TallWorldSpec;
+import com.geolab.worldgen.natural.CoverLimitedWeathering;
 import com.geolab.worldgen.performance.PlanningCancellation;
 import java.util.Objects;
 
@@ -12,6 +13,21 @@ public final class S2DeglaciatedGround {
                          double remainingRockMetres) {
         public double bedrockY() { return inheritedBedY - rockCutMetres; }
         public double groundY() { return bedrockY() + tillBulkMetres; }
+    }
+
+    /** In-place regolith forms below the surviving till; both bulk layers rest on the evolved bed. */
+    public record WeatheredColumn(Column deglaciated, double weatheredRockMetres) {
+        public WeatheredColumn {
+            Objects.requireNonNull(deglaciated);
+            if (!Double.isFinite(weatheredRockMetres) || weatheredRockMetres < 0
+                    || weatheredRockMetres > deglaciated.remainingRockMetres())
+                throw new IllegalArgumentException("Weathering exceeds remaining rock stock");
+        }
+        public double bedrockY() { return deglaciated.bedrockY() - weatheredRockMetres; }
+        public double regolithThickness() { return weatheredRockMetres / (1 - S2WeatheringHistory.POROSITY); }
+        public double regolithTopY() { return bedrockY() + regolithThickness(); }
+        public double groundY() { return regolithTopY() + deglaciated.tillBulkMetres(); }
+        public double remainingRockMetres() { return deglaciated.remainingRockMetres() - weatheredRockMetres; }
     }
 
     private final S2InheritedGlacierEvolution.Domain domain;
@@ -116,5 +132,22 @@ public final class S2DeglaciatedGround {
 
     public Column metreColumn(int blockX, int blockZ) {
         return sample(blockX + .5, blockZ + .5);
+    }
+
+    /**
+     * Local post-retreat interval on the same square metre. Treat the residual detachable stratum
+     * as the only available rock. Existing till attenuates production and keeps its own provenance.
+     * No lateral transport, new weathering front at depth or dissolution is assumed.
+     */
+    public WeatheredColumn weatheredMetreColumn(int blockX, int blockZ, double years) {
+        if (!Double.isFinite(years) || years < 0 || years > 2000)
+            throw new IllegalArgumentException("Post-retreat weathering interval outside S2 bounds");
+        Column start = metreColumn(blockX, blockZ);
+        double potential = CoverLimitedWeathering.bedrockLoss(S2WeatheringHistory.RATE,
+                S2WeatheringHistory.DECAY, start.tillBulkMetres(), S2WeatheringHistory.POROSITY, years);
+        var end = new WeatheredColumn(start, Math.min(potential, start.remainingRockMetres()));
+        if (end.bedrockY() < TallWorldSpec.NATURAL_MIN_Y || end.groundY() > TallWorldSpec.NATURAL_MAX_Y)
+            throw new IllegalStateException("Weathered ground outside the natural height envelope");
+        return end;
     }
 }

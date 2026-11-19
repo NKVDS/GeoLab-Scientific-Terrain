@@ -38,6 +38,7 @@ public final class S2OpenLandGlacierEvolutionTest {
         Result reference = S2InheritedGlacierEvolution.evaluate(request, () -> false);
         completedGeometryAndBudgets(request, reference);
         reconstructedGround(reference);
+        postRetreatWeathering(reference);
         causalControls(request);
         refusalsAndReplay(request, reference);
         System.out.println("S2_OPEN_LAND_GLACIER_EVOLUTION_OK checks=" + checks + " minecraft_tested=false");
@@ -263,6 +264,34 @@ public final class S2OpenLandGlacierEvolutionTest {
                 + " changed_rounded_ground=" + changed + " rounded_till_blocks=" + tillBlocks);
     }
 
+    private static void postRetreatWeathering(Result result) {
+        var ground = result.completed().reconstructRetreatedGround();
+        var d = ground.domain();
+        double weathered = 0, produced = 0, tillBefore = 0, tillAfter = 0;
+        double bareLoss = S2WeatheringHistory.evolve(1000, S2WeatheringHistory.RATE, 1000, 4,
+                () -> false).history().getLast().retainedSolidMetres();
+        int size = d.cellSizeMetres();
+        for (int z = d.minGridZ() * size; z < (d.minGridZ() + d.depth()) * size; z++)
+            for (int x = d.minGridX() * size; x < (d.minGridX() + d.width()) * size; x++) {
+                var start = ground.metreColumn(x, z);
+                bits(ground.weatheredMetreColumn(x, z, 0).groundY(), start.groundY(), "zero-duration identity");
+                var end = ground.weatheredMetreColumn(x, z, 1000);
+                check(end.weatheredRockMetres() > 0 && end.weatheredRockMetres() < bareLoss,
+                        "supported ice till attenuates post-retreat production");
+                check(close(start.remainingRockMetres(), end.weatheredRockMetres() + end.remainingRockMetres())
+                        && close(start.bedrockY() - end.bedrockY(), end.weatheredRockMetres()),
+                        "post-retreat debit and residual share the same finite rock column");
+                weathered += end.weatheredRockMetres();
+                produced += (end.regolithTopY() - end.bedrockY()) * (1 - S2WeatheringHistory.POROSITY);
+                tillBefore += start.tillBulkMetres();
+                tillAfter += end.groundY() - end.regolithTopY();
+            }
+        check(close(weathered, produced) && close(tillBefore, tillAfter),
+                "regolith is funded by new rock debit and surviving till retains its full bulk");
+        System.out.printf(java.util.Locale.ROOT, "S2_POST_RETREAT weathered_solid_m3=%.9f regolith_solid_m3=%.9f"
+                + " till_bulk_m3=%.9f%n", weathered, produced, tillAfter);
+    }
+
     private static void refusalsAndReplay(Request request, Result reference) {
         var wrong = new ArrayList<>(request.boundaries());
         IceBoundary first = wrong.get(0);
@@ -310,6 +339,9 @@ public final class S2OpenLandGlacierEvolutionTest {
         var control = bare.metreColumn(base.domain().minGridX() * base.domain().cellSizeMetres(),
                 base.domain().minGridZ() * base.domain().cellSizeMetres());
         bits(control.groundY(), control.inheritedBedY(), "zero rock stock preserves the inherited column");
+        var exhausted = bare.weatheredMetreColumn(base.domain().minGridX() * base.domain().cellSizeMetres(),
+                base.domain().minGridZ() * base.domain().cellSizeMetres(), 1000);
+        bits(exhausted.weatheredRockMetres(), 0, "later weathering cannot replenish absent rock stock");
         var noRockHistory = noRockResult.completed().history();
         check(noRockHistory.iceBalance().exportedIceCubicMetres() > 0
                         && noRockHistory.solidBalance().detachedRockCubicMetres() == 0
