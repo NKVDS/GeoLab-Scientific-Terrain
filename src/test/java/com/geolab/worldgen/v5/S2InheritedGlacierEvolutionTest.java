@@ -61,7 +61,12 @@ public final class S2InheritedGlacierEvolutionTest {
     }
 
     private static void survey() {
-        Domain window = new Domain(73, 20, 20, 16, 16, 16);
+        // The pre-expansion positive control is too steep on the current inherited relief.
+        var former = S2InheritedGlacierEvolution.surveyBed(new Domain(73, 20, 20, 16, 16, 16),
+                3, 3, .2, () -> false);
+        check(former.status() == Status.UNSUPPORTED && former.maximumBedSlope() > .2,
+                "former fixture remains unsupported without flattening the current bed");
+        Domain window = new Domain(73, -64, 96, 16, 16, 16);
         var survey = S2InheritedGlacierEvolution.surveyBed(window, 3, 3, .2, () -> false);
         check(survey.sampledCells() == 256 && survey.faceVisits() == 1728, "fixed internal-bed survey work is bounded");
         check(survey.equals(S2InheritedGlacierEvolution.surveyBed(window, 3, 3, .2, () -> false)),
@@ -228,7 +233,8 @@ public final class S2InheritedGlacierEvolutionTest {
         check(warm.completed().history().waterEquivalentBalance().liquidPrecipitationCubicMetres() > 0,
                 "warm-only numeric precipitation is retained on the liquid ledger");
 
-        Parameters frozen = new Parameters(2.4e-24, 0, .01);
+        // An intentionally sub-resolution deformation flux with basal sliding disabled.
+        Parameters frozen = new Parameters(2.4e-32, 0, .01);
         Result noSliding = S2InheritedGlacierEvolution.evaluate(request(.2, frozen, PHYSICS,
                 boundaries(IceBoundaryMode.NO_FLUX), List.of(epoch("frozen-cold", 4, -5)), LIMITS), () -> false);
         atomic(noSliding, Status.UNSUPPORTED, "fine frozen-sliding flux is below representable resolution");

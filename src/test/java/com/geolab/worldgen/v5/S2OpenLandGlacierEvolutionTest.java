@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Fixed-window conditional open-land experiment; no Minecraft or voxel-publication acceptance. */
 public final class S2OpenLandGlacierEvolutionTest {
-    private static final Domain WINDOW = new Domain(73, 20, 20, 16, 16, 16);
+    private static final Domain WINDOW = new Domain(73, -64, 96, 16, 16, 16);
     private static final IceBoundaryMode LAND = IceBoundaryMode.ICE_FREE_LAND_MARGIN;
     private static final String EVIDENCE = "hypothesis-only:explicit-open-land-margin;not-real-field-evidence";
     private static final Parameters PARAMETERS = new Parameters(2.4e-24, 1e-17, .01);
@@ -47,19 +47,19 @@ public final class S2OpenLandGlacierEvolutionTest {
                 IceBoundaryMode.ICE_FREE_MARGIN, () -> false);
         check(strict.status() == Status.UNSUPPORTED && strict.selected() == null,
                 "strict exterior absolute slopes cannot fit unchanged .3 threshold");
-        check(close(strict.maximumBedSlope(), .348029306017299), "strict best score remains measured");
+        check(close(strict.maximumBedSlope(), .3406293823663873), "strict best score remains measured");
         BedSurvey land = S2InheritedGlacierEvolution.surveyIceFreeMarginBed(WINDOW, 3, 3, .3, LAND, () -> false);
-        check(land.status() == Status.COMPLETE && land.selected().equals(new Domain(73, 28, 24, 3, 3, 16)),
+        check(land.status() == Status.COMPLETE && land.selected().equals(new Domain(73, -63, 101, 3, 3, 16)),
                 "land survey selects fixed outward-supported bed: " + land);
-        check(close(land.maximumBedSlope(), .2716407717963829), "land best score remains measured");
+        check(close(land.maximumBedSlope(), .2705791422035304), "land best score remains measured");
         check(strict.sampledCells() == 256 && land.sampledCells() == 256
                 && strict.faceVisits() == 3456 && land.faceVisits() == 3456,
                 "both surveys include exactly bounded internal and exterior work");
         assertBruteForceMinimum(strict, IceBoundaryMode.ICE_FREE_MARGIN);
         assertBruteForceMinimum(land, LAND);
         BedSurvey old = S2InheritedGlacierEvolution.surveyBed(WINDOW, 3, 3, .2, () -> false);
-        check(old.selected().equals(new Domain(73, 27, 23, 3, 3, 16))
-                        && close(old.maximumBedSlope(), .163976927576) && old.faceVisits() == 1728,
+        check(old.selected().equals(new Domain(73, -52, 108, 3, 3, 16))
+                        && close(old.maximumBedSlope(), .16945770365626345) && old.faceVisits() == 1728,
                 "internal-only survey remains unchanged");
         Result oldDomain = S2InheritedGlacierEvolution.evaluate(request(old.selected(), boundaries(old.selected())), () -> false);
         atomic(oldDomain, Status.UNSUPPORTED, "new land condition cannot bypass old patch's steep outward exits");
@@ -98,13 +98,14 @@ public final class S2OpenLandGlacierEvolutionTest {
         double best = Double.POSITIVE_INFINITY;
         Domain bestDomain = null;
         // Query the relief independently at global centres, without the survey's sampled-array indexing.
-        for (int z = 21; z <= 32; z++) for (int x = 21; x <= 32; x++) {
-            Domain candidate = new Domain(73, x, z, 3, 3, 16);
-            double score = score(candidate, mode);
-            if (score < best) { best = score; bestDomain = candidate; }
-            if (survey.selected() != null)
-                check(score >= survey.maximumBedSlope(), "no eligible fixed-window candidate has lower measured score");
-        }
+        for (int z = WINDOW.minGridZ() + 1; z < WINDOW.minGridZ() + WINDOW.depth() - 3; z++)
+            for (int x = WINDOW.minGridX() + 1; x < WINDOW.minGridX() + WINDOW.width() - 3; x++) {
+                Domain candidate = new Domain(73, x, z, 3, 3, 16);
+                double score = score(candidate, mode);
+                if (score < best) { best = score; bestDomain = candidate; }
+                if (survey.selected() != null)
+                    check(score >= survey.maximumBedSlope(), "no eligible fixed-window candidate has lower measured score");
+            }
         bits(survey.maximumBedSlope(), best, "independent exhaustive minimum uses every required face");
         if (survey.selected() != null) check(survey.selected().equals(bestDomain), "canonical first minimum wins ties");
     }
