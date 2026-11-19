@@ -39,10 +39,10 @@ public final class DedicatedRockNoisePaletteTest {
                 "Distinct dedicated AXIS states bulk-merged");
         verify(directional);
         var unsupported = Collections.nCopies(256, column(63, List.of(new GeologicalHistory.RockInterval(-64, 63,
-                material(GeologicalMaterial.Lithology.BASALT, 2)))));
+                material(GeologicalMaterial.Lithology.VOLCANIC_GLASS, 2)))));
         verify(unsupported);
         check(ScientificNativeChunkFill.rockMaterial(unsupported.getFirst().rockAt(0), true)
-                == ScientificNativeChunkFill.NoiseMaterial.BASALT_Z, "Unsupported rock fallback changed");
+                == ScientificNativeChunkFill.NoiseMaterial.OBSIDIAN, "Unsupported rock fallback changed");
         var cursor = palette.cursor(0);
         check(cursor.at(64, ScientificNativeChunkFill.NoiseMaterial.STONE) == ScientificNativeChunkFill.NoiseMaterial.STONE,
                 "Above-substrate deposit/snow placeholder remapped");

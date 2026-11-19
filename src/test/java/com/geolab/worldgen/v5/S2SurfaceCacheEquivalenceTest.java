@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 
@@ -57,6 +58,8 @@ public final class S2SurfaceCacheEquivalenceTest {
             for (int[] point : COLUMN_POINTS) expectedColumns.add(old.sample(point[0], point[1]));
         }
 
+        coldNineChunkFootprint();
+
         Deadline deadline = new Deadline();
         S2InheritedRelief inherited = new S2InheritedRelief(SEED);
         S2RockfallHistory rockfall = new S2RockfallHistory(inherited);
@@ -76,6 +79,52 @@ public final class S2SurfaceCacheEquivalenceTest {
         System.out.println("S2_SURFACE_CACHE_EQUIVALENCE_OK checks=" + checks
                 + " relief_points=" + RELIEF_POINTS.length
                 + " column_points=" + COLUMN_POINTS.length);
+    }
+
+    private static void coldNineChunkFootprint() throws Exception {
+        var inherited = new S2InheritedRelief(SEED);
+        var snow = new S2AlpineSnowHistory(SEED,
+                new S2RunoffHistory(new S2RockfallHistory(inherited)));
+        ColumnBits[][] columns = new ColumnBits[48][48];
+        Deadline deadline = new Deadline();
+        var tasks = new ArrayList<Callable<Void>>(9);
+        for (int chunkZ = 0; chunkZ < 3; chunkZ++) for (int chunkX = 0; chunkX < 3; chunkX++) {
+            final int baseX = chunkX * 16, baseZ = chunkZ * 16;
+            tasks.add(() -> {
+                for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++)
+                    columns[baseZ + z][baseX + x] = bits(snow.sample(
+                            400 + baseX + x, 400 + baseZ + z, deadline));
+                return null;
+            });
+        }
+        long started = System.nanoTime();
+        try (var executor = Executors.newFixedThreadPool(4)) {
+            for (Future<Void> result : executor.invokeAll(tasks)) result.get();
+        }
+        long elapsed = System.nanoTime() - started;
+        deadline.requireOpen();
+        var digest = java.security.MessageDigest.getInstance("SHA-256");
+        for (int chunkZ = 0; chunkZ < 3; chunkZ++) for (int chunkX = 0; chunkX < 3; chunkX++)
+            for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+                int worldX = 400 + chunkX * 16 + x, worldZ = 400 + chunkZ * 16 + z;
+                ColumnBits column = columns[chunkZ * 16 + z][chunkX * 16 + x];
+                if (column == null) throw new AssertionError("cold chunk sample missing");
+                putInt(digest, worldX); putInt(digest, worldZ);
+                putLong(digest, column.bedrock()); putLong(digest, column.cover()); putLong(digest, column.snow());
+            }
+        String actual = java.util.HexFormat.of().formatHex(digest.digest());
+        String expected = "d56c404b49797cd43ad28f15b1ae6c7a5a1c3cfd34857dae872b89824a26ff39";
+        if (!expected.equals(actual)) throw new AssertionError("cold 9-chunk terrain digest changed: " + actual);
+        System.out.printf(java.util.Locale.ROOT,
+                "S2_PARALLEL_COLD_9_CHUNKS elapsed_ms=%.3f column_sha256=%s%n", elapsed / 1_000_000.0, actual);
+    }
+
+    private static void putInt(java.security.MessageDigest digest, int value) {
+        digest.update(java.nio.ByteBuffer.allocate(4).putInt(value).array());
+    }
+
+    private static void putLong(java.security.MessageDigest digest, long value) {
+        digest.update(java.nio.ByteBuffer.allocate(8).putLong(value).array());
     }
 
     private static void compareRelief(Baseline old) throws Exception {

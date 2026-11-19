@@ -30,6 +30,14 @@ public final class TallWorldContractTest {
                 "playable sheltered-snow preset keeps the canonical recipe identity");
         check(TallWorldSpec.forPreset(TallWorldSpec.SCIENTIFIC_REGION_SHELTERED_SNOW_FINITE_PRESET).equals(spec),
                 "finite sheltered-snow fixture keeps the canonical recipe identity");
+        check(TallWorldSpec.S2_SEEDED_ALPINE_PRESET.equals("geolab:s2_seeded_alpine"),
+                "S2 seeded alpine preset ID");
+        check(TallWorldSpec.isScientificRegionPreset(TallWorldSpec.S2_SEEDED_ALPINE_PRESET)
+                        && TallWorldSpec.isV5S2Preset(TallWorldSpec.S2_SEEDED_ALPINE_PRESET)
+                        && !TallWorldSpec.isV5S1Preset(TallWorldSpec.S2_SEEDED_ALPINE_PRESET),
+                "S2 preset classification stays distinct from V5 S1");
+        check(TallWorldSpec.forPreset(TallWorldSpec.S2_SEEDED_ALPINE_PRESET).equals(spec),
+                "S2 seeded alpine preset resolves canonical 8192 recipe");
         check(spec.minY() == -2048 && spec.maxBlockY() == 6143, "8192 block interval is fixed");
         check(spec.maxYExclusive() == 6144 && spec.logicalHeight() == 8192, "exclusive and logical bounds");
         check(spec.naturalMinY() == -1500 && spec.naturalMaxY() == 4000, "natural envelope remains below capacity");

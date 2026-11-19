@@ -33,7 +33,7 @@ final class StratifiedNativeRockSectionProbe {
             throw new IllegalStateException("Rock section probe requires the isolated materials launch");
         checks = 0;
         var rocks = ScientificRockType.values();
-        check(rocks.length == 8, "Fixture must exercise all eight registered rocks");
+        check(rocks.length == 16, "Fixture must exercise all sixteen Batch-1 registered rocks");
         var catalog = new TreeMap<String, SparseRockModel.Profile>();
         var columns = new ArrayList<StratifiedNativeSectionCompiler.ColumnInput>();
         for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
@@ -70,7 +70,7 @@ final class StratifiedNativeRockSectionProbe {
                 check(dedicated.section().getBlockState(x, y, z) == expected,
                         "Native voxel disagrees with independent rock/axis oracle");
             }
-            check(expectedStates.size() == 12, "Eight rocks and both foliated rocks on all three axes must appear");
+            check(expectedStates.size() == 24, "Sixteen rocks and all four oriented rocks on all three axes must appear");
             verifyCounts(dedicated.section());
             verifyBinaryNbt(dedicated.section(), factory);
             verifyBinaryNbt(legacy.section(), factory);
@@ -105,7 +105,7 @@ final class StratifiedNativeRockSectionProbe {
                 Integer.MAX_VALUE, -1, -2, -16, 0, valid.columns(), binding, valid.fingerprint()),
                 StratifiedNativeRockSection.Palette.DEDICATED_ROCKS, factory));
         verifyCancellation(valid, factory);
-        GeoLab.LOGGER.info("STRATIFIED_NATIVE_ROCK_SECTION_OK checks={} sections=2 rocks=8 states=12 negative_coordinates=true binary_nbt=true detached_ownership=true cancellation=true production=false light=false full=false save_reopen=false client_rendered=false", checks);
+        GeoLab.LOGGER.info("STRATIFIED_NATIVE_ROCK_SECTION_OK checks={} sections=2 rocks=16 states=24 negative_coordinates=true binary_nbt=true detached_ownership=true cancellation=true production=false light=false full=false save_reopen=false client_rendered=false", checks);
     }
 
     private static GeologicalMaterial material(ScientificRockType type, int normalAxis) {

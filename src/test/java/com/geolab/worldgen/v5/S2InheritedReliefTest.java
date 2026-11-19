@@ -62,13 +62,13 @@ public final class S2InheritedReliefTest {
                 int x = random.nextInt(50000)-25000, z = random.nextInt(50000)-25000;
                 double h = f.elevation(x,z), dx = f.elevation(x+1,z)-h, dz=f.elevation(x,z+1)-h;
                 min = Math.min(min,h); max = Math.max(max,h);
-                check(h > -48 && h < 304, "height envelope/clipping");
+                check(h >= -1500 && h <= 4000, "height envelope/clipping");
                 xx += dx*dx; zz += dz*dz; cross += dx*dz;
             }
         }
         check(xx/zz > .65 && xx/zz < 1.55, "ensemble axis bias");
         check(Math.abs(cross / Math.sqrt(xx*zz)) < .2, "ensemble diagonal bias");
-        check(max-min > 240, "missing broad relief");
+        check(max-min > 1500, "missing broad relief");
         for (int x : new int[]{-30_000_000, 30_000_000}) for (int z : new int[]{-30_000_000, 30_000_000})
             check(Double.isFinite(field.elevation(x,z)), "world edge");
         for (double bad : new double[]{Double.NaN, Double.POSITIVE_INFINITY, 30_000_001}) {

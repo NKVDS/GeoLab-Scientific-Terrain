@@ -381,8 +381,58 @@ tasks.register('verifyS2InheritedRelief', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.v5.S2InheritedReliefTest'
 }
+tasks.register('verifyS2ComplianceGate', JavaExec) {
+    group = 'verification'
+    description = 'Checks S2 player preset convergence, 8192 height container, C1 snow/column gates, NBT identity, and lifecycle safety.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.S2ComplianceGateTest'
+}
+tasks.register('verifyE2ETestSuite', JavaExec) {
+    group = 'verification'
+    description = 'Executes the complete Batch 3 E2E test suite across all tiers.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.e2e.E2ETestSuiteRunner'
+    maxHeapSize = '2G'
+}
+tasks.register('verifyE2ETier1', JavaExec) {
+    group = 'verification'
+    description = 'Executes Tier 1 (Feature Isolation) E2E test suite.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.e2e.E2ETestSuiteRunner'
+    args '--tier=1'
+}
+tasks.register('verifyE2ETier2', JavaExec) {
+    group = 'verification'
+    description = 'Executes Tier 2 (Boundary & Corner Cases) E2E test suite.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.e2e.E2ETestSuiteRunner'
+    args '--tier=2'
+}
+tasks.register('verifyE2ETier3', JavaExec) {
+    group = 'verification'
+    description = 'Executes Tier 3 (Cross-Feature Combinations) E2E test suite.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.e2e.E2ETestSuiteRunner'
+    args '--tier=3'
+}
+tasks.register('verifyE2ETier4', JavaExec) {
+    group = 'verification'
+    description = 'Executes Tier 4 (Real-World Scenarios) E2E test suite.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.e2e.E2ETestSuiteRunner'
+    args '--tier=4'
+}
 tasks.named('check') {
-    dependsOn tasks.named('verifyS2SeededAlpineRegion'), tasks.named('verifyS2InheritedRelief')
+    dependsOn tasks.named('verifyS2SeededAlpineRegion'), tasks.named('verifyS2InheritedRelief'), tasks.named('verifyS2ComplianceGate')
+}
+tasks.named('test') {
+    dependsOn tasks.named('verifyS2ComplianceGate')
 }
 tasks.register('verifyScientificGenerationOptions', JavaExec) {
     dependsOn tasks.named('testClasses')

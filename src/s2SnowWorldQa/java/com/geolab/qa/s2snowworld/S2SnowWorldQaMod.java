@@ -1,6 +1,7 @@
 package com.geolab.qa.s2snowworld;
 
 import com.geolab.GeoLab;
+import com.geolab.worldgen.height.TallWorldSpec;
 import com.geolab.worldgen.v5.S2AlpineSnowHistory;
 import com.geolab.worldgen.v5.S2InheritedRelief;
 import com.geolab.worldgen.v5.S2RockfallHistory;
@@ -114,7 +115,8 @@ public final class S2SnowWorldQaMod {
             Path actualWorld = server.getWorldPath(LevelResource.ROOT).toRealPath();
             require(actualWorld.equals(root.resolve(WORLD_NAME).toRealPath()), "Server opened a non-isolated world");
             var level = server.overworld();
-            require(level.getMinY() == -64 && level.getMaxY() == 319, "Unexpected S2 world height envelope");
+            require(level.getMinY() == TallWorldSpec.MIN_Y && level.getMaxY() == TallWorldSpec.MAX_BLOCK_Y,
+                    "Unexpected S2 world height envelope");
             require(level.getChunkSource().getGenerator() instanceof S2SeededAlpineChunkGenerator,
                     "Preset did not select the real S2 generator");
             JsonObject encoded = ChunkGenerator.CODEC.encodeStart(

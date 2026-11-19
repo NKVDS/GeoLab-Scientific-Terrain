@@ -1,0 +1,33 @@
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    def isolatedRoot = root.layout.projectDirectory.dir('run-v5-isolated-client')
+
+    root.tasks.named('stagePackagedClient', Copy).configure {
+        into(isolatedRoot.dir('mods'))
+    }
+
+    root.tasks.named('runPackagedClient').configure {
+        gameDirectory.set(isolatedRoot)
+        setDependsOn(getDependsOn().findAll { !it.toString().contains('prepareQaClientWorld') })
+        def safeArgs = new ArrayList(getArgs())
+        for (int i = 0; i < safeArgs.size();) {
+            if (safeArgs[i] == '--quickPlaySingleplayer') {
+                safeArgs.remove(i)
+                if (i < safeArgs.size()) safeArgs.remove(i)
+            } else {
+                i++
+            }
+        }
+        setArgs(safeArgs)
+    }
+
+    // This checkout exposes runPackagedClient, not the historical V5S1 task.
+    // Keep the isolated game directory usable across both task layouts.
+    def v5Task = root.tasks.findByName('runV5S1DevelopmentClient')
+    if (v5Task != null) {
+        v5Task.configure {
+            gameDirectory.set(isolatedRoot)
+            setDependsOn(getDependsOn().findAll { !it.toString().contains('prepareQaClientWorld') })
+        }
+    }
+}

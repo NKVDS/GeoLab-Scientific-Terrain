@@ -91,7 +91,11 @@ final class DedicatedRockPaletteProbe {
                 check(DedicatedRockBlockStates.state(material).equals(NativeRockBlockStates.state(material)), "Unsupported identity fabricated");
             }
         }
-        check(new HashSet<>(states).size() == 12, "Eight rocks plus four directional states expected");
+        int expectedRockCount = ScientificRockType.values().length;
+        int expectedStateCount = 0;
+        for (var r : ScientificRockType.values()) expectedStateCount += r.oriented() ? 3 : 1;
+        check(expectedRockCount == 16 && expectedStateCount == 24, "Batch-1 sixteen rocks and twenty-four states expected");
+        check(new HashSet<>(states).size() == expectedStateCount, "Sixteen rocks plus directional states expected");
         var section = new LevelChunkSection(factory);
         for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++)
             section.setBlockState(x, y, z, states.get((y * 256 + z * 16 + x) % states.size()));
@@ -100,7 +104,14 @@ final class DedicatedRockPaletteProbe {
         var restored = new LevelChunkSection(codec.parse(JsonOps.INSTANCE, encoded).getOrThrow(), section.getBiomes());
         for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++)
             check(restored.getBlockState(x, y, z).equals(section.getBlockState(x, y, z)), "Dedicated codec changed state");
-        GeoLab.LOGGER.info("DEDICATED_ROCK_PALETTE_OK checks={} rocks=8 states=12 codec_restore=true resources=true materials_v3_mapper=true actual_world=false client_rendered=false", checks);
+        for (var deposit : com.geolab.worldgen.geology.ScientificDepositType.values()) {
+            var did = Identifier.fromNamespaceAndPath("geolab", deposit.path());
+            var dblock = GeoLabRockBlocks.depositBlock(deposit);
+            check(did.equals(BuiltInRegistries.BLOCK.getKey(dblock)), "Unregistered deposit block " + did);
+            check((dblock instanceof net.minecraft.world.level.block.ColoredFallingBlock) == deposit.gravityFalling(),
+                    "Deposit gravity physics mismatch " + did);
+        }
+        GeoLab.LOGGER.info("DEDICATED_ROCK_PALETTE_OK checks={} rocks=16 deposits=5 states=24 codec_restore=true resources=true materials_v3_mapper=true actual_world=false client_rendered=false", checks);
     }
 
     private static GeologicalMaterial material(GeologicalMaterial.Lithology lithology, Direction.Axis axis) {
