@@ -8,21 +8,17 @@
 
 ## 0. 当前实时状态卡（Single Live Status Card）
 
-| 维度 | 当前权威事实（截至 2026-11-14） |
+| 维度 | 当前权威事实（截至 2026-11-19） |
 |---|---|
 | **最高总体精神** | 本总纲及 [`01`–`07`](01-SCIENTIFIC-FOUNDATION.md) 主干系列文档（任何切片或执行文档不得违背主干契约） |
 | **唯一现行实现主线** | **S2 种子驱动高山高寒综合区域主线**（[`11-09 综合专题决策`](S2-ALPINE-HIGH-COLD-INTEGRATED-DIRECTION-2026-11-09.md)、[`S2 主线规范`](S2-SEEDED-ALPINE-MAINLINE-2026-11-02.md)）；S1 固定有限域已正式冻结为历史原型，停止一切 S1 扩展并废除 S1 正弦波伪外延 |
-| **活动工作树与分支** | 仓库根目录 `src/`（分支 `codex/v5-plan-progress-20261101`）；历史子检出路径 `build/v4-fixes` 已彻底作废 |
-| **当前源码默认算法身份** | `s2-material-aware-headwater-incision-v15`（[`v15 材料感知末端径流`](S2-MATERIAL-AWARE-RUNOFF-V15-2026-11-07.md)），含 [`11-08 坡面因果光环收缩优化`](S2-HILLSLOPE-CAUSAL-HALO-2026-11-08.md)；[`v16`](S2-POST-RUNOFF-SLAB-V16-2026-11-08.md) 与 [`可流出冰缘古冰实验`](S2-OPEN-LAND-GLACIER-2026-11-08.md) 仍为未接入默认生成的受限条件实验 |
-| **架构合规整改状态** | **第 1、2 批已于 2026-11-14 完成源码落地并通过离线门禁校验**（UI 单一正式入口 `geolab:s2_seeded_alpine`、`8192` 超高世界容器 `-2048..6143`、`C1/C2` 门禁、`geolab:v5_s2_world` 存档身份绑定与 `S2SeededPipeline`）；**第 3 批已完成文档与四页式动态决策树 UI 设计定稿，待编码实施**；尚未重跑全量 NeoForge 游戏内 QA 探针 |
+| **活动工作树与分支** | 仓库根目录 `src/`（分支 `codex/0.3.8.5-package-docs-overhaul-ui-updates-code-fixes`）；历史子检出路径 `build/v4-fixes` 已彻底作废 |
+| **当前源码默认算法身份** | 玩家预设指定 `s2-layered-field-dag-v16`；宏分片按顺序执行继承岩床、坡面风化搬运、崩落、浅滑、碎屑再分配、径流与季节雪。古冰地面仍在有限域条件实验中。 |
+| **架构与地貌进度** | 分支已含四页向导、行星身份、气候高程带及新山体源码。S31 已完成退冰后剥蚀与覆盖的米级连续重建、开放边界物料账和无物源对照；玩家世界验收待办。详见[退冰地面记录](S2-DEGLACIATED-GROUND.md)。 |
 | **最近构建与部署记录** | `geolab-0.3.8-playtest.44.jar`（SHA-256: `924CE2BDEE98A78A50F727F397CAEFDAA8425F58A247F47010E090659B785160`，2026-11-07 构建；早于 11-08 源码优化及 11-14 第 1/2 批架构合规整改） |
 | **专题范围与完成度口径** | **高山高寒自然地理综合区域**（裸岩、碎屑、古冰与现代冰雪、水系湖盆、冻土及适生植被同源推进）；旧 `79/9/3` 降级为历史交叉索引，不再作为完成率分母；旧 `3:2` 配额正式废除 |
 
-> [!CAUTION]
-> **代码层架构合规整改状态（第 1、2 批已完成源码实现与离线门禁校验；第 3 批已完成规范定稿，待代码落地与实机验收）**
-> 1. **已完成（第 1 批 — 玩家 UI 单一正式入口）**：`minecraft:normal` 预设标签已收敛为仅保留 `geolab:s2_seeded_alpine`（中英名称对齐为“高山高寒科学地形（S2 种子主线）”），其余历史 S1/V4 预设仅保留内部 JSON 定义与调试/回归访问。
-> 2. **已完成（第 2 批 — S2 `8192` 容器、`C1/C2` 门禁与存档绑定）**：`s2_seeded_alpine.json` 与 `S2SeededAlpineChunkGenerator` 已迁回 `geolab:scientific_tall_overworld`（`Y = -2048..6143`，海平面 `Y = -1024`，自然包络 `Y = -1500..4000`），并接入 `S2SeededPipeline`、`S2Checks`（`C1` 斑块/柱检验与 `C2` 落地边界检验）、`S2WorldNbt`（`geolab:v5_s2_world`）及 `S2WorldLifecycle` / `TallWorldEngineGate` 准入与生命周期隔离。
-> 3. **待编码实施（第 3 批 — 行星环流前置、四页式动态决策树 UI、移除 `tanh` 并展开高山高寒专属高程带）**：按已审定的 [`15 行星环流与气候—地形双轴决策规范`](../design/15-CLIMATE-FIELD-GENERATION-DRAFT.md) 推进：① 生成前锁定 `poleDistanceMetres = 90,000 m`、出生点纬度与赤道 `Z_eq` 并写入 `geolab:v5_s2_world`，配套略微随机化真实化的三圈环流场与进服动态“行星地理定位仪”横幅播报；② 将 `ScientificTerrainPresetScreen` 绑定 `geolab:s2_seeded_alpine` 并重构为严格分页的**四页式动态决策树向导**（含 `1.35s` 开场编排、`0.42s` 四幕镜头推演、`0.28s` 幽灵预演微动效与“零基础导览 × 专业原理与 S2 联动”双层文案）；③ 废除 `S2InheritedRelief` 的 `tanh` 压顶压缩，以公里级长波骨架展开至选定气候带对应的高山高寒真实高程带，同步解耦 `S2InheritedRockMass`、`S2WeatheringHistory`、`S2AlpineSnowHistory` 与 `S2SeededAlpineRegion`。
+> **验收边界**：旧版 `v15`、第 1/2 批离线记录和第 3 批设计记录保留在文末简表。当前源码的 NeoForge 服务端新建、独立进程重开及客户端长飞仍需同包回执。
 
 ---
 

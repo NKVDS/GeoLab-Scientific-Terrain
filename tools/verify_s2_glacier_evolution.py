@@ -118,6 +118,7 @@ def main() -> int:
         MAIN_ROOT / "com/geolab/worldgen/natural/SparseGlacialHistory.java",
         MAIN_ROOT / "com/geolab/worldgen/v5/S2InheritedRelief.java",
         MAIN_ROOT / "com/geolab/worldgen/v5/S2InheritedGlacierEvolution.java",
+        MAIN_ROOT / "com/geolab/worldgen/v5/S2DeglaciatedGround.java",
         NEW_TEST, NATURAL_TEST, LAND_TEST, NATURAL_LAND_TEST,
     ]
     compile_argv = [

@@ -202,6 +202,10 @@ public final class S2InheritedGlacierEvolution {
         public Domain domain() { return domain; }
         public String sourceIdentity() { return domain.sourceIdentity(); }
         public String fingerprint() { return history.fingerprint(); }
+        /** Prepare once per accepted finite history, outside the column sampling path. */
+        public S2DeglaciatedGround reconstructRetreatedGround() {
+            return new S2DeglaciatedGround(this);
+        }
         public SparseLandscapeEvolution.Mesh inheritedMesh() { return mesh; }
         public SparseGlacialHistory.Result history() { return history; }
         public SparseGlacialHistory.NodeState cell(int gridX, int gridZ) {

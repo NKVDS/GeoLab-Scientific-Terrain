@@ -37,6 +37,7 @@ public final class S2OpenLandGlacierEvolutionTest {
         Request request = request(selected, boundaries(selected));
         Result reference = S2InheritedGlacierEvolution.evaluate(request, () -> false);
         completedGeometryAndBudgets(request, reference);
+        reconstructedGround(reference);
         causalControls(request);
         refusalsAndReplay(request, reference);
         System.out.println("S2_OPEN_LAND_GLACIER_EVOLUTION_OK checks=" + checks + " minecraft_tested=false");
@@ -207,6 +208,61 @@ public final class S2OpenLandGlacierEvolutionTest {
                 changedIntegerMidpoints, result.workConsumed(), result.acceptedSteps());
     }
 
+    private static void reconstructedGround(Result result) {
+        var completed = result.completed();
+        var ground = completed.reconstructRetreatedGround();
+        var d = completed.domain();
+        var relief = new S2InheritedRelief(d.seed());
+        check(ground.historyFingerprint().equals(completed.fingerprint()), "ground binds the actual history");
+        int size = d.cellSizeMetres();
+        int changed = 0;
+        int tillBlocks = 0;
+        for (var start : completed.history().initialNodes()) {
+            int minX = (int) start.xMetres() - size / 2;
+            int minZ = (int) start.zMetres() - size / 2;
+            var end = completed.history().node(start.id());
+            double cut = 0, sediment = 0, remaining = 0;
+            for (int z = minZ; z < minZ + size; z++) for (int x = minX; x < minX + size; x++) {
+                var c = ground.metreColumn(x, z);
+                bits(c.inheritedBedY(), relief.elevation(x + .5, z + .5), "preserves inherited metre relief");
+                check(c.rockCutMetres() >= 0 && c.remainingRockMetres() >= 0 && c.tillBulkMetres() >= 0,
+                        "cut, till and residual stock stay nonnegative");
+                cut += c.rockCutMetres();
+                sediment += c.tillBulkMetres() * (1 - end.porosity());
+                remaining += c.remainingRockMetres();
+                if (Math.round(c.groundY()) != Math.round(c.inheritedBedY())) changed++;
+                tillBlocks += (int) (Math.round(c.groundY()) - Math.round(c.bedrockY()));
+            }
+            check(close(cut, (start.bedrockYMetres() - end.bedrockYMetres()) * start.areaSquareMetres()),
+                    "integrated cut equals independently measured cell bed lowering");
+            check(close(sediment, end.sedimentSolidCubicMetres()), "all one-metre till shares close per cell");
+            check(close(remaining, end.remainingErodibleRockCubicMetres()), "finite residual rock closes per cell");
+            if (minX > d.minGridX() * size) {
+                var left = ground.sample(minX - 1e-8, minZ + .3 * size);
+                var right = ground.sample(minX, minZ + .3 * size);
+                check(close(left.rockCutMetres(), right.rockCutMetres())
+                        && close(left.tillBulkMetres(), right.tillBulkMetres()), "continuous internal X face");
+            }
+            if (minZ > d.minGridZ() * size) {
+                var north = ground.sample(minX + .7 * size, minZ - 1e-8);
+                var south = ground.sample(minX + .7 * size, minZ);
+                check(close(north.rockCutMetres(), south.rockCutMetres())
+                        && close(north.tillBulkMetres(), south.tillBulkMetres()), "continuous internal Z face");
+            }
+        }
+        for (double x : new double[] {d.minGridX() * size - .5, (d.minGridX() + d.width()) * size, Double.NaN}) {
+            try {
+                ground.sample(x, d.minGridZ() * size);
+                throw new AssertionError("query outside the supported footprint");
+            } catch (IllegalArgumentException expected) {
+                check(true, "exterior has no inferred deglaciated ground");
+            }
+        }
+        check(changed > 0 && tillBlocks > 0, "fixed positive control has metre-scale quantization witnesses");
+        System.out.println("S2_DEGLACIATED_GROUND columns=" + d.width() * d.depth() * size * size
+                + " changed_rounded_ground=" + changed + " rounded_till_blocks=" + tillBlocks);
+    }
+
     private static void refusalsAndReplay(Request request, Result reference) {
         var wrong = new ArrayList<>(request.boundaries());
         IceBoundary first = wrong.get(0);
@@ -250,6 +306,10 @@ public final class S2OpenLandGlacierEvolutionTest {
                 base.boundaries(), base.epochs(), LIMITS, EVIDENCE);
         Result noRockResult = S2InheritedGlacierEvolution.evaluate(noRock, () -> false);
         complete(noRockResult);
+        var bare = noRockResult.completed().reconstructRetreatedGround();
+        var control = bare.metreColumn(base.domain().minGridX() * base.domain().cellSizeMetres(),
+                base.domain().minGridZ() * base.domain().cellSizeMetres());
+        bits(control.groundY(), control.inheritedBedY(), "zero rock stock preserves the inherited column");
         var noRockHistory = noRockResult.completed().history();
         check(noRockHistory.iceBalance().exportedIceCubicMetres() > 0
                         && noRockHistory.solidBalance().detachedRockCubicMetres() == 0
