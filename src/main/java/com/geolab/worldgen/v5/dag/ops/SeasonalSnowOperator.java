@@ -3,7 +3,6 @@ package com.geolab.worldgen.v5.dag.ops;
 import com.geolab.worldgen.height.TallWorldSpec;
 import com.geolab.worldgen.v5.S2AlpineSnowHistory;
 import com.geolab.worldgen.v5.S2Checks;
-import com.geolab.worldgen.v5.S2WorldNbt;
 import com.geolab.worldgen.v5.climate.L7ClimateFields;
 import com.geolab.worldgen.v5.dag.FieldKey;
 import com.geolab.worldgen.v5.dag.GeoOperator;
@@ -25,7 +24,15 @@ public final class SeasonalSnowOperator implements GeoOperator {
     private static final int[] DX = {-1, 0, 1, -1, 1, -1, 0, 1};
     private static final int[] DZ = {-1, -1, -1, 0, 0, 1, 1, 1};
 
-    public SeasonalSnowOperator() {}
+    private final boolean enableRidgeDrift;
+
+    public SeasonalSnowOperator() {
+        this(false);
+    }
+
+    public SeasonalSnowOperator(boolean enableRidgeDrift) {
+        this.enableRidgeDrift = enableRidgeDrift;
+    }
 
     @Override
     public String id() {
@@ -98,6 +105,10 @@ public final class SeasonalSnowOperator implements GeoOperator {
             }
         }
 
+        var id = context.worldIdentity();
+        boolean ridgeDrift = id != null && enableRidgeDrift;
+        var fieldsAt = new L7ClimateFields.PhysicalFields[w * h];
+        var driftAt = ridgeDrift ? new RidgeSnowDrift[w * h] : null;
         double[] capacity = new double[w * h];
         double[] weights = new double[w * h * 8];
         for (int z = 0; z < h; z++) {
@@ -105,6 +116,19 @@ public final class SeasonalSnowOperator implements GeoOperator {
             for (int x = 0; x < w; x++) {
                 int i = z * w + x;
                 int centre = (z + 1) * (w + 2) + x + 1;
+                if (id != null) {
+                    fieldsAt[i] = L7ClimateFields.sampleFields(
+                            (originX16 + x) * CELL_SIZE + CELL_SIZE / 2,
+                            (originZ16 + z) * CELL_SIZE + CELL_SIZE / 2,
+                            id.equatorZ(), id.planetWaveSeed(), id.climateThermalCode(),
+                            id.moistureClass(), id.seasonCode());
+                    if (ridgeDrift) {
+                        driftAt[i] = RidgeSnowDrift.over(fieldsAt[i].windVector(),
+                                elevation[centre - 1], elevation[centre + 1],
+                                elevation[centre - (w + 2)], elevation[centre + (w + 2)],
+                                elevation[centre], CELL_SIZE);
+                    }
+                }
                 double total = 0.0;
                 double steepest = 0.0;
                 int wBase = i * 8;
@@ -127,7 +151,9 @@ public final class SeasonalSnowOperator implements GeoOperator {
                         (TallWorldSpec.NATURAL_MAX_Y - 1.0 - elevation[centre])
                                 * S2AlpineSnowHistory.DISPLAY_SNOW_DENSITY
                                 / S2AlpineSnowHistory.WATER_DENSITY);
-                capacity[i] = Math.min(slopeCap, maxWaterAtCell);
+                // A closed hollow has no gravity receiver. In v17 its height-budget excess
+                // enters the existing terminal melt ledger instead of a phantom export.
+                capacity[i] = ridgeDrift && total == 0 ? slopeCap : Math.min(slopeCap, maxWaterAtCell);
             }
         }
 
@@ -138,7 +164,6 @@ public final class SeasonalSnowOperator implements GeoOperator {
         }
 
         double offset = S2AlpineSnowHistory.temperatureOffset(context.seed());
-        S2WorldNbt.Identity id = context.worldIdentity();
 
         for (int epoch = 0; epoch < EPOCHS; epoch++) {
             context.checkCancelled();
@@ -151,12 +176,8 @@ public final class SeasonalSnowOperator implements GeoOperator {
             double[] incoming = new double[w * h];
 
             for (int z = ring; z < h - ring; z++) {
-                int cz16 = originZ16 + z;
-                int wz = 16 * cz16 + 8;
                 for (int x = ring; x < w - ring; x++) {
                     int i = z * w + x;
-                    int cx16 = originX16 + x;
-                    int wx = 16 * cx16 + 8;
                     double y = elevation[(z + 1) * (w + 2) + x + 1];
                     boolean cold = (epoch % 2) == 0;
                     double temperature;
@@ -164,9 +185,7 @@ public final class SeasonalSnowOperator implements GeoOperator {
 
                     if (id != null) {
                         double trueElevation = y + 1024.0;
-                        L7ClimateFields.PhysicalFields fields = L7ClimateFields.sampleFields(
-                                wx, wz, id.equatorZ(), id.planetWaveSeed(),
-                                id.climateThermalCode(), id.moistureClass(), id.seasonCode());
+                        L7ClimateFields.PhysicalFields fields = fieldsAt[i];
                         double seasonalTemp = cold
                                 ? fields.seaLevelTempC() - fields.seasonalAmplitudeC()
                                 : fields.seaLevelTempC() + fields.seasonalAmplitudeC();
@@ -199,7 +218,13 @@ public final class SeasonalSnowOperator implements GeoOperator {
             for (int z = ring; z < h - ring; z++) {
                 for (int x = ring; x < w - ring; x++) {
                     int i = z * w + x;
-                    double remaining = outgoing[i];
+                    double gravityExport = outgoing[i];
+                    double remaining = gravityExport;
+                    if (ridgeDrift) {
+                        // Gravity has first claim. Only fresh snow left at the donor is wind-mobile.
+                        double loose = Math.max(0.0, snowfall[i] - remaining);
+                        outgoing[i] += driftAt[i].redistribute(loose, x, z, w, h, incoming);
+                    }
                     int wBase = i * 8;
                     int last = -1;
                     for (int d = 0; d < 8; d++) {
@@ -209,7 +234,7 @@ public final class SeasonalSnowOperator implements GeoOperator {
                     }
                     for (int d = 0; d <= last; d++) {
                         if (weights[wBase + d] > 0.0) {
-                            double amount = (d == last) ? remaining : Math.min(remaining, outgoing[i] * weights[wBase + d]);
+                            double amount = (d == last) ? remaining : Math.min(remaining, gravityExport * weights[wBase + d]);
                             remaining -= amount;
                             int nx = x + DX[d];
                             int nz = z + DZ[d];
@@ -226,7 +251,8 @@ public final class SeasonalSnowOperator implements GeoOperator {
                 for (int x = ring + 1; x < w - ring - 1; x++) {
                     int i = z * w + x;
                     double y = elevation[(z + 1) * (w + 2) + x + 1];
-                    double beforeMelt = Math.min(available[i], capacity[i]) + incoming[i];
+                    double retained = ridgeDrift ? available[i] - outgoing[i] : Math.min(available[i], capacity[i]);
+                    double beforeMelt = retained + incoming[i];
                     double maxWaterAtCell = Math.max(0.0,
                             (TallWorldSpec.NATURAL_MAX_Y - 1.0 - y)
                                     * S2AlpineSnowHistory.DISPLAY_SNOW_DENSITY

@@ -13,7 +13,7 @@ import java.util.function.BooleanSupplier;
  * Pure-Java S2 seeded alpine pipeline, bounds, and identity binding state.
  *
  * <p>V5 Wave-1 upgrades default {@link #MODEL} to {@link S2MacroPatchEngine#VERSION}
- * ({@code "s2-layered-field-dag-v16"}) while preserving 100% compatibility with archived
+ * while retaining the v16 DAG and archived
  * historical models {@code v1..v15} for regression verification.</p>
  */
 public final class S2SeededPipeline {
@@ -25,7 +25,7 @@ public final class S2SeededPipeline {
     private S2SeededPipeline() {}
 
     public static boolean isSupportedModel(String model) {
-        return S2MacroPatchEngine.VERSION.equals(model)
+        return S2MacroPatchEngine.supportsModel(model)
                 || S2MaterialAwareRunoffHistory.VERSION.equals(model)
                 || S2PostRunoffSlabHistory.VERSION.equals(model)
                 || S2RunoffTalusRedistribution.VERSION.equals(model)
@@ -101,7 +101,7 @@ public final class S2SeededPipeline {
         String model = identity.model();
         if (!isSupportedModel(model)) throw new IllegalArgumentException("Unsupported S2 model: " + model);
 
-        if (S2MacroPatchEngine.VERSION.equals(model)) {
+        if (S2MacroPatchEngine.supportsModel(model)) {
             S2MacroPatchEngine engine = new S2MacroPatchEngine(seed, identity);
             return new Pipeline(seed, model, identity, engine, engine.inheritedRelief(), null, null, null, null);
         }
@@ -328,7 +328,7 @@ public final class S2SeededPipeline {
         public boolean isMacroPatchDag() {
             Pipeline current = activePipeline;
             if (current != null) return current.isMacroPatchDag();
-            return S2MacroPatchEngine.VERSION.equals(model);
+            return S2MacroPatchEngine.supportsModel(model);
         }
     }
 }

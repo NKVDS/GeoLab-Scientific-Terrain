@@ -54,9 +54,10 @@ public final class S2ComplianceGateTest {
 
         Path s2PresetPath = resourcesRoot.resolve("geolab/worldgen/world_preset/s2_seeded_alpine.json");
         var s2Preset = JsonParser.parseString(Files.readString(s2PresetPath, StandardCharsets.UTF_8)).getAsJsonObject();
-        String overworldType = s2Preset.getAsJsonObject("dimensions")
-                .getAsJsonObject("minecraft:overworld")
-                .get("type").getAsString();
+        var overworld = s2Preset.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld");
+        check(S2SeededPipeline.MODEL.equals(overworld.getAsJsonObject("generator").get("model").getAsString()),
+                "normal S2 preset must select the current generation identity");
+        String overworldType = overworld.get("type").getAsString();
         check("geolab:scientific_tall_overworld".equals(overworldType),
                 "s2_seeded_alpine overworld must use geolab:scientific_tall_overworld");
 
@@ -86,7 +87,7 @@ public final class S2ComplianceGateTest {
         check(S2SeededPipeline.MIN_Y == -2048, "S2 generator MIN_Y must be -2048");
         check(S2SeededPipeline.HEIGHT == 8192, "S2 generator HEIGHT must be 8192");
         check(S2SeededPipeline.SEA_LEVEL == -1024, "S2 generator SEA_LEVEL must be -1024");
-        check(S2SeededPipeline.isSupportedModel(S2SeededPipeline.MODEL), "default v15 model must be supported");
+        check(S2SeededPipeline.isSupportedModel(S2SeededPipeline.MODEL), "default model must be supported");
         check(!S2SeededPipeline.isSupportedModel("unknown-model"), "unknown model must be rejected");
 
         var pipeline = S2SeededPipeline.build(73L, S2SeededPipeline.MODEL);

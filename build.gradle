@@ -381,6 +381,21 @@ tasks.register('verifyS2InheritedRelief', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.v5.S2InheritedReliefTest'
 }
+tasks.register('verifyS2RidgeDrift', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.dag.ops.RidgeSnowDriftTest'
+}
+tasks.register('verifyS2SeasonalRidgeSnow', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.dag.SeasonalRidgeSnowTest'
+}
+tasks.named('check') {
+    dependsOn tasks.named('verifyS2RidgeDrift'), tasks.named('verifyS2SeasonalRidgeSnow')
+}
 tasks.register('verifyS2ComplianceGate', JavaExec) {
     group = 'verification'
     description = 'Checks S2 player preset convergence, 8192 height container, C1 snow/column gates, NBT identity, and lifecycle safety.'

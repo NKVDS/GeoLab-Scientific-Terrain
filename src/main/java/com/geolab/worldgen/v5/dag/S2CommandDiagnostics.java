@@ -192,7 +192,7 @@ public final class S2CommandDiagnostics {
             return "块体失稳剥蚀崖壁疤痕：强烈岩崩/浅层板状滑塌剥去松散风化层，裸露出新鲜 " + rockDisplayNameZh(rock) + "。";
         }
         if (cols.snowBlocks() >= 1 || expl.snowWaterEquivalentMetres() >= 0.08) {
-            return "高寒背风/雪线以上积雪带：低消融率与风吹雪重分配在此维持较厚季节性/多年雪被。";
+            return "此处保留较厚季节积雪。厚度来自本次降雪、搬运与融雪收支。";
         }
         if (expl.regolithMetres() >= 0.45) {
             return "缓坡冻融残积披盖：以原地机械冻裂风化与慢速坡面蠕移为主，" + rockDisplayNameZh(rock) + " 表面保留稳定残积层。";
@@ -330,7 +330,7 @@ public final class S2CommandDiagnostics {
 
         List<String> lines = new ArrayList<>();
         lines.add(String.format(Locale.ROOT,
-                "【S2 MacroPatch 引擎运行态性能体检 (%s)】", S2MacroPatchEngine.VERSION));
+                "【S2 MacroPatch 引擎运行态性能体检 (%s)】", engine.worldIdentity().model()));
         lines.add(String.format(Locale.ROOT,
                 "· MacroPatch 缓存: 驻留 %d 片 (覆盖 %d 区块) | 内存 %.2f / %.2f MiB (%.1f%%)",
                 m.retainedEntries(), m.retainedEntries() * 64L, retainedMiB, budgetMiB, budgetPct));

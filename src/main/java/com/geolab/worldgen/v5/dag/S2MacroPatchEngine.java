@@ -26,7 +26,12 @@ import net.minecraft.core.Direction;
  * lock-free spectral-split 1m projection and full geological provenance tracing.</p>
  */
 public final class S2MacroPatchEngine {
-    public static final String VERSION = "s2-layered-field-dag-v16";
+    public static final String VERSION = "s2-ridge-snow-drift-v17";
+    public static final String LEGACY_DAG_VERSION = "s2-layered-field-dag-v16";
+
+    public static boolean supportsModel(String model) {
+        return VERSION.equals(model) || LEGACY_DAG_VERSION.equals(model);
+    }
     /** 64 MiB cache budget (~1,450 MacroPatches = ~92,800 chunks retained simultaneously). */
     public static final long DEFAULT_CACHE_BUDGET_BYTES = 64L * 1024L * 1024L;
 
@@ -79,7 +84,7 @@ public final class S2MacroPatchEngine {
                 new ShallowSlabFailureOperator(),
                 new TalusRelaxationOperator(),
                 new CascadingExnerRunoffOperator(),
-                new SeasonalSnowOperator()
+                new SeasonalSnowOperator(VERSION.equals(worldIdentity.model()))
         ));
         int cpus = Math.max(4, Runtime.getRuntime().availableProcessors());
         int maxFlights = Math.max(64, cpus * 8);

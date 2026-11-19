@@ -216,18 +216,18 @@ public final class GeoLabCommands {
 
         List<String> lines = new ArrayList<>();
         if (gen instanceof S2SeededAlpineChunkGenerator s2Gen) {
-            boolean isV16 = s2Gen.macroPatchEngine().isPresent();
+            boolean hasMacroPatch = s2Gen.macroPatchEngine().isPresent();
             lines.add("【GeoLab 科学地理指令导航】当前模型=" + s2Gen.modelVersion()
-                    + (isV16 ? " (V5 Wave-1 宏分片 DAG)" : " (历史兼容模式)"));
+                    + (hasMacroPatch ? " (V5 Wave-1 宏分片 DAG)" : " (历史兼容模式)"));
             lines.add("· /geolab status — 世界身份、气候骨架与 8192 包络体检");
             lines.add("· /geolab climate — 脚下 L7 行星纬度、环流风场与冷暖温度");
             lines.add("· /geolab planet — 切换顶部行星地理定位仪 HUD（客户端）");
-            if (isV16) {
+            if (hasMacroPatch) {
                 lines.add("· /geolab explain — 剖析脚下列地质岩性、三源剥蚀与地层层序");
                 lines.add("· /geolab fields [id] — 查看开放物理场 FieldKey 与 DAG 算子光环");
-                lines.add("· /geolab list — 查看 V16 支持搜寻的 12 类地貌与 16 种基岩");
+                lines.add("· /geolab list — 查看当前模型支持搜寻的 12 类地貌与 16 种基岩");
             }
-            if (isOp && isV16) {
+            if (isOp && hasMacroPatch) {
                 lines.add("· /geolab locate|tp <地貌> [半径] 及 locate|tp rock <岩石名> [半径]");
                 lines.add("· /geolab perf [operators] — MacroPatch 缓存命中与并发诊断");
             }
@@ -421,7 +421,7 @@ public final class GeoLabCommands {
             ChunkGenerator gen = level.getChunkSource().getGenerator();
             if (gen instanceof S2SeededAlpineChunkGenerator s2Gen) {
                 if (s2Gen.macroPatchEngine().isPresent()) {
-                    StringBuilder sb = new StringBuilder("【S2 V16 (Wave-1) 可观测真实涌现地貌目录】共 ")
+                    StringBuilder sb = new StringBuilder("【S2 宏分片地貌观测目录】共 ")
                             .append(S2ObservationSearch.LANDFORM_LABELS.size()).append(" 类：\n");
                     S2ObservationSearch.LANDFORM_LABELS.forEach((k, v) ->
                             sb.append("  ").append(k).append(" — ").append(v).append('\n'));
@@ -431,7 +431,7 @@ public final class GeoLabCommands {
                     return S2ObservationSearch.LANDFORM_LABELS.size();
                 }
                 source.sendSuccess(() -> Component.literal(
-                        "当前 S2 存档运行在历史模型 " + s2Gen.modelVersion() + "（非 v16 宏分片 DAG）；支持 /geolab status 与 /geolab climate。"), false);
+                        "当前 S2 存档运行在历史模型 " + s2Gen.modelVersion() + "（未采用宏分片 DAG）；支持 /geolab status 与 /geolab climate。"), false);
                 return 1;
             }
             if (gen instanceof V5S1ChunkGenerator) {
@@ -499,7 +499,7 @@ public final class GeoLabCommands {
 
         String normKey = targetRaw.startsWith("geolab:") ? targetRaw.substring(7) : targetRaw;
         if (!S2ObservationSearch.LANDFORM_LABELS.containsKey(normKey)) {
-            source.sendFailure(Component.literal("未知的 S2 V16 地貌目标 '" + targetRaw + "'，请先运行 /geolab list 查看目录。"));
+            source.sendFailure(Component.literal("未知的 S2 宏分片地貌目标 '" + targetRaw + "'，请先运行 /geolab list 查看目录。"));
             return 0;
         }
         int searchRadius = radius == 0 ? S2ObservationSearch.DEFAULT_RADIUS : Math.min(radius, S2ObservationSearch.MAX_RADIUS);
@@ -572,7 +572,7 @@ public final class GeoLabCommands {
             } catch (PlanningCancellation.Cancelled stopped) {
                 server.execute(() -> PENDING.remove(player.getUUID(), pending));
             } catch (Throwable err) {
-                GeoLab.LOGGER.error("S2 v16 observation search failed key={} at={},{}", key, originX, originZ, err);
+                GeoLab.LOGGER.error("S2 observation search failed key={} at={},{}", key, originX, originZ, err);
                 server.execute(() -> {
                     PENDING.remove(player.getUUID(), pending);
                     if (!pending.cancelled.get() && server.getPlayerList().getPlayer(player.getUUID()) == player) {
@@ -666,7 +666,7 @@ public final class GeoLabCommands {
     private static Optional<S2Context> requireS2MacroEngine(CommandSourceStack source, String cmdName) {
         ServerLevel level = source.getLevel();
         if (!(level.getChunkSource().getGenerator() instanceof S2SeededAlpineChunkGenerator s2Gen)) {
-            source.sendFailure(Component.literal("指令 /geolab " + cmdName + " 仅适用于 S2 V16 (s2-layered-field-dag-v16) 世界。"));
+            source.sendFailure(Component.literal("指令 /geolab " + cmdName + " 仅适用于 S2 宏分片世界。"));
             return Optional.empty();
         }
         if (!S2WorldLifecycle.matches(source.getServer().getWorldData(), s2Gen)) {
@@ -675,7 +675,7 @@ public final class GeoLabCommands {
         }
         if (s2Gen.macroPatchEngine().isEmpty()) {
             source.sendFailure(Component.literal("当前存档运行在历史 S2 模型 (" + s2Gen.modelVersion()
-                    + ")，不具备 V16 开放物理场 DAG，无法执行 /geolab " + cmdName + "。"));
+                    + ")，不具备开放物理场 DAG，无法执行 /geolab " + cmdName + "。"));
             return Optional.empty();
         }
         return Optional.of(new S2Context(s2Gen, resolveIdentity(source, s2Gen), s2Gen.macroPatchEngine()));
