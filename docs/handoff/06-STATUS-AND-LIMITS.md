@@ -1,5 +1,8 @@
 # 06 历史状态、证据边界与接手待办
 
+> [!CAUTION]
+> **历史交接归档（2026-11-13 作废标注）**：本文属于 V3/V4 历史阶段，严禁照此执行。现行唯一入口见 **[V5 总纲](../v5/README.md)**。
+
 > 2026-10-06 最新区域批：[湖泊闭合交接](HANDOFF_REGIONAL_ALPINE_LAKES_2026-10-06.md)，[V3正式Java25/NeoForge构建及指定门禁已通过](../implementation/evidence/2026-10-06-regional-lakes-java25.txt)，并已整理下一批原版地表/地下材质方案。下方旧状态按历史保留；本批未执行客户端流体tick及保存重开验收。
 
 

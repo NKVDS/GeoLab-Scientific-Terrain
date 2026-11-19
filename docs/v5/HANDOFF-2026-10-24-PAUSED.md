@@ -1,4 +1,7 @@
-# Task handoff
+# Task handoff（2026-10-24 历史暂停快照——已作废）
+
+> [!WARNING]
+> **2026-11-13 归档作废说明**：本文为 2026-10-24 S1 早期暂停时的单次会话快照（`codex/v5-s1-minimal-scene-20261024`），所有暂停指令与分支状态均已过时作废。当前唯一主线与实时状态见 **[`docs/v5/README.md`](README.md)**。
 
 - Status: SAFE_STOPPED. User paused implementation to change direction. No further build, world creation, or testing is authorized by this handoff.
 - Goal correction: V5 must generate a playable, continuously explorable world. Preserve the finite S1 scene as a validation fixture; do not treat it as the final playable-world deliverable.

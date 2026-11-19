@@ -1,5 +1,8 @@
 # 原子事件、地貌变体与组合目录 v3
 
+> [!WARNING]
+> **V3/V4 历史设计归档（2026-11-13 作废标注）**：本文已被 [`docs/v5/01`–`07`](../v5/README.md) 正式取代；文中旧五层 `L0–L4`、`3:2` 配额及仅原版方块限制均已废止。现行唯一总纲见 **[V5 总纲](../v5/README.md)**。
+
 日期：2026-09-11。状态：**提议目录，非已实现清单，非现实地貌的穷尽分类**。
 
 入口：[五级总体设计](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/01-FIVE-SCALE-EVENT-ARCHITECTURE.md)。

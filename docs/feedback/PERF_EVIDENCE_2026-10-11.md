@@ -1,5 +1,8 @@
 # GeoLab performance evidence and next-target decision - 2026-10-11
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 ## 0. Decision / scope
 
 **第一优化目标：cold physical-domain planning CPU，尤其精确环境场的重复求值及 catchment/material validation 的执行成本。** 本轮零产出窗口中，physical-domain workers 持续计算，regional-preparation workers 等待这些结果，snapshot pool 空闲。将此解释为“不是 CPU，只是调度”与新证据不符。有界预取和 region 生命周期仍需改进，但不能替代降低 cold planning 成本。

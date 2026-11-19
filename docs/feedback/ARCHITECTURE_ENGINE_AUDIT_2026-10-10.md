@@ -1,5 +1,8 @@
 # Native engine, transport, and client audit (2026-10-10)
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 ## Evidence boundary
 
 Read-only architecture audit against `build/moddev/artifacts/minecraft-patched-26.2.0.76-sources.jar` (20,465,730 bytes), current GeoLab source, and the frozen `build/libs/geolab-0.3.8-playtest.8.jar` and candidate `.9.jar`. Native references below are archive entry names with their original one-based source lines. No Gradle tasks, downloads, game launches, process operations, benchmark runs, or production edits were performed. These mechanisms identify places to measure; they do not establish the observed bottleneck or prove vanilla MC26.2 is slower than another version.

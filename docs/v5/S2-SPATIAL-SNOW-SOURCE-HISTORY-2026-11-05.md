@@ -1,5 +1,7 @@
 # S2 spatial snow source history
 
+> **S2 阶段档案（2026-11-13 对齐说明）**：本文为 S2 演进切片，凡与 **[V5 总纲](README.md)** 冲突之处，均以总纲为准。
+
 `S2SpatialSnowSourceHistory` is a pure, explicit accounting step. No real region
 has been selected and none of its snowfall, wind or avalanche scenarios is
 calibrated. It does not demonstrate glacier presence on bare alpine rock,

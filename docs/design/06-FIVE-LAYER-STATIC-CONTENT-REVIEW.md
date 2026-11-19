@@ -1,5 +1,8 @@
 # 五级静态生成内容总表——用户审核版
 
+> [!WARNING]
+> **V3/V4 历史设计归档（2026-11-13 作废标注）**：本文已被 [`docs/v5/01`–`07`](../v5/README.md) 正式取代；文中旧五层 `L0–L4`、`3:2` 配额及仅原版方块限制均已废止。现行唯一总纲见 **[V5 总纲](../v5/README.md)**。
+
 > 2026-09-25范围审核补充：[设计09](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/09-BARE-ROCK-SCOPE-AND-HEIGHT.md)逐一保留本文91组ID，并建议本期79/候选9/后续3及各组边界，待用户批准。本文保留完整内容目录，不再把“核＋候”自动解释成本期全量承诺；实现和批准状态只看唯一总账。
 
 日期：2026-09-11。状态：**待用户审核的完整内容分组表，不是已实现清单**。

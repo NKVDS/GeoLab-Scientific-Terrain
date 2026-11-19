@@ -1,5 +1,8 @@
 # V5 S1 v20 second-order tributary
 
+> [!WARNING]
+> **S1 历史原型归档（2026-11-13 作废）**：S1 现已冻结，请以 **[V5 总纲](README.md)** 为准。
+
 This slice adds model identity `v5-s1-inherited-open-hollow-second-order-tributary-history-v20`.
 It retains the v19 frozen pre-incision contributing-area field, routing graph, chronology, materials,
 and existing two parent swales, then adds one shallow bounded inherited branch that converges into the

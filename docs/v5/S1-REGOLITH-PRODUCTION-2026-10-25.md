@@ -1,5 +1,8 @@
 # S1 Regolith Production Assumptions
 
+> [!WARNING]
+> **S1 历史原型归档（2026-11-13 作废）**：S1 现已冻结，请以 **[V5 总纲](README.md)** 为准。
+
 This records the engineering assumptions referenced by
 `V5S1SceneGenerator.regolith`. The original 2026-10-25 note added no behavior.
 The 2026-10-26 implementation adds explicit bounded omission below, not

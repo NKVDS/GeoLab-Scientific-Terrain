@@ -1,5 +1,8 @@
 # FB-0026: native light RETURN-hook bypass
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 2026-10-16 18:24 +08:00. Scope: current working source plus read-only inspection of the installed playtest.10 and Sodium 0.9.2 binaries. No player instance writes, world edits, graphical client launch, or deployment.
 
 ## Causal Evidence

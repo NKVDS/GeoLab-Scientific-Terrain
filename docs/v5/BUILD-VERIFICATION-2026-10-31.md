@@ -1,5 +1,8 @@
 # V5 build verification (2026-10-31)
 
+> [!WARNING]
+> **S1 历史原型归档（2026-11-13 作废）**：S1 现已冻结，请以 **[V5 总纲](README.md)** 为准。
+
 Branch: `codex/v5-generation-chain-20261027`.
 
 ## Results

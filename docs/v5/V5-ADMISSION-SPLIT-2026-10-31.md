@@ -1,5 +1,8 @@
 # V5 / V4 admission split (2026-10-31)
 
+> [!WARNING]
+> **S1 历史原型归档（2026-11-13 作废）**：S1 现已冻结，请以 **[V5 总纲](README.md)** 为准。
+
 The playable and finite-bedrock V5 S1 generators have an independent scene,
 saved identity, native column writer, and fresh/reopen lifecycle. They were
 incorrectly routed through `TallWorldProductionAdmission`, whose decision is

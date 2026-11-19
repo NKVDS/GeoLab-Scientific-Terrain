@@ -1,5 +1,8 @@
 # S18 post-failure reworking scenario and evidence
 
+> [!WARNING]
+> **S1 历史原型归档（2026-11-13 作废）**：S1 现已冻结，请以 **[V5 总纲](README.md)** 为准。
+
 ## Current .28 source promotion (2026-10-30)
 
 The default generator now executes the four phases below under model

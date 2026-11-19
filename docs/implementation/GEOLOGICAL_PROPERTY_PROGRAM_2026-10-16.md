@@ -1,5 +1,8 @@
 # Exact Geological Property Projection
 
+> [!CAUTION]
+> **V3/V4 历史实施归档（2026-11-13 作废标注）**：本文记录 V5 重写前的历史方案，所有执行指令均已废止。现行主线见 **[V5 总纲](../v5/README.md)**。
+
 2026-10-16. Equivalent implementation experiment under CSG-RFC-20261015, NOT a new geological model or completion of M0-M7. Working checkout only; installed immutable playtest.10 and player saves are untouched.
 
 ## Eliminated Work

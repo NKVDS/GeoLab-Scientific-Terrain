@@ -1,5 +1,8 @@
 # Spatial Joint Source Queries
 
+> [!CAUTION]
+> **V3/V4 历史实施归档（2026-11-13 作废标注）**：本文记录 V5 重写前的历史方案，所有执行指令均已废止。现行主线见 **[V5 总纲](../v5/README.md)**。
+
 2026-10-17. Increment of [the migration ledger](CAUSAL_MIGRATION_LEDGER_2026-10-15.md).
 Explicit selected-model observation; NOT native allocation, natural calibration,
 saved executable activation, production enablement or overall acceptance.

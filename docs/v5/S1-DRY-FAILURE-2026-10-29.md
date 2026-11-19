@@ -1,5 +1,8 @@
 # S1 Dry Bedrock Failure Contract
 
+> [!WARNING]
+> **S1 历史原型归档（2026-11-13 作废）**：S1 现已冻结，请以 **[V5 总纲](README.md)** 为准。
+
 Date: 2026-10-29. Code contract for an uncalibrated engineering scenario;
 no scientific validation, test outcome, installation or release acceptance is
 asserted here.

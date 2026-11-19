@@ -1,5 +1,8 @@
 # S1 Facet Talus Experiments: No-Go
 
+> [!WARNING]
+> **S1 历史原型归档（2026-11-13 作废）**：S1 现已冻结，请以 **[V5 总纲](README.md)** 为准。
+
 Baseline date: 2026-10-30 (Asia/Shanghai). Developer experiment record only;
 not a release, terrain increment or acceptance result. Part 1 remains 0/79,
 supporting 0/6. The v1 baseline and subsequent bounded v2/v3 attempts are

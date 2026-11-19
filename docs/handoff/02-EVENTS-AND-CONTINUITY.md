@@ -1,5 +1,8 @@
 # 02 事件机制、连续性、区域合理性与大外貌
 
+> [!CAUTION]
+> **历史交接归档（2026-11-13 作废标注）**：本文属于 V3/V4 历史阶段，严禁照此执行。现行唯一入口见 **[V5 总纲](../v5/README.md)**。
+
 本章是接手核心。源码基准：2026-09-11，0.2.0。所有数值是当前实现的教学/游戏控制量，不是实测地学常数。
 
 > 新需求已另写[五级因果事件设计v3](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/01-FIVE-SCALE-EVENT-ARCHITECTURE.md)。它补上本文明确缺失的全域拓扑、五级约束与原子模块契约；仍是提案，不改变本文的0.2.0实现事实。

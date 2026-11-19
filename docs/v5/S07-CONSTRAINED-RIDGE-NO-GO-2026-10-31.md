@@ -1,5 +1,8 @@
 # S07 Constrained-Baseline Ridge Rejection
 
+> [!WARNING]
+> **S1 历史原型归档（2026-11-13 作废）**：S1 现已冻结，请以 **[V5 总纲](README.md)** 为准。
+
 Status: fixed v31 rejected. No new preset, serialized dispatch, native world, JAR or installation. Installed product remains `.39` / v26. Full acceptance remains 0/79 and 0/6.
 
 ## Prescribed Change

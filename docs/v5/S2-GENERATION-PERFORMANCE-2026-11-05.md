@@ -1,5 +1,7 @@
 # S2 .41 generation slowdown and .42 bounded-cache correction
 
+> **S2 阶段档案（2026-11-13 对齐说明）**：本文为 S2 演进切片，凡与 **[V5 总纲](README.md)** 冲突之处，均以总纲为准。
+
 ## Follow-up evidence review, 2026-11-05
 
 Read back the installed `.43` product: SHA-256 remains

@@ -1,5 +1,8 @@
 # Regional typed-stage extraction: equivalence checkpoint
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 Recorded 2026-10-11, development tree `build/v4-fixes`, source version `0.3.8-playtest.9`. Execution evidence, not client acceptance. Existing installed playtest predates this extraction; the later local binding-candidate build includes it and was not deployed.
 
 `RegionalLakePlanSource.diagnose` now composes `prepareParent -> settleDomains -> compileParentWater -> composeFinalDomains -> freezeRegional`, with private typed `ParentInputs`, `SettledDomains`, `ParentWater`, `FinalDomains`. Lists/maps are frozen at boundaries. Audit iteration retains sorted `TreeMap` order; `Map.copyOf(audits)` would not establish reduction-order equivalence.

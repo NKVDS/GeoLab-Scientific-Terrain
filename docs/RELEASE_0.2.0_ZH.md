@@ -1,5 +1,8 @@
 # GeoLab 0.2.0 — 安装与功能说明
 
+> [!CAUTION]
+> **历史文档归档（2026-11-13 作废标注）**：本文为 V2–V4 早期阶段记录，现行权威规范见 **[V5 总纲](v5/README.md)**。
+
 > **2026-09-11 接手补充**：本页面向使用者。实现细节与限制请见[核心机制说明](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/handoff/02-EVENTS-AND-CONTINUITY.md)。当前以共享基础场、邻域抬升插值和局部事件衰减保持相接，并没有全域山脊/流域连接图；综合区域使用固定 biome。此补充仅修改工作区文档，不回写已发布 ZIP。
 
 ## 目标与适用环境

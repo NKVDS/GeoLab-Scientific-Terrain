@@ -1,5 +1,8 @@
 # GeoLab V4 本地测试与阶段暂停交接（2026-10-02）
 
+> [!CAUTION]
+> **历史交接归档（2026-11-13 作废标注）**：本文属于 V3/V4 历史阶段，严禁照此执行。现行唯一入口见 **[V5 总纲](../v5/README.md)**。
+
 - 状态：SAFE_STOPPED；按用户要求，代码推送后暂停新增开发，将本地测试交给用户。
 - 仓库：[NKVDS/GeoLab-Scientific-Terrain](https://github.com/NKVDS/GeoLab-Scientific-Terrain)，私有仓库，主分支为 `main`。
 - 本次代码提交：[151f7e348c26592c4ef655cb375ff7d0e7821521](https://github.com/NKVDS/GeoLab-Scientific-Terrain/commit/151f7e348c26592c4ef655cb375ff7d0e7821521)。

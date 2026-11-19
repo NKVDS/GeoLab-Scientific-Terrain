@@ -1,5 +1,8 @@
 # Cold planning: exact field reuse and runtime evidence (2026-10-11)
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 ## 0. Disposition
 
 冷区存在可消除的重复计算，已完成生产实现、精确回归与真实 Minecraft 冷区复测。最终同 JAR 对照：memo OFF 51.2138s；无 memo JVM 参数的默认 ON 两轮 23.2095s / 29.6127s，mean 26.4111s，elapsed -48.430%，pooled target throughput 2.4993 -> 4.8465/s (+93.910%)。这是固定 128-target server diagnostic，不是完整 32-radius 玩家飞行验收。200–250 完整可见区块/s 未达成。

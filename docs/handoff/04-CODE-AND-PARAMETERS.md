@@ -1,5 +1,8 @@
 # 04 源码地图与参数手册
 
+> [!CAUTION]
+> **历史交接归档（2026-11-13 作废标注）**：本文属于 V3/V4 历史阶段，严禁照此执行。现行唯一入口见 **[V5 总纲](../v5/README.md)**。
+
 工程根：`C:\Users\aaabb\Desktop\codex\MCmod-Scientific teaching geography system generation module`。以下为相对此根的文件标识，供编辑器搜索；命令中用 `$Root` 拼成绝对路径。
 
 ## 1. 文件职责

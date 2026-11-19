@@ -1,5 +1,8 @@
 # Scientific checker counterexamples: bounded developer appendix
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 Scope: current, undeployed `build/v4-fixes` dedicated-rock/remediation production paths, read on 2026-10-11. This supplements the [SOL audit](SCIENTIFIC_CHECKER_AUDIT_2026-10-11_SOL.md), [parent review](SCIENTIFIC_CHECKER_REVIEW_2026-10-11.md), and [executed falsification matrix](SCIENTIFIC_CHECKER_FALSIFICATION_MATRIX_2026-10-11.md). It proposes fixtures, not a second execution record. No source edits, builds, tests, profiling, client observation, or population sampling were performed for this appendix. Source line numbers are working-tree observations, not immutable commit anchors.
 
 Java paths below are relative to `src/main/java/com/geolab/worldgen/`. Preserve the result taxonomy in the matrix: PASS, UNSUPPORTED_UNKNOWN, CONTRACT_REJECT, PHYSICAL_REJECT, and EVIDENCE_BINDING_REJECT. Missing capability cannot be repaired by inventing evidence. A malformed witness negative control is useful, but is not a naturally lawful landform rejected by the scientific model.

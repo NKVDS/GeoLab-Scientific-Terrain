@@ -1,5 +1,8 @@
 # S15 Drainage-Constrained Profile Experiment
 
+> [!WARNING]
+> **S1 历史原型归档（2026-11-13 作废）**：S1 现已冻结，请以 **[V5 总纲](README.md)** 为准。
+
 Status: v30 numeric feasibility only. Not admitted for serialized generation, world presets or native-world use. No installation or old model mutation. Full acceptance remains 0/79 and 0/6.
 
 ## Construction

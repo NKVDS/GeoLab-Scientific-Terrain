@@ -1,5 +1,8 @@
 # Shared geological physical manifest and detached component observations
 
+> [!CAUTION]
+> **V3/V4 历史实施归档（2026-11-13 作废标注）**：本文记录 V5 重写前的历史方案，所有执行指令均已废止。现行主线见 **[V5 总纲](../v5/README.md)**。
+
 P0/P1/P2/P3 infrastructure increment; M0-M7 remain partial. This is a new QA
 model, not replacement of legacy recipes, a natural-closure discovery algorithm
 or a registered world executor.

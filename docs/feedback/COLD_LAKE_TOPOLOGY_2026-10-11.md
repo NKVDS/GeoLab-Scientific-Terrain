@@ -1,5 +1,8 @@
 # Lake topology prefilter: final controlled checkpoint
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 Recorded: 2026-10-11 16:27 +08:00. Production default remains OFF. Installed playtest.10 and its immutable distribution were not changed by these experiments.
 
 ## Controls and result

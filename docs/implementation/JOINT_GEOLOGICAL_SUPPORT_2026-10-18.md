@@ -1,5 +1,8 @@
 # Joint Original-Primal Geological Support
 
+> [!CAUTION]
+> **V3/V4 历史实施归档（2026-11-13 作废标注）**：本文记录 V5 重写前的历史方案，所有执行指令均已废止。现行主线见 **[V5 总纲](../v5/README.md)**。
+
 Status: executable staging migration; full M0-M7 migration remains PARTIAL.
 No natural evolving-boundary proof, saved joint selection, world dispatch or
 native/client authority is established by these changes.

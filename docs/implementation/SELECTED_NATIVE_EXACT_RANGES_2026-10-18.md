@@ -1,5 +1,8 @@
 # Selected stock-roof native execution and exact pure-range admission
 
+> [!CAUTION]
+> **V3/V4 历史实施归档（2026-11-13 作废标注）**：本文记录 V5 重写前的历史方案，所有执行指令均已废止。现行主线见 **[V5 总纲](../v5/README.md)**。
+
 2026-10-18. Actual implementation, not production acceptance. M0-M7 PARTIAL;
 goal ACTIVE. No installed JAR, default route, player save or launcher changes.
 

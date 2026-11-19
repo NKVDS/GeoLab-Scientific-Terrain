@@ -1,5 +1,8 @@
 # Prepared Horizontal Source Footprints And Sparse Active Events
 
+> [!CAUTION]
+> **V3/V4 历史实施归档（2026-11-13 作废标注）**：本文记录 V5 重写前的历史方案，所有执行指令均已废止。现行主线见 **[V5 总纲](../v5/README.md)**。
+
 2026-10-17, Asia/Shanghai. Explicit QA batch path; no production activation.
 Parent: [migration register](CAUSAL_MIGRATION_LEDGER_2026-10-15.md).
 Previous: [positive source moments](SHARED_SOURCE_BASIS_MOMENTS_2026-10-17.md).

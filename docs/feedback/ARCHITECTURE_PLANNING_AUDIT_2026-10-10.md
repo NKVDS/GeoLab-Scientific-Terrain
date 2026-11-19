@@ -1,5 +1,8 @@
 # GeoLab regional planning/cache architecture audit
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 Date: 2026-10-10  
 Scope: `build/v4-fixes/src/main/java/com/geolab/` cold regional planning, cache admission, approval, and wait boundaries.  
 Method: static source review plus the existing cold-flight log; no build, game run, benchmark, heap dump, JFR, or new experiment was run.

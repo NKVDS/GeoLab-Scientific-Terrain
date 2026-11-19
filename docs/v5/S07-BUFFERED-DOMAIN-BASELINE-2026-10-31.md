@@ -1,5 +1,8 @@
 # S07 Buffered-Domain Baseline Rejection
 
+> [!WARNING]
+> **S1 历史原型归档（2026-11-13 作废）**：S1 现已冻结，请以 **[V5 总纲](README.md)** 为准。
+
 Status: fixed v29 experiment stopped before candidate construction. Not a ridge feasibility result, new preset, or playable delivery. Installed product remains `.39` / v26. Full acceptance remains 0/79 and 0/6.
 
 ## Fixed Scenario

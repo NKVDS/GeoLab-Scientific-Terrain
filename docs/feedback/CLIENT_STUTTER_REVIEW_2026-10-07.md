@@ -1,5 +1,8 @@
 # Client Stutter Review - 2026-10-07
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 ## Scope and conclusion
 
 Read-only investigation of the reported playtest.6 behavior: fast visible terrain

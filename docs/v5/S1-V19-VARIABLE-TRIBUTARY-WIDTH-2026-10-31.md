@@ -1,5 +1,8 @@
 # V5 S1 v19 variable tributary width
 
+> [!WARNING]
+> **S1 历史原型归档（2026-11-13 作废）**：S1 现已冻结，请以 **[V5 总纲](README.md)** 为准。
+
 This conservative slice adds model identity `v5-s1-inherited-open-hollow-variable-tributary-width-history-v19`.
 It keeps the v17/v18 centerlines, amplitudes, routing graph, chronology, lithology and material inputs unchanged.
 

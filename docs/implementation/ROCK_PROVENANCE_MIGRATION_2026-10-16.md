@@ -1,5 +1,8 @@
 # Layered Rock Provenance Migration
 
+> [!CAUTION]
+> **V3/V4 历史实施归档（2026-11-13 作废标注）**：本文记录 V5 重写前的历史方案，所有执行指令均已废止。现行主线见 **[V5 总纲](../v5/README.md)**。
+
 2026-10-16. CSG-RFC-20261015 M3 prerequisite increment. This document records a new constitutive QA path; it does not authorize a production route or alter V4-natural saves.
 
 ## Defect Closed

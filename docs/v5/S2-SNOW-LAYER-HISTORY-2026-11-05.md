@@ -1,5 +1,7 @@
 # S2 Seasonal Snow Layer History
 
+> **S2 阶段档案（2026-11-13 对齐说明）**：本文为 S2 演进切片，凡与 **[V5 总纲](README.md)** 冲突之处，均以总纲为准。
+
 `S2SnowLayerHistory` adds cohort provenance to the existing seasonal snow and ice
 water ledger without changing its climate arithmetic or the legacy reach-climate
 coupling. The ledger is evaluated first; this layer history consumes its reported

@@ -1,5 +1,8 @@
 # Exact Component Storage And Conditional Basin Allocation
 
+> [!CAUTION]
+> **V3/V4 历史实施归档（2026-11-13 作废标注）**：本文记录 V5 重写前的历史方案，所有执行指令均已废止。现行主线见 **[V5 总纲](../v5/README.md)**。
+
 Status: explicit finite-inventory scientific candidate, detached from production
 selection/publication. M0-M7 and the complete migration remain PARTIAL/ACTIVE.
 Not general transient hydrology, natural exterior closure or gameplay evidence.

@@ -1,5 +1,8 @@
 # 精确整数环境 memo 最小实验：2026-10-07
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 终端性能子代理仅修改本实验文件和 `MetreRegionalEnvironment` 的采样入口；没有修改地形、GeologicalEnvironment、NaturalTerrainField、RegionalLakePlanSource、版本、Gradle配置或部署。当前仅提供domain scope，**未接入生产prepareDomain，未声称cold提速或200-250达标**。
 
 ## 实现

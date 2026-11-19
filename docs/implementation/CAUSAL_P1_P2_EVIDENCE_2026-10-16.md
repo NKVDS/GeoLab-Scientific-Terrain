@@ -1,5 +1,8 @@
 # CSG P1/P2 Execution Evidence
 
+> [!CAUTION]
+> **V3/V4 历史实施归档（2026-11-13 作废标注）**：本文记录 V5 重写前的历史方案，所有执行指令均已废止。现行主线见 **[V5 总纲](../v5/README.md)**。
+
 2026-10-16. Implements a bounded QA experiment under CSG-RFC-20261015, not approval of a production scientific model, not completion of M0-M7, and not a deployable new saved-world executor.
 
 ## Implemented Boundary

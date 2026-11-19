@@ -1,5 +1,8 @@
 # Playable Feedback Investigation
 
+> [!WARNING]
+> **S1 历史原型归档（2026-11-13 作废）**：S1 现已冻结，请以 **[V5 总纲](README.md)** 为准。
+
 Branch: `codex/v5-s1-minimal-scene-20261024`, base `8cf4765`.
 
 ## User Observation and Scope

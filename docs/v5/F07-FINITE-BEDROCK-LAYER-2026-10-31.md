@@ -1,5 +1,8 @@
 # F07 有限可崩解基岩层候选
 
+> [!WARNING]
+> **S1 历史原型归档（2026-11-13 作废）**：S1 现已冻结，请以 **[V5 总纲](README.md)** 为准。
+
 日期：2026-10-31。状态：**已生成独立试玩包并安装；默认生产路径不变，完整内容验收仍未完成**。
 
 本切片为已有 dry bedrock slope-failure 过程增加固定绝对层底。V5 S1 显式候选入口为 `V5S1SceneGenerator.generateFiniteBedrockLayer`；默认 `generate` 保持 `v5-s1-inherited-open-hollow-history-v17` 与冻结指纹不变。层底由每个初始节点基岩高程减去 `4.0 m` 得到，作为未校准工程情景，不称实测风化层、断层面或三维破裂模型。

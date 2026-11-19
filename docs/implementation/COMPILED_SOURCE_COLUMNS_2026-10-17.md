@@ -1,5 +1,8 @@
 # Demand-Scoped Exact Source Columns
 
+> [!CAUTION]
+> **V3/V4 历史实施归档（2026-11-13 作废标注）**：本文记录 V5 重写前的历史方案，所有执行指令均已废止。现行主线见 **[V5 总纲](../v5/README.md)**。
+
 2026-10-17, Asia/Shanghai. Detached migration QA, NOT production activation.
 Predecessors: [prepared source footprints](PREPARED_SOURCE_FOOTPRINTS_2026-10-17.md),
 [exact phase/source receipts](EXACT_PHASE_SOURCE_GEOMETRY_JOIN_2026-10-17.md).

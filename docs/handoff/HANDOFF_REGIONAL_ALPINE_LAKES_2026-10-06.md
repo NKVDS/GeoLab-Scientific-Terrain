@@ -1,5 +1,8 @@
 # GeoLab 区域湖泊闭合批交接 — 2026-10-06
 
+> [!CAUTION]
+> **历史交接归档（2026-11-13 作废标注）**：本文属于 V3/V4 历史阶段，严禁照此执行。现行唯一入口见 **[V5 总纲](../v5/README.md)**。
+
 分支：`codex/79-groups-first-batch-20261005`。真实父提交：`dcf4ad31bdae8b26007a4b82f1fb168476cd7734`。用户授权完成本批、提交推送，然后直接解释原版地表和地下材质改造；不需再次确认。
 
 代码已推送：[fd9a6aea03112046feb255a643b36cd9cb85b5b4](https://github.com/NKVDS/GeoLab-Scientific-Terrain/commit/fd9a6aea03112046feb255a643b36cd9cb85b5b4)。推送包含25个文件，原父树的其余文件均保持原blob身份；远端分支已读回核对。正式验证运行：[Regional water contracts / 37420595014](https://github.com/NKVDS/GeoLab-Scientific-Terrain/actions/runs/37420595014)已成功：Temurin 25.0.4+1、Minecraft 26.2、NeoForge 26.2.0.76，完整源码及测试编译、指定门禁和JAR打包通过。[正式证据及构建产物回执](../implementation/evidence/2026-10-06-regional-lakes-java25.txt)。

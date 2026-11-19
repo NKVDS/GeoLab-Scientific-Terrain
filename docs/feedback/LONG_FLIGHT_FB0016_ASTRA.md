@@ -1,5 +1,8 @@
 # FB0016 long-flight cold-region stall: bounded diagnosis
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 Date: 2026-10-07. Scope: `build/v4-fixes`, source inspection, pure Java
 mechanism tests, and a bounded snapshot-execution repair. No game run,
 Gradle run, deployment, or world modification was performed by this child.

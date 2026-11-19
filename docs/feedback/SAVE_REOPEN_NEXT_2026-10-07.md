@@ -1,5 +1,8 @@
 # Same-world save/reopen acceptance handoff
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 Implemented only in `src/throughputQa`; `main` and `build.gradle` were not edited by this child. The discovered QA entry point is `ChunkThroughputQa.java` (there is no `ChunkThroughputQaMod.java`). Parent owns Gradle integration and actual FML executions.
 
 ## Invocation contract

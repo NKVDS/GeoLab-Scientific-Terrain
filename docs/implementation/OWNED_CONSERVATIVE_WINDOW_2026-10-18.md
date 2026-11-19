@@ -1,5 +1,8 @@
 # Admitted conservative query and ownership
 
+> [!CAUTION]
+> **V3/V4 历史实施归档（2026-11-13 作废标注）**：本文记录 V5 重写前的历史方案，所有执行指令均已废止。现行主线见 **[V5 总纲](../v5/README.md)**。
+
 Status: actual selected-program connection and focused scientific/lifecycle/
 archive/restart controls pass. Frozen103-verifier matrix passes in7m28s;
 883 source/config paths and hashes plus historical artifacts unchanged. M0-M7 PARTIAL;goal

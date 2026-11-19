@@ -1,5 +1,8 @@
 # Exact Source Arithmetic: Profile-Guided Allocation Reduction
 
+> [!CAUTION]
+> **V3/V4 历史实施归档（2026-11-13 作废标注）**：本文记录 V5 重写前的历史方案，所有执行指令均已废止。现行主线见 **[V5 总纲](../v5/README.md)**。
+
 2026-10-17, Asia/Shanghai. Explicit detached migration QA, no production default
 activation. [Predecessor](SOURCE_OCCUPANCY_ALIGNMENT_2026-10-17.md).
 [Evidence archive](../feedback/evidence/CSG-SOURCE-ARITHMETIC-20261017/README.md).

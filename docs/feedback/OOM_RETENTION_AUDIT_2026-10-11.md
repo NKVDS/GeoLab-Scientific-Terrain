@@ -1,5 +1,8 @@
 # OOM Retention Audit (2026-10-11)
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 Scope: read-only review of the playtest.9 heap OOM and the proposed V4
 snapshot-scope repair. No production code, build, deployment, or runtime
 process was changed by this audit.

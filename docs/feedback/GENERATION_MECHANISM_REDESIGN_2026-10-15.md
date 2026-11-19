@@ -1,5 +1,8 @@
 # MC 26.2 generation audit and demand-driven redesign
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 Status: source audit + two executable QA-only prototypes. No production scheduler/terrain/save-format change or deployment. Target200-250 fully visible fresh chunks/s remains unachieved. User resumes investigation on2026-10-15; earlier pause is not an instruction to remain idle after this request.
 
 ## 1. Evidence boundary

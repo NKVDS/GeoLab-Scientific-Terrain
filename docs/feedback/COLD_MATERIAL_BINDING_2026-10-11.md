@@ -1,5 +1,8 @@
 # Cold material binding: exact candidate, negligible measured ROI
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 Recorded 2026-10-11, development source `build/v4-fixes`, `0.3.8-playtest.9`. Decision: retain `geolab.planningMaterialBindingFingerprint=false` by default. No deployment or client acceptance. Target 200-250 visible fresh chunks/s remains unmet.
 
 ## Candidate and invariants

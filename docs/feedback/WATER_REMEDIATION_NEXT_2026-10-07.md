@@ -1,5 +1,8 @@
 # Water remediation: frozen `.7` / `.8` blocker (2026-10-07)
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 ## Result
 
 No production water-model change was made. The seed-73 failure is not a missing display conversion or an `UNKNOWN` that should be suppressed. The inherited 128 m parent accounts rainfall at coarse node centers, while the metre routing fixes the stream source and receiver at those same centers. Those sites overwhelmingly lie on open sloping sheets, not on natural valley bottoms. A strictly descending line does not establish a channel. The existing cross-section solver correctly refuses to infer a contained water surface there.

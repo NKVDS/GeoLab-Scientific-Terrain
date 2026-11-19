@@ -1,5 +1,8 @@
 # Lake topology candidate checkpoint
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 Historical checkpoint below. Completed .10 four-control and regional-publication evidence: [COLD_LAKE_TOPOLOGY_2026-10-11.md](COLD_LAKE_TOPOLOGY_2026-10-11.md). Candidate still default OFF; installed .10 repair unchanged.
 
 - Status: implemented, default OFF; no completed OFF/ON performance comparison. User requested a playable checkpoint and pause.

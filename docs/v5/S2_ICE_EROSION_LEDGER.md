@@ -1,5 +1,7 @@
 # S2 Ice Erosion Ledger
 
+> **S2 阶段档案（2026-11-13 对齐说明）**：本文为 S2 演进切片，凡与 **[V5 总纲](README.md)** 冲突之处，均以总纲为准。
+
 `S2IceErosionLedger` is a bounded, uncalibrated diagnostic over an explicitly
 supplied grounded section. It does not change terrain, connect to world generation,
 infer ice coverage, calibrate erosion, or place sediment geographically.

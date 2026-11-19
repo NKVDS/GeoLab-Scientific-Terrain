@@ -1,5 +1,8 @@
 # Independent Terrain Reasonableness Review
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 Date: 2026-10-07. Read-only review of the current development checkout and two archived FB-0001 F2 images. No build, benchmark, game operation, save edit, or deployment was performed. Only this report was created. The working tree can change concurrently during performance development.
 
 ## Verdict

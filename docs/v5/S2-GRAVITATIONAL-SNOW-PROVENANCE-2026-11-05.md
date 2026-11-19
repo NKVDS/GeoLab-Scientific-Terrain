@@ -1,5 +1,7 @@
 # S2 gravitational snow provenance integration
 
+> **S2 阶段档案（2026-11-13 对齐说明）**：本文为 S2 演进切片，凡与 **[V5 总纲](README.md)** 冲突之处，均以总纲为准。
+
 `S2SpatialGravitationalSnowRedistribution.evaluateWithProvenance` is an optional,
 atomic integration of the existing gravitational redistribution result with
 `S2TransportedSnowLayerHistory`. The wrapper preserves the existing result and

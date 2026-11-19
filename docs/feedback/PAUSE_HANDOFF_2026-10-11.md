@@ -1,5 +1,8 @@
 # Task handoff
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 ## Latest safe stop (2026-10-11 17:08 +08:00)
 
 - Status: SAFE_STOPPED after current experiment; honor the user's explicit request to stop after current work. No further optimization without resume instruction. User confirms .10 NOT YET TESTED; no live-client acceptance.

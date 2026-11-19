@@ -1,5 +1,7 @@
 # S2 transported snow provenance history
 
+> **S2 阶段档案（2026-11-13 对齐说明）**：本文为 S2 演进切片，凡与 **[V5 总纲](README.md)** 冲突之处，均以总纲为准。
+
 `S2TransportedSnowLayerHistory` is a pure mass-provenance attachment to
 `S2SpatialSnowSourceHistory`. Its plan wraps the public source-history plan and an
 independent provenance-work cap. Evaluation runs the source ledger afresh and carries

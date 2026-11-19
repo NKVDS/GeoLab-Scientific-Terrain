@@ -1,5 +1,8 @@
 # Cold runoff numerical projection - 2026-10-11
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 ## Decision
 
 Implemented an exact conductivity-only projection for immutable geological catchment queries. **Default OFF:** four same-JAR controls reduce catchment owner CPU but do not establish an end-to-end latency gain. Keep the diagnostic override; do not describe allocation or CPU reductions as completed-chunk throughput improvement.

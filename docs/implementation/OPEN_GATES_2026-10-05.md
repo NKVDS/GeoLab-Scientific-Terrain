@@ -1,5 +1,8 @@
 # GeoLab natural rebuild: open gates — 2026-10-05
 
+> [!CAUTION]
+> **V3/V4 历史实施归档（2026-11-13 作废标注）**：本文记录 V5 重写前的历史方案，所有执行指令均已废止。现行主线见 **[V5 总纲](../v5/README.md)**。
+
 > 2026-10-06: See the [V3 regional lake handoff](../handoff/HANDOFF_REGIONAL_ALPINE_LAKES_2026-10-06.md). [The Java 25/MC 26.2/NeoForge build and specified regional gates passed](evidence/2026-10-06-regional-lakes-java25.txt). Complete local material and off-channel lake/parent receiving accounts now have real seeded publication and seam regressions. Cross-publication lake transfer receipts, intercepted parent-channel coupling, production moraine/debris-dam diversity and real gameplay remain open. Historical global gates below are unchanged.
 
 

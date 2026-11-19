@@ -1,5 +1,8 @@
 # FB0015 / playtest.7 freeze: read-only triage (2026-10-07)
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 Scope: copied `docs/feedback/evidence/FB0015-20261007/latest.log` and `debug.log`, current source, and pinned Minecraft 26.2.0.76 source JAR. No running JVM remained for a thread dump/JFR. Current source is not a byte identity proof of the installed JAR. No product, instance, save, or build changes were made.
 
 ## Observations, not diagnosis

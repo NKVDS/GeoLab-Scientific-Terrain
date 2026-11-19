@@ -1,5 +1,8 @@
 # 从大洋之渊到雪山之巅：地理尺度近似法（讨论稿）
 
+> [!WARNING]
+> **V3/V4 历史设计归档（2026-11-13 作废标注）**：本文已被 [`docs/v5/01`–`07`](../v5/README.md) 正式取代；文中旧五层 `L0–L4`、`3:2` 配额及仅原版方块限制均已废止。现行唯一总纲见 **[V5 总纲](../v5/README.md)**。
+
 > 2026-09-25后续覆盖：用户进一步质疑16米一格的形态保真，要求研究扩大高度来保留约一格一米，同时明确不追求万米海深、万米山高或8000格高峰。[设计11 超高世界可行性](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/11-METRE-SCALE-TALL-WORLD-FEASIBILITY.md)改为比较6144/8192格有限高度候选。**下文16米“首选”及12米备选均暂停作为默认实施路线，保留为历史压缩方案。** 统一基准、单位、量化误差及细部诚实性原则保留；未冻结新高度、未实施代码。
 
 日期：2026-09-25。版次r1。**原则讨论与预算算例，不是已经批准或实现的比例尺。** 用户基本同意裸岩范围方向，但明确要求重新考虑山体尺度，为未来海陆极端地理保留有序空间。本轮不实施参数、生成器、海洋或全域架构。当前批准与状态只记[唯一总账](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/implementation/STATUS_0.3.0.md)。

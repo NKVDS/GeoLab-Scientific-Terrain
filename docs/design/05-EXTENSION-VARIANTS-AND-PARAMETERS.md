@@ -1,5 +1,8 @@
 # 如何新增地貌、新增变体和引入独有参数
 
+> [!WARNING]
+> **V3/V4 历史设计归档（2026-11-13 作废标注）**：本文已被 [`docs/v5/01`–`07`](../v5/README.md) 正式取代；文中旧五层 `L0–L4`、`3:2` 配额及仅原版方块限制均已废止。现行唯一总纲见 **[V5 总纲](../v5/README.md)**。
+
 日期：2026-09-11。状态：**v3补充设计，尚未实现**。回应用户对可扩展性的三项问题，并收紧上一版的参数、依赖和随机数契约。
 
 > 后续用户明确全部内容静态生成。本文件的新过程/变体都只在生成前的计划内计算；“下一阶段”不指游玩时间。具体91组内容和Feature/密度分工见[第06文档](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/06-FIVE-LAYER-STATIC-CONTENT-REVIEW.md)。第04文档已将上轮S12–S15未能回证的来源声明降为待复核，示例不据此升级为科学已验证。

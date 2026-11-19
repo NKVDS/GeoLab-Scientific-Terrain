@@ -1,5 +1,8 @@
 # Final PL bed containment without prescribed hydraulic walls
 
+> [!CAUTION]
+> **V3/V4 历史实施归档（2026-11-13 作废标注）**：本文记录 V5 重写前的历史方案，所有执行指令均已废止。现行主线见 **[V5 总纲](../v5/README.md)**。
+
 Scope: QA causal fixed-bed and sourced-rock/erosion/particle/final-water chains.
 No product solver, production route, installed package or saved world changed.
 

@@ -1,5 +1,8 @@
 # playtest.9 OOM / GC regression repair
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 Target: `0.3.8-playtest.10`. Incident: 2026-10-11 14:48:56; rejected artifact `0.3.8-playtest.9`, SHA256 `b34d117200bf7bfe6e2a42b9e618b045d565f75b2fd16f639a53b3b791cdbad8`.
 
 ## Evidence and attribution

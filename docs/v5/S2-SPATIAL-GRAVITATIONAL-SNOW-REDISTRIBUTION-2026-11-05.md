@@ -1,5 +1,7 @@
 # S2 spatial gravitational snow redistribution
 
+> **S2 阶段档案（2026-11-13 对齐说明）**：本文为 S2 演进切片，凡与 **[V5 总纲](README.md)** 冲突之处，均以总纲为准。
+
 `S2SpatialGravitationalSnowRedistribution` is a narrow, pure-model increment for
 integrated bedrock-slope capacity redistribution on an uncalibrated alpine bare-rock
 prototype. Its parameters are explicit but uncalibrated. It has no snow-layer

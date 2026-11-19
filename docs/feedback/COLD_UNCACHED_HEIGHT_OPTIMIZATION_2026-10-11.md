@@ -1,5 +1,8 @@
 # Uncached height projection: controlled experiment
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 ## Delivery boundary
 
 Installed regression repair remains `0.3.8-playtest.10`, SHA256 `8cb9c55b0df82b9b788b2650fc85e9caa301d1165a84f8b9cc1f9a304457e540`. User explicitly reports that .10 has not been tested. No live-client OOM/stutter acceptance exists. Original .9 incident remains the latest player log (2026-10-11 14:48:56).

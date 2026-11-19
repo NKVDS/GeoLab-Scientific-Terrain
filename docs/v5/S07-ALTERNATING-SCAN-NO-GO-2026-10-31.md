@@ -1,5 +1,8 @@
 # S07 Alternating-Scan Experiment Rejection
 
+> [!WARNING]
+> **S1 历史原型归档（2026-11-13 作废）**：S1 现已冻结，请以 **[V5 总纲](README.md)** 为准。
+
 Status: fixed v32 rejected. No production admission, preset, native world, JAR or deployment. Installed product remains `.39` / v26. Full acceptance remains 0/79 and 0/6.
 
 ## Single Fixed Hypothesis

@@ -1,5 +1,7 @@
 # S2 继承地形候选轴横断面
 
+> **S2 阶段档案（2026-11-13 对齐说明）**：本文为 S2 演进切片，凡与 **[V5 总纲](README.md)** 冲突之处，均以总纲为准。
+
 ## 本阶段做什么
 
 新增 `S2InheritedAxisSections`。它接收已经通过校验的 `S2DrainageSurvey.Network`，在 `S2InheritedValleyAxis` 的指定轴线站点上，沿站点附近的局部轴向弦求方向，再对同一份 `S2InheritedRelief` v2 连续场作对称横向采样。输出保留轴线 ID、站点索引、中心坐标、局部切线、来源身份、网络/轴线指纹和每个剖面指纹。

@@ -1,5 +1,8 @@
 # S1 Dry Debris Gravity Adjustment
 
+> [!WARNING]
+> **S1 历史原型归档（2026-11-13 作废）**：S1 现已冻结，请以 **[V5 总纲](README.md)** 为准。
+
 Date: 2026-10-26. Implemented, uncalibrated engineering prototype only.
 Part 1 remains 0/79, supporting 0/6; this is not release acceptance.
 

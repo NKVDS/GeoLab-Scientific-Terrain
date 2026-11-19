@@ -1,5 +1,8 @@
 # 地貌去模板化：试玩反馈后的修订契约
 
+> [!WARNING]
+> **V3/V4 历史设计归档（2026-11-13 作废标注）**：本文已被 [`docs/v5/01`–`07`](../v5/README.md) 正式取代；文中旧五层 `L0–L4`、`3:2` 配额及仅原版方块限制均已废止。现行唯一总纲见 **[V5 总纲](../v5/README.md)**。
+
 > 2026-09-24后续提案：[设计08](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/08-CONSTRAINED-EXHIBIT-PLANNING.md)保留本文物源、宿主、最终见证与禁造坝底线，提出在父条件冻结前联合选择合法增强前提，不再把概率加权作为新路径默认展示手段。允许高层安排科学条件，不允许局部无源强造目标；本文件历史实施证据不因此变化。
 
 ## 2026-09-15 湖盆刀切反馈：当前优先项

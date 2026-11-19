@@ -1,5 +1,7 @@
 # Spatial seasonal snow and ice ledger
 
+> **S2 阶段档案（2026-11-13 对齐说明）**：本文为 S2 演进切片，凡与 **[V5 总纲](README.md)** 冲突之处，均以总纲为准。
+
 `S2SpatialSeasonalSnowIceHistory` evaluates caller-selected scenario cells using
 `S2SeasonalSnowIceHistory`. Every cell has explicit initial snow water-equivalent
 volume, physical ice volume, evidence and ordered artificial forcing. Snow is

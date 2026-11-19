@@ -1,5 +1,8 @@
 # v3 落地路线、接口约束与验收规范
 
+> [!WARNING]
+> **V3/V4 历史设计归档（2026-11-13 作废标注）**：本文已被 [`docs/v5/01`–`07`](../v5/README.md) 正式取代；文中旧五层 `L0–L4`、`3:2` 配额及仅原版方块限制均已废止。现行唯一总纲见 **[V5 总纲](../v5/README.md)**。
+
 日期：2026-09-11。状态：**未实施的工程设计**。本文件中的新类、目录、配置格式和测试名均为提议，不代表工作区已经存在。
 
 设计入口：[五级事件总体方案](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/01-FIVE-SCALE-EVENT-ARCHITECTURE.md)。

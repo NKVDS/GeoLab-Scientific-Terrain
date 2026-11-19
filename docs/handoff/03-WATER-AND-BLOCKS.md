@@ -1,5 +1,8 @@
 # 03 湖盆、渗漏网络、出露与实际方块
 
+> [!CAUTION]
+> **历史交接归档（2026-11-13 作废标注）**：本文属于 V3/V4 历史阶段，严禁照此执行。现行唯一入口见 **[V5 总纲](../v5/README.md)**。
+
 源码入口：`AlpineRegionPlanner`、`AlpineTerrain`、`SeepageNetwork`、`AlpineSurfaceFeature`。先读 02，理解 Plan 是什么。
 
 > 新设计已将“先盆地/真实出口，再求水位，禁止为水造墙”列为核心规则，详见[v3总体设计第8节](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/01-FIVE-SCALE-EVENT-ARCHITECTURE.md)。下文仍描述当前实现，包括会主动抬岸的路径；本轮未修复代码。

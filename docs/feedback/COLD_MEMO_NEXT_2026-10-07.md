@@ -1,5 +1,8 @@
 # Cold integer memo compact representation: 2026-10-07
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 Scope: terminal child changes only `PlanningIntegerFieldMemo.java`, adds `PlanningIntegerFieldMemoCompactTest.java` and this report. `MetreRegionalEnvironment.java` was read and compiled but not edited. No bridge, renderer, water, scientific field, option/default, Gradle, game, deployment or live-world changes. Existing dirty files were preserved.
 
 ## Implementation and integration

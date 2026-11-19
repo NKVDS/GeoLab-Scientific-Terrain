@@ -1,5 +1,8 @@
 # Atomic terminal finite-water transfer
 
+> [!CAUTION]
+> **V3/V4 历史实施归档（2026-11-13 作废标注）**：本文记录 V5 重写前的历史方案，所有执行指令均已废止。现行主线见 **[V5 总纲](../v5/README.md)**。
+
 Status: P2/P3 implementation increment, not overall migration acceptance.
 Executor: `SparseFinalWaterTransfer.VERSION = sparse-final-terminal-water-transfer-v1`.
 Scope: one donor, all of its actual final exports, one independent terminal

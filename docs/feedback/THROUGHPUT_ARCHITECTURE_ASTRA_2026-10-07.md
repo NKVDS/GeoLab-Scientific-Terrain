@@ -1,5 +1,8 @@
 # 200-250 fresh FULL + light + send + visible/s: architecture assessment
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 Date: 2026-10-07. Scope: read-only research against the current `build/v4-fixes` source, local pinned Minecraft 26.2/NeoForge 26.2.0.76 source, recorded playtest evidence, and public Sodium 0.9.2 mc26.2 source. No product/build/game/user-instance change or new runtime benchmark was performed. The current product is 0.3.8-playtest.7; the recorded JAR SHA-256 is `2957790bad40be67748b73106d7bb2512620f1450fd1d6b7dadb19327943ac2e`.
 
 ## Decision

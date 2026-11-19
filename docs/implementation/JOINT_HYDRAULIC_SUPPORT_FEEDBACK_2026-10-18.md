@@ -1,5 +1,8 @@
 # Joint Geological Final-Water Support Feedback
 
+> [!CAUTION]
+> **V3/V4 历史实施归档（2026-11-13 作废标注）**：本文记录 V5 重写前的历史方案，所有执行指令均已废止。现行主线见 **[V5 总纲](../v5/README.md)**。
+
 2026-10-18, Asia/Shanghai. Explicit staging model, not production activation or
 natural evolving closure. Goal remains ACTIVE; M0-M7 remain PARTIAL.
 

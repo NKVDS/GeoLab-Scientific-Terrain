@@ -1,5 +1,7 @@
 # S2 visible seasonal snow v8
 
+> **S2 阶段档案（2026-11-13 对齐说明）**：本文为 S2 演进切片，凡与 **[V5 总纲](README.md)** 冲突之处，均以总纲为准。
+
 ## Scope
 
 `s2-finite-seasonal-snow-history-v8` adds a finite, explicit cold-climate

@@ -1,5 +1,8 @@
 # Cold exposed-permeability memo: negative controlled result
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 Recorded 2026-10-11 in the undeployed `build/v4-fixes` development tree, version `0.3.8-playtest.9`. Decision: retain diagnostic implementation default OFF. Repeated exact scalar K projection is real work, but this scoped memo did not reduce complete fresh-target latency. No scientific-model correction or player acceptance is claimed.
 
 ## Candidate and preserved contracts

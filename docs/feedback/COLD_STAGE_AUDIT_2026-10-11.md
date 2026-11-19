@@ -1,5 +1,8 @@
 # Cold regional stage audit - 2026-10-11
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 ## 1. Decision
 
 当前最适合先实施的低风险优化是 **parent river compile 的 immutable host 精确复用**，不是删除全区域 join、增加 worker 或削减科学判据。独立两轮实际 MC 冷区取证均显示：domain candidates 全部完成之后，owner 仍有 3.85-7.05 s 的串行尾部，几乎全部为 parent river compile；该 compile 的 execution samples 中 94.24%/94.43% 位于 `hostPatch`，46.60%/47.17% 位于其中的 `adopt` host revalidation。

@@ -1,5 +1,8 @@
 # Complete Dual Geometry and Executed Finite Inventory
 
+> [!CAUTION]
+> **V3/V4 历史实施归档（2026-11-13 作废标注）**：本文记录 V5 重写前的历史方案，所有执行指令均已废止。现行主线见 **[V5 总纲](../v5/README.md)**。
+
 Date: 2026-10-17, Asia/Shanghai. Status: isolated constructive/physical QA;
 NOT production routing, natural hydraulic closure, deployment or M0-M7 acceptance.
 Extends [fixed-bed routed discovery](FIXED_BED_NATURAL_ROUTE_CLOSURE_2026-10-17.md).

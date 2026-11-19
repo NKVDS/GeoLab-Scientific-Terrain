@@ -1,5 +1,7 @@
 # S2 Spatial Snow Layer History
 
+> **S2 阶段档案（2026-11-13 对齐说明）**：本文为 S2 演进切片，凡与 **[V5 总纲](README.md)** 冲突之处，均以总纲为准。
+
 `S2SpatialSnowLayerHistory` attaches the existing snow-cohort chronology to each
 caller-selected cell of the seed-bound spatial seasonal snow/ice ledger. It first
 evaluates that spatial ledger once, preserving its midpoint bed samples, canonical

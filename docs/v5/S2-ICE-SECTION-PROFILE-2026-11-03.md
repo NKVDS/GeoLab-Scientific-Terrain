@@ -1,5 +1,7 @@
 # S2 explicit bedrock section adapter
 
+> **S2 阶段档案（2026-11-13 对齐说明）**：本文为 S2 演进切片，凡与 **[V5 总纲](README.md)** 冲突之处，均以总纲为准。
+
 ## Scope
 
 `S2IceSectionProfile` v2 samples `S2InheritedRelief(seed).elevation(double, double)`

@@ -1,5 +1,8 @@
 # Cold river optimization - 2026-10-11
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 ## Decision and boundary
 
 Implemented exact immutable alpine host reuse inside each parent transfer solve. `adopt(checkHost=true)` still compares every column; neither acceptance predicates nor candidate order, liquid phase, routed supply, water/material conservation, approval, cancellation or ownership changed. The second height evaluation becomes an exact memo read when admitted. The cache obeys the existing 24 MiB/scope and 96 MiB/global limits, restores nested scopes and releases on failure.

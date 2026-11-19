@@ -1,5 +1,7 @@
 # S2 显式古冰横断面诊断编排阶段
 
+> **S2 阶段档案（2026-11-13 对齐说明）**：本文为 S2 演进切片，凡与 **[V5 总纲](README.md)** 冲突之处，均以总纲为准。
+
 ## 本阶段范围
 
 新增 `S2GlacialSectionScenario`，只把现有纯模型按顺序连接：显式 `Profile` → `S2IceSectionMesh.build` → 新建 `S2IceSectionFlow.Plan` 并求解 → 仅在流结果为 `COMPLETE` 时调用 `S2IceErosionLedger.evaluate`。不修改既有生产类，不连接 Minecraft 世界生成或地形写入。

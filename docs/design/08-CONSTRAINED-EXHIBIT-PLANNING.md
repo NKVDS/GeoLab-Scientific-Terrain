@@ -1,5 +1,8 @@
 # 科学约束下的展示编排：3:2、有限跑图覆盖与非模板生成
 
+> [!WARNING]
+> **V3/V4 历史设计归档（2026-11-13 作废标注）**：本文已被 [`docs/v5/01`–`07`](../v5/README.md) 正式取代；文中旧五层 `L0–L4`、`3:2` 配额及仅原版方块限制均已废止。现行唯一总纲见 **[V5 总纲](../v5/README.md)**。
+
 > 2026-09-25最新尺度方向：[设计11](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/11-METRE-SCALE-TALL-WORLD-FEASIBILITY.md)研究约1模型米/格与6144/8192格有限承载候选，均未冻结。3:2/因果/真实见证不变；3072可达预算与覆盖承诺必须按未来实际尺度复审，不能用改几何比例或传送冒充步行覆盖。原型/引擎均未实施。
 
 > 2026-09-25后续尺度讨论：[设计10](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/design/10-GEOGRAPHIC-SCALE-CONVENTION.md)提出海陆共同模型单位、基准面与细节表达边界。设计09的具体山体Y/高差暂缓采用；原12/16米/格压缩算例只作历史比较，不是当前推荐。任何新尺度须进入配方/见证及表示可行性审核，不能用符号化的细节替代实体证据凑配额。

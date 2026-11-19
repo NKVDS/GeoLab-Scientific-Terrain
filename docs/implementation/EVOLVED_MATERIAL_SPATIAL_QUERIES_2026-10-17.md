@@ -1,5 +1,8 @@
 # Evolved Rock Identity And Spatial Sediment Inventories
 
+> [!CAUTION]
+> **V3/V4 历史实施归档（2026-11-13 作废标注）**：本文记录 V5 重写前的历史方案，所有执行指令均已废止。现行主线见 **[V5 总纲](../v5/README.md)**。
+
 Date:2026-10-17, Asia/Shanghai. Scope: isolated causal migration, NOT a player
 release, production executor switch, complete M0-M7 migration or speed acceptance.
 Evidence index: [CSG-MATERIAL-QUERY-20261017](../feedback/evidence/CSG-MATERIAL-QUERY-20261017/README.md).

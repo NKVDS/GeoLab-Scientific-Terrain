@@ -1,5 +1,8 @@
 # Exact Local Source Occupancy Alignment
 
+> [!CAUTION]
+> **V3/V4 历史实施归档（2026-11-13 作废标注）**：本文记录 V5 重写前的历史方案，所有执行指令均已废止。现行主线见 **[V5 总纲](../v5/README.md)**。
+
 2026-10-17, Asia/Shanghai. Explicit detached QA, not production activation.
 [Predecessor](COMPILED_SOURCE_COLUMNS_2026-10-17.md).
 [Logs and final source hashes](../feedback/evidence/CSG-SOURCE-OCCUPANCY-ALIGNMENT-20261017/README.md).

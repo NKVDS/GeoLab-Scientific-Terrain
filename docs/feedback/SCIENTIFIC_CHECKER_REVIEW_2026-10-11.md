@@ -1,5 +1,8 @@
 # Parent review of SOL scientific checker audit
 
+> [!NOTE]
+> **历史审查归档（2026-11-13 标注）**：本文为 V4/CSG 时期的记录，仅供回溯参考。现行权威入口见 **[V5 总纲](../v5/README.md)**。
+
 Scope: current `build/v4-fixes` development tree, `0.3.8-playtest.9`, not a new installed-client acceptance. SOL performed a static audit; parent re-read the production routing, geological direction override, seasonal forcing, module absence policy and final admission. Scientific-model changes were not mixed into the ongoing raw-bit-equivalent performance trial.
 
 ## Disposition

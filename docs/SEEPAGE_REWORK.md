@@ -1,5 +1,8 @@
 # 湖间联通改造：以渗漏网络替代明渠与规则暗渠
 
+> [!CAUTION]
+> **历史文档归档（2026-11-13 作废标注）**：本文为 V2–V4 早期阶段记录，现行权威规范见 **[V5 总纲](v5/README.md)**。
+
 > **文档状态（2026-09-11）**：以下为历史计划、阶段性检查或发布当时记录，保留原文用于追溯。当前实现、连续性保障边界和接手流程请从[文档总入口](C:/Users/aaabb/Desktop/codex/MCmod-Scientific%20teaching%20geography%20system%20generation%20module/docs/README.md)阅读；历史“通过”不代表全域拓扑或物理模型完备。
 
 > 本文为 RC1 阶段记录。后续已加入有地形边界的短段出露—再渗入连接；最终状态见 `RELEASE_0.2.0_ZH.md` 和 `ACCEPTANCE_0.2.0.md`。
