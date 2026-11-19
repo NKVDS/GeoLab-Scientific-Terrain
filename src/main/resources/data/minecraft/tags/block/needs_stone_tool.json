@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "geolab:quartzite",
+    "geolab:hornfels",
+    "geolab:gneiss",
+    "geolab:granite",
+    "geolab:intermediate_intrusive",
+    "geolab:mafic_intrusive"
+  ]
+}

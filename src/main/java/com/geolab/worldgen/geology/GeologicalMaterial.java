@@ -11,11 +11,13 @@ public record GeologicalMaterial(String unitId, Lithology lithology, String orig
     }
     public enum Lithology {
         SANDSTONE(Proxy.SANDSTONE, .96, .04, 0), MUDSTONE(Proxy.STONE, .8, .2, 0),
+        CONGLOMERATE(Proxy.COBBLESTONE, .92, .08, 0),
         CARBONATE_ROCK(Proxy.CALCITE, 0, 0, 1),
         GRANITIC_INTRUSIVE(Proxy.GRANITE, 1, 0, 0), INTERMEDIATE_INTRUSIVE(Proxy.DIORITE, 1, 0, 0),
         MAFIC_INTRUSIVE_PROXY(Proxy.STONE, 1, 0, 0),
         HORNFELS_PROXY(Proxy.STONE, .8, .2, 0), QUARTZITE_PROXY(Proxy.SANDSTONE, .96, .04, 0),
-        MARBLE_PROXY(Proxy.CALCITE, 0, 0, 1), SCHIST_PROXY(Proxy.DEEPSLATE, .8, .2, 0),
+        MARBLE_PROXY(Proxy.CALCITE, 0, 0, 1), SLATE_PROXY(Proxy.DEEPSLATE, .8, .2, 0),
+        SCHIST_PROXY(Proxy.DEEPSLATE, .8, .2, 0),
         GNEISS_PROXY(Proxy.STONE, 1, 0, 0), BASALT(Proxy.BASALT, 1, 0, 0),
         ANDESITE(Proxy.ANDESITE, 1, 0, 0), RHYOLITE_PROXY(Proxy.STONE, 1, 0, 0), BASALT_BRECCIA_PROXY(Proxy.COBBLESTONE,1,0,0),
         VOLCANIC_GLASS(Proxy.OBSIDIAN, 1, 0, 0), CONSOLIDATED_TUFF(Proxy.TUFF, 1, 0, 0);
@@ -65,7 +67,7 @@ public record GeologicalMaterial(String unitId, Lithology lithology, String orig
     /** Metamorphic proxies retain input component bookkeeping; their present clay mineral
      * fraction is unknown without a reaction model, rather than equating source clay to final clay. */
     public java.util.OptionalDouble clayMineralFraction(){return switch(lithology){
-        case HORNFELS_PROXY,QUARTZITE_PROXY,MARBLE_PROXY,SCHIST_PROXY,GNEISS_PROXY->java.util.OptionalDouble.empty();
+        case HORNFELS_PROXY,QUARTZITE_PROXY,MARBLE_PROXY,SLATE_PROXY,SCHIST_PROXY,GNEISS_PROXY->java.util.OptionalDouble.empty();
         default->java.util.OptionalDouble.of(composition().clayBearingSource());
     };}
     static void text(String value) {

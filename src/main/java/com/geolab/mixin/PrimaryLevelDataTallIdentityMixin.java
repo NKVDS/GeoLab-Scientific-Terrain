@@ -9,6 +9,8 @@ import com.geolab.worldgen.height.TallWorldWorldMetadata;
 import com.geolab.worldgen.height.ScientificPlanningAccess;
 import com.geolab.worldgen.height.ScientificPlanningLifecycle;
 import com.geolab.worldgen.height.ScientificPlanningLifecycleNbt;
+import com.geolab.worldgen.v5.S2WorldAccess;
+import com.geolab.worldgen.v5.S2WorldNbt;
 import com.geolab.worldgen.v5.V5S1Archive;
 import com.geolab.worldgen.v5.V5S1Scene;
 import com.geolab.worldgen.v5.V5S1WorldAccess;
@@ -18,6 +20,7 @@ import com.geolab.worldgen.performance.PlanningCancellation;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.Lifecycle;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
@@ -32,7 +35,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Pinned 26.2 PrimaryLevelData.parse/createTag: identity survives the real level-data codec. */
 @Mixin(PrimaryLevelData.class)
-abstract class PrimaryLevelDataTallIdentityMixin implements TallWorldIdentityAccess, ScientificPlanningAccess, V5S1WorldAccess {
+abstract class PrimaryLevelDataTallIdentityMixin implements TallWorldIdentityAccess, ScientificPlanningAccess, V5S1WorldAccess, S2WorldAccess {
     @Unique private TallWorldWorldMetadata geolab$identity;
     @Unique private ScientificPlanningLifecycle geolab$planning;
     @Unique private boolean geolab$loaded;
@@ -40,6 +43,7 @@ abstract class PrimaryLevelDataTallIdentityMixin implements TallWorldIdentityAcc
     @Unique private V5S1Scene geolab$v5Scene;
     @Unique private String geolab$v5GenerationIdentity;
     @Unique private V5S1Archive.Prepared geolab$v5Archive;
+    @Unique private S2WorldNbt.Identity geolab$s2Identity;
 
     @Override public Optional<V5S1Scene> geolab$v5Scene() { return Optional.ofNullable(geolab$v5Scene); }
 
@@ -47,10 +51,51 @@ abstract class PrimaryLevelDataTallIdentityMixin implements TallWorldIdentityAcc
         return Optional.ofNullable(geolab$v5GenerationIdentity);
     }
 
+    @Override public OptionalLong geolab$s2Seed() {
+        return geolab$s2Identity == null ? OptionalLong.empty() : OptionalLong.of(geolab$s2Identity.seed());
+    }
+
+    @Override public Optional<String> geolab$s2Model() {
+        return geolab$s2Identity == null ? Optional.empty() : Optional.of(geolab$s2Identity.model());
+    }
+
+    @Override public Optional<String> geolab$s2GenerationIdentity() {
+        return geolab$s2Identity == null ? Optional.empty() : Optional.of(geolab$s2Identity.generationIdentity());
+    }
+
+    @Override public Optional<S2WorldNbt.Identity> geolab$s2Identity() {
+        return Optional.ofNullable(geolab$s2Identity);
+    }
+
+    @Override public void geolab$commitFreshS2World(long seed, String model, String generationIdentity,
+                                                  TallWorldCapabilities capabilities) {
+        String canonicalGeneration = S2WorldNbt.requireGenerationIdentity(
+                Objects.requireNonNull(generationIdentity, "generationIdentity"),
+                Objects.requireNonNull(model, "model"));
+        geolab$commitFreshS2WorldIdentity(S2WorldNbt.prepare(seed, model, canonicalGeneration), capabilities);
+    }
+
+    @Override public void geolab$commitFreshS2WorldIdentity(S2WorldNbt.Identity s2Identity,
+                                                          TallWorldCapabilities capabilities) {
+        Objects.requireNonNull(s2Identity, "s2Identity");
+        if (geolab$identity != null || geolab$loaded || geolab$saveStarted || geolab$v5Scene != null
+                || geolab$v5GenerationIdentity != null || geolab$v5Archive != null
+                || geolab$s2Identity != null || geolab$planning != null)
+            throw new IllegalStateException("S2 creation requires a fresh, unsaved, unidentified, unplanned world");
+        S2WorldNbt.requireGenerationIdentity(s2Identity.generationIdentity(), s2Identity.model());
+        var spec = TallWorldAdmission.requireCommit(TallWorldSpec.S2_SEEDED_ALPINE_PRESET,
+                TallWorldSpec.forPreset(TallWorldSpec.S2_SEEDED_ALPINE_PRESET), capabilities, geolab$loaded);
+        var identity = TallWorldWorldMetadata.from(spec);
+        PlanningCancellation.checkpoint();
+        geolab$identity = identity;
+        geolab$s2Identity = s2Identity;
+    }
+
     @Override public void geolab$commitFreshV5World(V5S1Scene scene, String generationIdentity,
                                                   TallWorldCapabilities capabilities) {
         if (geolab$identity != null || geolab$loaded || geolab$saveStarted || geolab$v5Scene != null
-                || geolab$v5GenerationIdentity != null || geolab$v5Archive != null || geolab$planning != null)
+                || geolab$v5GenerationIdentity != null || geolab$v5Archive != null
+                || geolab$s2Identity != null || geolab$planning != null)
             throw new IllegalStateException("V5 creation requires a fresh, unsaved, unidentified, unplanned world");
         var archive = V5S1WorldNbt.prepare(Objects.requireNonNull(scene, "scene"));
         String generation = V5S1WorldNbt.requireGenerationIdentity(generationIdentity);
@@ -90,8 +135,8 @@ abstract class PrimaryLevelDataTallIdentityMixin implements TallWorldIdentityAcc
             throw new IllegalStateException("Scientific planning cannot be changed after the first save");
         if (geolab$planning != null)
             throw new IllegalStateException("Scientific planning lifecycle is immutable once set");
-        if (geolab$v5Scene != null)
-            throw new IllegalStateException("V4 planning cannot be attached to a V5 world");
+        if (geolab$v5Scene != null || geolab$s2Identity != null)
+            throw new IllegalStateException("V4 planning cannot be attached to a V5/S2 world");
         ScientificPlanningLifecycleNbt.requirePlanningRecipeDiffers(geolab$identity, lifecycle);
         geolab$planning = lifecycle;
     }
@@ -143,6 +188,13 @@ abstract class PrimaryLevelDataTallIdentityMixin implements TallWorldIdentityAcc
             throw new IllegalStateException("V5 identity requires its tall envelope and forbids V4 planning");
         if (data.geolab$v5Scene != null)
             data.geolab$v5Archive = V5S1WorldNbt.prepare(data.geolab$v5Scene);
+        if (tag.contains(S2WorldNbt.KEY)
+                && (data.geolab$identity == null || data.geolab$planning != null || data.geolab$v5Scene != null))
+            throw new IllegalStateException("S2 identity requires its tall envelope and forbids V4 planning or V5S1 identity");
+        data.geolab$s2Identity = S2WorldNbt.read(tag).orElse(null);
+        if (data.geolab$s2Identity != null
+                && (data.geolab$identity == null || data.geolab$planning != null || data.geolab$v5Scene != null))
+            throw new IllegalStateException("S2 identity requires its tall envelope and forbids V4 planning or V5S1 identity");
     }
 
     @Inject(method = "createTag", at = @At("RETURN"))
@@ -156,6 +208,9 @@ abstract class PrimaryLevelDataTallIdentityMixin implements TallWorldIdentityAcc
             V5S1WorldNbt.writePrepared(callback.getReturnValue(), geolab$v5Archive);
             callback.getReturnValue().putString(V5S1WorldNbt.GENERATION_KEY,
                     V5S1WorldNbt.requireGenerationIdentity(geolab$v5GenerationIdentity));
+        }
+        if (geolab$s2Identity != null) {
+            S2WorldNbt.write(callback.getReturnValue(), geolab$s2Identity);
         }
     }
 }

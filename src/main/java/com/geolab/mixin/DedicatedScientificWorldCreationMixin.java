@@ -4,6 +4,7 @@ import com.geolab.worldgen.height.TallWorldAdmission;
 import com.geolab.worldgen.height.TallWorldProductionAdmission;
 import com.geolab.worldgen.height.TallWorldRecipeGate;
 import com.geolab.worldgen.height.TallWorldSpec;
+import com.geolab.worldgen.v5.S2SeededAlpineChunkGenerator;
 import com.geolab.worldgen.v5.V5S1ProductionAdmission;
 import com.geolab.worldgen.v5.V5S1ChunkGenerator;
 import com.geolab.worldgen.v5.V5S1SceneGenerator;
@@ -32,7 +33,8 @@ abstract class DedicatedScientificWorldCreationMixin {
                                                         CallbackInfoReturnable<WorldDimensions> callback) {
         if (!TallWorldRecipeGate.permits(this.levelType)) return;
         TallWorldSpec recipe = TallWorldRecipeGate.require(this.levelType);
-        var capabilities = TallWorldSpec.isV5S1Preset(this.levelType)
+        var capabilities = (TallWorldSpec.isV5S1Preset(this.levelType)
+                || TallWorldSpec.isV5S2Preset(this.levelType))
                 ? V5S1ProductionAdmission.capabilities()
                 : TallWorldProductionAdmission.capabilities();
         TallWorldAdmission.requireCommit(recipe.presetId(), recipe, capabilities, false);
@@ -41,6 +43,14 @@ abstract class DedicatedScientificWorldCreationMixin {
     @Inject(method = "create", at = @At("RETURN"))
     private void geolab$requireShelteredSnowIdentity(HolderLookup.Provider registries,
                                                    CallbackInfoReturnable<WorldDimensions> callback) {
+        if (TallWorldSpec.isV5S2Preset(this.levelType)) {
+            boolean s2Matches = callback.getReturnValue().get(LevelStem.OVERWORLD)
+                    .map(stem -> stem.generator() instanceof S2SeededAlpineChunkGenerator generator
+                            && S2SeededAlpineChunkGenerator.isSupportedModel(generator.modelVersion()))
+                    .orElse(false);
+            if (!s2Matches) throw new IllegalStateException("S2 preset has incompatible generator identity");
+            return;
+        }
         boolean heterogeneous = TallWorldSpec.SCIENTIFIC_REGION_HETEROGENEOUS_SNOW_PRESET.equals(this.levelType)
                 || TallWorldSpec.SCIENTIFIC_REGION_HETEROGENEOUS_SNOW_FINITE_PRESET.equals(this.levelType);
         boolean expanded = TallWorldSpec.SCIENTIFIC_REGION_EXPANDED_DRAINING_PRESET.equals(this.levelType)

@@ -5,6 +5,7 @@ import com.geolab.worldgen.height.TallWorldAdmission;
 import com.geolab.worldgen.height.TallWorldProductionAdmission;
 import com.geolab.worldgen.height.TallWorldRecipeGate;
 import com.geolab.worldgen.height.TallWorldSpec;
+import com.geolab.worldgen.v5.S2SeededAlpineChunkGenerator;
 import com.geolab.worldgen.v5.V5S1ProductionAdmission;
 import com.geolab.worldgen.v5.V5S1ChunkGenerator;
 import com.geolab.worldgen.v5.V5S1SceneGenerator;
@@ -86,6 +87,8 @@ abstract class CreateWorldScreenTallWorldGateMixin {
         Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_playable_expanded_draining"));
     @Unique private static final ResourceKey<WorldPreset> EXPANDED_DRAINING_FINITE = ResourceKey.create(
         Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_expanded_draining_finite"));
+    @Unique private static final ResourceKey<WorldPreset> S2_SEEDED_ALPINE = ResourceKey.create(
+        Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(GeoLab.MODID, "s2_seeded_alpine"));
     @Unique private static final ResourceKey<NoiseGeneratorSettings> SCIENTIFIC_TALL_NOISE = ResourceKey.create(
         Registries.NOISE_SETTINGS,
         Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_tall_bare_rock")
@@ -108,12 +111,14 @@ abstract class CreateWorldScreenTallWorldGateMixin {
                     || selectedPreset.is(SCIENTIFIC_FINITE_SOURCE_FILL_FINITE_PRESET)
                     || selectedPreset.is(SHELTERED_SNOW) || selectedPreset.is(SHELTERED_SNOW_FINITE)
                     || selectedPreset.is(HETEROGENEOUS_SNOW) || selectedPreset.is(HETEROGENEOUS_SNOW_FINITE)
-                    || selectedPreset.is(EXPANDED_DRAINING) || selectedPreset.is(EXPANDED_DRAINING_FINITE));
+                    || selectedPreset.is(EXPANDED_DRAINING) || selectedPreset.is(EXPANDED_DRAINING_FINITE)
+                    || selectedPreset.is(S2_SEEDED_ALPINE));
         boolean recreatedScientificWorld = this.recreated && geolab$hasScientificTallDimensions(
             this.uiState.getSettings().selectedDimensions());
         if (!scientificPreset && !recreatedScientificWorld) return;
 
         TallWorldSpec recipe = TallWorldRecipeGate.require(TallWorldSpec.SCIENTIFIC_REGION_PRESET);
+        boolean s2Preset = selectedPreset != null && selectedPreset.is(S2_SEEDED_ALPINE);
         boolean v5Preset = selectedPreset != null && (selectedPreset.is(SCIENTIFIC_PLAYABLE_PRESET)
                 || selectedPreset.is(SCIENTIFIC_FINITE_BEDROCK_PRESET)
                 || selectedPreset.is(SCIENTIFIC_HANGING_VALLEY_PRESET)
@@ -140,9 +145,12 @@ abstract class CreateWorldScreenTallWorldGateMixin {
                 .get(LevelStem.OVERWORLD).map(stem -> stem.generator() instanceof V5S1ChunkGenerator generator
                         && expectedSnowModel.equals(generator.modelVersion())
                         && generator.isPlayable() == snowPlayable).orElse(false);
-        var capabilities = v5Preset ? V5S1ProductionAdmission.capabilities()
+        boolean s2Matches = !s2Preset || this.uiState.getSettings().selectedDimensions()
+                .get(LevelStem.OVERWORLD).map(stem -> stem.generator() instanceof S2SeededAlpineChunkGenerator generator
+                        && S2SeededAlpineChunkGenerator.isSupportedModel(generator.modelVersion())).orElse(false);
+        var capabilities = (v5Preset || s2Preset) ? V5S1ProductionAdmission.capabilities()
                 : TallWorldProductionAdmission.capabilities();
-        if (snowMatches && TallWorldAdmission.canCommit(TallWorldSpec.SCIENTIFIC_REGION_PRESET,
+        if (snowMatches && s2Matches && TallWorldAdmission.canCommit(TallWorldSpec.SCIENTIFIC_REGION_PRESET,
                 recipe, capabilities, false)) return;
 
         callback.cancel();

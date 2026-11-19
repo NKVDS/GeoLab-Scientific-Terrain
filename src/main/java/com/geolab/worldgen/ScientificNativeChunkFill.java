@@ -33,8 +33,10 @@ public final class ScientificNativeChunkFill {
 
     enum NoiseMaterial { STONE, WATER, LAVA, AIR, GRANITE, DIORITE, ANDESITE, TUFF, OBSIDIAN,
         SANDSTONE, CALCITE, DEEPSLATE, BASALT_X, BASALT_Y, BASALT_Z, COBBLESTONE,
-        DEDICATED_SANDSTONE, MUDSTONE, LIMESTONE, QUARTZITE, HORNFELS, MARBLE,
-        SCHIST_X, SCHIST_Y, SCHIST_Z, GNEISS_X, GNEISS_Y, GNEISS_Z }
+        DEDICATED_SANDSTONE, MUDSTONE, LIMESTONE, DEDICATED_CONGLOMERATE, QUARTZITE, HORNFELS, MARBLE,
+        SLATE_X, SLATE_Y, SLATE_Z, SCHIST_X, SCHIST_Y, SCHIST_Z, GNEISS_X, GNEISS_Y, GNEISS_Z,
+        DEDICATED_GRANITE, INTERMEDIATE_INTRUSIVE, MAFIC_INTRUSIVE, DEDICATED_ANDESITE,
+        DEDICATED_BASALT_X, DEDICATED_BASALT_Y, DEDICATED_BASALT_Z, PYROCLASTIC_TUFF }
 
     record Capabilities(boolean exactFinalDensity, int minY, int height, int cellWidth, int cellHeight,
                         int seaLevel, boolean stone, boolean water, boolean aquifers,
@@ -253,15 +255,27 @@ public final class ScientificNativeChunkFill {
             case SANDSTONE -> NoiseMaterial.DEDICATED_SANDSTONE;
             case MUDSTONE -> NoiseMaterial.MUDSTONE;
             case LIMESTONE -> NoiseMaterial.LIMESTONE;
+            case CONGLOMERATE -> NoiseMaterial.DEDICATED_CONGLOMERATE;
             case QUARTZITE -> NoiseMaterial.QUARTZITE;
             case HORNFELS -> NoiseMaterial.HORNFELS;
             case MARBLE -> NoiseMaterial.MARBLE;
+            case SLATE -> switch (NativeRockBlockStates.axis(rock)) {
+                case X -> NoiseMaterial.SLATE_X; case Y -> NoiseMaterial.SLATE_Y; case Z -> NoiseMaterial.SLATE_Z;
+            };
             case SCHIST -> switch (NativeRockBlockStates.axis(rock)) {
                 case X -> NoiseMaterial.SCHIST_X; case Y -> NoiseMaterial.SCHIST_Y; case Z -> NoiseMaterial.SCHIST_Z;
             };
             case GNEISS -> switch (NativeRockBlockStates.axis(rock)) {
                 case X -> NoiseMaterial.GNEISS_X; case Y -> NoiseMaterial.GNEISS_Y; case Z -> NoiseMaterial.GNEISS_Z;
             };
+            case GRANITE -> NoiseMaterial.DEDICATED_GRANITE;
+            case INTERMEDIATE_INTRUSIVE -> NoiseMaterial.INTERMEDIATE_INTRUSIVE;
+            case MAFIC_INTRUSIVE -> NoiseMaterial.MAFIC_INTRUSIVE;
+            case ANDESITE -> NoiseMaterial.DEDICATED_ANDESITE;
+            case BASALT -> switch (NativeRockBlockStates.axis(rock)) {
+                case X -> NoiseMaterial.DEDICATED_BASALT_X; case Y -> NoiseMaterial.DEDICATED_BASALT_Y; case Z -> NoiseMaterial.DEDICATED_BASALT_Z;
+            };
+            case PYROCLASTIC_TUFF -> NoiseMaterial.PYROCLASTIC_TUFF;
         };
     }
 
@@ -369,15 +383,27 @@ public final class ScientificNativeChunkFill {
                 case DEDICATED_SANDSTONE -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.SANDSTONE, null);
                 case MUDSTONE -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.MUDSTONE, null);
                 case LIMESTONE -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.LIMESTONE, null);
+                case DEDICATED_CONGLOMERATE -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.CONGLOMERATE, null);
                 case QUARTZITE -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.QUARTZITE, null);
                 case HORNFELS -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.HORNFELS, null);
                 case MARBLE -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.MARBLE, null);
+                case SLATE_X -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.SLATE, net.minecraft.core.Direction.Axis.X);
+                case SLATE_Y -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.SLATE, net.minecraft.core.Direction.Axis.Y);
+                case SLATE_Z -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.SLATE, net.minecraft.core.Direction.Axis.Z);
                 case SCHIST_X -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.SCHIST, net.minecraft.core.Direction.Axis.X);
                 case SCHIST_Y -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.SCHIST, net.minecraft.core.Direction.Axis.Y);
                 case SCHIST_Z -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.SCHIST, net.minecraft.core.Direction.Axis.Z);
                 case GNEISS_X -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.GNEISS, net.minecraft.core.Direction.Axis.X);
                 case GNEISS_Y -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.GNEISS, net.minecraft.core.Direction.Axis.Y);
                 case GNEISS_Z -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.GNEISS, net.minecraft.core.Direction.Axis.Z);
+                case DEDICATED_GRANITE -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.GRANITE, null);
+                case INTERMEDIATE_INTRUSIVE -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.INTERMEDIATE_INTRUSIVE, null);
+                case MAFIC_INTRUSIVE -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.MAFIC_INTRUSIVE, null);
+                case DEDICATED_ANDESITE -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.ANDESITE, null);
+                case DEDICATED_BASALT_X -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.BASALT, net.minecraft.core.Direction.Axis.X);
+                case DEDICATED_BASALT_Y -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.BASALT, net.minecraft.core.Direction.Axis.Y);
+                case DEDICATED_BASALT_Z -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.BASALT, net.minecraft.core.Direction.Axis.Z);
+                case PYROCLASTIC_TUFF -> dedicatedState(com.geolab.worldgen.geology.ScientificRockType.PYROCLASTIC_TUFF, null);
                 case WATER -> Blocks.WATER.defaultBlockState();
                 case LAVA -> Blocks.LAVA.defaultBlockState();
                 case AIR -> throw new AssertionError("NOISE never writes air");

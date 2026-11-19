@@ -94,6 +94,10 @@ public final class TallTransportNetworkRegistration {
         if (overworld.getChunkSource().getGenerator() instanceof com.geolab.worldgen.v5.V5S1ChunkGenerator v5)
             return v5.requireScene().request().seed() == server.getWorldGenSettings().options().seed()
                     && com.geolab.worldgen.v5.V5S1WorldLifecycle.matches(data, v5);
+        if (overworld.getChunkSource().getGenerator() instanceof com.geolab.worldgen.v5.S2SeededAlpineChunkGenerator s2)
+            return s2.boundSeed().isPresent()
+                    && s2.boundSeed().getAsLong() == server.getWorldGenSettings().options().seed()
+                    && com.geolab.worldgen.v5.S2WorldLifecycle.matches(data, s2);
         if (!(overworld.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator generator)) return false;
         return hasSupportedScientificNoise(generator.generatorSettings());
     }

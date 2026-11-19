@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "geolab:block/slate_top",
+    "side": "geolab:block/slate"
+  }
+}

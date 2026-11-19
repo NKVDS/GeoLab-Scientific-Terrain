@@ -41,6 +41,11 @@ abstract class DedicatedNewWorldIdentityMixin {
                     ScientificPlanningBootstrap.requireSeed(output.cookie().genSettings()));
             return;
         }
+        if (overworld != null && overworld.generator() instanceof com.geolab.worldgen.v5.S2SeededAlpineChunkGenerator s2) {
+            com.geolab.worldgen.v5.S2WorldLifecycle.attachFresh(s2, output.cookie().data(),
+                    ScientificPlanningBootstrap.requireSeed(output.cookie().genSettings()));
+            return;
+        }
         if (overworld == null || !(overworld.generator() instanceof NoiseBasedChunkGenerator generator))
             throw new IllegalStateException("Scientific preset requires its final baked overworld noise generator");
         String profile = ScientificChunkMapRuntimeBinder.profileFor(generator);

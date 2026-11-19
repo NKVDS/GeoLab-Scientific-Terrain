@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "geolab:weathered_regolith",
+    "geolab:talus_breccia",
+    "geolab:glacial_till",
+    "geolab:alluvial_gravel",
+    "geolab:alluvial_silt"
+  ]
+}

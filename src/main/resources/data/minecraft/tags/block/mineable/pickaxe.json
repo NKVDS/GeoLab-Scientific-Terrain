@@ -4,10 +4,21 @@
     "geolab:sandstone",
     "geolab:mudstone",
     "geolab:limestone",
+    "geolab:conglomerate",
     "geolab:quartzite",
     "geolab:hornfels",
     "geolab:marble",
+    "geolab:slate",
     "geolab:schist",
-    "geolab:gneiss"
+    "geolab:gneiss",
+    "geolab:granite",
+    "geolab:intermediate_intrusive",
+    "geolab:mafic_intrusive",
+    "geolab:andesite",
+    "geolab:basalt",
+    "geolab:pyroclastic_tuff",
+    "geolab:weathered_regolith",
+    "geolab:talus_breccia",
+    "geolab:glacial_till"
   ]
 }

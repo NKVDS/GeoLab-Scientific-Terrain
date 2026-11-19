@@ -33,6 +33,8 @@ public class GeoLab {
         modEventBus.addListener(com.geolab.worldgen.causal.CausalDryIdentityAttachment::register);
         modEventBus.addListener(com.geolab.worldgen.height.TallTransportNetworkRegistration::registerPayloads);
         modEventBus.addListener(com.geolab.worldgen.height.TallTransportNetworkRegistration::registerConfigurationTask);
+        modEventBus.addListener(com.geolab.worldgen.v5.S2PlanetaryHudSync::registerPayloads);
+        NeoForge.EVENT_BUS.addListener(com.geolab.worldgen.v5.S2PlanetaryHudSync::onPlayerLoggedIn);
         if (Boolean.getBoolean("geolab.runtimeAudit")) {
             NeoForge.EVENT_BUS.addListener(AlpineRuntimeAudit::onStarted);
             NeoForge.EVENT_BUS.addListener(AlpineRuntimeAudit::onTick);
@@ -84,8 +86,11 @@ public class GeoLab {
                     com.geolab.worldgen.v5.S2SeededAlpineChunkGenerator.CODEC));
         }
         if (event.getRegistryKey().equals(Registries.FEATURE)) {
-            event.register(Registries.FEATURE, helper ->
-                helper.register(Identifier.fromNamespaceAndPath(MODID, "alpine_surface"), new AlpineSurfaceFeature()));
+            event.register(Registries.FEATURE, helper -> {
+                helper.register(Identifier.fromNamespaceAndPath(MODID, "alpine_surface"), new AlpineSurfaceFeature());
+                helper.register(Identifier.fromNamespaceAndPath(MODID, "s2_planned_microform"),
+                        new com.geolab.worldgen.v5.dag.S2PlannedMicroformFeature());
+            });
         }
         if (event.getRegistryKey().equals(Registries.DENSITY_FUNCTION_TYPE)) {
             event.register(Registries.DENSITY_FUNCTION_TYPE, helper ->

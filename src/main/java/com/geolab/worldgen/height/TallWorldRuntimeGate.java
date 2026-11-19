@@ -2,6 +2,8 @@ package com.geolab.worldgen.height;
 
 import com.geolab.worldgen.HornPeakDensityFunction;
 import com.geolab.worldgen.ScientificGenerationOptions;
+import com.geolab.worldgen.v5.S2SeededAlpineChunkGenerator;
+import com.geolab.worldgen.v5.S2WorldLifecycle;
 import com.geolab.worldgen.v5.V5S1ChunkGenerator;
 import com.geolab.worldgen.v5.V5S1WorldLifecycle;
 import com.geolab.worldgen.v5.V5S1ProductionAdmission;
@@ -53,6 +55,8 @@ public final class TallWorldRuntimeGate {
             throw new IllegalStateException("Saved scientific recipe differs from effective overworld dimensions");
         if (overworld.generator() instanceof V5S1ChunkGenerator v5 && !V5S1WorldLifecycle.matches(data, v5))
             throw new IllegalStateException("V5 generator differs from its saved scene identity");
+        if (overworld.generator() instanceof S2SeededAlpineChunkGenerator s2 && !S2WorldLifecycle.matches(data, s2))
+            throw new IllegalStateException("S2 generator differs from its saved creation identity");
         for (var entry : effectiveDimensions.entrySet()) {
             if (!entry.getKey().equals(LevelStem.OVERWORLD) && hasUnadmittedTallTuple(entry.getValue()))
                 throw new IllegalStateException("Scientific world identity does not authorize additional tall dimensions");
@@ -63,6 +67,10 @@ public final class TallWorldRuntimeGate {
         if (stem.generator() instanceof V5S1ChunkGenerator v5) {
             v5.requireScene();
             return v5.getMinY() == TallWorldSpec.MIN_Y && v5.getGenDepth() == TallWorldSpec.HEIGHT;
+        }
+        if (stem.generator() instanceof S2SeededAlpineChunkGenerator s2) {
+            return s2.hasBoundIdentity()
+                    && s2.getMinY() == TallWorldSpec.MIN_Y && s2.getGenDepth() == TallWorldSpec.HEIGHT;
         }
         if (!(stem.generator() instanceof NoiseBasedChunkGenerator noise)) return false;
         requireSupportedGenerationAlgorithms(noise.generatorSettings().value());
@@ -123,6 +131,8 @@ public final class TallWorldRuntimeGate {
         if (ScientificTallCodecBounds.tallTuple(dimension.minY(), dimension.height())) return true;
         if (stem.generator() instanceof V5S1ChunkGenerator generator)
             return ScientificTallCodecBounds.tallTuple(generator.getMinY(), generator.getGenDepth());
+        if (stem.generator() instanceof S2SeededAlpineChunkGenerator generator)
+            return ScientificTallCodecBounds.tallTuple(generator.getMinY(), generator.getGenDepth());
         if (stem.generator() instanceof NoiseBasedChunkGenerator generator) {
             NoiseSettings noise = generator.generatorSettings().value().noiseSettings();
             return ScientificTallCodecBounds.tallTuple(noise.minY(), noise.height());
@@ -143,6 +153,7 @@ public final class TallWorldRuntimeGate {
                         || stem.type().value().logicalHeight() != TallWorldSpec.HEIGHT
                         || !hasAdmittedGenerator(stem)
                         || !(stem.generator() instanceof V5S1ChunkGenerator
+                                || stem.generator() instanceof S2SeededAlpineChunkGenerator
                             ? V5S1ProductionAdmission.capabilities().h1bReady()
                             : TallWorldProductionAdmission.capabilities().h1bReady())) {
                     throw new IllegalStateException("Scientific 8192 world cannot instantiate before H1b admission: "

@@ -1,10 +1,15 @@
 package com.geolab.client;
 
 import com.geolab.GeoLab;
+import com.geolab.client.gui.PlanetaryHeaderBanner;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.levelgen.presets.WorldPreset;
+import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.event.RegisterPresetEditorsEvent;
 
 public final class GeoLabClientEvents {
@@ -56,8 +61,16 @@ public final class GeoLabClientEvents {
         Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_playable_expanded_draining"));
     private static final ResourceKey<WorldPreset> EXPANDED_DRAINING_FINITE = ResourceKey.create(
         Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(GeoLab.MODID, "scientific_region_terrain_expanded_draining_finite"));
+    public static final ResourceKey<WorldPreset> S2_SEEDED_ALPINE = ResourceKey.create(
+        Registries.WORLD_PRESET,
+        Identifier.fromNamespaceAndPath(GeoLab.MODID, "s2_seeded_alpine")
+    );
 
     private GeoLabClientEvents() {}
+
+    public static void init() {
+        PlanetaryHeaderBanner.init();
+    }
 
     public static void registerPresetEditor(RegisterPresetEditorsEvent event) {
         event.register(SCIENTIFIC_REGION_TERRAIN, ScientificTerrainPresetScreen::new);
@@ -75,8 +88,32 @@ public final class GeoLabClientEvents {
         event.register(HETEROGENEOUS_SNOW_FINITE, ScientificTerrainPresetScreen::new);
         event.register(EXPANDED_DRAINING, ScientificTerrainPresetScreen::new);
         event.register(EXPANDED_DRAINING_FINITE, ScientificTerrainPresetScreen::new);
-        GeoLab.LOGGER.info("Registered Scientific Region Terrain preset editor");
+        event.register(S2_SEEDED_ALPINE, ScientificTerrainPresetScreen::new);
+        GeoLab.LOGGER.info("Registered Scientific Region Terrain and S2 Seeded Alpine preset editors");
+    }
+
+    public static void registerCommands(RegisterClientCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("geolab")
+                .then(Commands.literal("planet")
+                        .executes(c -> {
+                            PlanetaryHeaderBanner.trigger();
+                            c.getSource().sendSuccess(() -> Component.literal("GeoLab 行星定位横幅已激活"), false);
+                            return 1;
+                        })
+                        .then(Commands.argument("mode", StringArgumentType.word()).executes(c -> {
+                            String mode = StringArgumentType.getString(c, "mode");
+                            if ("pin".equalsIgnoreCase(mode) || "toggle".equalsIgnoreCase(mode)) {
+                                boolean nowPinned = PlanetaryHeaderBanner.togglePinned();
+                                c.getSource().sendSuccess(() -> Component.literal(
+                                        nowPinned ? "GeoLab 行星定位横幅已设为 [常驻显示]" : "GeoLab 行星定位横幅已隐藏"), false);
+                            } else if ("hide".equalsIgnoreCase(mode) || "off".equalsIgnoreCase(mode)) {
+                                PlanetaryHeaderBanner.hide();
+                                c.getSource().sendSuccess(() -> Component.literal("GeoLab 行星定位横幅已隐藏"), false);
+                            } else {
+                                PlanetaryHeaderBanner.trigger();
+                                c.getSource().sendSuccess(() -> Component.literal("GeoLab 行星定位横幅已激活"), false);
+                            }
+                            return 1;
+                        }))));
     }
 }
-
-

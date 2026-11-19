@@ -1,0 +1,253 @@
+package com.geolab.worldgen.v5.dag;
+
+import com.geolab.worldgen.geology.ScientificRockType;
+import com.geolab.worldgen.v5.S2AlpineSnowHistory;
+import java.util.List;
+import java.util.Objects;
+import net.minecraft.core.Direction;
+
+/**
+ * Immutable frozen {@code 128m x 128m} ({@code 33 x 33} 4m-lattice nodes = {@code 8 x 8 = 64} chunks)
+ * publication unit retained in {@code ByteBudgetSingleFlightCache}.
+ *
+ * <p>Retains compact {@code float[]} provenance channels (~44 KB per 64 chunks, &lt;700 bytes/chunk)
+ * plus deterministic planned microform anchors (boulders/erratics/shore-ice) and spillway keep-out
+ * flags so {@code G2a} ({@code fillFromNoise}) and {@code G2b} ({@code S2PlannedMicroformFeature})
+ * execute with zero neighbor-chunk reads/writes and zero cross-thread locks.</p>
+ */
+public final class FrozenMacroPatch {
+    public static final int CORE_SIDE = GeoStateWindow.CORE_NODES_SIDE; // 33
+    public static final int CORE_AREA = CORE_SIDE * CORE_SIDE;          // 1089
+    public static final int PATCH_METRES = 128;
+
+    /** Deterministic Type-II sub-grid clast/cryosphere microform planned in G1 and clipped in G2b. */
+    public record PlannedMicroform(
+            Kind kind,
+            int anchorBlockX,
+            int anchorBlockZ,
+            int baseGroundY,
+            int radiusX,
+            int radiusY,
+            int radiusZ,
+            ScientificRockType clastRock
+    ) {
+        public enum Kind {
+            /** F09: Isolated angular rockfall boulder of local cliff bedrock provenance. */
+            ROCKFALL_BOULDER,
+            /** F10: Sub-rounded glacial erratic preserving up-valley provenance lithology. */
+            GLACIAL_ERRATIC,
+            /** F32: Lee-foot avalanche snow cone. */
+            AVALANCHE_SNOW_CONE
+        }
+    }
+
+    private final int patchX;
+    private final int patchZ;
+    private final int minGridX;
+    private final int minGridZ;
+    private final float[] zInitial;
+    private final float[] zBedrock;
+    private final float[] hRegolith;
+    private final float[] hTalus;
+    private final float[] hGlacialTill;
+    private final float[] hAlluvialGravel;
+    private final float[] hAlluvialSilt;
+    private final float[] cutMassWasting;
+    private final float[] cutFluvial;
+    private final float[] qDischarge;
+    private final float[] wSnow;
+    private final byte[] spillwayKeepout;
+    private final List<PlannedMicroform> microforms;
+    private final long estimatedBytes;
+
+    public FrozenMacroPatch(
+            int patchX,
+            int patchZ,
+            float[] zInitial,
+            float[] zBedrock,
+            float[] hRegolith,
+            float[] hTalus,
+            float[] hGlacialTill,
+            float[] hAlluvialGravel,
+            float[] hAlluvialSilt,
+            float[] cutMassWasting,
+            float[] cutFluvial,
+            float[] qDischarge,
+            float[] wSnow,
+            byte[] spillwayKeepout,
+            List<PlannedMicroform> microforms) {
+        this.patchX = patchX;
+        this.patchZ = patchZ;
+        this.minGridX = Math.multiplyExact(patchX, CORE_SIDE - 1);
+        this.minGridZ = Math.multiplyExact(patchZ, CORE_SIDE - 1);
+        this.zInitial = requireLength(zInitial, "zInitial");
+        this.zBedrock = requireLength(zBedrock, "zBedrock");
+        this.hRegolith = requireLength(hRegolith, "hRegolith");
+        this.hTalus = requireLength(hTalus, "hTalus");
+        this.hGlacialTill = requireLength(hGlacialTill, "hGlacialTill");
+        this.hAlluvialGravel = requireLength(hAlluvialGravel, "hAlluvialGravel");
+        this.hAlluvialSilt = requireLength(hAlluvialSilt, "hAlluvialSilt");
+        this.cutMassWasting = requireLength(cutMassWasting, "cutMassWasting");
+        this.cutFluvial = requireLength(cutFluvial, "cutFluvial");
+        this.qDischarge = requireLength(qDischarge, "qDischarge");
+        this.wSnow = requireLength(wSnow, "wSnow");
+        if (spillwayKeepout == null || spillwayKeepout.length != CORE_AREA)
+            throw new IllegalArgumentException("Invalid spillwayKeepout length");
+        this.spillwayKeepout = spillwayKeepout;
+        this.microforms = List.copyOf(Objects.requireNonNull(microforms, "microforms"));
+        this.estimatedBytes = 256L + (11L * CORE_AREA * Float.BYTES) + CORE_AREA + (microforms.size() * 48L);
+    }
+
+    private static float[] requireLength(float[] arr, String name) {
+        if (arr == null || arr.length != CORE_AREA)
+            throw new IllegalArgumentException("Invalid channel length for " + name);
+        return arr;
+    }
+
+    public static FrozenMacroPatch captureFromWindow(
+            GeoStateWindow window,
+            byte[] spillwayKeepout,
+            List<PlannedMicroform> microforms) {
+        int halo = window.totalHalo4m();
+        int side = window.side();
+        double[] cInit = window.channel(FieldKey.Z_INITIAL);
+        double[] cBed = window.channel(FieldKey.Z_BEDROCK);
+        double[] cReg = window.channel(FieldKey.H_REGOLITH);
+        double[] cTal = window.channel(FieldKey.H_TALUS);
+        double[] cTil = window.channel(FieldKey.H_GLACIAL_TILL);
+        double[] cGrv = window.channel(FieldKey.H_ALLUVIAL_GRAVEL);
+        double[] cSlt = window.channel(FieldKey.H_ALLUVIAL_SILT);
+        double[] cCutM = window.channel(FieldKey.CUT_MASS_WASTING);
+        double[] cCutF = window.channel(FieldKey.CUT_FLUVIAL);
+        double[] cDis = window.channel(FieldKey.Q_DISCHARGE);
+        double[] cSnw = window.channel(FieldKey.W_SNOW);
+
+        float[] fInit = new float[CORE_AREA];
+        float[] fBed = new float[CORE_AREA];
+        float[] fReg = new float[CORE_AREA];
+        float[] fTal = new float[CORE_AREA];
+        float[] fTil = new float[CORE_AREA];
+        float[] fGrv = new float[CORE_AREA];
+        float[] fSlt = new float[CORE_AREA];
+        float[] fCutM = new float[CORE_AREA];
+        float[] fCutF = new float[CORE_AREA];
+        float[] fDis = new float[CORE_AREA];
+        float[] fSnw = new float[CORE_AREA];
+
+        for (int cz = 0; cz < CORE_SIDE; cz++) {
+            int winRow = (halo + cz) * side + halo;
+            int coreRow = cz * CORE_SIDE;
+            for (int cx = 0; cx < CORE_SIDE; cx++) {
+                int wi = winRow + cx;
+                int ci = coreRow + cx;
+                fInit[ci] = (float) cInit[wi];
+                fBed[ci] = (float) cBed[wi];
+                fReg[ci] = (float) Math.max(0.0, cReg[wi]);
+                fTal[ci] = (float) Math.max(0.0, cTal[wi]);
+                fTil[ci] = (float) Math.max(0.0, cTil[wi]);
+                fGrv[ci] = (float) Math.max(0.0, cGrv[wi]);
+                fSlt[ci] = (float) Math.max(0.0, cSlt[wi]);
+                fCutM[ci] = (float) Math.max(0.0, cCutM[wi]);
+                fCutF[ci] = (float) Math.max(0.0, cCutF[wi]);
+                fDis[ci] = (float) Math.max(0.0, cDis[wi]);
+                fSnw[ci] = (float) Math.max(0.0, cSnw[wi]);
+            }
+        }
+        return new FrozenMacroPatch(window.patchX(), window.patchZ(),
+                fInit, fBed, fReg, fTal, fTil, fGrv, fSlt, fCutM, fCutF, fDis, fSnw,
+                spillwayKeepout, microforms);
+    }
+
+    public int patchX() { return patchX; }
+    public int patchZ() { return patchZ; }
+    public int minGridX() { return minGridX; }
+    public int minGridZ() { return minGridZ; }
+    public long estimatedBytes() { return estimatedBytes; }
+    public List<PlannedMicroform> microforms() { return microforms; }
+
+    public int nodeIndex(int worldGridX, int worldGridZ) {
+        int lx = worldGridX - minGridX;
+        int lz = worldGridZ - minGridZ;
+        if (lx < 0 || lz < 0 || lx >= CORE_SIDE || lz >= CORE_SIDE)
+            throw new IllegalArgumentException("Grid coordinate (" + worldGridX + "," + worldGridZ
+                    + ") outside MacroPatch (" + patchX + "," + patchZ + ")");
+        return lz * CORE_SIDE + lx;
+    }
+
+    public boolean isSpillwayKeepout(int worldGridX, int worldGridZ) {
+        return spillwayKeepout[nodeIndex(worldGridX, worldGridZ)] != 0;
+    }
+
+    public float zInitial(int idx) { return zInitial[idx]; }
+    public float zBedrock(int idx) { return zBedrock[idx]; }
+    public float hRegolith(int idx) { return hRegolith[idx]; }
+    public float hTalus(int idx) { return hTalus[idx]; }
+    public float hGlacialTill(int idx) { return hGlacialTill[idx]; }
+    public float hAlluvialGravel(int idx) { return hAlluvialGravel[idx]; }
+    public float hAlluvialSilt(int idx) { return hAlluvialSilt[idx]; }
+    public float cutMassWasting(int idx) { return cutMassWasting[idx]; }
+    public float cutFluvial(int idx) { return cutFluvial[idx]; }
+    public float qDischarge(int idx) { return qDischarge[idx]; }
+    public float wSnow(int idx) { return wSnow[idx]; }
+
+    /**
+     * Positive-weight convex bilinear delta reconstruction from 4m grid to 1m voxel column.
+     * Guarantees zero negative horizon thicknesses and zero Catmull-Rom overshoot trenches.
+     */
+    public ColumnHorizons projectColumn(
+            int wx,
+            int wz,
+            double exactInitialElevation1m,
+            ScientificRockType bedrockRock,
+            Direction.Axis bedrockAxis) {
+        int gx = Math.floorDiv(wx, 4);
+        int gz = Math.floorDiv(wz, 4);
+        int lx = gx - minGridX;
+        int lz = gz - minGridZ;
+        if (lx < 0 || lz < 0 || lx + 1 >= CORE_SIDE || lz + 1 >= CORE_SIDE) {
+            throw new IllegalArgumentException("World column (" + wx + "," + wz + ") outside MacroPatch");
+        }
+        double tx = Math.floorMod(wx, 4) * 0.25;
+        double tz = Math.floorMod(wz, 4) * 0.25;
+        double w00 = (1.0 - tx) * (1.0 - tz);
+        double w10 = tx * (1.0 - tz);
+        double w01 = (1.0 - tx) * tz;
+        double w11 = tx * tz;
+
+        int i00 = lz * CORE_SIDE + lx;
+        int i10 = i00 + 1;
+        int i01 = i00 + CORE_SIDE;
+        int i11 = i01 + 1;
+
+        double totalCut = w00 * Math.max(0.0, zInitial[i00] - zBedrock[i00])
+                + w10 * Math.max(0.0, zInitial[i10] - zBedrock[i10])
+                + w01 * Math.max(0.0, zInitial[i01] - zBedrock[i01])
+                + w11 * Math.max(0.0, zInitial[i11] - zBedrock[i11]);
+
+        double reg = w00 * hRegolith[i00] + w10 * hRegolith[i10] + w01 * hRegolith[i01] + w11 * hRegolith[i11];
+        double tal = w00 * hTalus[i00] + w10 * hTalus[i10] + w01 * hTalus[i01] + w11 * hTalus[i11];
+        double til = w00 * hGlacialTill[i00] + w10 * hGlacialTill[i10] + w01 * hGlacialTill[i01] + w11 * hGlacialTill[i11];
+        double grv = w00 * hAlluvialGravel[i00] + w10 * hAlluvialGravel[i10] + w01 * hAlluvialGravel[i01] + w11 * hAlluvialGravel[i11];
+        double slt = w00 * hAlluvialSilt[i00] + w10 * hAlluvialSilt[i10] + w01 * hAlluvialSilt[i01] + w11 * hAlluvialSilt[i11];
+        double snwWater = w00 * wSnow[i00] + w10 * wSnow[i10] + w01 * wSnow[i01] + w11 * wSnow[i11];
+
+        double bCont = exactInitialElevation1m - totalCut;
+        int bedrockTop = (int) StrictMath.round(bCont);
+        int regolithTop = Math.max(bedrockTop, (int) StrictMath.round(bCont + reg));
+        int talusTop = Math.max(regolithTop, (int) StrictMath.round(bCont + reg + tal));
+        int tillTop = Math.max(talusTop, (int) StrictMath.round(bCont + reg + tal + til));
+        int gravelTop = Math.max(tillTop, (int) StrictMath.round(bCont + reg + tal + til + grv));
+        int siltTop = Math.max(gravelTop, (int) StrictMath.round(bCont + reg + tal + til + grv + slt));
+        int waterTop = siltTop; // Wave-1 free-draining channels; Wave-3 basin spillway head slots here cleanly.
+
+        double snowDepthMetres = Math.max(0.0, snwWater)
+                * S2AlpineSnowHistory.WATER_DENSITY / S2AlpineSnowHistory.DISPLAY_SNOW_DENSITY;
+        int eighths = (int) Math.min(4096.0, StrictMath.floor(snowDepthMetres * 8.0));
+        int snowBlocks = eighths / 8;
+        int snowLayers = eighths % 8;
+
+        return new ColumnHorizons(
+                bedrockTop, regolithTop, talusTop, tillTop, gravelTop, siltTop, waterTop,
+                snowBlocks, snowLayers, bedrockRock, bedrockAxis);
+    }
+}

@@ -37,7 +37,7 @@ public final class TallWorldEngineGate {
                                     TallWorldSpec spec,
                                     TallWorldCapabilities capabilities,
                                     boolean existingWorld) {
-        if (!TallWorldSpec.SCIENTIFIC_REGION_PRESET.equals(selectedPresetId)) {
+        if (!TallWorldSpec.isScientificRegionPreset(selectedPresetId)) {
             return new Decision(Status.H1A_CONTRACT_ONLY,
                     "The tall-world recipe belongs only to the scientific-region preset",
                     List.of("scientific_region_preset"));

@@ -88,7 +88,7 @@ public final class TallTransportConfigurationProbe {
     private static int verifyDeadline(TallWorldHandshake claim, boolean acknowledge) {
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         EmbeddedChannel channel = new EmbeddedChannel(connection);
-        channel.freezeTime();
+        freezeEmbeddedTime(channel);
         try {
             AtomicReference<Object> sent = new AtomicReference<>();
             new TallTransportConfigurationTask(connection, claim).run(sent::set);
@@ -96,7 +96,7 @@ public final class TallTransportConfigurationProbe {
                     "actual task did not send capability offer");
             require(TallWorldTransportConnectionState.phase(connection) == TallWorldTransportConnectionState.Phase.OFFERED,
                     "actual task did not enter OFFERED state");
-            channel.advanceTimeBy(9, TimeUnit.SECONDS);
+            advanceEmbeddedTime(channel, 9, TimeUnit.SECONDS);
             channel.runScheduledPendingTasks();
             require(channel.isOpen(), "ACK deadline fired before ten seconds");
             if (acknowledge) {
@@ -107,7 +107,7 @@ public final class TallTransportConfigurationProbe {
                 require(finish.get() != null && disconnected.get() == null,
                         "timely acknowledgement failed configuration handler");
             }
-            channel.advanceTimeBy(2, TimeUnit.SECONDS);
+            advanceEmbeddedTime(channel, 2, TimeUnit.SECONDS);
             channel.runScheduledPendingTasks();
             channel.runPendingTasks();
             if (acknowledge) {
@@ -126,6 +126,23 @@ public final class TallTransportConfigurationProbe {
         } finally {
             channel.finishAndReleaseAll();
             TallTransportConfigurationTask.forget(connection);
+        }
+    }
+
+    private static void freezeEmbeddedTime(EmbeddedChannel channel) {
+        try {
+            EmbeddedChannel.class.getMethod("freezeTime").invoke(channel);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Netty EmbeddedChannel.freezeTime unavailable at runtime", e);
+        }
+    }
+
+    private static void advanceEmbeddedTime(EmbeddedChannel channel, long amount, TimeUnit unit) {
+        try {
+            EmbeddedChannel.class.getMethod("advanceTimeBy", long.class, TimeUnit.class)
+                    .invoke(channel, amount, unit);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Netty EmbeddedChannel.advanceTimeBy unavailable at runtime", e);
         }
     }
 

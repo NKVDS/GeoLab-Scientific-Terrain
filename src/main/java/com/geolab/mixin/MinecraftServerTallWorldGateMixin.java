@@ -17,6 +17,9 @@ abstract class MinecraftServerTallWorldGateMixin {
         com.geolab.worldgen.v5.V5S1WorldLifecycle.beforeLevels(
                 server.registryAccess().lookupOrThrow(Registries.LEVEL_STEM), server.getWorldData(),
                 server.getWorldGenSettings().options().seed());
+        com.geolab.worldgen.v5.S2WorldLifecycle.beforeLevels(
+                server.registryAccess().lookupOrThrow(Registries.LEVEL_STEM), server.getWorldData(),
+                server.getWorldGenSettings().options().seed());
         TallWorldRuntimeGate.requireConsistentIdentity(
                 server.registryAccess().lookupOrThrow(Registries.LEVEL_STEM), server.getWorldData());
         TallWorldRuntimeGate.requireNoUnadmittedTallWorld(
