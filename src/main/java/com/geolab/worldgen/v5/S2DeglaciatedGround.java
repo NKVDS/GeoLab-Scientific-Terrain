@@ -2,7 +2,9 @@ package com.geolab.worldgen.v5;
 
 import com.geolab.worldgen.height.TallWorldSpec;
 import com.geolab.worldgen.natural.CoverLimitedWeathering;
+import com.geolab.worldgen.natural.SparseLandscapeEvolution;
 import com.geolab.worldgen.performance.PlanningCancellation;
+import java.util.HashMap;
 import java.util.Objects;
 
 /** Bounded reconstruction of a fully retreated S2 experiment, in the original half-open domain. */
@@ -28,6 +30,83 @@ public final class S2DeglaciatedGround {
         public double regolithTopY() { return bedrockY() + regolithThickness(); }
         public double groundY() { return regolithTopY() + deglaciated.tillBulkMetres(); }
         public double remainingRockMetres() { return deglaciated.remainingRockMetres() - weatheredRockMetres; }
+    }
+
+    /** Directly postglacial bed, with surviving till below sediment redeposited by the pulse. */
+    public record RainColumn(Column retreat, double survivingTillMetres, double redepositedMetres) {
+        public double tillTopY() { return retreat.bedrockY() + survivingTillMetres; }
+        public double groundY() { return tillTopY() + redepositedMetres; }
+    }
+
+    /** Frozen metre reconstruction. Each control volume owns two independent solid inventories. */
+    public final class RainCover {
+        private final SparseLandscapeEvolution.Result runoff;
+        private final Layer[] surviving;
+        private final Layer[] redeposited;
+
+        private RainCover(SparseLandscapeEvolution.Result runoff) {
+            this.runoff = runoff;
+            int count = cells.length;
+            var indices = new HashMap<String, Integer>();
+            double[] remobilizedSolid = new double[count];
+            for (int z = 0; z < domain.depth(); z++)
+                for (int x = 0; x < domain.width(); x++)
+                    indices.put(S2InheritedGlacierEvolution.cellId(domain.minGridX() + x, domain.minGridZ() + z),
+                            z * domain.width() + x);
+
+            // Surface-first re-entrainment spends any earlier redeposit before surviving original till.
+            for (var transfer : runoff.transfers()) {
+                PlanningCancellation.checkpoint();
+                switch (transfer.kind()) {
+                    case DEPOSITION -> remobilizedSolid[indices.get(transfer.toId())] += transfer.solidCubicMetres();
+                    case SEDIMENT_ENTRAINMENT -> {
+                        int i = indices.get(transfer.fromId());
+                        remobilizedSolid[i] = Math.max(0, remobilizedSolid[i] - transfer.solidCubicMetres());
+                    }
+                    case STREAM_TRANSPORT -> { /* Accounted at entrainment and final settlement. */ }
+                    default -> throw new IllegalStateException("Unsupported material source in till-only pulse");
+                }
+            }
+            double[] original = new double[count], settled = new double[count];
+            for (var end : runoff.nodes()) {
+                int i = indices.get(end.id());
+                double solid = runoff.sedimentSolidCubicMetres(end.id());
+                double deposit = remobilizedSolid[i];
+                if (deposit > solid + 32 * Math.ulp(Math.max(solid, deposit)))
+                    throw new IllegalStateException("Water-laid stock exceeds final sediment");
+                double solidArea = end.areaSquareMetres() * (1 - end.porosity());
+                settled[i] = Math.min(deposit, solid) / solidArea;
+                original[i] = Math.max(0, solid - deposit) / solidArea;
+            }
+            surviving = new Layer[count];
+            redeposited = new Layer[count];
+            for (int z = 0; z < domain.depth(); z++) {
+                PlanningCancellation.checkpoint();
+                for (int x = 0; x < domain.width(); x++) {
+                    int i = z * domain.width() + x;
+                    surviving[i] = layer(original, x, z);
+                    redeposited[i] = layer(settled, x, z);
+                }
+            }
+        }
+
+        public SparseLandscapeEvolution.Result runoff() { return runoff; }
+
+        public RainColumn sample(double worldX, double worldZ) {
+            Position pos = position(worldX, worldZ);
+            var rain = new RainColumn(column(worldX, worldZ, pos),
+                    surviving[pos.index].at(pos.x, pos.z), redeposited[pos.index].at(pos.x, pos.z));
+            if (rain.groundY() > TallWorldSpec.NATURAL_MAX_Y)
+                throw new IllegalStateException("Reworked ground outside the natural height envelope");
+            return rain;
+        }
+
+        public RainColumn metreColumn(int blockX, int blockZ) { return sample(blockX + .5, blockZ + .5); }
+    }
+
+    static RainCover reconstructRainCover(S2InheritedGlacierEvolution.Completed completed, double rainMultiplier) {
+        var runoff = completed.reworkTillByRain(rainMultiplier);
+        return new S2DeglaciatedGround(completed).new RainCover(runoff);
     }
 
     private final S2InheritedGlacierEvolution.Domain domain;
@@ -113,7 +192,9 @@ public final class S2DeglaciatedGround {
     public S2InheritedGlacierEvolution.Domain domain() { return domain; }
     public String historyFingerprint() { return historyFingerprint; }
 
-    public Column sample(double worldX, double worldZ) {
+    private record Position(int index, double x, double z) {}
+
+    private Position position(double worldX, double worldZ) {
         int size = domain.cellSizeMetres();
         double localX = (worldX - domain.minGridX() * size) / size;
         double localZ = (worldZ - domain.minGridZ() * size) / size;
@@ -121,9 +202,17 @@ public final class S2DeglaciatedGround {
             throw new IllegalArgumentException("Column outside completed glacier domain");
         int x = (int) localX;
         int z = (int) localZ;
-        Cell cell = cells[z * domain.width() + x];
-        double cut = cell.cut.at(localX - x, localZ - z);
-        double till = cell.till.at(localX - x, localZ - z);
+        return new Position(z * domain.width() + x, localX - x, localZ - z);
+    }
+
+    public Column sample(double worldX, double worldZ) {
+        return column(worldX, worldZ, position(worldX, worldZ));
+    }
+
+    private Column column(double worldX, double worldZ, Position pos) {
+        Cell cell = cells[pos.index];
+        double cut = cell.cut.at(pos.x, pos.z);
+        double till = cell.till.at(pos.x, pos.z);
         var column = new Column(inherited.elevation(worldX, worldZ), cut, till, cell.erodibleThickness - cut);
         if (column.bedrockY() < TallWorldSpec.NATURAL_MIN_Y || column.groundY() > TallWorldSpec.NATURAL_MAX_Y)
             throw new IllegalStateException("Reconstructed ground outside the natural height envelope");

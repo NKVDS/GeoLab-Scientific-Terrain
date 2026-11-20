@@ -227,6 +227,10 @@ public final class S2InheritedGlacierEvolution {
             result.requireComplete();
             return result;
         }
+        public S2DeglaciatedGround.RainCover reconstructRainReworkedGround(double precipitationMultiplier) {
+            return S2DeglaciatedGround.reconstructRainCover(this, precipitationMultiplier);
+        }
+
         public SparseLandscapeEvolution.Mesh inheritedMesh() { return mesh; }
         public SparseGlacialHistory.Result history() { return history; }
         public SparseGlacialHistory.NodeState cell(int gridX, int gridZ) {

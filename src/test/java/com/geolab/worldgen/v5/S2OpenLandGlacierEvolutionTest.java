@@ -302,7 +302,8 @@ public final class S2OpenLandGlacierEvolutionTest {
                 && ice.history().transfers().equals(reference.completed().history().transfers()),
                 "binding later runoff physics preserves the actual glacial evolution");
         var before = ice.history().checkpoint();
-        var pulse = ice.reworkTillByRain(36.525);
+        var rainCover = ice.reconstructRainReworkedGround(36.525);
+        var pulse = rainCover.runoff();
         var after = pulse.checkpoint();
         check(pulse.sourceFingerprint().equals(before.fingerprint()) && after.stages().size() == 2,
                 "same mesh and executed ice inventory fund the landscape continuation");
@@ -332,7 +333,9 @@ public final class S2OpenLandGlacierEvolutionTest {
         check(close(water.rainfallCubicMetres(), area * .02) && close(water.runoffCubicMetres(), area * .02 * .65)
                 && water.outletExportCubicMetres() == 0 && close(after.waterBalance().residualCubicMetres(), 0),
                 "20 mm storm with no open water boundary closes independently");
-        var dry = ice.reworkTillByRain(0);
+        var dryCover = ice.reconstructRainReworkedGround(0);
+        var dry = dryCover.runoff();
+        projectedRainCover(ice.domain(), rainCover, dryCover);
         check(dry.transfers().isEmpty() && dry.waterBalance().rainfallCubicMetres() == 0
                 && dry.checkpoint().nodes().equals(before.nodes()), "no rain leaves the stored meltwater and sediment parked");
         check(ice.reworkTillByRain(36.525).fingerprint().equals(pulse.fingerprint()), "pulse replay is deterministic");
@@ -348,6 +351,51 @@ public final class S2OpenLandGlacierEvolutionTest {
                         + " sources=%d receivers=%d steps=%d%n",
                 water.rainfallCubicMetres(), water.runoffCubicMetres(), solid.entrainedSedimentCubicMetres(),
                 redistributed, losses, gains, pulse.acceptedSteps());
+    }
+
+    private static void projectedRainCover(Domain domain, S2DeglaciatedGround.RainCover wet,
+                                           S2DeglaciatedGround.RainCover dry) {
+        int size = domain.cellSizeMetres();
+        var pulse = wet.runoff();
+        int changedRoundedColumns = 0;
+        double maxSettledThickness = 0;
+        check(pulse.acceptedSteps() == 1, "single-step control allows direct independent deposition census");
+        for (var end : pulse.nodes()) {
+            double expectedDeposit = pulse.transfers().stream()
+                    .filter(t -> t.kind() == SparseLandscapeEvolution.TransferKind.DEPOSITION && t.toId().equals(end.id()))
+                    .mapToDouble(SparseLandscapeEvolution.Transfer::solidCubicMetres).sum();
+            int x0 = (int) end.xMetres() - size / 2;
+            int z0 = (int) end.zMetres() - size / 2;
+            double surviving = 0, deposited = 0;
+            for (int z = z0; z < z0 + size; z++) for (int x = x0; x < x0 + size; x++) {
+                var w = wet.metreColumn(x, z);
+                var d = dry.metreColumn(x, z);
+                bits(d.redepositedMetres(), 0, "dry control gains no rain-laid cover");
+                check(close(d.survivingTillMetres(), d.retreat().tillBulkMetres()), "dry projection recovers ice till");
+                bits(d.retreat().bedrockY(), w.retreat().bedrockY(), "storm preserves the subcell bedrock");
+                check(w.survivingTillMetres() >= 0 && w.redepositedMetres() >= 0
+                        && w.tillTopY() >= w.retreat().bedrockY() && w.groundY() >= w.tillTopY(),
+                        "both materials are ordered and nonnegative in every column");
+                if (Math.round(w.groundY()) != Math.round(d.groundY())) changedRoundedColumns++;
+                maxSettledThickness = Math.max(maxSettledThickness, w.redepositedMetres());
+                if (expectedDeposit == 0) bits(w.redepositedMetres(), 0, "no coating in an unfunded control volume");
+                surviving += w.survivingTillMetres() * (1 - end.porosity());
+                deposited += w.redepositedMetres() * (1 - end.porosity());
+            }
+            check(close(deposited, expectedDeposit) && close(surviving + deposited, pulse.sedimentSolidCubicMetres(end.id())),
+                    "independent metre quadrature closes each of the two material stocks");
+            if (x0 > domain.minGridX() * size)
+                seam(wet.sample(x0 - 1e-8, z0 + size * .3), wet.sample(x0, z0 + size * .3));
+            if (z0 > domain.minGridZ() * size)
+                seam(wet.sample(x0 + size * .7, z0 - 1e-8), wet.sample(x0 + size * .7, z0));
+        }
+        System.out.printf(java.util.Locale.ROOT, "S2_RAIN_COVER max_settled_m=%.9f changed_rounded_ground=%d%n",
+                maxSettledThickness, changedRoundedColumns);
+    }
+
+    private static void seam(S2DeglaciatedGround.RainColumn left, S2DeglaciatedGround.RainColumn right) {
+        check(close(left.survivingTillMetres(), right.survivingTillMetres())
+                && close(left.redepositedMetres(), right.redepositedMetres()), "both rain-cover contacts join across the face");
     }
 
     private static void refusalsAndReplay(Request request, Result reference) {
