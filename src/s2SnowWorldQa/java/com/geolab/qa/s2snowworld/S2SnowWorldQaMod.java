@@ -68,6 +68,7 @@ public final class S2SnowWorldQaMod {
     private static String qaSha;
     private static MinecraftServer server;
     private static Snapshot snapshot;
+    private static Properties retreatCover;
     private static String generatorCodecJson;
     private static long chunkBatchNanos;
     private static long chunkBatchMillis;
@@ -150,8 +151,11 @@ public final class S2SnowWorldQaMod {
                     "Requested chunk batch was not completed");
             require(targetChunk.isLightCorrect(), "Target runtime chunk is not light-correct");
             snapshot = inspect(level, targetChunk);
+            if (RIDGE) retreatCover = S2RetreatCoverProbe.verify(level.palettedContainerFactory());
             if (phase.equals("reopen")) {
                 Properties fresh = loadReceipt(root.resolve("s2-snow-world-fresh.properties"));
+                if (RIDGE) for (var key : retreatCover.stringPropertyNames())
+                    require(retreatCover.getProperty(key).equals(fresh.getProperty(key)), "Detached cover replay differs: " + key);
                 require(snapshot.semanticSha256().equals(fresh.getProperty("semantic_sha256")),
                         "Reopened target differs from the fresh runtime snapshot");
                 require(generatorCodecJson.equals(fresh.getProperty("generator_codec_json")),
@@ -179,6 +183,7 @@ public final class S2SnowWorldQaMod {
             DiskChunk disk = readDiskChunk(world);
             requireSavedFullChunk(disk.tag());
             Properties receipt = new Properties();
+            if (RIDGE) receipt.putAll(retreatCover);
             receipt.setProperty("run_id", runId);
             receipt.setProperty("phase", phase);
             receipt.setProperty("scope", SCOPE);
