@@ -41,6 +41,7 @@ public final class S2OpenLandGlacierEvolutionTest {
         reconstructedGround(reference);
         postRetreatWeathering(reference);
         rainReworksTill(request, reference);
+        interiorValleyFill();
         causalControls(request);
         refusalsAndReplay(request, reference);
         System.out.println("S2_OPEN_LAND_GLACIER_EVOLUTION_OK checks=" + checks + " minecraft_tested=false");
@@ -304,6 +305,7 @@ public final class S2OpenLandGlacierEvolutionTest {
         var before = ice.history().checkpoint();
         var rainCover = ice.reconstructRainReworkedGround(36.525);
         var pulse = rainCover.runoff();
+        check(rainCover.valleyFloorFills().isEmpty(), "closed boundary deposition cannot qualify as interior throughflow fill");
         var after = pulse.checkpoint();
         check(pulse.sourceFingerprint().equals(before.fingerprint()) && after.stages().size() == 2,
                 "same mesh and executed ice inventory fund the landscape continuation");
@@ -389,6 +391,26 @@ public final class S2OpenLandGlacierEvolutionTest {
                 Status.REJECTED, "an interior face cannot export from the finite domain");
         System.out.printf(java.util.Locale.ROOT, "S2_OPEN_RAIN_OUTLET water_export_m3=%.9f solid_export_m3=%.9f settled_m3=%.9f%n",
                 water.outletExportCubicMetres(), solid.exportedCubicMetres(), solid.depositedCubicMetres());
+    }
+
+    private static void interiorValleyFill() {
+        Domain domain = new Domain(17, 83, -75, 3, 3, 16);
+        var outlet = new S2InheritedGlacierEvolution.RainOutlet(84, -73, S2InheritedGlacierEvolution.Side.SOUTH);
+        var prepared = S2InheritedGlacierEvolution.preparePostRetreatRunoff(request(domain, boundaries(domain)), outlet, () -> false);
+        complete(prepared);
+        var wet = prepared.completed().reconstructRainReworkedGround(36.525);
+        var dry = prepared.completed().reconstructRainReworkedGround(0);
+        projectedRainCover(domain, wet, dry);
+        check(dry.valleyFloorFills().isEmpty(), "the same trough with no runoff produces no new valley fill");
+        var fills = wet.valleyFloorFills();
+        check(fills.size() == 1, "one interior alluvial fill on the throughgoing reach");
+        var fill = fills.getFirst();
+        check(fill.gridX() == 84 && fill.gridZ() == -74 && fill.downstreamGridX() == 84 && fill.downstreamGridZ() == -73,
+                "fill lies on the interior reach, one face upstream of the outlet");
+        check(close(fill.incomingSolidM3(), .007378752836179017) && close(fill.outgoingSolidM3(), .0038944792866753416)
+                && close(fill.retainedGainM3(), .0034842735495036747), "receiver gain independently matches both incoming edges less downstream flux");
+        check(close(wet.runoff().solidBalance().exportedCubicMetres(), .010208307355545163), "the same storm exports solid farther downstream");
+        System.out.printf(java.util.Locale.ROOT, "S2_INTERIOR_FILL %s export_m3=%.9f%n", fill, wet.runoff().solidBalance().exportedCubicMetres());
     }
 
     private static void projectedRainCover(Domain domain, S2DeglaciatedGround.RainCover wet,

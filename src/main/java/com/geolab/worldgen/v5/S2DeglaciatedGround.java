@@ -5,6 +5,7 @@ import com.geolab.worldgen.natural.CoverLimitedWeathering;
 import com.geolab.worldgen.natural.SparseLandscapeEvolution;
 import com.geolab.worldgen.performance.PlanningCancellation;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Objects;
 
 /** Bounded reconstruction of a fully retreated S2 experiment, in the original half-open domain. */
@@ -91,6 +92,10 @@ public final class S2DeglaciatedGround {
         }
 
         public SparseLandscapeEvolution.Result runoff() { return runoff; }
+
+        public List<S2ValleyFloorFill> valleyFloorFills() {
+            return S2ValleyFloorFill.observe(domain, runoff);
+        }
 
         public RainColumn sample(double worldX, double worldZ) {
             Position pos = position(worldX, worldZ);
