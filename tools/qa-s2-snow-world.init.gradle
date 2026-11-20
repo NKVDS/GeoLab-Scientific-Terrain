@@ -190,6 +190,18 @@ simulation-distance=2
                             || !(receipt.getProperty('semantic_sha256', '') ==~ /[a-f0-9]{64}/)
                             || !(receipt.getProperty('disk_payload_sha256', '') ==~ /[a-f0-9]{64}/))
                         throw new GradleException('S2 saved-world ' + phaseName + ' receipt is incomplete or mismatched')
+                    if (ridge) {
+                        if (receipt.getProperty('detached_regolith_blocks_0yr') != '0' ||
+                                receipt.getProperty('detached_till_blocks_0yr') != '75' ||
+                                receipt.getProperty('detached_regolith_blocks_1000yr') != '159' ||
+                                receipt.getProperty('detached_till_blocks_1000yr') != '87' ||
+                                receipt.getProperty('detached_cover_sections_0yr') != '16' ||
+                                receipt.getProperty('detached_cover_sections_1000yr') != '16' ||
+                                !(receipt.getProperty('detached_retreat_history', '') ==~ /[0-9a-f]{64}/))
+                            throw new GradleException('Detached S31/F37 block census differs from the seed-73 control')
+                        logger.lifecycle('GEOLAB_S2_RETREAT_COVER_VERIFIED phase=' + phaseName +
+                                ' sections_per_interval=16 till_0yr=75 till_1000yr=87 regolith_1000yr=159')
+                    }
                     java.nio.file.Files.copy(log.toPath(), root.resolve(phaseName + '.log'))
                     def product = resolveProduct()
                     def harness = qaJar.get().archiveFile.get().asFile
