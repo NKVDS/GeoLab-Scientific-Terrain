@@ -15,6 +15,7 @@ import com.geolab.worldgen.v5.S2InheritedGlacierEvolution.Domain;
 import com.geolab.worldgen.v5.S2InheritedGlacierEvolution.Request;
 import com.geolab.worldgen.v5.S2InheritedGlacierEvolution.Result;
 import com.geolab.worldgen.v5.S2InheritedGlacierEvolution.Status;
+import com.geolab.worldgen.v5.climate.ElevationMappingMatrix;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -38,6 +39,7 @@ public final class S2OpenLandGlacierEvolutionTest {
         Request request = request(selected, boundaries(selected));
         Result reference = S2InheritedGlacierEvolution.evaluate(request, () -> false);
         completedGeometryAndBudgets(request, reference);
+        regionalHosts(reference);
         reconstructedGround(reference);
         postRetreatWeathering(reference);
         rainReworksTill(request, reference);
@@ -116,7 +118,7 @@ public final class S2OpenLandGlacierEvolutionTest {
     }
 
     private static double score(Domain d, IceBoundaryMode mode) {
-        var relief = new S2InheritedRelief(d.seed());
+        var relief = d.inheritedRelief();
         double maximum = 0;
         for (int z = d.minGridZ(); z < d.minGridZ() + d.depth(); z++)
             for (int x = d.minGridX(); x < d.minGridX() + d.width(); x++)
@@ -136,7 +138,7 @@ public final class S2OpenLandGlacierEvolutionTest {
         Domain d = request.domain();
         var mesh = result.completed().inheritedMesh();
         var history = result.completed().history();
-        var relief = new S2InheritedRelief(d.seed());
+        var relief = d.inheritedRelief();
         check(mesh.nodes().size() == 9 && mesh.edges().size() == 12 && mesh.ports().size() == 12,
                 "3x3 physical support contains all 12 internal and 12 exterior faces");
         var expectedPorts = new HashSet<String>();
@@ -212,11 +214,48 @@ public final class S2OpenLandGlacierEvolutionTest {
                 changedIntegerMidpoints, result.workConsumed(), result.acceptedSteps());
     }
 
+    private static void regionalHosts(Result reference) {
+        var profiles = List.of(ElevationMappingMatrix.defaultProfile(),
+                ElevationMappingMatrix.resolve("A", "ELEVATED_ALPINE_PLATEAU"),
+                ElevationMappingMatrix.resolve("F", "FAULT_BLOCK_ESCARPMENT"));
+        double[] expectedCut = {59.491226115380414, 7.986915157758631, 1.7407021960971178};
+        for (int i = 0; i < profiles.size(); i++) {
+            var profile = profiles.get(i);
+            var window = new Domain(WINDOW.seed(), WINDOW.minGridX(), WINDOW.minGridZ(), WINDOW.width(),
+                    WINDOW.depth(), WINDOW.cellSizeMetres(), profile);
+            var survey = S2InheritedGlacierEvolution.surveyIceFreeMarginBed(window, 3, 3, .3, LAND, () -> false);
+            var d = survey.selected();
+            check(d != null && d.regionalProfile().equals(profile), "survey preserves the selected regional host");
+            var run = S2InheritedGlacierEvolution.evaluate(request(d, boundaries(d)), () -> false);
+            complete(run);
+            var completed = run.completed();
+            var ground = completed.reconstructRetreatedGround();
+            var oracle = new S2InheritedRelief(d.seed(), profile);
+            for (var node : completed.inheritedMesh().nodes()) {
+                bits(node.bedrockYMetres(), oracle.elevation(node.xMetres(), node.zMetres()), "G1 samples the chosen skeleton");
+                double x = node.xMetres() + .5, z = node.zMetres() + .5;
+                bits(ground.sample(x, z).inheritedBedY(), oracle.elevation(x, z), "metre reconstruction uses the same host");
+            }
+            check(close(completed.history().solidBalance().detachedRockCubicMetres(), expectedCut[i]),
+                    "same prescribed cold and warm epochs respond to the actual regional bed");
+            if (i == 0) {
+                check(d.equals(reference.completed().domain()) && completed.fingerprint().equals(reference.completed().fingerprint()),
+                        "explicit original profile replays the original ice history");
+            } else {
+                check(!completed.sourceIdentity().equals(reference.completed().sourceIdentity())
+                        && !completed.fingerprint().equals(reference.completed().fingerprint()), "different hosts have distinct identities");
+                var wrong = new Domain(d.seed(), d.minGridX(), d.minGridZ(), d.width(), d.depth(), d.cellSizeMetres());
+                atomic(S2InheritedGlacierEvolution.evaluate(request(d, boundaries(wrong)), () -> false),
+                        Status.REJECTED, "exterior ice measurements from a different regional bed cannot be reused");
+            }
+        }
+    }
+
     private static void reconstructedGround(Result result) {
         var completed = result.completed();
         var ground = completed.reconstructRetreatedGround();
         var d = completed.domain();
-        var relief = new S2InheritedRelief(d.seed());
+        var relief = d.inheritedRelief();
         check(ground.historyFingerprint().equals(completed.fingerprint()), "ground binds the actual history");
         int size = d.cellSizeMetres();
         int changed = 0;
@@ -528,7 +567,7 @@ public final class S2OpenLandGlacierEvolutionTest {
 
     private static List<IceBoundary> boundaries(Domain d) {
         var result = new ArrayList<IceBoundary>();
-        var relief = new S2InheritedRelief(d.seed());
+        var relief = d.inheritedRelief();
         for (int z = d.minGridZ(); z < d.minGridZ() + d.depth(); z++)
             for (int x = d.minGridX(); x < d.minGridX() + d.width(); x++)
                 for (var side : S2InheritedGlacierEvolution.Side.values()) if (!inside(d, x + side.dx, z + side.dz))

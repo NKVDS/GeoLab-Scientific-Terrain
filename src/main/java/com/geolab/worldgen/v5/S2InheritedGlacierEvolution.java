@@ -4,6 +4,8 @@ import com.geolab.worldgen.height.TallWorldSpec;
 import com.geolab.worldgen.natural.SparseGlacialHistory;
 import com.geolab.worldgen.natural.SparseLandscapeEvolution;
 import com.geolab.worldgen.performance.PlanningCancellation;
+import com.geolab.worldgen.v5.climate.ElevationMappingMatrix;
+import com.geolab.worldgen.v5.climate.PlanetaryCoordinateSystem;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -29,6 +31,7 @@ public final class S2InheritedGlacierEvolution {
     public static final int MAX_CELLS = 256, MAX_STEPS = 512, MAX_EPOCHS = 16;
     public static final long MAX_WORK = 2_000_000, MAX_TRANSFER_BOUND = 262_144;
     public static final long MAX_SURVEY_FACE_VISITS = 32_768;
+    private static final ElevationMappingMatrix.RegionalProfile ORIGINAL_HOST = ElevationMappingMatrix.defaultProfile();
     private static final SparseLandscapeEvolution.Parameters INERT = new SparseLandscapeEvolution.Parameters(0, 0, 0, 0);
     // Conditional, uncalibrated cover entrainment K and volumetric transport concentration.
     private static final SparseLandscapeEvolution.Parameters TILL_RUNOFF = new SparseLandscapeEvolution.Parameters(0, 10, .08, 0);
@@ -49,8 +52,18 @@ public final class S2InheritedGlacierEvolution {
 
     /** Global half-open cells [gx*s,(gx+1)*s) by [gz*s,(gz+1)*s). */
     public record Domain(long seed, int minGridX, int minGridZ, int width, int depth,
-                         int cellSizeMetres) {
+                         int cellSizeMetres, ElevationMappingMatrix.RegionalProfile regionalProfile) {
+        public Domain(long seed, int minGridX, int minGridZ, int width, int depth, int cellSizeMetres) {
+            this(seed, minGridX, minGridZ, width, depth, cellSizeMetres, ORIGINAL_HOST);
+        }
         public Domain {
+            Objects.requireNonNull(regionalProfile);
+            require(regionalProfile.regionalMinY() >= TallWorldSpec.NATURAL_MIN_Y
+                    && regionalProfile.regionalMaxY() <= TallWorldSpec.NATURAL_MAX_Y
+                    && regionalProfile.regionalMinY() < regionalProfile.regionalMaxY()
+                    && regionalProfile.regionalMinY() == PlanetaryCoordinateSystem.toBlockY(regionalProfile.minElevationMetres())
+                    && regionalProfile.regionalMaxY() == PlanetaryCoordinateSystem.toBlockY(regionalProfile.maxElevationMetres()),
+                    "Invalid inherited regional elevation envelope");
             require(width >= 2 && depth >= 2 && (long) width * depth <= MAX_CELLS,
                     "Domain exceeds bounded cell support");
             require(cellSizeMetres >= 4 && cellSizeMetres <= 64 && cellSizeMetres % 4 == 0,
@@ -62,7 +75,16 @@ public final class S2InheritedGlacierEvolution {
                         "Domain or exterior support exceeds world coordinates");
         }
         public String sourceIdentity() {
-            return S2InheritedRelief.VERSION + "/seed=" + seed + "/uncalibrated-pre-ice-hypothesis";
+            String original = S2InheritedRelief.VERSION + "/seed=" + seed + "/uncalibrated-pre-ice-hypothesis";
+            return ORIGINAL_HOST.equals(regionalProfile) ? original : original + "/regional-profile=" + regionalProfile;
+        }
+        public S2InheritedRelief inheritedRelief() { return new S2InheritedRelief(seed, regionalProfile); }
+
+        @Override public String toString() {
+            // Historical port contracts included this representation. Keep the existing receipt identity.
+            String coordinates = "Domain[seed=" + seed + ", minGridX=" + minGridX + ", minGridZ=" + minGridZ
+                    + ", width=" + width + ", depth=" + depth + ", cellSizeMetres=" + cellSizeMetres;
+            return ORIGINAL_HOST.equals(regionalProfile) ? coordinates + "]" : coordinates + ", regionalProfile=" + regionalProfile + "]";
         }
     }
 
@@ -140,7 +162,7 @@ public final class S2InheritedGlacierEvolution {
                         "Candidate and one exterior bed cell must fit the fixed survey window");
                 require(Double.isFinite(maximumBedSlope) && maximumBedSlope > 0 && maximumBedSlope <= .3,
                         "Survey cannot relax the shallow bed-face bound");
-                var relief = new S2InheritedRelief(window.seed());
+                var relief = window.inheritedRelief();
                 double[] bed = new double[window.width() * window.depth()];
                 int size = window.cellSizeMetres();
                 for (int z = 0; z < window.depth(); z++) {
@@ -187,7 +209,7 @@ public final class S2InheritedGlacierEvolution {
                         if (steepest < best) {
                             best = steepest;
                             selected = new Domain(window.seed(), window.minGridX() + x,
-                                    window.minGridZ() + z, width, depth, size);
+                                    window.minGridZ() + z, width, depth, size, window.regionalProfile());
                         }
                     }
                 }
@@ -280,7 +302,7 @@ public final class S2InheritedGlacierEvolution {
         validate(r);
         Domain d = r.domain();
         int size = d.cellSizeMetres(); double area = (double) size * size;
-        var relief = new S2InheritedRelief(d.seed());
+        var relief = d.inheritedRelief();
         var nodes = new ArrayList<SparseLandscapeEvolution.Node>();
         var edges = new ArrayList<SparseLandscapeEvolution.Edge>();
         var ports = new ArrayList<SparseLandscapeEvolution.BoundaryPort>();

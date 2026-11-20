@@ -145,7 +145,7 @@ public final class S2DeglaciatedGround {
         }
         domain = completed.domain();
         historyFingerprint = completed.fingerprint();
-        inherited = new S2InheritedRelief(domain.seed());
+        inherited = domain.inheritedRelief();
         int count = domain.width() * domain.depth();
         double[] cut = new double[count];
         double[] till = new double[count];

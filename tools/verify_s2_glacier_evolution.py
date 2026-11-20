@@ -118,6 +118,8 @@ def main() -> int:
         MAIN_ROOT / "com/geolab/worldgen/natural/SparseGlacialHistory.java",
         MAIN_ROOT / "com/geolab/worldgen/v5/S2InheritedRelief.java",
         MAIN_ROOT / "com/geolab/worldgen/v5/S2InheritedGlacierEvolution.java",
+        MAIN_ROOT / "com/geolab/worldgen/v5/climate/ElevationMappingMatrix.java",
+        MAIN_ROOT / "com/geolab/worldgen/v5/climate/PlanetaryCoordinateSystem.java",
         MAIN_ROOT / "com/geolab/worldgen/v5/S2DeglaciatedGround.java",
         MAIN_ROOT / "com/geolab/worldgen/v5/S2ValleyFloorFill.java",
         MAIN_ROOT / "com/geolab/worldgen/v5/S2WeatheringHistory.java",
