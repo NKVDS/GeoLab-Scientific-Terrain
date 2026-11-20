@@ -236,7 +236,7 @@ public final class SparseLandscapeEvolution {
     }
 
     public enum Process { HILLSLOPE_DIFFUSION, STREAM_EROSION, GLACIER, RELICT, REGOLITH_PRODUCTION,
-        TALUS_RELAXATION, BEDROCK_SLOPE_FAILURE }
+        TALUS_RELAXATION, BEDROCK_SLOPE_FAILURE, STREAM_SEDIMENT_REWORKING }
     public record Epoch(String id, double durationYears, double rainfallMultiplier, Set<Process> processes) {
         public Epoch {
             text(id); finite(durationYears); nonnegative(rainfallMultiplier);
@@ -244,6 +244,11 @@ public final class SparseLandscapeEvolution {
             processes = Set.copyOf(processes);
             if (processes.isEmpty() || processes.contains(Process.GLACIER) || processes.contains(Process.RELICT))
                 throw new IllegalArgumentException("No executable sparse operator for requested process");
+            if (processes.contains(Process.STREAM_EROSION) && processes.contains(Process.STREAM_SEDIMENT_REWORKING))
+                throw new IllegalArgumentException("Select one stream incision law per epoch");
+        }
+        private boolean routesStreamSediment() {
+            return processes.contains(Process.STREAM_EROSION) || processes.contains(Process.STREAM_SEDIMENT_REWORKING);
         }
     }
     /** Work counts node/face visits; allocation, validation and hashing are not visits. */
@@ -623,8 +628,8 @@ public final class SparseLandscapeEvolution {
                                 dt = stable; retrySmallerStep = true; break;
                             }
                             Flow incisionFlow = flow;
-                            if (epoch.processes().contains(Process.STREAM_EROSION))
-                                incise(mesh, next, flow, dt, epoch.id(), steps, additions, work);
+                            if (epoch.routesStreamSediment())
+                                incise(mesh, next, flow, dt, epoch, steps, additions, work);
                             flow = flow(mesh, topology, next, epoch, dt, work);
                             requireSameReservoirRouting(mesh, incisionFlow, flow, "after incision", work);
                             supply(mesh, next, dt, epoch.id(), steps, additions, work);
@@ -1250,18 +1255,23 @@ public final class SparseLandscapeEvolution {
     }
     private static double channelStep(Mesh mesh, State state, Flow flow, Epoch epoch, Limits limits, Work work) {
         double dt = limits.maximumStepYears();
-        if (!epoch.processes().contains(Process.STREAM_EROSION)) return dt;
+        if (!epoch.routesStreamSediment()) return dt;
         for (int i = 0; i < state.rock.length; i++) {
             work.tick(); double rate = erosionRate(mesh.nodes().get(i), flow, i);
-            if (rate > 0) dt = Math.min(dt, limits.cflFraction() * flow.drop()[i] / rate);
+            double allowedDepth = limits.cflFraction() * flow.drop()[i];
+            if (epoch.processes().contains(Process.STREAM_SEDIMENT_REWORKING)
+                    && state.sediment[i] / solidArea(mesh.nodes().get(i)) <= allowedDepth) continue;
+            if (rate > 0) dt = Math.min(dt, allowedDepth / rate);
         }
         return dt;
     }
-    private static void incise(Mesh mesh, State state, Flow flow, double dt, String epoch,
+    private static void incise(Mesh mesh, State state, Flow flow, double dt, Epoch epoch,
                                int step, List<Transfer> transfers, Work work) {
         for (int i = 0; i < state.rock.length; i++) {
             work.tick(); Node node = mesh.nodes().get(i); double depth = erosionRate(node, flow, i) * dt;
             double sedimentDepth = Math.min(depth, state.sediment[i] / solidArea(node));
+            // In a cover-only event unmet entrainment demand cannot cut the underlying rock.
+            if (epoch.processes().contains(Process.STREAM_SEDIMENT_REWORKING)) depth = sedimentDepth;
             double oldSediment = state.sediment[i];
             double newSediment = oldSediment - Math.min(oldSediment, sedimentDepth * solidArea(node));
             double entrained = oldSediment - newSediment;
@@ -1269,7 +1279,7 @@ public final class SparseLandscapeEvolution {
             double cut = (oldRock - newRock) * node.areaSquareMetres();
             if (state.geologicalRock != null && oldRock > newRock) {
                 try {
-                    var withdrawal = state.geologicalRock.withdraw(epoch, step, node.id(), oldRock, newRock, work::tick, state.rockIdentities);
+                    var withdrawal = state.geologicalRock.withdraw(epoch.id(), step, node.id(), oldRock, newRock, work::tick, state.rockIdentities);
                     cut = withdrawal.solidM3();
                     state.geologicalWithdrawals = new SparseRockModel.Link(state.geologicalWithdrawals, withdrawal);
                 } catch (IllegalArgumentException unsupported) {
@@ -1285,8 +1295,8 @@ public final class SparseLandscapeEvolution {
             state.mobile[i] = physicalAdd(state, state.mobile[i], entrained + cut, "incision mobile storage");
             addDiagnostic(state, TransferKind.SEDIMENT_ENTRAINMENT, entrained, work);
             state.detached = physicalAdd(state, state.detached, cut, "incision detached bedrock total");
-            transfer(transfers, epoch, step, TransferKind.SEDIMENT_ENTRAINMENT, node.id(), node.id() + "/mobile", entrained);
-            transfer(transfers, epoch, step, TransferKind.BEDROCK_DETACHMENT, node.id(), node.id() + "/mobile", cut);
+            transfer(transfers, epoch.id(), step, TransferKind.SEDIMENT_ENTRAINMENT, node.id(), node.id() + "/mobile", entrained);
+            transfer(transfers, epoch.id(), step, TransferKind.BEDROCK_DETACHMENT, node.id(), node.id() + "/mobile", cut);
         }
     }
     private static void supply(Mesh mesh, State state, double dt, String epoch, int step,
@@ -1313,7 +1323,7 @@ public final class SparseLandscapeEvolution {
         for (int i : flow.descending()) {
             work.tick(); Node node = mesh.nodes().get(i); int next = flow.next()[i], portIndex = flow.port()[i];
             double capacity = 0;
-            if (epoch.processes().contains(Process.STREAM_EROSION)
+            if (epoch.routesStreamSediment()
                     && (flow.submerged() == null || !flow.submerged()[i])) {
                 double concentration = node.parameters().transportConcentration();
                 if (portIndex >= 0) {

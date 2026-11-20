@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -28,6 +29,9 @@ public final class S2InheritedGlacierEvolution {
     public static final int MAX_CELLS = 256, MAX_STEPS = 512, MAX_EPOCHS = 16;
     public static final long MAX_WORK = 2_000_000, MAX_TRANSFER_BOUND = 262_144;
     public static final long MAX_SURVEY_FACE_VISITS = 32_768;
+    private static final SparseLandscapeEvolution.Parameters INERT = new SparseLandscapeEvolution.Parameters(0, 0, 0, 0);
+    // Conditional, uncalibrated cover entrainment K and volumetric transport concentration.
+    private static final SparseLandscapeEvolution.Parameters TILL_RUNOFF = new SparseLandscapeEvolution.Parameters(0, 10, .08, 0);
     private S2InheritedGlacierEvolution() {}
 
     public enum Side {
@@ -206,6 +210,23 @@ public final class S2InheritedGlacierEvolution {
         public S2DeglaciatedGround reconstructRetreatedGround() {
             return new S2DeglaciatedGround(this);
         }
+        /** Execute one day on the fully retreated control mesh. Historical meltwater remains parked. */
+        public SparseLandscapeEvolution.Result reworkTillByRain(double precipitationMultiplier) {
+            require(Double.isFinite(precipitationMultiplier) && precipitationMultiplier >= 0
+                    && precipitationMultiplier <= 365.25, "Rainfall multiplier outside one-day experiment");
+            if (!mesh.nodes().getFirst().parameters().equals(TILL_RUNOFF))
+                throw new IllegalStateException("Runoff parameters must be bound before glaciation");
+            double day = 1.0 / 365.25;
+            var pulse = new SparseLandscapeEvolution.Epoch("post-retreat-till-rain-v1", day,
+                    precipitationMultiplier, Set.of(SparseLandscapeEvolution.Process.STREAM_SEDIMENT_REWORKING));
+            var limits = new SparseLandscapeEvolution.Limits(mesh.nodes().size(), mesh.edges().size(),
+                    16, MAX_WORK, day, day / 1024, .2, 1e-10);
+            var checkpoint = history.checkpoint();
+            var result = SparseLandscapeEvolution.evolve(mesh, checkpoint, checkpoint.fingerprint(),
+                    new SparseLandscapeEvolution.Plan(List.of(pulse), limits));
+            result.requireComplete();
+            return result;
+        }
         public SparseLandscapeEvolution.Mesh inheritedMesh() { return mesh; }
         public SparseGlacialHistory.Result history() { return history; }
         public SparseGlacialHistory.NodeState cell(int gridX, int gridZ) {
@@ -222,9 +243,18 @@ public final class S2InheritedGlacierEvolution {
     }
 
     public static Result evaluate(Request request, BooleanSupplier cancelled) {
+        return evaluate(request, false, cancelled);
+    }
+
+    /** Bind runoff constitutive parameters into the original mesh identity before running the ice history. */
+    public static Result preparePostRetreatRunoff(Request request, BooleanSupplier cancelled) {
+        return evaluate(request, true, cancelled);
+    }
+
+    private static Result evaluate(Request request, boolean postRetreatRunoff, BooleanSupplier cancelled) {
         try {
             Objects.requireNonNull(cancelled, "Cancellation supplier required");
-            return PlanningCancellation.run(cancelled, () -> execute(request));
+            return PlanningCancellation.run(cancelled, () -> execute(request, postRetreatRunoff));
         } catch (PlanningCancellation.Cancelled stopped) {
             return new Result(Status.CANCELLED, "Cancelled; no terrain published", 0, 0, null);
         } catch (IllegalArgumentException | NullPointerException invalid) {
@@ -232,7 +262,7 @@ public final class S2InheritedGlacierEvolution {
         }
     }
 
-    private static Result execute(Request r) {
+    private static Result execute(Request r, boolean postRetreatRunoff) {
         validate(r);
         Domain d = r.domain();
         int size = d.cellSizeMetres(); double area = (double) size * size;
@@ -249,7 +279,6 @@ public final class S2InheritedGlacierEvolution {
         String contract = VERSION + "/" + d;
         var context = new SparseLandscapeEvolution.Context(VERSION, d.sourceIdentity(),
                 "conditional-palaeoclimate", contract, TallWorldSpec.scientificBareRock());
-        var inert = new SparseLandscapeEvolution.Parameters(0, 0, 0, 0);
         for (int z = d.minGridZ(); z < d.minGridZ() + d.depth(); z++) {
             PlanningCancellation.checkpoint();
             for (int x = d.minGridX(); x < d.minGridX() + d.width(); x++) {
@@ -258,7 +287,8 @@ public final class S2InheritedGlacierEvolution {
                 require(r.removableRockThicknessMetres() <= bed - context.world().naturalMinY(),
                         "Declared removable rock exceeds inherited column support");
                 var node = new SparseLandscapeEvolution.Node(cellId(x, z), cx, cz, area, bed, 0,
-                        r.depositPorosity(), r.precipitationWaterMetresPerYear(), 0, inert);
+                        r.depositPorosity(), r.precipitationWaterMetresPerYear(), postRetreatRunoff ? .65 : 0,
+                        postRetreatRunoff ? TILL_RUNOFF : INERT);
                 nodes.add(node);
                 if (x + 1 < d.minGridX() + d.width())
                     edges.add(new SparseLandscapeEvolution.Edge(node.id() + "/east", node.id(), cellId(x + 1, z), size, size));

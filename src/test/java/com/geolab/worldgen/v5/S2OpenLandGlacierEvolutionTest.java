@@ -7,6 +7,7 @@ import com.geolab.worldgen.natural.SparseGlacialHistory.IceBoundaryMode;
 import com.geolab.worldgen.natural.SparseGlacialHistory.Parameters;
 import com.geolab.worldgen.natural.SparseGlacialHistory.Physics;
 import com.geolab.worldgen.natural.SparseGlacialHistory.TransferKind;
+import com.geolab.worldgen.natural.SparseLandscapeEvolution;
 import com.geolab.worldgen.natural.SparseLandscapeEvolution.BoundaryMode;
 import com.geolab.worldgen.natural.SparseLandscapeEvolution.Limits;
 import com.geolab.worldgen.v5.S2InheritedGlacierEvolution.BedSurvey;
@@ -39,6 +40,7 @@ public final class S2OpenLandGlacierEvolutionTest {
         completedGeometryAndBudgets(request, reference);
         reconstructedGround(reference);
         postRetreatWeathering(reference);
+        rainReworksTill(request, reference);
         causalControls(request);
         refusalsAndReplay(request, reference);
         System.out.println("S2_OPEN_LAND_GLACIER_EVOLUTION_OK checks=" + checks + " minecraft_tested=false");
@@ -290,6 +292,62 @@ public final class S2OpenLandGlacierEvolutionTest {
                 "regolith is funded by new rock debit and surviving till retains its full bulk");
         System.out.printf(java.util.Locale.ROOT, "S2_POST_RETREAT weathered_solid_m3=%.9f regolith_solid_m3=%.9f"
                 + " till_bulk_m3=%.9f%n", weathered, produced, tillAfter);
+    }
+
+    private static void rainReworksTill(Request request, Result reference) {
+        Result prepared = S2InheritedGlacierEvolution.preparePostRetreatRunoff(request, () -> false);
+        complete(prepared);
+        var ice = prepared.completed();
+        check(ice.history().nodes().equals(reference.completed().history().nodes())
+                && ice.history().transfers().equals(reference.completed().history().transfers()),
+                "binding later runoff physics preserves the actual glacial evolution");
+        var before = ice.history().checkpoint();
+        var pulse = ice.reworkTillByRain(36.525);
+        var after = pulse.checkpoint();
+        check(pulse.sourceFingerprint().equals(before.fingerprint()) && after.stages().size() == 2,
+                "same mesh and executed ice inventory fund the landscape continuation");
+        var solid = pulse.solidBalance();
+        var water = pulse.waterBalance();
+        int losses = 0, gains = 0;
+        double redistributed = 0;
+        for (var initial : before.nodes()) {
+            var end = after.node(initial.id());
+            bits(initial.bedrockYMetres(), end.bedrockYMetres(), "rain erodes cover only");
+            bits(initial.remainingErodibleRockCubicMetres(), end.remainingErodibleRockCubicMetres(),
+                    "underlying rock stock survives the storm");
+            check(end.sedimentSolidCubicMetres() >= 0 && end.liquidWaterCubicMetres() >= initial.liquidWaterCubicMetres(),
+                    "nonnegative cover and individually parked old water");
+            double delta = end.sedimentSolidCubicMetres() - initial.sedimentSolidCubicMetres();
+            if (delta < 0) losses++;
+            if (delta > 0) { gains++; redistributed += delta; }
+        }
+        check(losses > 0 && gains > 0 && redistributed > 0, "paired net erosion and downstream deposits");
+        check(pulse.transfers().stream().anyMatch(t -> t.kind() == SparseLandscapeEvolution.TransferKind.STREAM_TRANSPORT
+                && t.solidCubicMetres() > 0), "solid traverses an actual mesh edge");
+        check(solid.detachedBedrockCubicMetres() == 0 && solid.exportedCubicMetres() == 0
+                && close(solid.initialSedimentCubicMetres(), solid.finalSedimentCubicMetres())
+                && close(solid.entrainedSedimentCubicMetres(), solid.depositedCubicMetres())
+                && close(after.materialBalance().residualCubicMetres(), 0), "whole chronology closes the sediment budget");
+        double area = before.nodes().stream().mapToDouble(n -> n.areaSquareMetres()).sum();
+        check(close(water.rainfallCubicMetres(), area * .02) && close(water.runoffCubicMetres(), area * .02 * .65)
+                && water.outletExportCubicMetres() == 0 && close(after.waterBalance().residualCubicMetres(), 0),
+                "20 mm storm with no open water boundary closes independently");
+        var dry = ice.reworkTillByRain(0);
+        check(dry.transfers().isEmpty() && dry.waterBalance().rainfallCubicMetres() == 0
+                && dry.checkpoint().nodes().equals(before.nodes()), "no rain leaves the stored meltwater and sediment parked");
+        check(ice.reworkTillByRain(36.525).fingerprint().equals(pulse.fingerprint()), "pulse replay is deterministic");
+        var noStockRequest = new Request(request.domain(), .2, 0, .35, PARAMETERS, PHYSICS,
+                request.boundaries(), request.epochs(), LIMITS, EVIDENCE);
+        var noStock = S2InheritedGlacierEvolution.preparePostRetreatRunoff(noStockRequest, () -> false);
+        complete(noStock);
+        var bare = noStock.completed().reworkTillByRain(36.525);
+        check(bare.waterBalance().runoffCubicMetres() > 0 && bare.transfers().isEmpty()
+                && bare.solidBalance().detachedBedrockCubicMetres() == 0, "runoff on an unmantled bed cannot supply till");
+        System.out.printf(java.util.Locale.ROOT,
+                "S2_POST_RETREAT_RAIN rain_m3=%.9f runoff_m3=%.9f entrained_m3=%.9f net_relocated_m3=%.9f"
+                        + " sources=%d receivers=%d steps=%d%n",
+                water.rainfallCubicMetres(), water.runoffCubicMetres(), solid.entrainedSedimentCubicMetres(),
+                redistributed, losses, gains, pulse.acceptedSteps());
     }
 
     private static void refusalsAndReplay(Request request, Result reference) {

@@ -6,6 +6,7 @@ on:
       - 'src/main/java/com/geolab/worldgen/v5/**'
       - 'src/main/resources/data/geolab/worldgen/world_preset/s2_seeded_alpine.json'
       - 'src/test/java/com/geolab/worldgen/v5/**'
+      - 'src/main/java/com/geolab/worldgen/natural/SparseLandscapeEvolution.java'
       - 'src/main/resources/META-INF/accesstransformer.cfg'
       - 'src/s2SnowWorldQa/**'
       - 'tools/qa-s2-snow-world.init.gradle'
@@ -26,13 +27,14 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: gradle
-      - name: Verify conserved deglaciated ground and post-retreat weathering
+      - name: Verify glacier retreat, weathering and rain-driven sediment transport
         run: python3 tools/verify_s2_glacier_evolution.py
       - name: Build the mod and verify seasonal snow on the Minecraft classpath
         run: >-
           java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain
           --no-daemon compileJava compileTestJava jar
           verifyS2RidgeDrift verifyS2SeasonalRidgeSnow verifyS2ComplianceGate
+          verifySparseLandscapeEvolution verifySparseProcessChronology
 
       - name: Check native snow layers after a fresh save and an independent server reopen
         shell: bash
