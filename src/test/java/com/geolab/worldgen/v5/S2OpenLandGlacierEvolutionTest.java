@@ -339,6 +339,7 @@ public final class S2OpenLandGlacierEvolutionTest {
         check(dry.transfers().isEmpty() && dry.waterBalance().rainfallCubicMetres() == 0
                 && dry.checkpoint().nodes().equals(before.nodes()), "no rain leaves the stored meltwater and sediment parked");
         check(ice.reworkTillByRain(36.525).fingerprint().equals(pulse.fingerprint()), "pulse replay is deterministic");
+        openRainOutlet(request, ice, pulse);
         var noStockRequest = new Request(request.domain(), .2, 0, .35, PARAMETERS, PHYSICS,
                 request.boundaries(), request.epochs(), LIMITS, EVIDENCE);
         var noStock = S2InheritedGlacierEvolution.preparePostRetreatRunoff(noStockRequest, () -> false);
@@ -351,6 +352,43 @@ public final class S2OpenLandGlacierEvolutionTest {
                         + " sources=%d receivers=%d steps=%d%n",
                 water.rainfallCubicMetres(), water.runoffCubicMetres(), solid.entrainedSedimentCubicMetres(),
                 redistributed, losses, gains, pulse.acceptedSteps());
+    }
+
+    private static void openRainOutlet(Request request, S2InheritedGlacierEvolution.Completed closed,
+                                       SparseLandscapeEvolution.Result closedPulse) {
+        var outlet = new S2InheritedGlacierEvolution.RainOutlet(-63, 101, S2InheritedGlacierEvolution.Side.WEST);
+        var prepared = S2InheritedGlacierEvolution.preparePostRetreatRunoff(request, outlet, () -> false);
+        complete(prepared);
+        var open = prepared.completed();
+        check(open.history().nodes().equals(closed.history().nodes()) && open.history().transfers().equals(closed.history().transfers()),
+                "changing the later rain outlet does not release water or ice during the glacial stage");
+        var cover = open.reconstructRainReworkedGround(36.525);
+        var pulse = cover.runoff();
+        var checkpoint = pulse.checkpoint();
+        var solid = pulse.solidBalance();
+        var water = pulse.waterBalance();
+        check(water.outletExportCubicMetres() > 0 && close(water.outletExportCubicMetres(), water.runoffCubicMetres())
+                && solid.exportedCubicMetres() > 0, "supported lower reach exports actual water and sediment");
+        check(close(solid.initialSedimentCubicMetres(), solid.finalSedimentCubicMetres() + solid.exportedCubicMetres())
+                && close(checkpoint.waterBalance().residualCubicMetres(), 0)
+                && close(checkpoint.materialBalance().residualCubicMetres(), 0), "both open chronology budgets close");
+        var dryCover = open.reconstructRainReworkedGround(0);
+        check(dryCover.runoff().waterBalance().outletExportCubicMetres() == 0
+                && dryCover.runoff().transfers().isEmpty(), "opening the face alone cannot export parked meltwater or till");
+        projectedRainCover(open.domain(), cover, dryCover);
+        var outletId = S2InheritedGlacierEvolution.portId(outlet.gridX(), outlet.gridZ(), outlet.side());
+        check(pulse.transfers().stream().filter(t -> t.kind() == SparseLandscapeEvolution.TransferKind.BOUNDARY_EXPORT)
+                        .allMatch(t -> t.toId().equals(outletId)), "all exports leave at the nominated face");
+        check(solid.finalSedimentCubicMetres() < closedPulse.solidBalance().finalSedimentCubicMetres(),
+                "closed terminal loading is not imposed on the open valley slope");
+        var uphill = new S2InheritedGlacierEvolution.RainOutlet(-61, 101, S2InheritedGlacierEvolution.Side.EAST);
+        atomic(S2InheritedGlacierEvolution.preparePostRetreatRunoff(request, uphill, () -> false),
+                Status.REJECTED, "uphill exterior cannot serve as the rain outlet");
+        var internal = new S2InheritedGlacierEvolution.RainOutlet(-62, 102, S2InheritedGlacierEvolution.Side.WEST);
+        atomic(S2InheritedGlacierEvolution.preparePostRetreatRunoff(request, internal, () -> false),
+                Status.REJECTED, "an interior face cannot export from the finite domain");
+        System.out.printf(java.util.Locale.ROOT, "S2_OPEN_RAIN_OUTLET water_export_m3=%.9f solid_export_m3=%.9f settled_m3=%.9f%n",
+                water.outletExportCubicMetres(), solid.exportedCubicMetres(), solid.depositedCubicMetres());
     }
 
     private static void projectedRainCover(Domain domain, S2DeglaciatedGround.RainCover wet,

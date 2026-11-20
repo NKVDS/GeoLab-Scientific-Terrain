@@ -63,7 +63,7 @@ public final class S2DeglaciatedGround {
                         int i = indices.get(transfer.fromId());
                         remobilizedSolid[i] = Math.max(0, remobilizedSolid[i] - transfer.solidCubicMetres());
                     }
-                    case STREAM_TRANSPORT -> { /* Accounted at entrainment and final settlement. */ }
+                    case STREAM_TRANSPORT, BOUNDARY_EXPORT -> { /* No new local layer at a crossing. */ }
                     default -> throw new IllegalStateException("Unsupported material source in till-only pulse");
                 }
             }

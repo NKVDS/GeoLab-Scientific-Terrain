@@ -39,6 +39,12 @@ public final class S2InheritedGlacierEvolution {
         final int dx, dz;
         Side(int dx, int dz) { this.dx = dx; this.dz = dz; }
     }
+    /** A nominated rain outlet, independent of ice boundary conditions. */
+    public record RainOutlet(int gridX, int gridZ, Side side) {
+        public RainOutlet { Objects.requireNonNull(side); }
+        private String portId() { return S2InheritedGlacierEvolution.portId(gridX, gridZ, side); }
+    }
+
     public enum Status { COMPLETE, REJECTED, UNSUPPORTED, WORK_BUDGET, CANCELLED }
 
     /** Global half-open cells [gx*s,(gx+1)*s) by [gz*s,(gz+1)*s). */
@@ -247,18 +253,22 @@ public final class S2InheritedGlacierEvolution {
     }
 
     public static Result evaluate(Request request, BooleanSupplier cancelled) {
-        return evaluate(request, false, cancelled);
+        return evaluate(request, false, null, cancelled);
     }
 
     /** Bind runoff constitutive parameters into the original mesh identity before running the ice history. */
     public static Result preparePostRetreatRunoff(Request request, BooleanSupplier cancelled) {
-        return evaluate(request, true, cancelled);
+        return evaluate(request, true, null, cancelled);
     }
 
-    private static Result evaluate(Request request, boolean postRetreatRunoff, BooleanSupplier cancelled) {
+    public static Result preparePostRetreatRunoff(Request request, RainOutlet outlet, BooleanSupplier cancelled) {
+        return evaluate(request, true, Objects.requireNonNull(outlet), cancelled);
+    }
+
+    private static Result evaluate(Request request, boolean postRetreatRunoff, RainOutlet outlet, BooleanSupplier cancelled) {
         try {
             Objects.requireNonNull(cancelled, "Cancellation supplier required");
-            return PlanningCancellation.run(cancelled, () -> execute(request, postRetreatRunoff));
+            return PlanningCancellation.run(cancelled, () -> execute(request, postRetreatRunoff, outlet));
         } catch (PlanningCancellation.Cancelled stopped) {
             return new Result(Status.CANCELLED, "Cancelled; no terrain published", 0, 0, null);
         } catch (IllegalArgumentException | NullPointerException invalid) {
@@ -266,7 +276,7 @@ public final class S2InheritedGlacierEvolution {
         }
     }
 
-    private static Result execute(Request r, boolean postRetreatRunoff) {
+    private static Result execute(Request r, boolean postRetreatRunoff, RainOutlet outlet) {
         validate(r);
         Domain d = r.domain();
         int size = d.cellSizeMetres(); double area = (double) size * size;
@@ -280,6 +290,7 @@ public final class S2InheritedGlacierEvolution {
             require(b != null && boundaryById.put(b.portId(), b) == null, "Duplicate exterior ice face");
             require(b.faceWidthMetres() == size, "Exterior face width must match the square cell");
         }
+        if (outlet != null) require(boundaryById.containsKey(outlet.portId()), "Rain outlet must identify a declared exterior face");
         String contract = VERSION + "/" + d;
         var context = new SparseLandscapeEvolution.Context(VERSION, d.sourceIdentity(),
                 "conditional-palaeoclimate", contract, TallWorldSpec.scientificBareRock());
@@ -307,14 +318,29 @@ public final class S2InheritedGlacierEvolution {
                     require(b != null, "Missing explicit exterior ice face: " + id);
                     borderNodes.add(node.id());
                     var outside = new SparseLandscapeEvolution.Endpoint(cellId(ox, oz), (ox + .5) * size, (oz + .5) * size);
-                    // Ground/water transport is disabled in this experiment independently
-                    // of ice. An ice boundary never authenticates a ground/water outlet.
+                    double outsideBed = relief.elevation(outside.xMetres(), outside.zMetres());
+                    if (outlet != null && id.equals(outlet.portId())) {
+                        // Require a measured descent through this face and a second exterior station.
+                        // This is a finite free-outflow hypothesis, not a catchment or a sea-level datum.
+                        double nextX = outside.xMetres() + side.dx * size;
+                        double nextZ = outside.zMetres() + side.dz * size;
+                        require(Math.abs(nextX) <= 30_000_000 && Math.abs(nextZ) <= 30_000_000,
+                                "Rain outlet support outside world coordinates");
+                        double nextBed = relief.elevation(nextX, nextZ);
+                        require(bed > outsideBed && outsideBed > nextBed, "Rain outlet lacks two descending inherited reaches");
+                        String support = "Conditional free outflow over two inherited reaches; downstream bed at "
+                                + nextX + "," + nextZ + "=" + nextBed;
+                        ports.add(new SparseLandscapeEvolution.BoundaryPort(id, contract, support, node.endpoint(), outside,
+                                SparseLandscapeEvolution.BoundaryMode.SUPPORTED, outsideBed, 0,
+                                true, true, 0, 0, TILL_RUNOFF.transportConcentration()));
+                        continue;
+                    }
                     var mode = b.mode() == SparseGlacialHistory.IceBoundaryMode.UNKNOWN
                             ? SparseLandscapeEvolution.BoundaryMode.UNKNOWN : SparseLandscapeEvolution.BoundaryMode.NO_FLUX;
                     ports.add(new SparseLandscapeEvolution.BoundaryPort(id, contract,
                             "Ground/water exchange disabled by experiment; not inferred from ice: " + r.hypothesisEvidence(),
                             node.endpoint(), outside, mode,
-                            relief.elevation(outside.xMetres(), outside.zMetres()), 0, false, false, 0, 0, 0));
+                            outsideBed, 0, false, false, 0, 0, 0));
                 }
             }
         }
