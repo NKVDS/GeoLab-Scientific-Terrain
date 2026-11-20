@@ -40,6 +40,7 @@ public final class S2OpenLandGlacierEvolutionTest {
         Result reference = S2InheritedGlacierEvolution.evaluate(request, () -> false);
         completedGeometryAndBudgets(request, reference);
         regionalHosts(reference);
+        seasonalGlacierClimate(request);
         reconstructedGround(reference);
         postRetreatWeathering(reference);
         rainReworksTill(request, reference);
@@ -249,6 +250,40 @@ public final class S2OpenLandGlacierEvolutionTest {
                         Status.REJECTED, "exterior ice measurements from a different regional bed cannot be reused");
             }
         }
+    }
+
+    private static void seasonalGlacierClimate(Request base) {
+        var d = base.domain();
+        long waveSeed = (d.seed() ^ 0x5A5A_5A5AL) * 6364136223846793005L + 1442695040888963407L;
+        var climate = new S2GlacierClimate(d.seed(), 45000, waveSeed, d.regionalProfile(), "Im-B", "f");
+        var fields = com.geolab.worldgen.v5.climate.L7ClimateFields.sampleFields(-984, 1640, 45000,
+                waveSeed, "DC", "Im-B", "f");
+        for (double[] forcing : new double[][] {{0, 1}, {40, 1}, {-40, 1}, {-40, 0}}) {
+            var years = climate.year(d, "reference", forcing[0], forcing[1]);
+            var cold = years.getFirst().climate();
+            check(cold.referenceElevationMetres() == -1024 && cold.lapseKelvinPerMetre() == -fields.lapseRate(),
+                    "lapse is applied to true elevation at the evolving surface");
+            check(close(cold.referenceTemperatureCelsius(), fields.seaLevelTempC() - fields.seasonalAmplitudeC() + forcing[0])
+                    && close(years.getLast().climate().referenceTemperatureCelsius(),
+                            fields.seaLevelTempC() + fields.seasonalAmplitudeC() + forcing[0]), "seasonal temperatures from L7");
+            var request = new Request(d, base.precipitationWaterMetresPerYear(), base.removableRockThicknessMetres(),
+                    base.depositPorosity(), base.parameters(), base.physics(), base.boundaries(), years, base.limits(), EVIDENCE);
+            var result = S2InheritedGlacierEvolution.evaluate(request, () -> false);
+            complete(result);
+            var balance = result.completed().history().waterEquivalentBalance();
+            double expected = 48 * 48 * base.precipitationWaterMetresPerYear() * fields.moisturePotential() * forcing[1];
+            check(close(balance.precipitationCubicMetres(), expected) && close(balance.precipitationResidualCubicMetres(), 0),
+                    "two half-year precipitation shares integrate to the prescribed annual water input");
+            if (forcing[0] == 40 || forcing[1] == 0) bits(balance.snowfallCubicMetres(), 0, "warm or dry control cannot build ice");
+            if (forcing[0] == -40) check(close(balance.snowfallCubicMetres(), expected), "cold supply falls as snow");
+            System.out.printf(java.util.Locale.ROOT, "S2_L7_GLACIER anomaly_C=%.0f wet_scale=%.0f precipitation_m3=%.6f snow_m3=%.6f%n",
+                    forcing[0], forcing[1], balance.precipitationCubicMetres(), balance.snowfallCubicMetres());
+        }
+        try {
+            climate.year(new Domain(d.seed() + 1, d.minGridX(), d.minGridZ(), d.width(), d.depth(), d.cellSizeMetres()),
+                    "wrong-seed", 0, 1);
+            throw new AssertionError("foreign regional climate accepted");
+        } catch (IllegalArgumentException expected) { check(true, "climate cannot silently move between worlds"); }
     }
 
     private static void reconstructedGround(Result result) {

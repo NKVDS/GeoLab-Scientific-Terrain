@@ -1,6 +1,8 @@
 package com.geolab.worldgen.v5;
 
 import com.geolab.worldgen.height.TallWorldSpec;
+import com.geolab.worldgen.v5.climate.ElevationMappingMatrix;
+import com.geolab.worldgen.v5.climate.PlanetaryCoordinateSystem;
 import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.nbt.CompoundTag;
@@ -39,6 +41,15 @@ public final class S2WorldNbt {
             int regionalMinY,
             int regionalMaxY
     ) {
+        public S2GlacierClimate glacierClimate() {
+            var profile = ElevationMappingMatrix.resolve(climateThermalCode, landformSkeleton, moistureClass);
+            // The saved bed bounds remain authoritative even if a later matrix changes its defaults.
+            var host = new ElevationMappingMatrix.RegionalProfile(profile.thermalCode(), profile.landformSkeleton(),
+                    regionalMinY, regionalMaxY, PlanetaryCoordinateSystem.toTrueElevation(regionalMinY),
+                    PlanetaryCoordinateSystem.toTrueElevation(regionalMaxY), profile.baselineElaMetres(), profile.baselineElaY());
+            return new S2GlacierClimate(seed, equatorZ, planetWaveSeed, host, moistureClass, seasonCode);
+        }
+
         public Identity {
             if (formatVersion != FORMAT_VERSION && formatVersion != 1)
                 throw new IllegalStateException("Unsupported S2 world identity format version: " + formatVersion);

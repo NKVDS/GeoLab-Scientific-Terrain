@@ -137,6 +137,17 @@ public final class S2ComplianceGateTest {
 
         var restored = S2WorldNbt.read(tag).orElseThrow();
         check(restored.equals(identity), "S2WorldNbt round-trip mismatch");
+        var climate = restored.glacierClimate();
+        check(climate.equals(identity.glacierClimate()) && climate.seed() == restored.seed()
+                && climate.planetWaveSeed() == restored.planetWaveSeed()
+                && climate.profile().regionalMinY() == restored.regionalMinY()
+                && climate.profile().regionalMaxY() == restored.regionalMaxY(), "retreat experiment binds actual saved climate and bed");
+
+        var historical = S2WorldNbt.prepare(73L, model, genId, 90_000, 45, 45_000, 19,
+                "Dc", "Im-B", "f", "ALPINE_HIGH_MOUNTAIN", "DEEPLY_INCISED_RANGE", 800, 3200);
+        var savedHost = historical.glacierClimate().profile();
+        check(savedHost.regionalMinY() == 800 && savedHost.maxElevationMetres() == 4224,
+                "explicit saved bounds survive subsequent calibration changes");
 
         CompoundTag wrongType = new CompoundTag();
         wrongType.putString(S2WorldNbt.KEY, "not-a-compound");
