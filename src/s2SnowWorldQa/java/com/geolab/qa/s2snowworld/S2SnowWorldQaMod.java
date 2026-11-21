@@ -52,13 +52,15 @@ import org.slf4j.LoggerFactory;
 public final class S2SnowWorldQaMod {
     private static final Logger LOGGER = LoggerFactory.getLogger(S2SnowWorldQaMod.class);
     private static final boolean RIDGE = Boolean.getBoolean("geolab.s2RidgeSnowWorldQa");
-    private static final boolean RETREAT = Boolean.getBoolean("geolab.s2RetreatWorldQa");
-    private static final String SCOPE = RETREAT ? "s2_v18_retreat_transect" : RIDGE ? "s2_v17_seed73_ridge_snow_reopen_v1"
+    private static final boolean HORN = Boolean.getBoolean("geolab.s2HornWorldQa");
+    // Both transects verify adjacent native chunks, disk payloads and their own material/shape evidence.
+    private static final boolean RETREAT = Boolean.getBoolean("geolab.s2RetreatWorldQa") || HORN;
+    private static final String SCOPE = HORN ? "s2_v19_asymmetric_horn" : RETREAT ? "s2_v18_retreat_transect" : RIDGE ? "s2_v17_seed73_ridge_snow_reopen_v1"
             : "s2_v8_seed73_47chunk_fresh_save_reopen_v2";
     private static final String WORLD_NAME = "GeoLab-S2-Snow-World-QA";
-    private static final String MODEL = RETREAT ? "s2-retreat-ground-v18" : RIDGE ? "s2-ridge-snow-drift-v17" : S2AlpineSnowHistory.VERSION;
-    private static final long SEED = 73L;
-    private static final ChunkPos TARGET = RETREAT ? new ChunkPos(49,-42) : RIDGE ? new ChunkPos(-7, -7) : new ChunkPos(25, 25);
+    private static final String MODEL = HORN ? "s2-cirque-headwalls-v19" : RETREAT ? "s2-retreat-ground-v18" : RIDGE ? "s2-ridge-snow-drift-v17" : S2AlpineSnowHistory.VERSION;
+    private static final long SEED = HORN ? Long.getLong("geolab.s2HornSeed",73L) : 73L;
+    private static final ChunkPos TARGET = HORN ? new ChunkPos(SEED==73 ? 0 : -15,45) : RETREAT ? new ChunkPos(49,-42) : RIDGE ? new ChunkPos(-7, -7) : new ChunkPos(25, 25);
     private static final ChunkPos NEIGHBOR = new ChunkPos(TARGET.x()-1,TARGET.z());
     private static final String TARGET_COORDS = TARGET.x() + "," + TARGET.z();
     private static final int EXPECTED_CHUNKS = RETREAT ? 2 : RIDGE ? 1 : 47;
@@ -156,7 +158,7 @@ public final class S2SnowWorldQaMod {
                 var neighbor=level.getChunk(NEIGHBOR.x(),NEIGHBOR.z());
                 require(neighbor.getPersistedStatus()==ChunkStatus.FULL && neighbor.isLightCorrect(), "Neighbor not ready");
                 chunkBatchCount++;
-                retreatCover=RetreatTransect.inspect(level,targetChunk,neighbor);
+                retreatCover=HORN ? HornTransect.inspect(level,SEED) : RetreatTransect.inspect(level,targetChunk,neighbor);
             }
             chunkBatchNanos = System.nanoTime() - batchStarted;
             chunkBatchMillis = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(chunkBatchNanos);
@@ -177,8 +179,8 @@ public final class S2SnowWorldQaMod {
                         "Reopened generator codec identity differs from fresh phase");
             }
             passed = true;
-            LOGGER.info("GEOLAB_S2_SNOW_WORLD_OK run_id={} phase={} product_sha256={} qa_sha256={} scope={} seed=73 chunk={} chunk_batch_count={} chunk_batch_nanos={} chunk_batch_millis={} semantic_sha256={} snow_witness={} surface_y_min={} surface_y_max={}",
-                    runId, phase, productSha, qaSha, SCOPE, TARGET_COORDS, chunkBatchCount, chunkBatchNanos, chunkBatchMillis,
+            LOGGER.info("GEOLAB_S2_SNOW_WORLD_OK run_id={} phase={} product_sha256={} qa_sha256={} scope={} seed={} chunk={} chunk_batch_count={} chunk_batch_nanos={} chunk_batch_millis={} semantic_sha256={} snow_witness={} surface_y_min={} surface_y_max={}",
+                    runId, phase, productSha, qaSha, SCOPE, SEED, TARGET_COORDS, chunkBatchCount, chunkBatchNanos, chunkBatchMillis,
                     snapshot.semanticSha256(), snapshot.snowWitness(),
                     snapshot.minSurfaceY(), snapshot.maxSurfaceY());
         } catch (Throwable failure) {
@@ -432,7 +434,7 @@ public final class S2SnowWorldQaMod {
         try (var input = Files.newInputStream(root.resolve("server.properties"))) { properties.load(input); }
         require(WORLD_NAME.equals(properties.getProperty("level-name"))
                         && "geolab:s2_seeded_alpine".equals(properties.getProperty("level-type"))
-                        && "73".equals(properties.getProperty("level-seed"))
+                        && Long.toString(SEED).equals(properties.getProperty("level-seed"))
                         && "127.0.0.1".equals(properties.getProperty("server-ip"))
                         && "0".equals(properties.getProperty("server-port"))
                         && "2".equals(properties.getProperty("view-distance"))
@@ -446,7 +448,7 @@ public final class S2SnowWorldQaMod {
                         && qaSha.equals(receipt.getProperty("qa_sha256")) && MODEL.equals(receipt.getProperty("generator_model"))
                         && receipt.getProperty("generator_codec_json", "").contains("\"type\":\"geolab:s2_seeded_alpine\"")
                         && receipt.getProperty("generator_codec_json", "").contains("\"model\":\"" + MODEL + "\"")
-                        && "73".equals(receipt.getProperty("seed")) && TARGET_COORDS.equals(receipt.getProperty("chunk"))
+                        && Long.toString(SEED).equals(receipt.getProperty("seed")) && TARGET_COORDS.equals(receipt.getProperty("chunk"))
                         && Integer.toString(EXPECTED_CHUNKS).equals(receipt.getProperty("chunk_batch_count"))
                         && receipt.getProperty("chunk_batch_nanos", "").matches("[1-9][0-9]*")
                         && receipt.getProperty("chunk_batch_millis", "").matches("[0-9]+")

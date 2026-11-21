@@ -33,23 +33,25 @@ jobs:
         run: >-
           java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain
           --no-daemon compileJava compileTestJava jar
-          verifyS2RetreatGround verifyS2RidgeDrift verifyS2SeasonalRidgeSnow verifyS2ComplianceGate
+          verifyS2AsymmetricHorn verifyS2RetreatGround verifyS2RidgeDrift verifyS2SeasonalRidgeSnow verifyS2ComplianceGate
           verifySparseLandscapeEvolution verifySparseProcessChronology
 
-      - name: Check the exposed retreat transect after a fresh save and an independent server reopen
+      - name: Check native horn profiles on two seeds after fresh save and independent server reopen
         shell: bash
         run: |
           jars=(build/libs/geolab-*.jar)
           test "${#jars[@]}" -eq 1
           sha=$(sha256sum "${jars[0]}" | cut -d' ' -f1)
+          for seed in 73 74; do
           java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
             --no-daemon --no-configuration-cache -I tools/qa-s2-snow-world.init.gradle \
-            -Ps2RetreatWorldQa=true -Ps2SnowWorldRunId="retreat-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            -Ps2HornWorldQa=true -Ps2HornSeed="$seed" -Ps2SnowWorldRunId="horn-${seed}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
             -Ps2SnowWorldProductJar="${jars[0]}" -Ps2SnowWorldProductSha="$sha" verifyS2SnowWorld
+          done
       - name: Retain the verified mod and both server receipts
         uses: actions/upload-artifact@v4
         with:
-          name: geolab-ridge-snow-${{ github.sha }}
+          name: geolab-asymmetric-horn-${{ github.sha }}
           path: |
             build/libs/geolab-*.jar
             build/s2-snow-world-runtime/trials/*/s2-snow-world-*.properties

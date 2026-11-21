@@ -56,7 +56,7 @@ public final class RetreatGroundOperator implements GeoOperator {
                 double latitude=PlanetaryCoordinateSystem.effectiveLatitude(w.worldMetreX(x), w.worldMetreZ(z),
                         identity.equatorZ(),identity.planetWaveSeed());
                 double mean = L7ClimateFields.calculateSeaLevelTemp(latitude,identity.climateThermalCode())
-                        - L7ClimateFields.LAPSE_RATE*(bed[i]+reg[i]+tal[i]-L7ClimateFields.SEA_LEVEL_Y);
+                        - L7ClimateFields.LAPSE_RATE*(bed[i]+reg[i]+tal[i]+till[i]-L7ClimateFields.SEA_LEVEL_Y);
                 double amplitude = L7ClimateFields.calculateSeasonalAmplitude(latitude,identity.climateThermalCode());
                 ice[i]=accumulatedIce(mean, amplitude, L7ClimateFields.calculateMoisturePotential(latitude,identity.moistureClass()));
                 summer[i]=mean+amplitude+3;
@@ -67,7 +67,7 @@ public final class RetreatGroundOperator implements GeoOperator {
             ctx.checkCancelled();
             for (int z=start; z<side-start; z++) for (int x=start; x<side-start; x++) {
                 int i=z*side+x;
-                head[i]=bed[i]+reg[i]+tal[i]+ice[i];
+                head[i]=bed[i]+reg[i]+tal[i]+till[i]+ice[i];
                 peakIce[i]=Math.max(peakIce[i],ice[i]);
             }
             for (int z=start+1; z<side-start-1; z++) for (int x=start+1; x<side-start-1; x++) {
@@ -83,7 +83,7 @@ public final class RetreatGroundOperator implements GeoOperator {
                 double share=sum==0 || ice[i]==0 ? 0 : Math.min(.8,Math.min(.08*shearProxy,sum/(8*ice[i])));
                 for (int d=0; d<4; d++) fractions[4*i+d]=sum==0 ? 0 : share*(fractions[4*i+d]/sum);
                 double loss=Math.min(Math.max(0,bed[i]-floor[i]),
-                        .06*shearProxy*share*erod[i]*Math.exp(-(reg[i]+tal[i])/.35));
+                        .06*shearProxy*share*erod[i]*Math.exp(-(reg[i]+tal[i]+till[i])/.35));
                 bed[i]-=loss; cut[i]+=loss; mobile[i]+=loss;
             }
             for (int z=start+2; z<side-start-2; z++) for (int x=start+2; x<side-start-2; x++) {
@@ -110,7 +110,7 @@ public final class RetreatGroundOperator implements GeoOperator {
                 throw new IllegalStateException("C1: invalid retreat inventory");
             double retreatYears = deglaciationYears(ice[i], summer[i]);
             if (!(retreatYears <= POSTGLACIAL_YEARS)) throw new IllegalStateException("C1: old ice did not retreat");
-            till[i]=mobile[i]/SOLIDS;
+            till[i]+=mobile[i]/SOLIDS;
             if (Math.max(peakIce[i],ice[i])>0) {
                 double weather=Math.min(Math.max(0,bed[i]-floor[i]), CoverLimitedWeathering.bedrockLoss(
                         .00005*erod[i], .5, reg[i]+tal[i]+till[i], 1-SOLIDS, POSTGLACIAL_YEARS));

@@ -393,6 +393,30 @@ tasks.register('verifyS2RetreatGround', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.v5.dag.ops.RetreatGroundTest'
 }
+tasks.register('surveyS2CirqueWalls', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.dag.ops.SeededCirqueSurvey'
+}
+tasks.register('surveyS2ProjectedCirque', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.dag.ops.CirqueProjectedProfileTest'
+}
+tasks.register('surveyS2CirqueCrowns', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.dag.ops.CirqueCrownSurvey'
+}
+tasks.register('verifyS2AsymmetricHorn', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.dag.ops.AsymmetricHornTest'
+}
 tasks.register('verifyS2SeasonalRidgeSnow', JavaExec) {
     group = 'verification'
     dependsOn tasks.named('testClasses')

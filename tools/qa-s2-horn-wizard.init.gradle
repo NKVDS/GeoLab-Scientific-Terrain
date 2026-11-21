@@ -1,0 +1,41 @@
+allprojects { project ->
+    project.afterEvaluate {
+        def id = project.providers.gradleProperty('hornWizardTrial').get()
+        if (!(id ==~ /[a-zA-Z0-9_-]{4,64}/)) throw new GradleException('invalid trial id')
+        def root = project.layout.buildDirectory.dir('horn-wizard-qa/'+id).get().asFile
+        def qa = project.sourceSets.create('hornWizardQa')
+        qa.compileClasspath += project.sourceSets.main.output + project.sourceSets.main.compileClasspath
+        def jar = project.tasks.register('hornWizardCompanion', Jar) {
+            from qa.output
+            archiveFileName = 'geolab-horn-wizard-qa.jar'
+            destinationDirectory = project.layout.buildDirectory.dir('qa-harness')
+        }
+        def stage = project.tasks.register('stageHornWizard') {
+            dependsOn jar, project.tasks.named('jar')
+            doLast {
+                if(root.exists() && (!root.directory || root.listFiles()?.length != 0))
+                    throw new GradleException('fresh trial directory required')
+                def mods=new File(root,'mods')
+                if (!mods.mkdirs()) throw new GradleException('could not stage isolated client')
+                project.copy { from jar, project.tasks.named('jar'); into mods }
+                new File(root,'options.txt').setText('onboardAccessibility:false\nrenderDistance:2\nsimulationDistance:2\nskipMultiplayerWarning:true\n','UTF-8')
+            }
+        }
+        project.neoForge.runs.create('hornWizardClient') {
+            client()
+            loadedMods=[]
+            gameDirectory=root
+            systemProperty 'geolab.hornWizardQa','true'
+            programArguments.addAll '--username','GeoLabWizardQA','--width','1024','--height','720'
+            taskBefore stage
+        }
+        project.tasks.named('runHornWizardClient') {
+            timeout=java.time.Duration.ofMinutes(5)
+            doLast {
+                def f=new File(root,'wizard-result.txt')
+                if(!f.isFile() || !f.getText('UTF-8').startsWith('HORN_WIZARD_PLAY_OK\n'))
+                    throw new GradleException('No live client wizard/PLAY proof: '+root)
+            }
+        }
+    }
+}

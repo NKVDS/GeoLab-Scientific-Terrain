@@ -139,7 +139,7 @@ public final class S2CommandDiagnostics {
                 expl.spillwayKeepout() ? " [⚠ 泄水主槽保护带 Q≥220: 屏蔽巨砾堵塞]" : "",
                 expl.snowWaterEquivalentMetres(), snowDispM, cols.snowBlocks(), cols.snowLayers()));
 
-        if (S2MacroPatchEngine.VERSION.equals(id.model()) && cols.tillTop() > cols.talusTop()) {
+        if (S2MacroPatchEngine.hasRetreat(id.model()) && cols.tillTop() > cols.talusTop()) {
             lines.add("· 古冰沿冰面坡降搬运从岩床剥下的碎屑，退冰后留在此列；后期积雪另计。");
         }
         if (S2MacroPatchEngine.hasRidgeDrift(id.model())) {
@@ -170,6 +170,8 @@ public final class S2CommandDiagnostics {
                 annualTemp, elaM, hGround - elaM));
 
         lines.add("· 科学小结: " + summarizeProcess(expl, cols, totalBedrockCut, rock));
+        engine.horns().ifPresent(horns -> horns.within(wx-8,wz-8,wx+8,wz+8,()->false)
+                .forEach(profile -> lines.add("· " + profile.describe())));
 
         int safeY = cols.fluidOrGroundTop() + cols.snowBlocks() + (cols.snowLayers() > 4 ? 2 : 1);
         return new ExplainReport(expl, lines, safeY, wasCached);

@@ -296,7 +296,8 @@ public final class GeoLabCommands {
 
         int px = S2MacroPatchEngine.patchCoordFromBlock(wx);
         int pz = S2MacroPatchEngine.patchCoordFromBlock(wz);
-        if (engine.cachedMacroPatch(px, pz).isPresent()) {
+        // Even a hot local column may need neighbouring counterfactual profiles in v19.
+        if (engine.horns().isEmpty() && engine.cachedMacroPatch(px, pz).isPresent()) {
             S2CommandDiagnostics.ExplainReport report = S2CommandDiagnostics.buildExplainReport(engine, wx, wz, true);
             sendExplainMessage(source, report);
             return 1;
@@ -311,7 +312,7 @@ public final class GeoLabCommands {
             return 0;
         }
         source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
-                "目标 (%d, %d) 所属 MacroPatch (%d, %d) 不在热缓存，正在后台求解（不阻塞主线程）……",
+                "正在后台核对 (%d, %d) 地形与成因（分片 %d, %d）……",
                 wx, wz, px, pz)), false);
         try {
             EXPLAIN_POOL.execute(() -> {

@@ -15,7 +15,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 /** Count exposed materials on untouched FULL chunks; never place a witness block. */
 final class RetreatTransect {
     static Properties inspect(ServerLevel level, LevelChunk eastern, LevelChunk western) throws Exception {
-        var engine = S2MacroPatchEngine.createDefault(73);
+        String model=S2MacroPatchEngine.RETREAT_VERSION;
+        var engine = new S2MacroPatchEngine(73,com.geolab.worldgen.v5.S2WorldNbt.prepare(73,model,
+                com.geolab.worldgen.v5.S2WorldNbt.generationIdentity(model)));
         var evidence = new Properties();
         var digest = MessageDigest.getInstance("SHA-256");
         int rock = 0, till = 0, contacts = 0;

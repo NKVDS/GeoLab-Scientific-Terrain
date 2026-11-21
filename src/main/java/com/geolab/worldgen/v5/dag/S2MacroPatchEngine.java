@@ -10,6 +10,8 @@ import com.geolab.worldgen.v5.dag.ops.HillslopeWeatheringCreepOperator;
 import com.geolab.worldgen.v5.dag.ops.InitialSubstrateOperator;
 import com.geolab.worldgen.v5.dag.ops.RockfallReleaseOperator;
 import com.geolab.worldgen.v5.dag.ops.RetreatGroundOperator;
+import com.geolab.worldgen.v5.dag.ops.CirquePatchOperator;
+import com.geolab.worldgen.v5.dag.ops.CirqueHornObservations;
 import java.util.ArrayList;
 import com.geolab.worldgen.v5.dag.ops.SeasonalSnowOperator;
 import com.geolab.worldgen.v5.dag.ops.ShallowSlabFailureOperator;
@@ -28,14 +30,16 @@ import net.minecraft.core.Direction;
  * lock-free spectral-split 1m projection and full geological provenance tracing.</p>
  */
 public final class S2MacroPatchEngine {
-    public static final String VERSION = "s2-retreat-ground-v18";
+    public static final String VERSION = "s2-cirque-headwalls-v19";
+    public static final String RETREAT_VERSION = "s2-retreat-ground-v18";
     public static final String RIDGE_VERSION = "s2-ridge-snow-drift-v17";
     public static final String LEGACY_DAG_VERSION = "s2-layered-field-dag-v16";
 
     public static boolean supportsModel(String model) {
         return hasRidgeDrift(model) || LEGACY_DAG_VERSION.equals(model);
     }
-    public static boolean hasRidgeDrift(String model) { return VERSION.equals(model) || RIDGE_VERSION.equals(model); }
+    public static boolean hasRetreat(String model) { return VERSION.equals(model) || RETREAT_VERSION.equals(model); }
+    public static boolean hasRidgeDrift(String model) { return hasRetreat(model) || RIDGE_VERSION.equals(model); }
     /** 64 MiB cache budget (~1,450 MacroPatches = ~92,800 chunks retained simultaneously). */
     public static final long DEFAULT_CACHE_BUDGET_BYTES = 64L * 1024L * 1024L;
 
@@ -69,6 +73,8 @@ public final class S2MacroPatchEngine {
     private final S2InheritedRelief inheritedRelief;
     private final S2BedrockLithologyField lithologyField;
     private final MacroPatchSolver solver;
+    private final CirqueHornObservations horns;
+    public java.util.Optional<CirqueHornObservations> horns() { return java.util.Optional.ofNullable(horns); }
     private final ByteBudgetSingleFlightCache<PatchKey, FrozenMacroPatch> cache;
     private final Semaphore flightBackpressure;
 
@@ -81,13 +87,19 @@ public final class S2MacroPatchEngine {
                 worldIdentity.regionalMaxY(),
                 worldIdentity.landformSkeleton());
         this.lithologyField = new S2BedrockLithologyField(seed);
-        var stages = new ArrayList<GeoOperator>(List.of(
-                new InitialSubstrateOperator(this.inheritedRelief, this.lithologyField),
-                new HillslopeWeatheringCreepOperator(VERSION.equals(worldIdentity.model())),
+        var stages = new ArrayList<GeoOperator>();
+        stages.add(new InitialSubstrateOperator(this.inheritedRelief, this.lithologyField));
+        if (VERSION.equals(worldIdentity.model())) {
+            var cirques=new CirquePatchOperator(inheritedRelief,worldIdentity,lithologyField);
+            stages.add(cirques);
+            horns=new CirqueHornObservations(this,cirques);
+        } else horns=null;
+        stages.addAll(List.of(
+                new HillslopeWeatheringCreepOperator(hasRetreat(worldIdentity.model())),
                 new RockfallReleaseOperator(),
                 new ShallowSlabFailureOperator(),
                 new TalusRelaxationOperator()));
-        if (VERSION.equals(worldIdentity.model())) stages.add(new RetreatGroundOperator());
+        if (hasRetreat(worldIdentity.model())) stages.add(new RetreatGroundOperator());
         stages.add(new CascadingExnerRunoffOperator());
         stages.add(new SeasonalSnowOperator(hasRidgeDrift(worldIdentity.model())));
         this.solver = new MacroPatchSolver(stages);

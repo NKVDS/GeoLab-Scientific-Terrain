@@ -8,7 +8,7 @@ public final class RetreatGroundTest {
         return new S2MacroPatchEngine(seed,S2WorldNbt.prepare(seed,model,S2WorldNbt.generationIdentity(model)));
     }
     public static void main(String[] args) {
-        var id=engine(73,S2MacroPatchEngine.VERSION).worldIdentity();
+        var id=engine(73,S2MacroPatchEngine.RETREAT_VERSION).worldIdentity();
         for (double cover : new double[]{0,.001,.3,1,5,300}) for (double rate : new double[]{.000005,.000095}) {
             double expected=com.geolab.worldgen.natural.CoverLimitedWeathering.bedrockLoss(rate,.5,cover,.35,62.5);
             double actual=HillslopeWeatheringCreepOperator.boundedLoss(rate*62.5/.325,cover);
@@ -40,7 +40,7 @@ public final class RetreatGroundTest {
                 throw new AssertionError("Rock/ice-borne debris balance: "+cut+" / "+deposited+" / "+received);
         }
         for(long seed:new long[]{73,17}) {
-            var v18=engine(seed,S2MacroPatchEngine.VERSION);
+            var v18=engine(seed,S2MacroPatchEngine.RETREAT_VERSION);
             var p=v18.macroPatch(-1,-1);
             var q=v18.macroPatch(0,-1);
             for(int z=-32;z<=0;z++) {
@@ -64,8 +64,8 @@ public final class RetreatGroundTest {
         var old=engine(73,S2MacroPatchEngine.RIDGE_VERSION);
         for(var c:old.projectChunkColumns(-7,-7)) if(c.tillTop()!=c.talusTop()) throw new AssertionError("v17 changed");
         for(int repetition=0;repetition<4;repetition++) {
-            for(var model:repetition%2==0 ? new String[]{S2MacroPatchEngine.VERSION,S2MacroPatchEngine.RIDGE_VERSION}
-                    : new String[]{S2MacroPatchEngine.RIDGE_VERSION,S2MacroPatchEngine.VERSION}) {
+            for(var model:repetition%2==0 ? new String[]{S2MacroPatchEngine.RETREAT_VERSION,S2MacroPatchEngine.RIDGE_VERSION}
+                    : new String[]{S2MacroPatchEngine.RIDGE_VERSION,S2MacroPatchEngine.RETREAT_VERSION}) {
                 var e=engine(73,model);
                 long start=System.nanoTime();
                 for(int cz=-2;cz<2;cz++) for(int cx=-2;cx<2;cx++) e.projectChunkColumns(cx,cz);

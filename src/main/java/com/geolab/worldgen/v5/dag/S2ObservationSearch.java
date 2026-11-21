@@ -36,6 +36,7 @@ public final class S2ObservationSearch {
     public static final Map<String, String> LANDFORM_LABELS;
     private static final Map<String, String> LEGACY_DAG_LABELS;
     private static final Map<String, String> RIDGE_LABELS;
+    private static final Map<String, String> RETREAT_LABELS;
     public static final Map<String, ScientificRockType> ROCK_TYPES_BY_KEY;
 
     static {
@@ -58,6 +59,8 @@ public final class S2ObservationSearch {
         RIDGE_LABELS = Map.copyOf(labels);
         labels.put("retreat_till", "S31 退冰后出露的冰碛覆盖");
         labels.put("retreat_bedrock", "S31 退冰后出露的冰蚀岩床");
+        RETREAT_LABELS = Map.copyOf(labels);
+        labels.put("asymmetric_horn", "不等侧三面角峰（偏斜角峰）");
         LANDFORM_LABELS = Collections.unmodifiableMap(labels);
 
         Map<String, ScientificRockType> rocks = new LinkedHashMap<>();
@@ -106,6 +109,7 @@ public final class S2ObservationSearch {
 
     public static Map<String, String> landformLabels(String model) {
         return S2MacroPatchEngine.VERSION.equals(model) ? LANDFORM_LABELS :
+                S2MacroPatchEngine.RETREAT_VERSION.equals(model) ? RETREAT_LABELS :
                 S2MacroPatchEngine.RIDGE_VERSION.equals(model) ? RIDGE_LABELS : LEGACY_DAG_LABELS;
     }
 
@@ -189,6 +193,10 @@ public final class S2ObservationSearch {
                 return List.of();
             }
 
+            SearchMatch bestInCell;
+            if ("asymmetric_horn".equals(searchKey)) {
+                bestInCell = findHorn(engine,px,pz,humanLabel,originX,originZ,radiusSq,bounds,cancelled);
+            } else {
             Optional<FrozenMacroPatch> hot = engine.cachedMacroPatch(px, pz);
             FrozenMacroPatch patch;
             if (hot.isPresent()) {
@@ -211,9 +219,10 @@ public final class S2ObservationSearch {
                 return List.of();
             }
 
-            SearchMatch bestInCell = findBestInPatch(
+            bestInCell = findBestInPatch(
                     engine, patch, searchKey, humanLabel, targetRock,
                     originX, originZ, radiusSq, bounds, cancelled);
+            }
             if (bestInCell == null) {
                 return List.of();
             }
@@ -233,6 +242,23 @@ public final class S2ObservationSearch {
                 ? NearestLandformSearch.Status.BUDGET_EXHAUSTED
                 : raw.status();
         return new SearchOutcome(status, match, raw.visitedCells(), coldCounter.get(), coldBudgetHit.get());
+    }
+
+    private static SearchMatch findHorn(S2MacroPatchEngine e,int px,int pz,String label,double ox,double oz,
+                                        double radiusSq,Bounds b,BooleanSupplier cancelled) {
+        var horns=e.horns().orElseThrow();
+        int x0=px*FrozenMacroPatch.PATCH_METRES,z0=pz*FrozenMacroPatch.PATCH_METRES;
+        SearchMatch best=null;
+        for(var p:horns.within(x0,z0,x0+127,z0+127,cancelled==null ? ()->false : cancelled)) {
+            int x=p.summitX(),z=p.summitZ();
+            double dist=Math.hypot(x+.5-ox,z+.5-oz);
+            if (!b.contains(x,z) || dist*dist>radiusSq || best!=null && dist>=best.distanceMetres()) continue;
+            var col=e.projectColumn(x,z);
+            int y=col.fluidOrGroundTop();
+            int[] land=pickSafeDryLanding(e,x,z,y,b);
+            best=new SearchMatch("asymmetric_horn",label,x,y,z,land[0],land[1],land[2],dist,p.describe(),col.bedrockRock());
+        }
+        return best;
     }
 
     private static boolean mightContainRockAnalytic(S2MacroPatchEngine engine, int px, int pz, ScientificRockType target) {

@@ -10,11 +10,14 @@ allprojects { project ->
         def root = workspace.resolve('build/s2-snow-world-runtime/trials').resolve(runId)
         def ridge = project.providers.gradleProperty('s2RidgeSnowWorldQa').getOrElse('false').toBoolean()
         def retreat = project.providers.gradleProperty('s2RetreatWorldQa').getOrElse('false').toBoolean()
-        if (retreat && ridge) throw new GradleException('Select one world identity')
-        def model = retreat ? 's2-retreat-ground-v18' : ridge ? 's2-ridge-snow-drift-v17' : 's2-finite-seasonal-snow-history-v8'
-        def scope = retreat ? 's2_v18_retreat_transect' : ridge ? 's2_v17_seed73_ridge_snow_reopen_v1' : 's2_v8_seed73_47chunk_fresh_save_reopen_v2'
-        def expectedChunk = retreat ? '49,-42' : ridge ? '-7,-7' : '25,25'
-        def expectedCount = retreat ? '2' : ridge ? '1' : '47'
+        def horn = project.providers.gradleProperty('s2HornWorldQa').getOrElse('false').toBoolean()
+        def seed = project.providers.gradleProperty('s2HornSeed').getOrElse('73')
+        if (!(seed in (horn ? ['73','74'] : ['73'])) || [horn,ridge,retreat].count{it} > 1)
+            throw new GradleException('Select one supported world identity and seed')
+        def model = horn ? 's2-cirque-headwalls-v19' : retreat ? 's2-retreat-ground-v18' : ridge ? 's2-ridge-snow-drift-v17' : 's2-finite-seasonal-snow-history-v8'
+        def scope = horn ? 's2_v19_asymmetric_horn' : retreat ? 's2_v18_retreat_transect' : ridge ? 's2_v17_seed73_ridge_snow_reopen_v1' : 's2_v8_seed73_47chunk_fresh_save_reopen_v2'
+        def expectedChunk = horn ? (seed == '73' ? '0,45' : '-15,45') : retreat ? '49,-42' : ridge ? '-7,-7' : '25,25'
+        def expectedCount = retreat || horn ? '2' : ridge ? '1' : '47'
         def defaultProductSha = '6382a0d3093fbed423422e433b773b7d89c37cf5417c440fb212e8e4b333e405'
         def requestedProductSha = project.providers.gradleProperty('s2SnowWorldProductSha')
                 .getOrElse(defaultProductSha).trim()
@@ -94,7 +97,7 @@ initial-enabled-packs=vanilla,mod_data
 generate-structures=false
 view-distance=2
 simulation-distance=2
-''')
+'''.replace('level-seed=73','level-seed='+seed))
             }
         }
 
@@ -109,6 +112,8 @@ simulation-distance=2
                 systemProperty 'geolab.s2SnowWorldQa', 'true'
                 systemProperty 'geolab.s2RidgeSnowWorldQa', ridge.toString()
                 systemProperty 'geolab.s2RetreatWorldQa', retreat.toString()
+                systemProperty 'geolab.s2HornWorldQa', horn.toString()
+                systemProperty 'geolab.s2HornSeed', seed
                 systemProperty 'geolab.s2SnowWorldRunId', runId
                 systemProperty 'geolab.s2SnowWorldPhase', phaseName
                 if (phaseName == 'fresh') taskBefore stage
@@ -170,14 +175,14 @@ simulation-distance=2
                             || receipt.getProperty('generator_model') != model
                             || !receipt.getProperty('generator_codec_json', '').contains('"type":"geolab:s2_seeded_alpine"')
                             || !receipt.getProperty('generator_codec_json', '').contains('"model":"' + model + '"')
-                            || receipt.getProperty('seed') != '73' || receipt.getProperty('chunk') != expectedChunk
+                            || receipt.getProperty('seed') != seed || receipt.getProperty('chunk') != expectedChunk
                             || receipt.getProperty('chunk_batch_count') != expectedCount
                             || !positive('chunk_batch_nanos')
                             || !(receipt.getProperty('chunk_batch_millis', '') ==~ /[0-9]+/)
                             || receipt.getProperty('persisted_status') != 'minecraft:full'
                             || receipt.getProperty('light_correct') != 'true'
                             || receipt.getProperty('reopen_disk_preflight_full') != (phaseName == 'reopen').toString()
-                            || (!retreat && (!positive('oracle_block_reads') || !positive('oracle_height_reads')
+                            || (!retreat && !horn && (!positive('oracle_block_reads') || !positive('oracle_height_reads')
                             || !positive('light_samples') || !positive('snow_columns')
                             || !(positive('snow_block_states') || positive('layered_snow_states'))
                             || !(receipt.getProperty('surface_y_min', '') ==~ /-?[0-9]+/)
@@ -197,6 +202,10 @@ simulation-distance=2
                             || receipt.getProperty('transect_sha256') != receipt.getProperty('semantic_sha256')
                             || !(receipt.getProperty('neighbor_payload_sha256', '') ==~ /[a-f0-9]{64}/)))
                         throw new GradleException('Missing actual cross-chunk retreat surface or geological contact')
+                    if (horn && (receipt.getProperty('horn_verified_sides') != '3' || !positive('horn_columns')
+                            || receipt.getProperty('transect_sha256') != receipt.getProperty('semantic_sha256')
+                            || !(receipt.getProperty('neighbor_payload_sha256', '') ==~ /[a-f0-9]{64}/)))
+                        throw new GradleException('Incomplete asymmetric horn or saved neighbour evidence')
                     if (ridge) {
                         if (receipt.getProperty('detached_regolith_blocks_0yr') != '0' ||
                                 receipt.getProperty('detached_till_blocks_0yr') != '75' ||

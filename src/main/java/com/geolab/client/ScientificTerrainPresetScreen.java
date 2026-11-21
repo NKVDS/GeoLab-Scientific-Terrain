@@ -850,6 +850,10 @@ public final class ScientificTerrainPresetScreen extends Screen {
             var season = draft.getSeasonality();
             var skeleton = draft.getMountainSkeleton();
 
+            long seed = context != null ? context.options().seed() : 0L;
+            boolean validOverall = draft.isValidC1(seed);
+            boolean supply = validOverall && com.geolab.worldgen.v5.dag.ops.SeededCirqueHistory.permitsIceAtSpawnHighland(
+                    draft.toClimateDraftSpec().resolveIdentity(seed, S2SeededAlpineChunkGenerator.MODEL));
             String[] infoLines = {
                 "· 气候定性: 特里瓦萨 " + zone.code() + " · " + moisture.code() + " · 季节 " + season.code(),
                 String.format(Locale.ROOT, "· 行星坐标: 纬度 %.1f° · 赤道距 %dkm · Z_eq=%d",
@@ -858,9 +862,12 @@ public final class ScientificTerrainPresetScreen extends Screen {
                 String.format(Locale.ROOT, "· 真实高程: 谷底 %dm ~ 主峰 %dm · ELA ~%.0fm",
                         draft.computeRegionalMinY() + 1024, draft.computeRegionalMaxY() + 1024,
                         draft.computeEquilibriumLineAltitude()),
-                "· 山体骨架: " + skeleton.displayNameZh() + " (" + skeleton.relativeReliefZh() + ")"
+                "· 山体骨架: " + skeleton.displayNameZh() + " (" + skeleton.relativeReliefZh() + ")",
+                !validOverall ? "· 偏斜角峰：配置待核验" : supply
+                        ? "· 偏斜角峰：出生区高处可积古冰；还需三侧冰斗不等量退蚀"
+                        : "· 偏斜角峰：出生区高程上限仍缺少古冰补给"
             };
-            int[] colors = {0xFFECEFF1, 0xFFCFD8DC, 0xFFCFD8DC, 0xFFCFD8DC};
+            int[] colors = {0xFFECEFF1, 0xFFCFD8DC, 0xFFCFD8DC, 0xFFCFD8DC, 0xFFCFD8DC};
             for (int i = 0; i < infoLines.length; i++) {
                 Component lineComp = Component.literal(infoLines[i]);
                 graphics.textWithWordWrap(this.font, lineComp, x + 8, curY, innerW, colors[i]);
@@ -871,8 +878,6 @@ public final class ScientificTerrainPresetScreen extends Screen {
             drawClippedLine(graphics, "【C1 科学自洽门禁核验】", x + 8, curY, innerW, 0xFFFFD54F, true);
             curY += this.font.lineHeight + 3;
 
-            long seed = context != null ? context.options().seed() : 0L;
-            boolean validOverall = draft.isValidC1(seed);
             boolean latOk = Math.abs(draft.getSpawnLatitudeDeg()) <= 90.0;
             boolean moistureOk = ClimateTerrainDecisionDraft.isMoistureAllowed(zone, moisture);
             boolean seasonOk = ClimateTerrainDecisionDraft.isSeasonalityAllowed(zone, season);

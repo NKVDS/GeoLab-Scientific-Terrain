@@ -1,0 +1,11 @@
+license="All Rights Reserved"
+[[mods]]
+modId="geolab_horn_wizard_qa"
+version="1"
+displayName="Isolated horn wizard acceptance (QA only)"
+[[dependencies.geolab_horn_wizard_qa]]
+modId="geolab"
+type="required"
+versionRange="[0.3.8.8]"
+ordering="AFTER"
+side="CLIENT"
