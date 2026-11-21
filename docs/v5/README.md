@@ -14,7 +14,7 @@
 | **唯一现行实现主线** | **S2 种子驱动高山高寒综合区域主线**（[`11-09 综合专题决策`](S2-ALPINE-HIGH-COLD-INTEGRATED-DIRECTION-2026-11-09.md)、[`S2 主线规范`](S2-SEEDED-ALPINE-MAINLINE-2026-11-02.md)）；S1 固定有限域已正式冻结为历史原型，停止一切 S1 扩展并废除 S1 正弦波伪外延 |
 | **活动工作树与分支** | 仓库根目录 `src/`（分支 `codex/0.3.8.5-package-docs-overhaul-ui-updates-code-fixes`）；历史子检出路径 `build/v4-fixes` 已彻底作废 |
 | **当前源码默认算法身份** | 新世界采用 [`s2-cirque-horn-family-v20`](S2-ASYMMETRIC-HORN.md)，正常建世向导接入。v18 保留[退冰覆盖](S2-RETREAT-TRANSECT.md)，v17 保留[山脊雪](S2-RIDGE-SNOW-DRIFT.md)，v16 保留原季节雪，不迁移旧世界。 |
-| **架构与地貌进度** | [不等侧三面角峰](S2-ASYMMETRIC-HORN.md)进入新世界方块生成、定位和成因说明；两种子通过实际方块剖面与保存重开，不代表其他 S01 变体完成。S31/F37、F30/F31 保留；S17/S18 仍按[有界实验](S2-DEGLACIATED-GROUND.md)认定。 |
+| **架构与地貌进度** | **S01·角峰族**（不是最小实例）已进入正式 S2 生成、定位、解释和建世向导链路；稳定变体键为 `horn_symmetric`（近对称三面）、`horn_asymmetric`（不等侧三面）、`residual_polyhedral_peak`（残余多面）、`tall_narrow_peak`（高窄）、`low_stocky_peak`（矮壮）。其中不等侧三面角峰已有两种子原生方块剖面与保存重开证据，其余四种当前已有模型/契约回归，不把它们冒充为独立客户端目视验收。S31/F37、F30/F31 保留；S17/S18 仍按[有界实验](S2-DEGLACIATED-GROUND.md)认定。 |
 | **最近构建与部署记录** | 本地验证包 `geolab-0.3.8.8.jar`，SHA-256 `0dc088d9e16d039be1eed3361020e543a0fd72633993dd0da3abf1f413ee321c`。仅在隔离客户端、服务端验证，未部署到玩家实例。 |
 | **专题范围与完成度口径** | **高山高寒自然地理综合区域**（裸岩、碎屑、古冰与现代冰雪、水系湖盆、冻土及适生植被同源推进）；旧 `79/9/3` 降级为历史交叉索引，不再作为完成率分母；旧 `3:2` 配额正式废除 |
 
