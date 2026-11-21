@@ -146,6 +146,15 @@ public final class S2CommandDiagnostics {
             lines.add(String.format(Locale.ROOT, "· 四期风吹雪净收支 %+.3f m 水当量（正值为净接收，负值为净移出）",
                     patch.netSnowDrift(wx, wz)));
         }
+        if (expl.cirqueFloorElevationMetres() != 0.0
+                || expl.cirqueThresholdElevationMetres() != 0.0
+                || expl.cirqueDepositMouthMetres() != 0.0) {
+            lines.add(String.format(Locale.ROOT,
+                    "· S01 角峰诊断: 冰斗底 Y=%.1f | 出口阈值 Y=%.1f | 开口落差=%.1fm | 壁蚀不对称=%.2f | 退缩偏心=%.2f | 出口沉积=%.2fm",
+                    expl.cirqueFloorElevationMetres(), expl.cirqueThresholdElevationMetres(),
+                    expl.cirqueOpeningDropMetres(), expl.cirqueWallAsymmetry(),
+                    expl.cirqueEccentricity(), expl.cirqueDepositMouthMetres()));
+        }
 
         // Check overlying planned sub-grid microforms
         List<FrozenMacroPatch.PlannedMicroform> hits = new ArrayList<>();

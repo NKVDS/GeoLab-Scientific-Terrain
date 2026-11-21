@@ -14,7 +14,7 @@ allprojects { project ->
         def seed = project.providers.gradleProperty('s2HornSeed').getOrElse('73')
         if (!(seed in (horn ? ['73','74'] : ['73'])) || [horn,ridge,retreat].count{it} > 1)
             throw new GradleException('Select one supported world identity and seed')
-        def model = horn ? 's2-cirque-headwalls-v19' : retreat ? 's2-retreat-ground-v18' : ridge ? 's2-ridge-snow-drift-v17' : 's2-finite-seasonal-snow-history-v8'
+        def model = horn ? 's2-cirque-horn-family-v20' : retreat ? 's2-retreat-ground-v18' : ridge ? 's2-ridge-snow-drift-v17' : 's2-finite-seasonal-snow-history-v8'
         def scope = horn ? 's2_v19_asymmetric_horn' : retreat ? 's2_v18_retreat_transect' : ridge ? 's2_v17_seed73_ridge_snow_reopen_v1' : 's2_v8_seed73_47chunk_fresh_save_reopen_v2'
         def expectedChunk = horn ? (seed == '73' ? '0,45' : '-15,45') : retreat ? '49,-42' : ridge ? '-7,-7' : '25,25'
         def expectedCount = retreat || horn ? '2' : ridge ? '1' : '47'

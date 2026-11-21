@@ -19,8 +19,12 @@ public final class SeededCirqueHistory {
     private static double coldSupply(S2WorldNbt.Identity identity, double latitude, double bedY) {
         double t = L7ClimateFields.calculateSeaLevelTemp(latitude, identity.climateThermalCode())
                 - L7ClimateFields.LAPSE_RATE*(bedY-L7ClimateFields.SEA_LEVEL_Y);
-        return RetreatGroundOperator.accumulatedIce(t,
-                L7ClimateFields.calculateSeasonalAmplitude(latitude, identity.climateThermalCode()),
+        double amp = L7ClimateFields.calculateSeasonalAmplitude(latitude, identity.climateThermalCode());
+        return coldSupply(identity, latitude, t, amp);
+    }
+
+    private static double coldSupply(S2WorldNbt.Identity identity, double latitude, double mean, double amplitude) {
+        return RetreatGroundOperator.accumulatedIce(mean, amplitude,
                 L7ClimateFields.calculateMoisturePotential(latitude, identity.moistureClass()));
     }
 
@@ -44,7 +48,7 @@ public final class SeededCirqueHistory {
                 double t = L7ClimateFields.calculateSeaLevelTemp(latitude, identity.climateThermalCode())
                         - L7ClimateFields.LAPSE_RATE*(bed[i]-L7ClimateFields.SEA_LEVEL_Y);
                 double amp = L7ClimateFields.calculateSeasonalAmplitude(latitude, identity.climateThermalCode());
-                supply[i] = coldSupply(identity,latitude,bed[i]);
+                supply[i] = coldSupply(identity,latitude,t,amp);
                 // Fraction of a sinusoidal cold-stage year in a prescribed frost-cracking
                 // window [-8,-3] C. No exact frost susceptibility is claimed for individual lithologies.
                 frost[i] = (Math.asin(Math.clamp((-3-(t-6))/amp,-1,1))

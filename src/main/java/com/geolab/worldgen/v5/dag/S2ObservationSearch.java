@@ -60,7 +60,13 @@ public final class S2ObservationSearch {
         labels.put("retreat_till", "S31 退冰后出露的冰碛覆盖");
         labels.put("retreat_bedrock", "S31 退冰后出露的冰蚀岩床");
         RETREAT_LABELS = Map.copyOf(labels);
-        labels.put("asymmetric_horn", "不等侧三面角峰（偏斜角峰）");
+        labels.put("horn_symmetric", "S01 近对称三面角峰");
+        labels.put("horn_asymmetric", "S01 不等侧三面角峰（偏斜角峰）");
+        labels.put("residual_polyhedral_peak", "S01 残余多面角峰");
+        labels.put("tall_narrow_peak", "S01 高窄角峰");
+        labels.put("low_stocky_peak", "S01 矮壮角峰");
+        // Compatibility alias retained for existing maps and teaching scripts.
+        labels.put("asymmetric_horn", "S01 不等侧三面角峰（偏斜角峰，兼容别名）");
         LANDFORM_LABELS = Collections.unmodifiableMap(labels);
 
         Map<String, ScientificRockType> rocks = new LinkedHashMap<>();
@@ -194,8 +200,8 @@ public final class S2ObservationSearch {
             }
 
             SearchMatch bestInCell;
-            if ("asymmetric_horn".equals(searchKey)) {
-                bestInCell = findHorn(engine,px,pz,humanLabel,originX,originZ,radiusSq,bounds,cancelled);
+            if (isHornQuery(searchKey)) {
+                bestInCell = findHorn(engine,px,pz,searchKey,humanLabel,originX,originZ,radiusSq,bounds,cancelled);
             } else {
             Optional<FrozenMacroPatch> hot = engine.cachedMacroPatch(px, pz);
             FrozenMacroPatch patch;
@@ -244,21 +250,30 @@ public final class S2ObservationSearch {
         return new SearchOutcome(status, match, raw.visitedCells(), coldCounter.get(), coldBudgetHit.get());
     }
 
-    private static SearchMatch findHorn(S2MacroPatchEngine e,int px,int pz,String label,double ox,double oz,
+    private static SearchMatch findHorn(S2MacroPatchEngine e,int px,int pz,String searchKey,String label,double ox,double oz,
                                         double radiusSq,Bounds b,BooleanSupplier cancelled) {
         var horns=e.horns().orElseThrow();
+        String requested = "asymmetric_horn".equals(searchKey) ? "horn_asymmetric" : searchKey;
         int x0=px*FrozenMacroPatch.PATCH_METRES,z0=pz*FrozenMacroPatch.PATCH_METRES;
         SearchMatch best=null;
-        for(var p:horns.within(x0,z0,x0+127,z0+127,cancelled==null ? ()->false : cancelled)) {
+        for(var p:horns.within(x0,z0,x0+127,z0+127,requested,cancelled==null ? ()->false : cancelled)) {
             int x=p.summitX(),z=p.summitZ();
             double dist=Math.hypot(x+.5-ox,z+.5-oz);
             if (!b.contains(x,z) || dist*dist>radiusSq || best!=null && dist>=best.distanceMetres()) continue;
             var col=e.projectColumn(x,z);
             int y=col.fluidOrGroundTop();
             int[] land=pickSafeDryLanding(e,x,z,y,b);
-            best=new SearchMatch("asymmetric_horn",label,x,y,z,land[0],land[1],land[2],dist,p.describe(),col.bedrockRock());
+            best=new SearchMatch(requested,label,x,y,z,land[0],land[1],land[2],dist,p.describe(),col.bedrockRock());
         }
         return best;
+    }
+
+    private static boolean isHornQuery(String key) {
+        return switch (key) {
+            case "asymmetric_horn", "horn_symmetric", "horn_asymmetric",
+                    "residual_polyhedral_peak", "tall_narrow_peak", "low_stocky_peak" -> true;
+            default -> false;
+        };
     }
 
     private static boolean mightContainRockAnalytic(S2MacroPatchEngine engine, int px, int pz, ScientificRockType target) {

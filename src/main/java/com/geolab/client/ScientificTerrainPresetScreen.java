@@ -863,9 +863,9 @@ public final class ScientificTerrainPresetScreen extends Screen {
                         draft.computeRegionalMinY() + 1024, draft.computeRegionalMaxY() + 1024,
                         draft.computeEquilibriumLineAltitude()),
                 "· 山体骨架: " + skeleton.displayNameZh() + " (" + skeleton.relativeReliefZh() + ")",
-                !validOverall ? "· 偏斜角峰：配置待核验" : supply
-                        ? "· 偏斜角峰：出生区高处可积古冰；还需三侧冰斗不等量退蚀"
-                        : "· 偏斜角峰：出生区高程上限仍缺少古冰补给"
+                !validOverall ? "· S01 角峰族：配置待核验" : supply
+                        ? "· S01 角峰族：高寒条件允许古冰供给；最终还须由多侧冰蚀与峰冠几何判定"
+                        : "· S01 角峰族：当前出生区高程上限不足以形成古冰供给",
             };
             int[] colors = {0xFFECEFF1, 0xFFCFD8DC, 0xFFCFD8DC, 0xFFCFD8DC, 0xFFCFD8DC};
             for (int i = 0; i < infoLines.length; i++) {

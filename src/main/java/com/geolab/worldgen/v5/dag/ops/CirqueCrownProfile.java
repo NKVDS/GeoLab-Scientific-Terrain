@@ -10,8 +10,12 @@ public final class CirqueCrownProfile {
     public record Side(CirqueSummitSources.Wall source, int oldRadius, int radius, int wallLowering) {}
     public record Profile(int summitX, int summitZ, List<Side> sides) {
         public Profile { sides = List.copyOf(sides); }
+        public boolean validHorn() {
+            return sides.size() >= 3
+                    && sides.stream().allMatch(s -> s.oldRadius >= 1 && s.radius >= 1 && s.wallLowering >= 1);
+        }
         public boolean asymmetricHorn() {
-            if (sides.size()!=3 || sides.stream().anyMatch(s -> s.oldRadius<1 || s.radius<1 || s.wallLowering<1)) return false;
+            if (sides.size()!=3 || !validHorn()) return false;
             int min = Integer.MAX_VALUE, max = 0, oldMin=Integer.MAX_VALUE, oldMax=0;
             int mostAdvance = Integer.MIN_VALUE, leastAdvance = Integer.MAX_VALUE;
             for (Side s : sides) {
@@ -25,13 +29,33 @@ public final class CirqueCrownProfile {
             return max >= 1.7*min && max-min >= 12 && max-min >= oldMax-oldMin+2
                     && mostAdvance >= 2 && mostAdvance-leastAdvance >= 2;
         }
+        public String variantKey() {
+            if (!validHorn()) return "";
+            if (sides.size() >= 4) return "residual_polyhedral_peak";
+            if (asymmetricHorn()) return "horn_asymmetric";
+            double mean = sides.stream().mapToDouble(Side::radius).average().orElse(0.0);
+            int min = sides.stream().mapToInt(Side::radius).min().orElse(0);
+            int max = sides.stream().mapToInt(Side::radius).max().orElse(0);
+            if (mean <= 48.0 && max - min < 12) return "tall_narrow_peak";
+            if (mean >= 88.0 && max - min < 16) return "low_stocky_peak";
+            return "horn_symmetric";
+        }
+        public boolean hornFamily() { return !variantKey().isEmpty(); }
         public String describe() {
             var deepest=sides.stream().max(java.util.Comparator.comparingDouble(s->s.source.loss())).orElseThrow();
             var wall=deepest.source;
             String ns=wall.wallZ()<summitZ ? "北" : wall.wallZ()>summitZ ? "南" : "";
             String ew=wall.wallX()<summitX ? "西" : wall.wallX()>summitX ? "东" : "";
             return String.format(java.util.Locale.ROOT,
-                    "不等侧三面角峰 · 后壁削低最多在%s%s侧 (%d,%d)，%.1f m；三面峰冠半径（无后壁退蚀→实际，m）：%s",
+                    "%s · 后壁削低最多在%s%s侧 (%d,%d)，%.1f m；峰冠半径（无后壁退蚀→实际，m）：%s",
+                    switch (variantKey()) {
+                        case "horn_asymmetric" -> "不等侧三面角峰";
+                        case "horn_symmetric" -> "近对称三面角峰";
+                        case "residual_polyhedral_peak" -> "残余多面角峰";
+                        case "tall_narrow_peak" -> "高窄角峰";
+                        case "low_stocky_peak" -> "矮壮角峰";
+                        default -> "角峰候选";
+                    },
                     ew,ns,wall.wallX(),wall.wallZ(),wall.loss(),
                     sides.stream().map(s->s.oldRadius+"→"+s.radius).collect(java.util.stream.Collectors.joining(" / ")));
         }

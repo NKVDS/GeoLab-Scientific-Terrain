@@ -58,6 +58,30 @@ public final class FieldKey {
     public static final FieldKey H_GLACIAL_TILL = register("h_glacial_till", ConservationGroup.SOLID_MASS, 0.0, true);
     public static final FieldKey CUT_GLACIAL = register("cut_glacial", ConservationGroup.SOLID_MASS, 0.0, true);
 
+    /** S01 final cirque floor elevation derived from post-occupation bedrock (m). */
+    public static final FieldKey CIRQUE_FLOOR_ELEVATION = register(
+            "cirque_floor_elevation", ConservationGroup.NONE, 0.0, false);
+
+    /** S01 lowest preserved outlet threshold elevation around an occupied cirque (m). */
+    public static final FieldKey CIRQUE_THRESHOLD_ELEVATION = register(
+            "cirque_threshold_elevation", ConservationGroup.NONE, 0.0, false);
+
+    /** S01 wall-height asymmetry ratio, derived from directional wall evacuation [0, 1]. */
+    public static final FieldKey CIRQUE_WALL_ASYMMETRY = register(
+            "cirque_wall_asymmetry", ConservationGroup.NONE, 0.0, true);
+
+    /** S01 outlet opening drop: lowest outlet threshold minus floor elevation (m). */
+    public static final FieldKey CIRQUE_OPENING_DROP = register(
+            "cirque_opening_drop", ConservationGroup.NONE, 0.0, true);
+
+    /** S01 eccentricity ratio from the vector sum of directional wall retreat [0, 1]. */
+    public static final FieldKey CIRQUE_ECCENTRICITY = register(
+            "cirque_eccentricity", ConservationGroup.NONE, 0.0, true);
+
+    /** S01 solid material bulk thickness arriving at the generated cirque outlet (m). */
+    public static final FieldKey CIRQUE_DEPOSIT_MOUTH = register(
+            "cirque_deposit_mouth", ConservationGroup.SOLID_MASS, 0.0, true);
+
     /** High-energy channel/fan rounded bedload gravel bulk thickness h_alluvial_gravel >= 0 (m). */
     public static final FieldKey H_ALLUVIAL_GRAVEL = register("h_alluvial_gravel", ConservationGroup.SOLID_MASS, 0.0, true);
 

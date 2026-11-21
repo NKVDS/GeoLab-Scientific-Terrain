@@ -19,6 +19,9 @@ public final class CirqueHornObservations {
         this.terrain=terrain; this.history=history;
     }
     public List<CirqueCrownProfile.Profile> within(int x0,int z0,int x1,int z1,BooleanSupplier cancelled) {
+        return within(x0, z0, x1, z1, null, cancelled);
+    }
+    public List<CirqueCrownProfile.Profile> within(int x0,int z0,int x1,int z1,String variantKey,BooleanSupplier cancelled) {
         if (x1<x0 || z1<z0 || (long)x1-x0>256 || (long)z1-z0>256) throw new IllegalArgumentException("observation extent");
         int width=CirquePatchOperator.TILE_METRES;
         var out=new ArrayList<CirqueCrownProfile.Profile>();
@@ -30,7 +33,8 @@ public final class CirqueHornObservations {
                 for(var c:list) {
                     if(c.x()<x0-24 || c.x()>x1+24 || c.z()<z0-24 || c.z()>z1+24) continue;
                     if(cancelled.getAsBoolean()) return List.of();
-                    measured(c).filter(p->p.summitX()>=x0 && p.summitX()<=x1 && p.summitZ()>=z0 && p.summitZ()<=z1)
+                    measured(c).filter(p->p.summitX()>=x0 && p.summitX()<=x1 && p.summitZ()>=z0 && p.summitZ()<=z1
+                            && (variantKey == null || variantKey.equals(p.variantKey())))
                             .ifPresent(out::add);
                 }
             }
@@ -48,7 +52,7 @@ public final class CirqueHornObservations {
         }
         var p=CirqueCrownProfile.measure(c,(x,z)->control.projectColumn(x,z).bedrockTop(),
                 (x,z)->terrain.projectColumn(x,z).bedrockTop(),com.geolab.worldgen.performance.PlanningCancellation::checkpoint)
-                .filter(CirqueCrownProfile.Profile::asymmetricHorn);
+                .filter(CirqueCrownProfile.Profile::hornFamily);
         if(measurements.size()>=128) measurements.pollFirstEntry();
         measurements.put(key,p);
         return p;

@@ -9,6 +9,7 @@ public final class AsymmetricHornTest {
     static void require(boolean condition,String message) { if(!condition) throw new AssertionError(message); }
     public static void main(String[] args) {
         CirqueWallHistoryTest.main(args);
+        S01HornFamilyTest.main(args);
         for(long seed:new long[]{73,74}) {
             var e=S2MacroPatchEngine.createDefault(seed);
             int sx=seed==73?0:-240, sz=720, m=CirqueWallHistory.SPACING, half=CirqueWallHistory.CATCHMENT_HALO+10;
@@ -54,8 +55,9 @@ public final class AsymmetricHornTest {
             System.out.printf("HORN_CONTROL seed=%d source=%d,%d full=%.3f weak=%.3f dry=0 %s%n",
                     seed,face.toeX(),face.toeZ(),face.loss(),loss,match.getFirst().describe());
         }
-        var ordinary=S2MacroPatchEngine.createDefault(73).horns().orElseThrow().within(-1570,685,-1550,705,()->false);
-        require(ordinary.isEmpty(),"near-symmetric natural peak was classified");
+        var ordinary=S2MacroPatchEngine.createDefault(73).horns().orElseThrow().within(-1570,685,-1550,705,
+                "horn_asymmetric",()->false);
+        require(ordinary.isEmpty(),"near-symmetric natural peak was classified as asymmetric");
         require(!S2ObservationSearch.landformLabels(S2MacroPatchEngine.RETREAT_VERSION).containsKey("asymmetric_horn"),
                 "v18 advertised new observation");
         for(int round=0;round<4;round++) {

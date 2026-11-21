@@ -26,7 +26,14 @@ public final class CirqueWallHistoryTest {
         check(r.peakIce()[toe] == 24 && r.transportedIce()[toe] > 0, "occupied toe discharges ice");
         check(r.depositedSolid()[toe+1] == received && r.bedCut()[toe] > 0, "separate bed and outlet");
         Arrays.fill(ice, 0);
-        check(sum(CirqueWallHistory.evolve(in, () -> {}).wallCut()) == 0, "ice-free control");
+        var dry = CirqueWallHistory.evolve(in, () -> {});
+        double[][] dryArrays = {dry.wallCut(), dry.bedCut(), dry.depositedSolid(), dry.peakIce(),
+                dry.transportedIce(), dry.retreatX(), dry.retreatZ(), dry.wallByToeDirection()};
+        for (int i = 0; i < dryArrays.length; i++) {
+            check(dryArrays[i].length == (i == 7 ? n*8 : n), "ice-free result extent");
+            check(sum(dryArrays[i]) == 0, "ice-free result is zero");
+            for (int j = 0; j < i; j++) check(dryArrays[i] != dryArrays[j], "ice-free arrays are independent");
+        }
         Arrays.fill(ice, 24);
         for (int i = 0; i < n; i++) { z[i] = 160 - 3*(i%side); floor[i] = z[i]-1; }
         var plane = CirqueWallHistory.evolve(in, () -> {});

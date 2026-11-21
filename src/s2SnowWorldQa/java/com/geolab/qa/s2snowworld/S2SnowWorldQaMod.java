@@ -58,7 +58,7 @@ public final class S2SnowWorldQaMod {
     private static final String SCOPE = HORN ? "s2_v19_asymmetric_horn" : RETREAT ? "s2_v18_retreat_transect" : RIDGE ? "s2_v17_seed73_ridge_snow_reopen_v1"
             : "s2_v8_seed73_47chunk_fresh_save_reopen_v2";
     private static final String WORLD_NAME = "GeoLab-S2-Snow-World-QA";
-    private static final String MODEL = HORN ? "s2-cirque-headwalls-v19" : RETREAT ? "s2-retreat-ground-v18" : RIDGE ? "s2-ridge-snow-drift-v17" : S2AlpineSnowHistory.VERSION;
+    private static final String MODEL = HORN ? "s2-cirque-horn-family-v20" : RETREAT ? "s2-retreat-ground-v18" : RIDGE ? "s2-ridge-snow-drift-v17" : S2AlpineSnowHistory.VERSION;
     private static final long SEED = HORN ? Long.getLong("geolab.s2HornSeed",73L) : 73L;
     private static final ChunkPos TARGET = HORN ? new ChunkPos(SEED==73 ? 0 : -15,45) : RETREAT ? new ChunkPos(49,-42) : RIDGE ? new ChunkPos(-7, -7) : new ChunkPos(25, 25);
     private static final ChunkPos NEIGHBOR = new ChunkPos(TARGET.x()-1,TARGET.z());

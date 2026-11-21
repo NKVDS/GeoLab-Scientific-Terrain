@@ -28,9 +28,9 @@ public final class CirqueSummitSources {
             if (!summit) continue;
             List<Wall> faces = attachedWalls(w,x,z);
             if (faces.size() < 3) continue;
-            var triplet = enclosingTriplet(faces);
-            if (!triplet.isEmpty())
-                candidates.add(new Candidate(world(w.minNodeX(),x),world(w.minNodeZ(),z),triplet));
+            var enclosing = enclosingFaces(faces);
+            if (!enclosing.isEmpty())
+                candidates.add(new Candidate(world(w.minNodeX(),x),world(w.minNodeZ(),z),enclosing));
         }
         return List.copyOf(candidates);
     }
@@ -69,16 +69,43 @@ public final class CirqueSummitSources {
         return faces;
     }
 
+    private static List<Wall> enclosingFaces(List<Wall> faces) {
+        if (faces.size() >= 4) {
+            List<Wall> best = List.of();
+            double bestLoss = -1.0;
+            for (int a = 0; a < faces.size(); a++) for (int b = a + 1; b < faces.size(); b++)
+                for (int c = b + 1; c < faces.size(); c++) for (int d = c + 1; d < faces.size(); d++) {
+                    var selected = List.of(faces.get(a), faces.get(b), faces.get(c), faces.get(d));
+                    if (!encloses(selected, Math.PI / 12.0)) continue;
+                    double loss = selected.stream().mapToDouble(Wall::loss).sum();
+                    if (loss > bestLoss) {
+                        bestLoss = loss;
+                        best = selected;
+                    }
+                }
+            if (!best.isEmpty()) return best;
+        }
+        return enclosingTriplet(faces);
+    }
+
     private static List<Wall> enclosingTriplet(List<Wall> faces) {
         for (int a=0; a<faces.size(); a++) for (int b=a+1; b<faces.size(); b++)
             for (int c=b+1; c<faces.size(); c++) {
-                var f=faces.get(a); var g=faces.get(b); var j=faces.get(c);
-                double[] ang={f.angle,g.angle,j.angle}; Arrays.sort(ang);
-                double gap1=ang[1]-ang[0], gap2=ang[2]-ang[1], gap3=2*Math.PI-gap1-gap2;
-                if (Math.min(gap1,Math.min(gap2,gap3)) >= Math.PI/6 && Math.max(gap1,Math.max(gap2,gap3)) < Math.PI)
-                    return List.of(f,g,j);
+                var selected = List.of(faces.get(a), faces.get(b), faces.get(c));
+                if (encloses(selected, Math.PI / 6.0)) return selected;
             }
         return List.of();
+    }
+
+    private static boolean encloses(List<Wall> selected, double minimumGap) {
+        double[] ang = selected.stream().mapToDouble(Wall::angle).sorted().toArray();
+        double smallest = Double.POSITIVE_INFINITY, largest = 0.0;
+        for (int i = 0; i < ang.length; i++) {
+            double gap = i + 1 < ang.length ? ang[i + 1] - ang[i] : 2 * Math.PI - ang[i] + ang[0];
+            smallest = Math.min(smallest, gap);
+            largest = Math.max(largest, gap);
+        }
+        return smallest >= minimumGap && largest < Math.PI;
     }
 
     private static int world(int min, int index) { return (min+index)*CirqueWallHistory.SPACING; }

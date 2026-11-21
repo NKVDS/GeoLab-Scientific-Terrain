@@ -64,24 +64,25 @@ public final class CirqueWallHistory {
         if (s < 5 || s > 256) throw new IllegalArgumentException("cirque support size");
         for (var a : new double[][] {in.bed, in.floor, in.fractureDepth, in.coldIce, in.frostActivity})
             if (a.length != n) throw new IllegalArgumentException("cirque support extent");
-        double[] wall = new double[n], basal = new double[n], deposit = new double[n], peak = new double[n],
-                throughput = new double[n], retreatX = new double[n], retreatZ = new double[n];
-        double[] bed = in.bed.clone(), surface = new double[n], ice = new double[n], flux = new double[n],
-                demand = new double[n], scale = new double[n], edges = new double[n*8], load = new double[n];
-        int[] outlet = new int[n], offset = new int[8], slopeOutlet = new int[n];
-        double[] feeder = new double[n], nextFeed = new double[n], delivered = new double[n];
-        for (int d = 0; d < 8; d++) offset[d] = DZ[d]*s + DX[d];
         boolean anyIce = false;
         for (int i = 0; i < n; i++) {
-            if (!Double.isFinite(bed[i]) || !Double.isFinite(in.floor[i]) || in.floor[i] > bed[i]
+            if (!Double.isFinite(in.bed[i]) || !Double.isFinite(in.floor[i]) || in.floor[i] > in.bed[i]
                     || !Double.isFinite(in.fractureDepth[i]) || in.fractureDepth[i] < 0
                     || !Double.isFinite(in.coldIce[i]) || in.coldIce[i] < 0
                     || !(in.frostActivity[i] >= 0 && in.frostActivity[i] <= 1))
                 throw new IllegalArgumentException("invalid cirque forcing at " + i);
             anyIce |= in.coldIce[i] > 0;
         }
-        var result = new Result(wall, basal, deposit, peak, throughput, retreatX, retreatZ, new double[8*n]);
+        double[] wall = new double[n], basal = new double[n], deposit = new double[n], peak = new double[n],
+                throughput = new double[n], retreatX = new double[n], retreatZ = new double[n],
+                wallByToeDirection = new double[8*n];
+        var result = new Result(wall, basal, deposit, peak, throughput, retreatX, retreatZ, wallByToeDirection);
         if (!anyIce) return result;
+        double[] bed = in.bed.clone(), surface = new double[n], ice = new double[n], flux = new double[n],
+                demand = new double[n], scale = new double[n], edges = new double[n*8], load = new double[n];
+        int[] outlet = new int[n], offset = new int[8], slopeOutlet = new int[n];
+        double[] feeder = new double[n], nextFeed = new double[n], delivered = new double[n];
+        for (int d = 0; d < 8; d++) offset[d] = DZ[d]*s + DX[d];
         for (int epoch = 0; epoch < STAGES; epoch++) {
             checkpoint.run();
             Arrays.fill(demand, 0); Arrays.fill(load, 0); Arrays.fill(edges, 0);

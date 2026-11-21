@@ -30,7 +30,7 @@ import net.minecraft.core.Direction;
  * lock-free spectral-split 1m projection and full geological provenance tracing.</p>
  */
 public final class S2MacroPatchEngine {
-    public static final String VERSION = "s2-cirque-headwalls-v19";
+    public static final String VERSION = "s2-cirque-horn-family-v20";
     public static final String RETREAT_VERSION = "s2-retreat-ground-v18";
     public static final String RIDGE_VERSION = "s2-ridge-snow-drift-v17";
     public static final String LEGACY_DAG_VERSION = "s2-layered-field-dag-v16";
@@ -60,6 +60,12 @@ public final class S2MacroPatchEngine {
             double regolithMetres,
             double talusMetres,
             double glacialTillMetres,
+            double cirqueFloorElevationMetres,
+            double cirqueThresholdElevationMetres,
+            double cirqueWallAsymmetry,
+            double cirqueOpeningDropMetres,
+            double cirqueEccentricity,
+            double cirqueDepositMouthMetres,
             double alluvialGravelMetres,
             double alluvialSiltMetres,
             double annualDischargeM3,
@@ -241,6 +247,12 @@ public final class S2MacroPatchEngine {
                 patch.hRegolith(idx),
                 patch.hTalus(idx),
                 patch.hGlacialTill(idx),
+                patch.cirqueFloorElevation(idx),
+                patch.cirqueThresholdElevation(idx),
+                patch.cirqueWallAsymmetry(idx),
+                patch.cirqueOpeningDrop(idx),
+                patch.cirqueEccentricity(idx),
+                patch.cirqueDepositMouth(idx),
                 patch.hAlluvialGravel(idx),
                 patch.hAlluvialSilt(idx),
                 patch.qDischarge(idx),
