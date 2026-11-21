@@ -85,7 +85,7 @@ public final class S2CommandDiagnostics {
 
         double totalBedrockCut = Math.max(0.0, patch.zInitial(idx) - patch.zBedrock(idx));
         double weatheringCutApprox = Math.max(0.0,
-                totalBedrockCut - expl.cutMassWastingMetres() - expl.cutFluvialMetres());
+                totalBedrockCut - expl.cutMassWastingMetres() - expl.cutFluvialMetres() - patch.cutGlacial(idx));
 
         ColumnHorizons cols = expl.columnHorizons();
         int groundY = cols.groundTop();
@@ -117,9 +117,9 @@ public final class S2CommandDiagnostics {
                 rock.mohsReference(), rock.bulkDensityKgM3()));
 
         lines.add(String.format(Locale.ROOT,
-                "· 三源剥蚀高程: 初始 Y=%.1f (H=%dm) → 现基岩 Y=%d (H=%dm) | 总切=%.2fm [崩塌=%.2fm, 流水=%.2fm, 风化余项=%.2fm]",
+                "· 剥蚀高程: 初始 Y=%.1f (H=%dm) → 现基岩 Y=%d (H=%dm) | 总切=%.2fm [崩塌=%.2fm, 流水=%.2fm, 冰蚀=%.2fm, 风化余项=%.2fm]",
                 expl.initialElevationY(), hInitial, cols.bedrockTop(), hBedrock,
-                totalBedrockCut, expl.cutMassWastingMetres(), expl.cutFluvialMetres(), weatheringCutApprox));
+                totalBedrockCut, expl.cutMassWastingMetres(), expl.cutFluvialMetres(), patch.cutGlacial(idx), weatheringCutApprox));
 
         lines.add(String.format(Locale.ROOT,
                 "· 地层层序 (4m连续 → 1m方块): 地面 Y=%d (H=%dm) | 残积=%.2fm%s | 崩积=%.2fm%s | 冰碛=%.2fm%s | 砂砾=%.2fm%s | 粉砂=%.2fm%s",
@@ -127,7 +127,7 @@ public final class S2CommandDiagnostics {
                 expl.regolithMetres(), spanTag(cols.bedrockTop(), cols.regolithTop()),
                 expl.talusMetres(), spanTag(cols.regolithTop(), cols.talusTop()),
                 expl.glacialTillMetres(), expl.glacialTillMetres() <= 1e-6 && cols.tillTop() == cols.talusTop()
-                        ? "[Wave-1预留]" : spanTag(cols.talusTop(), cols.tillTop()),
+                        ? "" : spanTag(cols.talusTop(), cols.tillTop()),
                 expl.alluvialGravelMetres(), spanTag(cols.tillTop(), cols.gravelTop()),
                 expl.alluvialSiltMetres(), spanTag(cols.gravelTop(), cols.siltTop())));
 
@@ -139,7 +139,10 @@ public final class S2CommandDiagnostics {
                 expl.spillwayKeepout() ? " [⚠ 泄水主槽保护带 Q≥220: 屏蔽巨砾堵塞]" : "",
                 expl.snowWaterEquivalentMetres(), snowDispM, cols.snowBlocks(), cols.snowLayers()));
 
-        if (S2MacroPatchEngine.VERSION.equals(id.model())) {
+        if (S2MacroPatchEngine.VERSION.equals(id.model()) && cols.tillTop() > cols.talusTop()) {
+            lines.add("· 古冰沿冰面坡降搬运从岩床剥下的碎屑，退冰后留在此列；后期积雪另计。");
+        }
+        if (S2MacroPatchEngine.hasRidgeDrift(id.model())) {
             lines.add(String.format(Locale.ROOT, "· 四期风吹雪净收支 %+.3f m 水当量（正值为净接收，负值为净移出）",
                     patch.netSnowDrift(wx, wz)));
         }

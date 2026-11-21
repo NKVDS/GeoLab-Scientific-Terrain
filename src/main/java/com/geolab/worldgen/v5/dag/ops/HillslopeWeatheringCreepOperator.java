@@ -38,7 +38,16 @@ public final class HillslopeWeatheringCreepOperator implements GeoOperator {
             FieldKey.H_REGOLITH
     );
 
-    public HillslopeWeatheringCreepOperator() {}
+    private final boolean compactWeathering;
+    public HillslopeWeatheringCreepOperator() { this(false); }
+    public HillslopeWeatheringCreepOperator(boolean compactWeathering) { this.compactWeathering = compactWeathering; }
+
+    // Here rate*DT/solidDepth < .019; the degree-7 log1p remainder is smaller
+    // than 3e-15 in thickness. Keep the general log-domain solver for old identities.
+    static double boundedLoss(double precomputed, double cover) {
+        double u = precomputed * Math.exp(-cover / DECAY_DEPTH);
+        return (1-POROSITY)*DECAY_DEPTH*u*(1-u*(.5-u*(1./3-u*(.25-u*(.2-u*(1./6-u/7))))));
+    }
 
     @Override
     public String id() {
@@ -104,6 +113,7 @@ public final class HillslopeWeatheringCreepOperator implements GeoOperator {
                     rate *= frostBoost;
                 }
                 nodeRate[i] = Math.clamp(rate, 0.000005, 0.000095);
+                if (compactWeathering) nodeRate[i] *= DT / ((1-POROSITY)*DECAY_DEPTH);
             }
         }
 
@@ -119,7 +129,8 @@ public final class HillslopeWeatheringCreepOperator implements GeoOperator {
                 for (int lx = wInset; lx < wEnd; lx++) {
                     int i = row + lx;
                     double cover = solid[i] / SOLID_AREA;
-                    double loss = CoverLimitedWeathering.bedrockLoss(nodeRate[i], DECAY_DEPTH, cover, POROSITY, DT);
+                    double loss = compactWeathering ? boundedLoss(nodeRate[i], cover)
+                            : CoverLimitedWeathering.bedrockLoss(nodeRate[i], DECAY_DEPTH, cover, POROSITY, DT);
                     zBedrock[i] -= loss;
                     solid[i] += loss * AREA;
                     surface[i] = zBedrock[i] + solid[i] / SOLID_AREA;
@@ -134,6 +145,22 @@ public final class HillslopeWeatheringCreepOperator implements GeoOperator {
                     double outgoing = 0.0;
                     double cover = solid[i] / SOLID_AREA;
                     double mobility = cover / (cover + 0.5);
+                    if (compactWeathering) {
+                        double factor = DIFFUSIVITY * DT * (1 - POROSITY) * mobility;
+                        double h = surface[i];
+                        double west = Math.max(0, h - surface[i-1]) * factor;
+                        double east = Math.max(0, h - surface[i+1]) * factor;
+                        double north = Math.max(0, h - surface[i-side]) * factor;
+                        double south = Math.max(0, h - surface[i+side]) * factor;
+                        double sum = west + east + north + south;
+                        double limit = sum > solid[i] ? solid[i] / sum : 1;
+                        request[0][i] = west * limit;
+                        request[1][i] = east * limit;
+                        request[2][i] = north * limit;
+                        request[3][i] = south * limit;
+                        scale[i] = request[0][i]+request[1][i]+request[2][i]+request[3][i];
+                        continue;
+                    }
                     for (int d = 0; d < 4; d++) {
                         int j = (lz + DZ[d]) * side + (lx + DX[d]);
                         double q = SedimentDiffusionFlux.requestedSolid(
@@ -151,6 +178,11 @@ public final class HillslopeWeatheringCreepOperator implements GeoOperator {
                 int row = lz * side;
                 for (int lx = uInset; lx < uEnd; lx++) {
                     int i = row + lx;
+                    if (compactWeathering) {
+                        double in = request[1][i-1] + request[0][i+1] + request[3][i-side] + request[2][i+side];
+                        next[i] = Math.max(0, solid[i] - scale[i]) + in;
+                        continue;
+                    }
                     double out = 0.0;
                     double in = 0.0;
                     for (int d = 0; d < 4; d++) {

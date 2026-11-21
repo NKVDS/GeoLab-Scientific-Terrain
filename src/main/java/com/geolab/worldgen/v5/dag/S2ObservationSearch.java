@@ -35,6 +35,7 @@ public final class S2ObservationSearch {
 
     public static final Map<String, String> LANDFORM_LABELS;
     private static final Map<String, String> LEGACY_DAG_LABELS;
+    private static final Map<String, String> RIDGE_LABELS;
     public static final Map<String, ScientificRockType> ROCK_TYPES_BY_KEY;
 
     static {
@@ -54,6 +55,9 @@ public final class S2ObservationSearch {
         LEGACY_DAG_LABELS = Collections.unmodifiableMap(new LinkedHashMap<>(labels));
         labels.put("lee_snow_patch", "F30 背风积雪斑");
         labels.put("wind_scoured_crest", "F31 风吹少雪脊面");
+        RIDGE_LABELS = Map.copyOf(labels);
+        labels.put("retreat_till", "S31 退冰后出露的冰碛覆盖");
+        labels.put("retreat_bedrock", "S31 退冰后出露的冰蚀岩床");
         LANDFORM_LABELS = Collections.unmodifiableMap(labels);
 
         Map<String, ScientificRockType> rocks = new LinkedHashMap<>();
@@ -101,7 +105,8 @@ public final class S2ObservationSearch {
     private S2ObservationSearch() {}
 
     public static Map<String, String> landformLabels(String model) {
-        return S2MacroPatchEngine.VERSION.equals(model) ? LANDFORM_LABELS : LEGACY_DAG_LABELS;
+        return S2MacroPatchEngine.VERSION.equals(model) ? LANDFORM_LABELS :
+                S2MacroPatchEngine.RIDGE_VERSION.equals(model) ? RIDGE_LABELS : LEGACY_DAG_LABELS;
     }
 
     public static Optional<ScientificRockType> parseRockType(String raw) {
@@ -405,6 +410,8 @@ public final class S2ObservationSearch {
         }
 
         return switch (searchKey) {
+            case "retreat_till" -> till > 0 ? String.format(Locale.ROOT, "退冰覆盖 %.2fm", till) : null;
+            case "retreat_bedrock" -> patch.cutGlacial(idx) > .01 ? "此处岩床有古冰剥蚀记录" : null;
             case "rockfall_scar" -> (cutM >= 0.35 && (tal + reg) < 0.50)
                     ? String.format(Locale.ROOT, "岩崩剥蚀=%.2fm, 残存覆土=%.2fm", cutM, tal + reg) : null;
             case "talus_apron" -> (tal >= 0.80)
@@ -458,6 +465,8 @@ public final class S2ObservationSearch {
             return cols.bedrockRock() == targetRock;
         }
         return switch (searchKey) {
+            case "retreat_till" -> cols.tillTop() > cols.talusTop() && cols.top() == cols.tillTop();
+            case "retreat_bedrock" -> cols.top() == cols.bedrockTop();
             case "rockfall_scar" -> cols.top() - cols.bedrockTop() <= 1;
             case "talus_apron" -> cols.talusTop() > cols.regolithTop();
             case "alluvial_gravel" -> cols.gravelTop() > cols.tillTop();

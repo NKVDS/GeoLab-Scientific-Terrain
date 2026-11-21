@@ -387,6 +387,12 @@ tasks.register('verifyS2RidgeDrift', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.v5.dag.ops.RidgeSnowDriftTest'
 }
+tasks.register('verifyS2RetreatGround', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.dag.ops.RetreatGroundTest'
+}
 tasks.register('verifyS2SeasonalRidgeSnow', JavaExec) {
     group = 'verification'
     dependsOn tasks.named('testClasses')

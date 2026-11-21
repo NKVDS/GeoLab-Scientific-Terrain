@@ -52,14 +52,16 @@ import org.slf4j.LoggerFactory;
 public final class S2SnowWorldQaMod {
     private static final Logger LOGGER = LoggerFactory.getLogger(S2SnowWorldQaMod.class);
     private static final boolean RIDGE = Boolean.getBoolean("geolab.s2RidgeSnowWorldQa");
-    private static final String SCOPE = RIDGE ? "s2_v17_seed73_ridge_snow_reopen_v1"
+    private static final boolean RETREAT = Boolean.getBoolean("geolab.s2RetreatWorldQa");
+    private static final String SCOPE = RETREAT ? "s2_v18_retreat_transect" : RIDGE ? "s2_v17_seed73_ridge_snow_reopen_v1"
             : "s2_v8_seed73_47chunk_fresh_save_reopen_v2";
     private static final String WORLD_NAME = "GeoLab-S2-Snow-World-QA";
-    private static final String MODEL = RIDGE ? "s2-ridge-snow-drift-v17" : S2AlpineSnowHistory.VERSION;
+    private static final String MODEL = RETREAT ? "s2-retreat-ground-v18" : RIDGE ? "s2-ridge-snow-drift-v17" : S2AlpineSnowHistory.VERSION;
     private static final long SEED = 73L;
-    private static final ChunkPos TARGET = RIDGE ? new ChunkPos(-7, -7) : new ChunkPos(25, 25);
+    private static final ChunkPos TARGET = RETREAT ? new ChunkPos(49,-42) : RIDGE ? new ChunkPos(-7, -7) : new ChunkPos(25, 25);
+    private static final ChunkPos NEIGHBOR = new ChunkPos(TARGET.x()-1,TARGET.z());
     private static final String TARGET_COORDS = TARGET.x() + "," + TARGET.z();
-    private static final int EXPECTED_CHUNKS = RIDGE ? 1 : 47;
+    private static final int EXPECTED_CHUNKS = RETREAT ? 2 : RIDGE ? 1 : 47;
     private static final int MAX_CHUNK_BYTES = 64 * 1024 * 1024;
     private static Path root;
     private static String runId;
@@ -103,6 +105,11 @@ public final class S2SnowWorldQaMod {
             requireReceiptIdentity(fresh, "fresh");
             DiskChunk disk = readDiskChunk(world);
             requireSavedFullChunk(disk.tag());
+            if (RETREAT) {
+                var next = readDiskChunk(world, NEIGHBOR);
+                requireSavedFullChunk(next.tag(), NEIGHBOR);
+                require(next.payloadSha256().equals(fresh.getProperty("neighbor_payload_sha256")), "Neighbor changed before reopen");
+            }
             require(disk.payloadSha256().equals(fresh.getProperty("disk_payload_sha256")),
                     "Saved target payload changed before reopen loading");
             requireLevelData(world);
@@ -135,7 +142,7 @@ public final class S2SnowWorldQaMod {
             generatorCodecJson = encoded.toString();
             LevelChunk targetChunk = null;
             long batchStarted = System.nanoTime();
-            int radius = RIDGE ? 0 : 3;
+            int radius = RIDGE || RETREAT ? 0 : 3;
             for (int dz = -radius; dz <= radius; dz++) for (int dx = -radius; dx <= radius; dx++) {
                 if ((dx == -3 && dz == -3) || (dx == 3 && dz == 3)) continue;
                 int chunkX = TARGET.x() + dx, chunkZ = TARGET.z() + dz;
@@ -145,16 +152,24 @@ public final class S2SnowWorldQaMod {
                 chunkBatchCount++;
                 if (dx == 0 && dz == 0) targetChunk = loaded;
             }
+            if (RETREAT) {
+                var neighbor=level.getChunk(NEIGHBOR.x(),NEIGHBOR.z());
+                require(neighbor.getPersistedStatus()==ChunkStatus.FULL && neighbor.isLightCorrect(), "Neighbor not ready");
+                chunkBatchCount++;
+                retreatCover=RetreatTransect.inspect(level,targetChunk,neighbor);
+            }
             chunkBatchNanos = System.nanoTime() - batchStarted;
             chunkBatchMillis = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(chunkBatchNanos);
             require(chunkBatchCount == EXPECTED_CHUNKS && chunkBatchNanos > 0 && targetChunk != null,
                     "Requested chunk batch was not completed");
             require(targetChunk.isLightCorrect(), "Target runtime chunk is not light-correct");
-            snapshot = inspect(level, targetChunk);
+            if (RETREAT) {
+                snapshot = new Snapshot(retreatCover.getProperty("transect_sha256"),0,0,0,0,0,0,0,0,"");
+            } else snapshot = inspect(level, targetChunk);
             if (RIDGE) retreatCover = S2RetreatCoverProbe.verify(level.palettedContainerFactory());
             if (phase.equals("reopen")) {
                 Properties fresh = loadReceipt(root.resolve("s2-snow-world-fresh.properties"));
-                if (RIDGE) for (var key : retreatCover.stringPropertyNames())
+                if (RIDGE || RETREAT) for (var key : retreatCover.stringPropertyNames())
                     require(retreatCover.getProperty(key).equals(fresh.getProperty(key)), "Detached cover replay differs: " + key);
                 require(snapshot.semanticSha256().equals(fresh.getProperty("semantic_sha256")),
                         "Reopened target differs from the fresh runtime snapshot");
@@ -183,7 +198,12 @@ public final class S2SnowWorldQaMod {
             DiskChunk disk = readDiskChunk(world);
             requireSavedFullChunk(disk.tag());
             Properties receipt = new Properties();
-            if (RIDGE) receipt.putAll(retreatCover);
+            if (RIDGE || RETREAT) receipt.putAll(retreatCover);
+            if (RETREAT) {
+                var next=readDiskChunk(world, NEIGHBOR);
+                requireSavedFullChunk(next.tag(),NEIGHBOR);
+                receipt.setProperty("neighbor_payload_sha256",next.payloadSha256());
+            }
             receipt.setProperty("run_id", runId);
             receipt.setProperty("phase", phase);
             receipt.setProperty("scope", SCOPE);
@@ -199,6 +219,7 @@ public final class S2SnowWorldQaMod {
             receipt.setProperty("chunk_batch_millis", Long.toString(chunkBatchMillis));
             receipt.setProperty("persisted_status", "minecraft:full");
             receipt.setProperty("light_correct", "true");
+            if (!RETREAT) {
             receipt.setProperty("oracle_block_reads", Long.toString(snapshot.blockReads()));
             receipt.setProperty("oracle_height_reads", Long.toString(snapshot.heightReads()));
             receipt.setProperty("light_samples", Integer.toString(snapshot.lightSamples()));
@@ -214,6 +235,7 @@ public final class S2SnowWorldQaMod {
             receipt.setProperty("snow_witness_y", witness[1]);
             receipt.setProperty("snow_witness_z", witness[2]);
             receipt.setProperty("snow_witness_layers", witness[3]);
+            }
             receipt.setProperty("semantic_sha256", snapshot.semanticSha256());
             receipt.setProperty("disk_payload_sha256", disk.payloadSha256());
             receipt.setProperty("reopen_disk_preflight_full", Boolean.toString(phase.equals("reopen")));
@@ -231,7 +253,8 @@ public final class S2SnowWorldQaMod {
     private static Snapshot inspect(net.minecraft.server.level.ServerLevel level, LevelChunk chunk) throws Exception {
         var oracle = RIDGE ? null : new S2AlpineSnowHistory(SEED,
                 new S2RunoffHistory(new S2RockfallHistory(new S2InheritedRelief(SEED))));
-        var horizons = RIDGE ? S2MacroPatchEngine.createDefault(SEED).projectChunkColumns(TARGET.x(), TARGET.z()) : null;
+        var horizons = RIDGE ? new S2MacroPatchEngine(SEED,S2WorldNbt.prepare(SEED,MODEL,
+                S2WorldNbt.generationIdentity(MODEL))).projectChunkColumns(TARGET.x(), TARGET.z()) : null;
         if (RIDGE) {
             requireSnowLayers(chunk, -103, 2959, -102, 5);
             requireSnowLayers(chunk, -104, 2960, -97, 6);
@@ -319,7 +342,7 @@ public final class S2SnowWorldQaMod {
                 .getCompound("Data").orElseThrow();
         require(WORLD_NAME.equals(levelData.getString("LevelName").orElseThrow()), "Saved level name mismatch");
 
-        if (RIDGE) {
+        if (RIDGE || RETREAT) {
             var saved = S2WorldNbt.read(levelData).orElseThrow();
             require(saved.equals(S2WorldNbt.prepare(SEED, MODEL, S2WorldNbt.generationIdentity(MODEL))),
                     "Saved planetary generation identity differs from the tested default");
@@ -344,6 +367,9 @@ public final class S2SnowWorldQaMod {
     }
 
     private static DiskChunk readDiskChunk(Path world) throws Exception {
+        return readDiskChunk(world, TARGET);
+    }
+    private static DiskChunk readDiskChunk(Path world, ChunkPos pos) throws Exception {
         world = world.toAbsolutePath().normalize();
         require(Files.isDirectory(world) && world.toRealPath().equals(world), "Saved world missing/aliased");
         Path regionDir = world;
@@ -352,12 +378,12 @@ public final class S2SnowWorldQaMod {
             require(Files.isDirectory(regionDir) && regionDir.toRealPath().equals(regionDir),
                     "Pinned overworld region directory missing/aliased: " + regionDir);
         }
-        Path region = regionDir.resolve("r." + Math.floorDiv(TARGET.x(), 32) + "."
-                + Math.floorDiv(TARGET.z(), 32) + ".mca");
+        Path region = regionDir.resolve("r." + Math.floorDiv(pos.x(), 32) + "."
+                + Math.floorDiv(pos.z(), 32) + ".mca");
         require(Files.isRegularFile(region) && region.toRealPath().equals(region), "Saved target region missing/aliased");
         try (var input = new RandomAccessFile(region.toFile(), "r")) {
             require(input.length() >= 8192, "Truncated MCA header");
-            input.seek(4L * ((TARGET.x() & 31) + (TARGET.z() & 31) * 32));
+            input.seek(4L * ((pos.x() & 31) + (pos.z() & 31) * 32));
             int entry = input.readInt(), sector = entry >>> 8, sectors = entry & 255;
             require(sector >= 2 && sectors > 0 && 4096L * (sector + sectors) <= input.length(),
                     "Missing/truncated target chunk payload");
@@ -378,8 +404,11 @@ public final class S2SnowWorldQaMod {
     }
 
     private static void requireSavedFullChunk(CompoundTag chunk) {
-        require(chunk.getIntOr("xPos", Integer.MIN_VALUE) == TARGET.x()
-                        && chunk.getIntOr("zPos", Integer.MIN_VALUE) == TARGET.z(),
+        requireSavedFullChunk(chunk,TARGET);
+    }
+    private static void requireSavedFullChunk(CompoundTag chunk, ChunkPos pos) {
+        require(chunk.getIntOr("xPos", Integer.MIN_VALUE) == pos.x()
+                        && chunk.getIntOr("zPos", Integer.MIN_VALUE) == pos.z(),
                 "Saved target coordinates mismatch");
         require("minecraft:full".equals(chunk.getStringOr("Status", ""))
                         && chunk.getBooleanOr("isLightOn", false),

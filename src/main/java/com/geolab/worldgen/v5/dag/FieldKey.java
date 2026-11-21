@@ -56,6 +56,7 @@ public final class FieldKey {
 
     /** Subglacial/moraine cohesive diamicton bulk thickness h_glacial_till >= 0 (m). */
     public static final FieldKey H_GLACIAL_TILL = register("h_glacial_till", ConservationGroup.SOLID_MASS, 0.0, true);
+    public static final FieldKey CUT_GLACIAL = register("cut_glacial", ConservationGroup.SOLID_MASS, 0.0, true);
 
     /** High-energy channel/fan rounded bedload gravel bulk thickness h_alluvial_gravel >= 0 (m). */
     public static final FieldKey H_ALLUVIAL_GRAVEL = register("h_alluvial_gravel", ConservationGroup.SOLID_MASS, 0.0, true);

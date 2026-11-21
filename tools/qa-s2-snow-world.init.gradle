@@ -9,10 +9,12 @@ allprojects { project ->
         def workspace = project.projectDir.toPath().toAbsolutePath().normalize()
         def root = workspace.resolve('build/s2-snow-world-runtime/trials').resolve(runId)
         def ridge = project.providers.gradleProperty('s2RidgeSnowWorldQa').getOrElse('false').toBoolean()
-        def model = ridge ? 's2-ridge-snow-drift-v17' : 's2-finite-seasonal-snow-history-v8'
-        def scope = ridge ? 's2_v17_seed73_ridge_snow_reopen_v1' : 's2_v8_seed73_47chunk_fresh_save_reopen_v2'
-        def expectedChunk = ridge ? '-7,-7' : '25,25'
-        def expectedCount = ridge ? '1' : '47'
+        def retreat = project.providers.gradleProperty('s2RetreatWorldQa').getOrElse('false').toBoolean()
+        if (retreat && ridge) throw new GradleException('Select one world identity')
+        def model = retreat ? 's2-retreat-ground-v18' : ridge ? 's2-ridge-snow-drift-v17' : 's2-finite-seasonal-snow-history-v8'
+        def scope = retreat ? 's2_v18_retreat_transect' : ridge ? 's2_v17_seed73_ridge_snow_reopen_v1' : 's2_v8_seed73_47chunk_fresh_save_reopen_v2'
+        def expectedChunk = retreat ? '49,-42' : ridge ? '-7,-7' : '25,25'
+        def expectedCount = retreat ? '2' : ridge ? '1' : '47'
         def defaultProductSha = '6382a0d3093fbed423422e433b773b7d89c37cf5417c440fb212e8e4b333e405'
         def requestedProductSha = project.providers.gradleProperty('s2SnowWorldProductSha')
                 .getOrElse(defaultProductSha).trim()
@@ -106,6 +108,7 @@ simulation-distance=2
                 // its IDE launch context, as do the repository's existing server QAs.
                 systemProperty 'geolab.s2SnowWorldQa', 'true'
                 systemProperty 'geolab.s2RidgeSnowWorldQa', ridge.toString()
+                systemProperty 'geolab.s2RetreatWorldQa', retreat.toString()
                 systemProperty 'geolab.s2SnowWorldRunId', runId
                 systemProperty 'geolab.s2SnowWorldPhase', phaseName
                 if (phaseName == 'fresh') taskBefore stage
@@ -174,7 +177,7 @@ simulation-distance=2
                             || receipt.getProperty('persisted_status') != 'minecraft:full'
                             || receipt.getProperty('light_correct') != 'true'
                             || receipt.getProperty('reopen_disk_preflight_full') != (phaseName == 'reopen').toString()
-                            || !positive('oracle_block_reads') || !positive('oracle_height_reads')
+                            || (!retreat && (!positive('oracle_block_reads') || !positive('oracle_height_reads')
                             || !positive('light_samples') || !positive('snow_columns')
                             || !(positive('snow_block_states') || positive('layered_snow_states'))
                             || !(receipt.getProperty('surface_y_min', '') ==~ /-?[0-9]+/)
@@ -186,10 +189,14 @@ simulation-distance=2
                             || !(receipt.getProperty('snow_witness_layers', '') ==~ /[1-8]/)
                             || receipt.getProperty('snow_witness') != [receipt.getProperty('snow_witness_x'),
                                 receipt.getProperty('snow_witness_y'), receipt.getProperty('snow_witness_z'),
-                                receipt.getProperty('snow_witness_layers')].join(',')
+                                receipt.getProperty('snow_witness_layers')].join(',')))
                             || !(receipt.getProperty('semantic_sha256', '') ==~ /[a-f0-9]{64}/)
                             || !(receipt.getProperty('disk_payload_sha256', '') ==~ /[a-f0-9]{64}/))
                         throw new GradleException('S2 saved-world ' + phaseName + ' receipt is incomplete or mismatched')
+                    if (retreat && (!positive('exposed_bedrock') || !positive('exposed_till') || !positive('exposed_contacts')
+                            || receipt.getProperty('transect_sha256') != receipt.getProperty('semantic_sha256')
+                            || !(receipt.getProperty('neighbor_payload_sha256', '') ==~ /[a-f0-9]{64}/)))
+                        throw new GradleException('Missing actual cross-chunk retreat surface or geological contact')
                     if (ridge) {
                         if (receipt.getProperty('detached_regolith_blocks_0yr') != '0' ||
                                 receipt.getProperty('detached_till_blocks_0yr') != '75' ||

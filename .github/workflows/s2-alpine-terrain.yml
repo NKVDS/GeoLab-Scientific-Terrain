@@ -33,10 +33,10 @@ jobs:
         run: >-
           java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain
           --no-daemon compileJava compileTestJava jar
-          verifyS2RidgeDrift verifyS2SeasonalRidgeSnow verifyS2ComplianceGate
+          verifyS2RetreatGround verifyS2RidgeDrift verifyS2SeasonalRidgeSnow verifyS2ComplianceGate
           verifySparseLandscapeEvolution verifySparseProcessChronology
 
-      - name: Check native snow layers after a fresh save and an independent server reopen
+      - name: Check the exposed retreat transect after a fresh save and an independent server reopen
         shell: bash
         run: |
           jars=(build/libs/geolab-*.jar)
@@ -44,7 +44,7 @@ jobs:
           sha=$(sha256sum "${jars[0]}" | cut -d' ' -f1)
           java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
             --no-daemon --no-configuration-cache -I tools/qa-s2-snow-world.init.gradle \
-            -Ps2RidgeSnowWorldQa=true -Ps2SnowWorldRunId="ridge-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            -Ps2RetreatWorldQa=true -Ps2SnowWorldRunId="retreat-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
             -Ps2SnowWorldProductJar="${jars[0]}" -Ps2SnowWorldProductSha="$sha" verifyS2SnowWorld
       - name: Retain the verified mod and both server receipts
         uses: actions/upload-artifact@v4

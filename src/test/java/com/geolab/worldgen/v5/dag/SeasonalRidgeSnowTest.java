@@ -30,7 +30,9 @@ public final class SeasonalRidgeSnowTest {
         }
         // Seed 73, default identity, physical (not prescribed) relief on negative coordinates.
         long seed = 73;
-        var newEngine = S2MacroPatchEngine.createDefault(seed);
+        String ridgeModel = S2MacroPatchEngine.RIDGE_VERSION;
+        var newEngine = new S2MacroPatchEngine(seed,
+                S2WorldNbt.prepare(seed, ridgeModel, S2WorldNbt.generationIdentity(ridgeModel)));
         String model = S2MacroPatchEngine.LEGACY_DAG_VERSION;
         var oldEngine = new S2MacroPatchEngine(seed,
                 S2WorldNbt.prepare(seed, model, S2WorldNbt.generationIdentity(model)));

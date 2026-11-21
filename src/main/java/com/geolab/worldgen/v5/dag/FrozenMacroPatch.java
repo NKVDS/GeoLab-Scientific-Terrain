@@ -54,6 +54,7 @@ public final class FrozenMacroPatch {
     private final float[] hAlluvialSilt;
     private final float[] cutMassWasting;
     private final float[] cutFluvial;
+    private final float[] cutGlacial;
     private final float[] qDischarge;
     private final float[] wSnow;
     private final float[] netSnowDrift;
@@ -78,7 +79,7 @@ public final class FrozenMacroPatch {
             byte[] spillwayKeepout,
             List<PlannedMicroform> microforms) {
         this(patchX, patchZ, zInitial, zBedrock, hRegolith, hTalus, hGlacialTill, hAlluvialGravel,
-                hAlluvialSilt, cutMassWasting, cutFluvial, qDischarge, wSnow, new float[CORE_AREA],
+                hAlluvialSilt, cutMassWasting, cutFluvial, qDischarge, wSnow, new float[CORE_AREA], new float[CORE_AREA],
                 spillwayKeepout, microforms);
     }
 
@@ -97,6 +98,7 @@ public final class FrozenMacroPatch {
             float[] qDischarge,
             float[] wSnow,
             float[] netSnowDrift,
+            float[] cutGlacial,
             byte[] spillwayKeepout,
             List<PlannedMicroform> microforms) {
         this.patchX = patchX;
@@ -112,6 +114,7 @@ public final class FrozenMacroPatch {
         this.hAlluvialSilt = requireLength(hAlluvialSilt, "hAlluvialSilt");
         this.cutMassWasting = requireLength(cutMassWasting, "cutMassWasting");
         this.cutFluvial = requireLength(cutFluvial, "cutFluvial");
+        this.cutGlacial = requireLength(cutGlacial, "cutGlacial");
         this.qDischarge = requireLength(qDischarge, "qDischarge");
         this.netSnowDrift = requireLength(netSnowDrift, "netSnowDrift");
         this.wSnow = requireLength(wSnow, "wSnow");
@@ -119,7 +122,7 @@ public final class FrozenMacroPatch {
             throw new IllegalArgumentException("Invalid spillwayKeepout length");
         this.spillwayKeepout = spillwayKeepout;
         this.microforms = List.copyOf(Objects.requireNonNull(microforms, "microforms"));
-        this.estimatedBytes = 256L + (12L * CORE_AREA * Float.BYTES) + CORE_AREA + (microforms.size() * 48L);
+        this.estimatedBytes = 256L + (13L * CORE_AREA * Float.BYTES) + CORE_AREA + (microforms.size() * 48L);
     }
 
     private static float[] requireLength(float[] arr, String name) {
@@ -156,6 +159,8 @@ public final class FrozenMacroPatch {
         float[] fSlt = new float[CORE_AREA];
         float[] fCutM = new float[CORE_AREA];
         float[] fCutF = new float[CORE_AREA];
+        float[] fCutG = new float[CORE_AREA];
+        double[] cCutG = window.channel(FieldKey.CUT_GLACIAL);
         float[] fDis = new float[CORE_AREA];
         float[] fDrift = new float[CORE_AREA];
         float[] fSnw = new float[CORE_AREA];
@@ -175,13 +180,14 @@ public final class FrozenMacroPatch {
                 fSlt[ci] = (float) Math.max(0.0, cSlt[wi]);
                 fCutM[ci] = (float) Math.max(0.0, cCutM[wi]);
                 fCutF[ci] = (float) Math.max(0.0, cCutF[wi]);
+                fCutG[ci] = (float) cCutG[wi];
                 fDis[ci] = (float) Math.max(0.0, cDis[wi]);
                 fDrift[ci] = (float) cDrift[wi];
                 fSnw[ci] = (float) Math.max(0.0, cSnw[wi]);
             }
         }
         return new FrozenMacroPatch(window.patchX(), window.patchZ(),
-                fInit, fBed, fReg, fTal, fTil, fGrv, fSlt, fCutM, fCutF, fDis, fSnw, fDrift,
+                fInit, fBed, fReg, fTal, fTil, fGrv, fSlt, fCutM, fCutF, fDis, fSnw, fDrift, fCutG,
                 spillwayKeepout, microforms);
     }
 
@@ -214,6 +220,7 @@ public final class FrozenMacroPatch {
     public float hAlluvialSilt(int idx) { return hAlluvialSilt[idx]; }
     public float cutMassWasting(int idx) { return cutMassWasting[idx]; }
     public float cutFluvial(int idx) { return cutFluvial[idx]; }
+    public float cutGlacial(int idx) { return cutGlacial[idx]; }
     public float qDischarge(int idx) { return qDischarge[idx]; }
     public float wSnow(int idx) { return wSnow[idx]; }
 

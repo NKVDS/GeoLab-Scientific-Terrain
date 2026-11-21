@@ -2,6 +2,7 @@ package com.geolab.worldgen.v5.dag.ops;
 
 import com.geolab.worldgen.v5.S2WorldNbt;
 import com.geolab.worldgen.v5.climate.L7ClimateFields;
+import com.geolab.worldgen.v5.climate.PlanetaryCoordinateSystem;
 import com.geolab.worldgen.v5.dag.FieldKey;
 import com.geolab.worldgen.v5.dag.FrozenMacroPatch;
 import com.geolab.worldgen.v5.dag.GeoOperator;
@@ -58,6 +59,7 @@ public final class CascadingExnerRunoffOperator implements GeoOperator {
                 FieldKey.Z_BEDROCK,
                 FieldKey.Z_ROCK_FLOOR,
                 FieldKey.ERODIBILITY,
+                FieldKey.H_GLACIAL_TILL,
                 FieldKey.H_REGOLITH,
                 FieldKey.H_TALUS,
                 FieldKey.H_ALLUVIAL_GRAVEL,
@@ -70,6 +72,7 @@ public final class CascadingExnerRunoffOperator implements GeoOperator {
     @Override
     public Set<FieldKey> writes() {
         return Set.of(
+                FieldKey.H_GLACIAL_TILL,
                 FieldKey.Z_BEDROCK,
                 FieldKey.H_REGOLITH,
                 FieldKey.H_TALUS,
@@ -100,6 +103,7 @@ public final class CascadingExnerRunoffOperator implements GeoOperator {
         double[] zRockFloor = window.channel(FieldKey.Z_ROCK_FLOOR);
         double[] erodibility = window.channel(FieldKey.ERODIBILITY);
         double[] hRegolith = window.channel(FieldKey.H_REGOLITH);
+        double[] hTill = window.channel(FieldKey.H_GLACIAL_TILL);
         double[] hTalus = window.channel(FieldKey.H_TALUS);
         double[] hAlluvialGravel = window.channel(FieldKey.H_ALLUVIAL_GRAVEL);
         double[] hAlluvialSilt = window.channel(FieldKey.H_ALLUVIAL_SILT);
@@ -121,10 +125,8 @@ public final class CascadingExnerRunoffOperator implements GeoOperator {
                 double pEff;
                 if (id != null) {
                     int wx = window.worldMetreX(lx);
-                    L7ClimateFields.PhysicalFields fields = L7ClimateFields.sampleFields(
-                            wx, wz, id.equatorZ(), id.planetWaveSeed(),
-                            id.climateThermalCode(), id.moistureClass(), id.seasonCode());
-                    pEff = 0.25 + 1.35 * fields.moisturePotential();
+                    double lat = PlanetaryCoordinateSystem.effectiveLatitude(wx, wz, id.equatorZ(), id.planetWaveSeed());
+                    pEff = 0.25 + 1.35 * L7ClimateFields.calculateMoisturePotential(lat, id.moistureClass());
                 } else {
                     pEff = 1.0;
                 }
@@ -257,22 +259,37 @@ public final class CascadingExnerRunoffOperator implements GeoOperator {
             int row = lz * side;
             for (int lx = inset9; lx < end9; lx++) {
                 int i = row + lx;
+                double tillCover = hTill[i];
                 double cover = hRegolith[i] + hTalus[i] + hAlluvialGravel[i] + hAlluvialSilt[i];
                 double remainingRock = Math.max(0.0, zBedrock[i] - zRockFloor[i]);
                 double dCut = Math.max(0.0, Math.min(
                         remainingRock,
                         INCISION_K * StrictMath.sqrt(qAccum[i]) * steepestSlope[i]
                                 * DURATION_YEARS * StrictMath.exp(-cover / SHIELDING_M) * erodibility[i]));
-                zBedrock[i] -= dCut;
-                cutFluvial[i] += dCut;
-
-                double detachedRockSolid = dCut * AREA;
                 capacitySolid[i] = hasOutflow[i]
                         ? CAPACITY_KT * StrictMath.pow(qAccum[i], 1.12) * StrictMath.pow(steepestSlope[i], 1.25)
                         : 0.0;
+                double tillLoad = 0;
+                if (tillCover > 0) {
+                    // An annual volume (m3/year) is not an instantaneous discharge. Resolve
+                    // one six-hour representative pulse over a 4 m face before testing shear.
+                    double stock = tillCover * SOLID_AREA;
+                    double slope = steepestSlope[i];
+                    double pulseSeconds = 6 * 3600;
+                    double unitQ = .10 * qAccum[i] / (pulseSeconds * GeoStateWindow.GRID_SPACING_METRES);
+                    double depth = slope == 0 ? 0 : StrictMath.pow(.04 * unitQ / StrictMath.sqrt(slope), .6);
+                    double shearPa = 1000 * 9.81 * depth * slope;
+                    double attack = Math.min(capacitySolid[i], AREA * pulseSeconds * 1e-8 * Math.max(0, shearPa - 12));
+                    tillLoad = Math.min(stock, attack);
+                    hTill[i] = (stock - tillLoad) / SOLID_AREA;
+                    dCut *= attack > stock ? 1 - stock / attack : 0;
+                }
+                zBedrock[i] -= dCut;
+                cutFluvial[i] += dCut;
+                double detachedRockSolid = dCut * AREA + tillLoad;
 
                 if (capacitySolid[i] > detachedRockSolid && steepestSlope[i] > 0.08) {
-                    double spare = capacitySolid[i] - detachedRockSolid;
+                    double spare = hTill[i] > 0 ? 0 : capacitySolid[i] - detachedRockSolid;
                     double regSolid = Math.max(0.0, hRegolith[i]) * SOLID_AREA;
                     double talSolid = Math.max(0.0, hTalus[i]) * SOLID_AREA;
                     double entrainReg = Math.min(regSolid * 0.40, spare);
