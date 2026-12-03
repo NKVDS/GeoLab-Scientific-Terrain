@@ -1,4 +1,25 @@
-# 文档总入口
+# GeoLab 文档 / Documentation
+
+[中文](#中文) | [English](#english)
+
+## 中文
+
+- [项目说明与重要修改协议](../README.md#中文)：主分支的构建环境、命令、许可和验收边界。
+- [主分支源码检查点](handoff/REMOTE_SYNC_2026-10-19.md)：区分已验证的因果程序、原生存储与仍在使用的生产生成路径。
+- [因果迁移台账](implementation/CAUSAL_MIGRATION_LEDGER_2026-10-15.md)：按阶段查证实现与缺口。
+- [区域科学材料试玩交接](handoff/HANDOFF_SCIENTIFIC_MATERIALS_2026-10-06.md)：仅适用于该次实验，不是主分支安装说明。
+
+## English
+
+- [Project guide and change protocol](../README.md#english): main-branch build, license and acceptance boundaries.
+- [Main-branch source checkpoint](handoff/REMOTE_SYNC_2026-10-19.md): distinguishes the tested causal program and native storage from the production generation path.
+- [Causal migration ledger](implementation/CAUSAL_MIGRATION_LEDGER_2026-10-15.md): implementation evidence and outstanding work by milestone.
+- [Regional scientific materials playtest](handoff/HANDOFF_SCIENTIFIC_MATERIALS_2026-10-06.md): setup for that experiment only, not main-branch installation instructions.
+
+## 历史证据 / Historical evidence
+
+以下为原始中文记录；“当前”、分支、耗时和测试数量均指各记录当时的检出与测试范围。
+The original Chinese records below are dated evidence. Branches, timings, test counts and references to “current” refer to the checkout and scope of each record.
 
 ## 因果迁移实施证据（2026-10-16）
 
