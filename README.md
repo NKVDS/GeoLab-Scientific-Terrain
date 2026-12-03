@@ -1,5 +1,14 @@
 # GeoLab：科学教学地理地形生成模组
 
+## 许可证 / License
+
+GeoLab 项目自有材料采用 **GNU Affero General Public License 第 3 版，仅限第 3 版**（`AGPL-3.0-only`）。不包含“第 3 版或任何后续版本”授权。完整许可证见 [LICENSE](LICENSE)。
+
+GeoLab project-owned material is licensed under the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`). No later-version option is granted.
+
+第三方材料仍适用各自的许可。本次变更不改动 `dist/` 中的历史发行包，不追溯变更历史发行包的授权，也不撤销通过其他协议已授予的权限。
+
+
 ## 2026-10-19 Source Checkpoint
 
 The current development snapshot and its limitations are recorded in
