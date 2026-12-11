@@ -417,6 +417,52 @@ tasks.register('verifyS2AsymmetricHorn', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.v5.dag.ops.AsymmetricHornTest'
 }
+tasks.register('surveyS2PeakStructures', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.dag.ops.PeakStructureSurvey'
+    for (key in ['hornSurveyFirstSeed', 'hornSurveyLastSeed', 'hornSurveyVerifyCount', 'hornSurveySkeleton',
+                 'hornSurveyMoisture', 'hornSurveyCentreX', 'hornSurveyCentreZ', 'hornSurveyZones', 'hornSurveyLatitude', 'hornSurveySeason']) {
+        if (providers.gradleProperty(key).isPresent()) systemProperty key, providers.gradleProperty(key).get()
+    }
+    if (providers.gradleProperty('peakSurveyMode').isPresent()) {
+        args providers.gradleProperty('peakSurveyMode').get()
+        if (providers.gradleProperty('peakSurveySave').isPresent())
+            args providers.gradleProperty('peakSurveySave').get(),
+                    providers.gradleProperty('peakSurveyX').get(),
+                    providers.gradleProperty('peakSurveyZ').get()
+        if (providers.gradleProperty('peakSurveyModel').isPresent())
+            args providers.gradleProperty('peakSurveyModel').get()
+        if (providers.gradleProperty('peakSurveySeed').isPresent()) {
+            args providers.gradleProperty('peakSurveySeed').get(),
+                    providers.gradleProperty('peakSurveyX').get(),
+                    providers.gradleProperty('peakSurveyZ').get()
+        }
+        if (providers.gradleProperty('peakSurveyTrack').isPresent())
+            args providers.gradleProperty('peakSurveyTrack').get()
+    }
+}
+tasks.register('verifyS2FracturedPeaks', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.dag.ops.FracturedPeakTest'
+}
+tasks.register('verifyS2AntecedentValleys', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.dag.ops.AntecedentValleysTest'
+}
+tasks.register('verifyS2BasalThermalCirques', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.geolab.worldgen.v5.dag.ops.BasalThermalCirqueTest'
+    if (providers.gradleProperty('cirqueTestMode').isPresent())
+        args providers.gradleProperty('cirqueTestMode').get()
+}
 tasks.register('verifyS2SeasonalRidgeSnow', JavaExec) {
     group = 'verification'
     dependsOn tasks.named('testClasses')
@@ -432,6 +478,7 @@ tasks.register('verifyS2ComplianceGate', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.geolab.worldgen.v5.S2ComplianceGateTest'
+    if (providers.gradleProperty('s2ModelIdentityOnly').isPresent()) args 'model-identity'
 }
 tasks.register('verifyE2ETestSuite', JavaExec) {
     group = 'verification'

@@ -25,10 +25,16 @@ public final class InitialSubstrateOperator implements GeoOperator {
 
     private final S2InheritedRelief relief;
     private final S2BedrockLithologyField lithology;
+    private final boolean fractured;
 
     public InitialSubstrateOperator(S2InheritedRelief relief, S2BedrockLithologyField lithology) {
+        this(relief, lithology, false);
+    }
+
+    public InitialSubstrateOperator(S2InheritedRelief relief, S2BedrockLithologyField lithology, boolean fractured) {
         this.relief = Objects.requireNonNull(relief, "relief");
         this.lithology = Objects.requireNonNull(lithology, "lithology");
+        this.fractured = fractured;
     }
 
     @Override
@@ -74,7 +80,8 @@ public final class InitialSubstrateOperator implements GeoOperator {
                 int i = row + lx;
                 double y0 = zInitial[i];
                 zBedrock[i] = y0;
-                var sample = lithology.sample4m(window.worldGridX(lx), gz, y0);
+                var sample = fractured ? lithology.fracturedColumn(window.worldMetreX(lx), window.worldMetreZ(lz), y0)
+                        : lithology.sample4m(window.worldGridX(lx), gz, y0);
                 zRockFloor[i] = y0 - sample.weakZoneThicknessMetres();
                 cohesion[i] = sample.cohesionPa();
                 erodibility[i] = sample.erodibilityMultiplier();

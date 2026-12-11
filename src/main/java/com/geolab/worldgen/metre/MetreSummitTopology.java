@@ -20,6 +20,8 @@ public final class MetreSummitTopology {
     public enum Extent { CLOSED_IN_SUPPORT, BOUNDARY_CENSORED }
     /** Y is the highest occupied solid block, not water head or first air. */
     public record Point(int x, int z, int solidTopY) {}
+    /** Local parent only; neither endpoint is a summit plateau clipped by the sampling window. */
+    public record RankedPair(Point secondary, Point saddle, Point higher) {}
     public record Summit(Point summit, Optional<Point> mergeSaddle, int observedReliefMetres,
                          Extent extent) {
         public Summit {
@@ -46,6 +48,12 @@ public final class MetreSummitTopology {
     /** Also observes source-backed deposited tops; the caller must pass an approved frozen reader. */
     public static Evidence observeFinalSurface(StagedMetrePatch.Bounds b, String finalSurfaceFingerprint,
             IntBinaryOperator solidTop, int minimumReliefMetres, int maximumColumns) {
+        return observeFinalSurface(b,finalSurfaceFingerprint,solidTop,minimumReliefMetres,maximumColumns,null);
+    }
+
+    public static Evidence observeFinalSurface(StagedMetrePatch.Bounds b, String finalSurfaceFingerprint,
+            IntBinaryOperator solidTop, int minimumReliefMetres, int maximumColumns,
+            java.util.function.Consumer<RankedPair> ranked) {
         if (b == null || finalSurfaceFingerprint == null || finalSurfaceFingerprint.isBlank()
                 || solidTop == null || minimumReliefMetres < 1 || maximumColumns < 1)
             throw new IllegalArgumentException("Missing final surface or invalid observation budget");
@@ -84,7 +92,7 @@ public final class MetreSummitTopology {
                     int j = nz * b.width() + nx;
                     if (parent[j] >= 0 && height[j] == level)
                         merge(parent, peak, touchesEdge, peakOnEdge, height, i, j, i, level,
-                                minimumReliefMetres, b, result);
+                                minimumReliefMetres, b, result,ranked);
                 }
             }
             for (int k = cursor; k < end; k++) {
@@ -95,7 +103,7 @@ public final class MetreSummitTopology {
                     int j = nz * b.width() + nx;
                     if (parent[j] >= 0 && height[j] > level)
                         merge(parent, peak, touchesEdge, peakOnEdge, height, i, j, i, level,
-                                minimumReliefMetres, b, result);
+                                minimumReliefMetres, b, result,ranked);
                 }
             }
         }
@@ -113,7 +121,7 @@ public final class MetreSummitTopology {
 
     private static void merge(int[] parent, int[] peak, boolean[] boundary, boolean[] peakBoundary,
             int[] heights, int a, int b, int saddle, int level, int minimum,
-            StagedMetrePatch.Bounds support, List<Summit> result) {
+            StagedMetrePatch.Bounds support, List<Summit> result,java.util.function.Consumer<RankedPair> ranked) {
         a = find(parent, a); b = find(parent, b);
         if (a == b) return;
         int pa = peak[a], pb = peak[b];
@@ -124,6 +132,11 @@ public final class MetreSummitTopology {
         if (relief >= minimum && !peakBoundary[loser]) {
             result.add(new Summit(point(dead, heights[dead], support), Optional.of(point(saddle, level, support)),
                     Math.toIntExact(relief), boundary[loser] ? Extent.BOUNDARY_CENSORED : Extent.CLOSED_IN_SUPPORT));
+            int high=peak[winner];
+            if(ranked!=null && !boundary[loser] && !peakBoundary[winner] && !boundary[winner]
+                    && heights[high]>heights[dead])
+                ranked.accept(new RankedPair(point(dead,heights[dead],support),point(saddle,level,support),
+                        point(high,heights[high],support)));
         }
         parent[loser] = winner;
         boundary[winner] |= boundary[loser];

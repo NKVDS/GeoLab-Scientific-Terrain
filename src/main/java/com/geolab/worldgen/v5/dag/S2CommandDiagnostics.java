@@ -11,6 +11,7 @@ import com.geolab.worldgen.v5.climate.L7ClimateFields;
 import com.geolab.worldgen.v5.climate.PlanetaryCoordinateSystem;
 import com.geolab.worldgen.v5.climate.RossbyWavePerturbation;
 import com.geolab.worldgen.v5.climate.TriCellAtmosphericCirculation;
+import com.geolab.worldgen.v5.dag.ops.GlacialClimateForcing;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -94,9 +95,7 @@ public final class S2CommandDiagnostics {
         int hBedrock = cols.bedrockTop() + 1024;
 
         S2WorldNbt.Identity id = engine.worldIdentity();
-        L7ClimateFields.PhysicalFields fields = L7ClimateFields.sampleFields(
-                wx, wz, id.equatorZ(), id.planetWaveSeed(),
-                id.climateThermalCode(), id.moistureClass(), id.seasonCode());
+        L7ClimateFields.PhysicalFields fields = GlacialClimateForcing.sampleFields(wx, wz, id);
         double effLat = PlanetaryCoordinateSystem.effectiveLatitude(wx, wz, id.equatorZ(), id.planetWaveSeed());
         double annualTemp = fields.seaLevelTempC() - fields.lapseRate() * hGround;
         int elaM = ElevationMappingMatrix.effectiveElaMetres(id.climateThermalCode(), id.moistureClass());
@@ -156,6 +155,15 @@ public final class S2CommandDiagnostics {
                     expl.cirqueEccentricity(), expl.cirqueDepositMouthMetres()));
         }
 
+        int sourceX = Math.floorDiv(wx, 4) * 4, sourceZ = Math.floorDiv(wz, 4) * 4;
+        for (var slide : patch.slabTransfers()) {
+            if (slide.sourceX() == sourceX && slide.sourceZ() == sourceZ) {
+                lines.add(String.format(Locale.ROOT,
+                        "· 岩板滑落源格 (%d,%d) 移出 %.2f m³ 基岩和 %.2f m³ 覆盖物（固体体积），首次堆积于 (%d,%d)",
+                        sourceX, sourceZ, slide.rockSolidM3(), slide.coverSolidM3(), slide.receiverX(), slide.receiverZ()));
+            }
+        }
+
         // Check overlying planned sub-grid microforms
         List<FrozenMacroPatch.PlannedMicroform> hits = new ArrayList<>();
         for (FrozenMacroPatch.PlannedMicroform mf : patch.microforms()) {
@@ -180,7 +188,26 @@ public final class S2CommandDiagnostics {
 
         lines.add("· 科学小结: " + summarizeProcess(expl, cols, totalBedrockCut, rock));
         engine.horns().ifPresent(horns -> horns.within(wx-8,wz-8,wx+8,wz+8,()->false)
-                .forEach(profile -> lines.add("· " + profile.describe())));
+                .forEach(profile -> lines.add("· " + profile.describe(
+                        S2MacroPatchEngine.hasSharedFaceExposure(engine.worldIdentity().model())))));
+        if (S2MacroPatchEngine.hasCirques(engine.worldIdentity().model())) {
+            var peaks = new PeakCrownSearch(engine,null);
+            engine.horns().ifPresent(horns->horns.shoulders(wx,wz,wx,wz,()->false)
+                    .forEach(shoulder->lines.add("· "+shoulder.describe())));
+            com.geolab.worldgen.v5.dag.ops.LocalPeakCrown.at(wx,wz,
+                    (x,z)->engine.projectColumn(x,z).bedrockTop(),
+                    com.geolab.worldgen.performance.PlanningCancellation::checkpoint)
+                    .ifPresent(crown->{
+                        lines.add(crown.describe());
+                        peaks.immature(crown).ifPresent(e->lines.add("· "+e.describe()));
+                        var summit = crown.summits().getFirst().summit();
+                        peaks.jointed(summit.x(),summit.z()).ifPresent(e->lines.add("· "+e.describe()));
+                        peaks.teeth(crown).ifPresent(teeth->lines.add(teeth.describe()));
+                    });
+            PeakCrownSearch.rankedAt(engine,wx,wz).ifPresent(lines::add);
+            peaks.erodedAt(wx,wz,false).ifPresent(e->lines.add("· "+e.describe()));
+            peaks.erodedAt(wx,wz,true).ifPresent(e->lines.add("· "+e.describe()));
+        }
 
         int safeY = cols.fluidOrGroundTop() + cols.snowBlocks() + (cols.snowLayers() > 4 ? 2 : 1);
         return new ExplainReport(expl, lines, safeY, wasCached);
@@ -229,8 +256,7 @@ public final class S2CommandDiagnostics {
         double eqKm = PlanetaryCoordinateSystem.distanceToEquatorKm(wz, eqZ);
         boolean north = PlanetaryCoordinateSystem.isNorthernHemisphere(wz, eqZ);
 
-        L7ClimateFields.PhysicalFields fields = L7ClimateFields.sampleFields(
-                wx, wz, eqZ, waveSeed, id.climateThermalCode(), id.moistureClass(), id.seasonCode());
+        L7ClimateFields.PhysicalFields fields = GlacialClimateForcing.sampleFields(wx, wz, id);
         TriCellAtmosphericCirculation.WindVector wind = fields.windVector();
 
         int trueH = PlanetaryCoordinateSystem.toTrueElevation(blockY);
@@ -257,6 +283,10 @@ public final class S2CommandDiagnostics {
                 "· 水热收支: 海平面 %.1f°C → 当地年均 %.1f°C (冷季 %.1f°C / 暖季 %.1f°C) | 水汽潜势=%.2f | 有效雪线 ELA=%dm (当前 %+dm)",
                 fields.seaLevelTempC(), annualTemp, coldTemp, warmTemp,
                 fields.moisturePotential(), elaM, trueH - elaM));
+        if (S2MacroPatchEngine.hasConsistentGlacialClimate(id.model()))
+            lines.add(String.format(Locale.ROOT,
+                    "· ELA 条件气候重建: 区域气温偏移 %+.3f°C，降雪、消融、冰温与冻裂共用气温。参考 ELA 为无干季平地情景。",
+                    GlacialClimateForcing.airTemperatureOffset(id)));
         lines.add("· 地理意义: " + ClimateClassification.getLaymanDescription(id.climateThermalCode(), id.moistureClass()));
         return lines;
     }

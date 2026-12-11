@@ -4,6 +4,7 @@ import com.geolab.worldgen.v5.S2DrySlabHistory;
 import com.geolab.worldgen.v5.dag.FieldKey;
 import com.geolab.worldgen.v5.dag.GeoOperator;
 import com.geolab.worldgen.v5.dag.GeoStateWindow;
+import com.geolab.worldgen.v5.dag.S2MacroPatchEngine;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Set;
@@ -34,7 +35,11 @@ public final class ShallowSlabFailureOperator implements GeoOperator {
             FieldKey.CUT_MASS_WASTING
     );
 
-    public ShallowSlabFailureOperator() {}
+    private final boolean limitByExposedFace;
+    public ShallowSlabFailureOperator() { this(false); }
+    public ShallowSlabFailureOperator(boolean limitByExposedFace) {
+        this.limitByExposedFace = limitByExposedFace;
+    }
 
     @Override
     public String id() {
@@ -65,6 +70,8 @@ public final class ShallowSlabFailureOperator implements GeoOperator {
         int side = window.side();
         int area = window.area();
         int b = window.activeInset4m();
+        boolean exposedInventory = context.worldIdentity() != null
+                && S2MacroPatchEngine.hasConservativeHeadwaters(context.worldIdentity().model());
 
         double[] zBedrock = window.channel(FieldKey.Z_BEDROCK);
         double[] zRockFloor = window.channel(FieldKey.Z_ROCK_FLOOR);
@@ -116,13 +123,20 @@ public final class ShallowSlabFailureOperator implements GeoOperator {
                 double grade = 0.0;
                 for (int d = 0; d < 8; d++) {
                     int other = (lz + DZ[d]) * side + (lx + DX[d]);
-                    double slope = (surface[i] - surface[other]) / (4.0 * StrictMath.hypot(DX[d], DZ[d]));
+                    double source = exposedInventory ? zBedrock[i] : surface[i];
+                    double slope = (source - surface[other]) / (4.0 * StrictMath.hypot(DX[d], DZ[d]));
                     if (slope > grade) {
                         grade = slope;
                         receiver = other;
                     }
                 }
                 double release = Math.max(0.0, zBedrock[i] - zRockFloor[i]);
+                if (limitByExposedFace && receiver >= 0) {
+                    // The moving slab must daylight above the toe and leave room for
+                    // its porous deposit. Shared receiver and cover limits still apply below.
+                    double drop = (exposedInventory ? zBedrock[i] : surface[i]) - surface[receiver];
+                    release = Math.min(release, drop / (1 + AREA / SOLID_AREA));
+                }
                 double fos = S2DrySlabHistory.factorOfSafety(grade, release, cohesionPa[i]);
                 if (receiver >= 0 && release > 0.0 && fos < 1.0) {
                     propReceiver[i] = receiver;
@@ -219,6 +233,8 @@ public final class ShallowSlabFailureOperator implements GeoOperator {
                     }
                 }
                 double rockCut = outRockSolid[i] / AREA;
+                if (acceptedReceiver[i] >= 0)
+                    window.recordSlabTransfer(i, acceptedReceiver[i], outRockSolid[i], outCoverSolid[i]);
                 zBedrock[i] -= rockCut;
                 cutMassWasting[i] += rockCut;
 

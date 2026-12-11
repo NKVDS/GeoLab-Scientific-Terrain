@@ -3,6 +3,7 @@ package com.geolab.worldgen.v5.dag.ops;
 import com.geolab.worldgen.v5.dag.FieldKey;
 import com.geolab.worldgen.v5.dag.GeoOperator;
 import com.geolab.worldgen.v5.dag.GeoStateWindow;
+import com.geolab.worldgen.v5.dag.S2MacroPatchEngine;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Set;
@@ -22,6 +23,7 @@ public final class RockfallReleaseOperator implements GeoOperator {
     private static final Set<FieldKey> READS = Set.of(
             FieldKey.Z_INITIAL,
             FieldKey.Z_BEDROCK,
+            FieldKey.Z_ROCK_FLOOR,
             FieldKey.COHESION_PA,
             FieldKey.H_REGOLITH,
             FieldKey.H_TALUS,
@@ -65,9 +67,12 @@ public final class RockfallReleaseOperator implements GeoOperator {
         int side = window.side();
         int area = window.area();
         int b = window.activeInset4m();
+        boolean exposedInventory = context.worldIdentity() != null
+                && S2MacroPatchEngine.hasConservativeHeadwaters(context.worldIdentity().model());
 
         double[] zInitial = window.channel(FieldKey.Z_INITIAL);
         double[] zBedrock = window.channel(FieldKey.Z_BEDROCK);
+        double[] zRockFloor = window.channel(FieldKey.Z_ROCK_FLOOR);
         double[] cohesionPa = window.channel(FieldKey.COHESION_PA);
         double[] hRegolith = window.channel(FieldKey.H_REGOLITH);
         double[] hTalus = window.channel(FieldKey.H_TALUS);
@@ -114,13 +119,14 @@ public final class RockfallReleaseOperator implements GeoOperator {
                 double relief = 0.0;
                 for (int d = 0; d < 4; d++) {
                     int other = (lz + DZ[d]) * side + (lx + DX[d]);
-                    double drop = surface[i] - surface[other];
+                    double drop = (exposedInventory ? zBedrock[i] : surface[i]) - surface[other];
                     if (drop > relief) {
                         relief = drop;
                         receiver = other;
                     }
                 }
-                double maxRelease = Math.min(Math.max(0.0, zBedrock[i] - (zInitial[i] - 2.5)), 0.2 * relief);
+                double releaseFloor = exposedInventory ? zRockFloor[i] : zInitial[i]-2.5;
+                double maxRelease = Math.min(Math.max(0.0, zBedrock[i] - releaseFloor), 0.2 * relief);
                 double beta = StrictMath.atan2(relief, 4.0);
                 if (receiver >= 0 && maxRelease > 0.0 && beta > PHI) {
                     double critical = (4.0 * cohesionPa[i] / (2700.0 * 9.81))

@@ -7,6 +7,7 @@ import com.geolab.worldgen.v5.climate.PlanetaryCoordinateSystem;
 import com.geolab.worldgen.v5.dag.FieldKey;
 import com.geolab.worldgen.v5.dag.GeoOperator;
 import com.geolab.worldgen.v5.dag.GeoStateWindow;
+import com.geolab.worldgen.v5.dag.S2MacroPatchEngine;
 import java.util.Objects;
 import java.util.Set;
 
@@ -31,7 +32,11 @@ public final class HillslopeWeatheringCreepOperator implements GeoOperator {
     private static final Set<FieldKey> READS = Set.of(
             FieldKey.Z_BEDROCK,
             FieldKey.ERODIBILITY,
-            FieldKey.H_REGOLITH
+            FieldKey.H_REGOLITH,
+            FieldKey.H_TALUS,
+            FieldKey.H_GLACIAL_TILL,
+            FieldKey.H_ALLUVIAL_GRAVEL,
+            FieldKey.H_ALLUVIAL_SILT
     );
     private static final Set<FieldKey> WRITES = Set.of(
             FieldKey.Z_BEDROCK,
@@ -39,8 +44,18 @@ public final class HillslopeWeatheringCreepOperator implements GeoOperator {
     );
 
     private final boolean compactWeathering;
+    private final double convexWeatheringDiffusivity;
     public HillslopeWeatheringCreepOperator() { this(false); }
-    public HillslopeWeatheringCreepOperator(boolean compactWeathering) { this.compactWeathering = compactWeathering; }
+    public HillslopeWeatheringCreepOperator(boolean compactWeathering) { this(compactWeathering,0); }
+
+    // Experimental effective curvature coefficient; not calibrated to field erosion rates.
+    HillslopeWeatheringCreepOperator(boolean compactWeathering,double convexWeatheringDiffusivity) {
+        if(!Double.isFinite(convexWeatheringDiffusivity) || convexWeatheringDiffusivity<0
+                || convexWeatheringDiffusivity*DT>4)
+            throw new IllegalArgumentException("unstable convex weathering coefficient");
+        this.compactWeathering=compactWeathering;
+        this.convexWeatheringDiffusivity=convexWeatheringDiffusivity;
+    }
 
     // Here rate*DT/solidDepth < .019; the degree-7 log1p remainder is smaller
     // than 3e-15 in thickness. Keep the general log-domain solver for old identities.
@@ -56,11 +71,13 @@ public final class HillslopeWeatheringCreepOperator implements GeoOperator {
 
     @Override
     public int causalHaloRings4m() {
-        return STEPS * 2;
+        return STEPS * (convexWeatheringDiffusivity>0?3:2);
     }
 
     @Override
     public Set<FieldKey> reads() {
+        if(convexWeatheringDiffusivity>0) return Set.of(FieldKey.Z_BEDROCK,FieldKey.Z_ROCK_FLOOR,FieldKey.ERODIBILITY,
+                FieldKey.H_REGOLITH,FieldKey.H_TALUS,FieldKey.H_GLACIAL_TILL,FieldKey.H_ALLUVIAL_GRAVEL,FieldKey.H_ALLUVIAL_SILT);
         return READS;
     }
 
@@ -89,8 +106,15 @@ public final class HillslopeWeatheringCreepOperator implements GeoOperator {
         double[] next = new double[area];
         double[][] request = new double[4][area];
         double[] nodeRate = new double[area];
+        double[] staticCover = new double[area];
+        boolean convex=convexWeatheringDiffusivity>0;
+        double[] extraRate=convex?new double[area]:null, frostWeight=convex?new double[area]:null;
+        double[] floor=convex?window.channel(FieldKey.Z_ROCK_FLOOR):null;
 
         var identity = context.worldIdentity();
+        double airOffset = GlacialClimateForcing.airTemperatureOffset(identity);
+        boolean inheritedDeposits = identity != null
+                && S2MacroPatchEngine.hasConservativeHeadwaters(identity.model());
         int activeEnd = side - baseInset;
         for (int lz = baseInset; lz < activeEnd; lz++) {
             context.checkCancelled();
@@ -99,18 +123,20 @@ public final class HillslopeWeatheringCreepOperator implements GeoOperator {
             for (int lx = baseInset; lx < activeEnd; lx++) {
                 int i = row + lx;
                 solid[i] = Math.max(0.0, hRegolith[i]) * SOLID_AREA;
+                if (inheritedDeposits) staticCover[i] = window.totalCoverMetres(i) - hRegolith[i];
                 double rate = BASE_RATE * erodibility[i];
                 if (identity != null) {
-                    double trueH = zBedrock[i] + 1024.0;
+                    double trueH = zBedrock[i] + staticCover[i] + 1024.0;
                     double wx = window.worldMetreX(lx);
                     double effLat = PlanetaryCoordinateSystem.effectiveLatitude(
                             wx, wz, identity.equatorZ(), identity.planetWaveSeed());
-                    double tSea = L7ClimateFields.calculateSeaLevelTemp(effLat, identity.climateThermalCode());
+                    double tSea = L7ClimateFields.calculateSeaLevelTemp(effLat, identity.climateThermalCode()) + airOffset;
                     double aSeason = L7ClimateFields.calculateSeasonalAmplitude(effLat, identity.climateThermalCode());
                     double tMean = tSea - L7ClimateFields.LAPSE_RATE * trueH;
                     double frostBoost = 0.75 + 0.55 * StrictMath.exp(-StrictMath.pow((tMean + 2.0) / 8.0, 2.0))
                             * Math.min(1.3, aSeason / 12.0);
                     rate *= frostBoost;
+                    if(convex) frostWeight[i]=Math.clamp((frostBoost-.75)/.715,0,1);
                 }
                 nodeRate[i] = Math.clamp(rate, 0.000005, 0.000095);
                 if (compactWeathering) nodeRate[i] *= DT / ((1-POROSITY)*DECAY_DEPTH);
@@ -119,21 +145,36 @@ public final class HillslopeWeatheringCreepOperator implements GeoOperator {
 
         for (int step = 0; step < STEPS; step++) {
             context.checkCancelled();
-            int wInset = baseInset + 2 * step;
+            int previousInset=baseInset+(convex?3:2)*step;
+            int wInset=previousInset+(convex?1:0);
             int rInset = wInset + 1;
             int uInset = wInset + 2;
 
             int wEnd = side - wInset;
+            if(convex) {
+                // Read a synchronous bed snapshot before any node loses rock in this step.
+                for(int lz=wInset;lz<wEnd;lz++) for(int lx=wInset;lx<wEnd;lx++) {
+                    int i=lz*side+lx;
+                    double curvature=((zBedrock[i]-zBedrock[i-1])+(zBedrock[i]-zBedrock[i+1])
+                            +(zBedrock[i]-zBedrock[i-side])+(zBedrock[i]-zBedrock[i+side]))/AREA;
+                    extraRate[i]=convexWeatheringDiffusivity*frostWeight[i]*Math.max(0,curvature);
+                }
+            }
             for (int lz = wInset; lz < wEnd; lz++) {
                 int row = lz * side;
                 for (int lx = wInset; lx < wEnd; lx++) {
                     int i = row + lx;
-                    double cover = solid[i] / SOLID_AREA;
+                    double cover = solid[i] / SOLID_AREA + staticCover[i];
                     double loss = compactWeathering ? boundedLoss(nodeRate[i], cover)
                             : CoverLimitedWeathering.bedrockLoss(nodeRate[i], DECAY_DEPTH, cover, POROSITY, DT);
+                    if(convex && extraRate[i]>0) {
+                        double baseRate=compactWeathering?nodeRate[i]*((1-POROSITY)*DECAY_DEPTH)/DT:nodeRate[i];
+                        double combined=CoverLimitedWeathering.bedrockLoss(baseRate+extraRate[i],DECAY_DEPTH,cover,POROSITY,DT);
+                        loss=Math.max(loss,Math.min(zBedrock[i]-floor[i],combined));
+                    }
                     zBedrock[i] -= loss;
                     solid[i] += loss * AREA;
-                    surface[i] = zBedrock[i] + solid[i] / SOLID_AREA;
+                    surface[i] = zBedrock[i] + solid[i] / SOLID_AREA + staticCover[i];
                 }
             }
 

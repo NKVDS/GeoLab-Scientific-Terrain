@@ -9,11 +9,18 @@ import java.util.Objects;
 
 /** Domain-centre L7 forcing for an explicitly hypothesised palaeoclimate year on the same regional bed. */
 public record S2GlacierClimate(long seed, int equatorZ, long planetWaveSeed,
-                               ElevationMappingMatrix.RegionalProfile profile, String moistureClass, String seasonCode) {
+                               ElevationMappingMatrix.RegionalProfile profile, String moistureClass, String seasonCode,
+                               double airTemperatureOffsetC) {
+    public S2GlacierClimate(long seed, int equatorZ, long planetWaveSeed,
+                            ElevationMappingMatrix.RegionalProfile profile, String moistureClass, String seasonCode) {
+        this(seed, equatorZ, planetWaveSeed, profile, moistureClass, seasonCode, 0);
+    }
+
     public S2GlacierClimate {
         Objects.requireNonNull(profile);
         Objects.requireNonNull(moistureClass);
         Objects.requireNonNull(seasonCode);
+        if (!Double.isFinite(airTemperatureOffsetC)) throw new IllegalArgumentException("finite air offset required");
     }
 
     /**
@@ -31,7 +38,7 @@ public record S2GlacierClimate(long seed, int equatorZ, long planetWaveSeed,
         double x = (domain.minGridX() + .5 * domain.width()) * domain.cellSizeMetres();
         double z = (domain.minGridZ() + .5 * domain.depth()) * domain.cellSizeMetres();
         var fields = L7ClimateFields.sampleFields(x, z, equatorZ, planetWaveSeed, profile.thermalCode(), moistureClass, seasonCode);
-        double temperature = fields.seaLevelTempC() + temperatureAnomalyC;
+        double temperature = fields.seaLevelTempC() + airTemperatureOffsetC + temperatureAnomalyC;
         double precipitation = fields.moisturePotential() * precipitationScale;
         String support = "conditional L7 glacier year at " + x + "," + z + " climate=" + this
                 + " anomalyC=" + temperatureAnomalyC + " precipitationScale=" + precipitationScale;

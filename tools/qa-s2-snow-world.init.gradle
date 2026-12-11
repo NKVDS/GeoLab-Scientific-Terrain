@@ -1,6 +1,6 @@
 import java.time.Duration
 
-// Isolated two-JVM fresh/save/reopen proof for the archived v8 and current v17 S2 world presets.
+// Isolated two-JVM fresh/save/reopen proof for versioned S2 generation histories.
 allprojects { project ->
     project.afterEvaluate {
         def runId = project.providers.gradleProperty('s2SnowWorldRunId').getOrElse('')
@@ -11,13 +11,25 @@ allprojects { project ->
         def ridge = project.providers.gradleProperty('s2RidgeSnowWorldQa').getOrElse('false').toBoolean()
         def retreat = project.providers.gradleProperty('s2RetreatWorldQa').getOrElse('false').toBoolean()
         def horn = project.providers.gradleProperty('s2HornWorldQa').getOrElse('false').toBoolean()
+        def peak = project.providers.gradleProperty('s2PeakRealismWorldQa').getOrElse('false').toBoolean()
         def seed = project.providers.gradleProperty('s2HornSeed').getOrElse('73')
-        if (!(seed in (horn ? ['73','74'] : ['73'])) || [horn,ridge,retreat].count{it} > 1)
+        if (!(seed in (horn || peak ? ['73','74'] : ['73'])) || [horn,ridge,retreat,peak].count{it} > 1)
             throw new GradleException('Select one supported world identity and seed')
-        def model = horn ? 's2-cirque-horn-family-v20' : retreat ? 's2-retreat-ground-v18' : ridge ? 's2-ridge-snow-drift-v17' : 's2-finite-seasonal-snow-history-v8'
-        def scope = horn ? 's2_v19_asymmetric_horn' : retreat ? 's2_v18_retreat_transect' : ridge ? 's2_v17_seed73_ridge_snow_reopen_v1' : 's2_v8_seed73_47chunk_fresh_save_reopen_v2'
-        def expectedChunk = horn ? (seed == '73' ? '0,45' : '-15,45') : retreat ? '49,-42' : ridge ? '-7,-7' : '25,25'
-        def expectedCount = retreat || horn ? '2' : ridge ? '1' : '47'
+        def peakModel = project.providers.gradleProperty('s2PeakRealismModel').getOrElse('s2-cirque-snow-redistribution-v36')
+        def aspectPeak = peak && peakModel == 's2-aspect-melt-v45'
+        def exposedPeak = peakModel in ['s2-exposed-cirque-headwalls-v28', 's2-thermal-basal-sediment-v29',
+                's2-exposed-face-recession-v30', 's2-stratigraphic-headwalls-v31', 's2-degree-day-snow-v32',
+                's2-cirque-ablation-v33', 's2-cirque-face-exposure-v34', 's2-cirque-ice-transport-v35',
+                's2-cirque-snow-redistribution-v36', 's2-continuous-cirque-ice-v37',
+                's2-coupled-fluvial-history-v38']
+        if (peak && !exposedPeak && !aspectPeak && !(peakModel in ['s2-conservative-headwaters-v26', 's2-cirque-debris-transport-v27']))
+            throw new GradleException('Unknown peak realism model: ' + peakModel)
+        def model = peak ? peakModel : horn ? 's2-cirque-horn-family-v20' : retreat ? 's2-retreat-ground-v18' : ridge ? 's2-ridge-snow-drift-v17' : 's2-finite-seasonal-snow-history-v8'
+        def scope = peak ? 's2_' + model.tokenize('-').last() + '_peak_realism' : horn ? 's2_v20_horn_family' : retreat ? 's2_v18_retreat_transect' : ridge ? 's2_v17_seed73_ridge_snow_reopen_v1' : 's2_v8_seed73_47chunk_fresh_save_reopen_v2'
+        // The v28 exposure rule removes the cut from the old seed-73 transect.
+        def expectedChunk = aspectPeak ? (seed == '73' ? '-8,52' : '-3,55') : peak && seed == '73' && exposedPeak ? '3,46'
+                : horn || peak ? (seed == '73' ? '0,45' : '-15,45') : retreat ? '49,-42' : ridge ? '-7,-7' : '25,25'
+        def expectedCount = retreat || horn || peak ? '2' : ridge ? '1' : '47'
         def defaultProductSha = '6382a0d3093fbed423422e433b773b7d89c37cf5417c440fb212e8e4b333e405'
         def requestedProductSha = project.providers.gradleProperty('s2SnowWorldProductSha')
                 .getOrElse(defaultProductSha).trim()
@@ -84,6 +96,21 @@ allprojects { project ->
                     throw new GradleException('Product and QA companion JAR names must differ')
                 java.nio.file.Files.copy(product.toPath(), root.resolve('mods').resolve(product.name))
                 java.nio.file.Files.copy(harness.toPath(), root.resolve('mods').resolve(harness.name))
+                if (aspectPeak) {
+                    def resource = 'data/geolab/worldgen/world_preset/s2_seeded_alpine.json'
+                    def pack = root.resolve('geolab-aspect-melt-qa')
+                    def presetFile = pack.resolve(resource)
+                    new java.util.zip.ZipFile(product).withCloseable { archive ->
+                        def preset = archive.getInputStream(archive.getEntry(resource)).withCloseable {
+                            new groovy.json.JsonSlurper().parse(it, 'UTF-8')
+                        }
+                        preset.dimensions['minecraft:overworld'].generator.model = model
+                        java.nio.file.Files.createDirectories(presetFile.parent)
+                        java.nio.file.Files.writeString(presetFile, groovy.json.JsonOutput.toJson(preset))
+                    }
+                    java.nio.file.Files.writeString(pack.resolve('pack.mcmeta'), groovy.json.JsonOutput.toJson([pack: [
+                            description: 'GeoLab isolated aspect melt QA', min_format: [107, 1], max_format: [107, 1]]]))
+                }
                 java.nio.file.Files.writeString(root.resolve('server.properties'), '''server-ip=127.0.0.1
 server-port=0
 online-mode=false
@@ -97,7 +124,8 @@ initial-enabled-packs=vanilla,mod_data
 generate-structures=false
 view-distance=2
 simulation-distance=2
-'''.replace('level-seed=73','level-seed='+seed))
+'''.replace('level-seed=73','level-seed='+seed).replace('vanilla,mod_data',
+                        aspectPeak ? 'vanilla,mod_data,file/geolab-aspect-melt-qa' : 'vanilla,mod_data'))
             }
         }
 
@@ -113,6 +141,8 @@ simulation-distance=2
                 systemProperty 'geolab.s2RidgeSnowWorldQa', ridge.toString()
                 systemProperty 'geolab.s2RetreatWorldQa', retreat.toString()
                 systemProperty 'geolab.s2HornWorldQa', horn.toString()
+                systemProperty 'geolab.s2PeakRealismWorldQa', peak.toString()
+                if (peak) systemProperty 'geolab.s2PeakRealismModel', model
                 systemProperty 'geolab.s2HornSeed', seed
                 systemProperty 'geolab.s2SnowWorldRunId', runId
                 systemProperty 'geolab.s2SnowWorldPhase', phaseName
@@ -182,7 +212,7 @@ simulation-distance=2
                             || receipt.getProperty('persisted_status') != 'minecraft:full'
                             || receipt.getProperty('light_correct') != 'true'
                             || receipt.getProperty('reopen_disk_preflight_full') != (phaseName == 'reopen').toString()
-                            || (!retreat && !horn && (!positive('oracle_block_reads') || !positive('oracle_height_reads')
+                            || (!retreat && !horn && !peak && (!positive('oracle_block_reads') || !positive('oracle_height_reads')
                             || !positive('light_samples') || !positive('snow_columns')
                             || !(positive('snow_block_states') || positive('layered_snow_states'))
                             || !(receipt.getProperty('surface_y_min', '') ==~ /-?[0-9]+/)
@@ -202,10 +232,17 @@ simulation-distance=2
                             || receipt.getProperty('transect_sha256') != receipt.getProperty('semantic_sha256')
                             || !(receipt.getProperty('neighbor_payload_sha256', '') ==~ /[a-f0-9]{64}/)))
                         throw new GradleException('Missing actual cross-chunk retreat surface or geological contact')
-                    if (horn && (receipt.getProperty('horn_verified_sides') != '3' || !positive('horn_columns')
+                    if (horn && (receipt.getProperty('horn_verified_sides') != (seed == '73' ? '4' : '3')
+                            || receipt.getProperty('horn_key') != (seed == '73' ? 'residual_polyhedral_peak' : 'horn_asymmetric')
+                            || !positive('horn_columns')
                             || receipt.getProperty('transect_sha256') != receipt.getProperty('semantic_sha256')
                             || !(receipt.getProperty('neighbor_payload_sha256', '') ==~ /[a-f0-9]{64}/)))
-                        throw new GradleException('Incomplete asymmetric horn or saved neighbour evidence')
+                        throw new GradleException('Incomplete horn family or saved neighbour evidence')
+                    if (peak && (receipt.getProperty('peak_columns') != '512'
+                            || receipt.getProperty('peak_model') != model
+                            || receipt.getProperty('transect_sha256') != receipt.getProperty('semantic_sha256')
+                            || !(receipt.getProperty('neighbor_payload_sha256', '') ==~ /[a-f0-9]{64}/)))
+                        throw new GradleException('Incomplete corrected peak projection or saved neighbour evidence')
                     if (ridge) {
                         if (receipt.getProperty('detached_regolith_blocks_0yr') != '0' ||
                                 receipt.getProperty('detached_till_blocks_0yr') != '75' ||

@@ -28,6 +28,7 @@ public final class GeoStateWindow {
     private final int side;
     private final int area;
     private final double[][] channels;
+    private final java.util.ArrayList<FrozenMacroPatch.SlabTransfer> slabTransfers = new java.util.ArrayList<>();
     private int activeInset4m;
 
     public GeoStateWindow(int patchX, int patchZ, int totalHalo4m) {
@@ -62,6 +63,18 @@ public final class GeoStateWindow {
     public int side() { return side; }
     public int area() { return area; }
     public int activeInset4m() { return activeInset4m; }
+
+    public void recordSlabTransfer(int donor, int receiver, double rockSolid, double coverSolid) {
+        int x = donor % side, z = donor / side;
+        // The extra east/south node is shared; only its owning patch publishes the event.
+        if (x < totalHalo4m || z < totalHalo4m || x >= totalHalo4m + CORE_NODES_SIDE - 1
+                || z >= totalHalo4m + CORE_NODES_SIDE - 1) return;
+        slabTransfers.add(new FrozenMacroPatch.SlabTransfer(worldMetreX(x), worldMetreZ(z),
+                worldMetreX(receiver % side), worldMetreZ(receiver / side), rockSolid, coverSolid,
+                channels[FieldKey.Z_BEDROCK.slot()][donor]));
+    }
+
+    java.util.List<FrozenMacroPatch.SlabTransfer> slabTransfers() { return slabTransfers; }
 
     /** Advances the telescoping halo inset after an operator consumes {@code consumedRings} causal rings. */
     public void consumeHaloRings(int consumedRings) {

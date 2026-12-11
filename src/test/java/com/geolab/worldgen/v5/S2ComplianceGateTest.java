@@ -5,6 +5,7 @@ import com.geolab.worldgen.height.TallWorldCapabilities;
 import com.geolab.worldgen.height.TallWorldIdentityAccess;
 import com.geolab.worldgen.height.TallWorldSpec;
 import com.geolab.worldgen.height.TallWorldWorldMetadata;
+import com.geolab.worldgen.v5.dag.S2MacroPatchEngine;
 import com.google.gson.JsonParser;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
@@ -24,8 +25,12 @@ public final class S2ComplianceGateTest {
 
     public static void main(String[] args) throws Exception {
         verifyPresetEntrypointAndHistoricalPreservation();
-        verifyContainerBoundsAndC1Checks();
         verifyNbtRoundTripAndTamperRejection();
+        if (args.length == 1 && "model-identity".equals(args[0])) {
+            System.out.println("S2_MODEL_IDENTITY_OK checks=" + checks);
+            return;
+        }
+        verifyContainerBoundsAndC1Checks();
         verifyLifecyclePreparationAndCancellationSafety();
 
         // Milestone 1 (M1) Planetary Framework, Climate & Decoupling verification suites
@@ -137,6 +142,97 @@ public final class S2ComplianceGateTest {
 
         var restored = S2WorldNbt.read(tag).orElseThrow();
         check(restored.equals(identity), "S2WorldNbt round-trip mismatch");
+        String warmBed = S2MacroPatchEngine.WARM_BED_WORK_VERSION;
+        String oldBed = S2MacroPatchEngine.RETREAT_TALUS_VERSION;
+        String surfaceBalance = S2MacroPatchEngine.ICE_SURFACE_BALANCE_VERSION;
+        String substepBalance = S2MacroPatchEngine.SUBSTEP_SURFACE_BALANCE_VERSION;
+        String elapsedRockTime = S2MacroPatchEngine.ELAPSED_ROCK_TIME_VERSION;
+        String evolvingSurface = S2MacroPatchEngine.EVOLVING_SURFACE_CLIMATE_VERSION;
+        String totalDischarge = S2MacroPatchEngine.CIRQUE_TOTAL_DISCHARGE_VERSION;
+        String causalBasal = S2MacroPatchEngine.CAUSAL_BASAL_ABRASION_VERSION;
+        String dynamicBed = S2MacroPatchEngine.DYNAMIC_ICE_BED_VERSION;
+        String exposedWallStock = S2MacroPatchEngine.EXPOSED_WALL_STOCK_VERSION;
+        String localRidges = S2MacroPatchEngine.INHERITED_ALPINE_RIDGES_VERSION;
+        String rangeRidges = S2MacroPatchEngine.INHERITED_RANGE_RIDGES_VERSION;
+        String resolvedRidges = S2MacroPatchEngine.RESOLVED_INHERITED_RIDGES_VERSION;
+        String intersectingRidges = S2MacroPatchEngine.INTERSECTING_INHERITED_RIDGES_VERSION;
+        String affineRidges = S2MacroPatchEngine.AFFINE_INHERITED_RIDGES_VERSION;
+        String seasonalCirqueSnow = S2MacroPatchEngine.SEASONAL_CIRQUE_SNOW_VERSION;
+        String consistentGlacialClimate = S2MacroPatchEngine.CONSISTENT_GLACIAL_CLIMATE_VERSION;
+        String archivedDefault = S2MacroPatchEngine.COUPLED_FLUVIAL_VERSION;
+        check(exposedWallStock.equals(model)
+                && S2MacroPatchEngine.hasExposedWallStock(model)
+                && S2MacroPatchEngine.hasDynamicIceBed(model)
+                && S2MacroPatchEngine.hasEvolvingSurfaceClimate(model)
+                && !S2MacroPatchEngine.hasEvolvingSurfaceClimate(elapsedRockTime)
+                && S2MacroPatchEngine.hasWarmBedWork(model)
+                && S2MacroPatchEngine.hasIceSurfaceBalance(model)
+                && S2MacroPatchEngine.hasSubstepSurfaceBalance(model)
+                && S2MacroPatchEngine.hasElapsedRockTime(model),
+                "default model must limit wall stock with dynamic geometry and elapsed rock time");
+        check(S2MacroPatchEngine.hasWarmBedWork(warmBed) && S2MacroPatchEngine.hasRetreatTalus(warmBed)
+                && !S2MacroPatchEngine.hasWarmBedWork(oldBed)
+                && !S2MacroPatchEngine.hasWarmBedWork(archivedDefault),
+                "warm-bed work capability must preserve archived models");
+        check(S2MacroPatchEngine.hasIceSurfaceBalance(surfaceBalance) && S2MacroPatchEngine.hasWarmBedWork(surfaceBalance)
+                && !S2MacroPatchEngine.hasIceSurfaceBalance(warmBed)
+                && !S2MacroPatchEngine.hasIceSurfaceBalance(archivedDefault),
+                "ice surface balance must retain warm-bed laws and leave archived models unchanged");
+        check(S2MacroPatchEngine.hasSubstepSurfaceBalance(substepBalance)
+                && S2MacroPatchEngine.hasIceSurfaceBalance(substepBalance)
+                && !S2MacroPatchEngine.hasSubstepSurfaceBalance(surfaceBalance), "substep balance capability");
+        check(S2MacroPatchEngine.hasElapsedRockTime(elapsedRockTime)
+                && S2MacroPatchEngine.hasSubstepSurfaceBalance(elapsedRockTime)
+                && !S2MacroPatchEngine.hasElapsedRockTime(substepBalance), "elapsed rock time capability");
+        check(S2MacroPatchEngine.hasCirqueTotalDischarge(totalDischarge)
+                && S2MacroPatchEngine.hasEvolvingSurfaceClimate(totalDischarge)
+                && !S2MacroPatchEngine.hasCirqueTotalDischarge(evolvingSurface), "total-discharge capability");
+        check(S2MacroPatchEngine.hasCausalBasalAbrasion(causalBasal)
+                && S2MacroPatchEngine.hasCirqueTotalDischarge(causalBasal)
+                && !S2MacroPatchEngine.hasCausalBasalAbrasion(totalDischarge), "causal basal abrasion capability");
+        check(S2MacroPatchEngine.hasDynamicIceBed(dynamicBed)
+                && S2MacroPatchEngine.hasCausalBasalAbrasion(dynamicBed)
+                && !S2MacroPatchEngine.hasDynamicIceBed(causalBasal), "dynamic ice-bed capability");
+        check(S2MacroPatchEngine.hasExposedWallStock(exposedWallStock)
+                && S2MacroPatchEngine.hasDynamicIceBed(exposedWallStock)
+                && !S2MacroPatchEngine.hasExposedWallStock(dynamicBed), "current exposed wall stock capability");
+        check(S2MacroPatchEngine.hasInheritedAlpineRidges(localRidges)
+                && S2MacroPatchEngine.hasInheritedAlpineRidges(rangeRidges)
+                && S2MacroPatchEngine.hasInheritedAlpineRidges(resolvedRidges)
+                && S2MacroPatchEngine.hasFineInheritedRidges(intersectingRidges)
+                && S2MacroPatchEngine.hasFineInheritedRidges(affineRidges)
+                && S2MacroPatchEngine.hasExposedWallStock(affineRidges)
+                && S2MacroPatchEngine.hasFineInheritedRidges(seasonalCirqueSnow)
+                && S2MacroPatchEngine.hasExposedWallStock(seasonalCirqueSnow)
+                && !S2MacroPatchEngine.hasSeasonalCirqueSnow(affineRidges)
+                && S2MacroPatchEngine.hasExposedWallStock(resolvedRidges)
+                && S2MacroPatchEngine.hasExposedWallStock(rangeRidges)
+                && !S2MacroPatchEngine.hasInheritedAlpineRidges(exposedWallStock), "inherited ridge capability");
+        check(S2MacroPatchEngine.hasConsistentGlacialClimate(consistentGlacialClimate)
+                && S2MacroPatchEngine.hasSeasonalCirqueSnow(consistentGlacialClimate)
+                && S2MacroPatchEngine.hasFineInheritedRidges(consistentGlacialClimate)
+                && S2MacroPatchEngine.hasExposedWallStock(consistentGlacialClimate)
+                && !S2MacroPatchEngine.hasConsistentGlacialClimate(seasonalCirqueSnow), "consistent climate capability");
+        String layeredTalus = S2MacroPatchEngine.LAYERED_RETREAT_TALUS_VERSION;
+        check(S2MacroPatchEngine.hasLayeredRetreatTalus(layeredTalus)
+                && S2MacroPatchEngine.hasFaceAlignedWalls(layeredTalus)
+                && S2MacroPatchEngine.hasDynamicIceBed(layeredTalus)
+                && S2MacroPatchEngine.hasRetreatTalus(layeredTalus)
+                && !S2MacroPatchEngine.hasLayeredRetreatTalus(S2MacroPatchEngine.FACE_ALIGNED_WALL_VERSION),
+                "layered talus must be opt-in and preserve the v76 parent process chain");
+        for (String experiment : List.of(archivedDefault, oldBed, warmBed, surfaceBalance, substepBalance,
+                elapsedRockTime, evolvingSurface, totalDischarge, causalBasal, dynamicBed, exposedWallStock,
+                localRidges, rangeRidges, resolvedRidges, intersectingRidges, affineRidges, seasonalCirqueSnow,
+                consistentGlacialClimate, S2MacroPatchEngine.DIRECTED_WALL_PROJECTION_VERSION,
+                S2MacroPatchEngine.SHARED_EXPOSURE_VERSION, S2MacroPatchEngine.FACE_ALIGNED_WALL_VERSION, layeredTalus)) {
+            var draft = new com.geolab.client.ClimateTerrainDecisionDraft().toClimateDraftSpec();
+            var selected = draft.resolveIdentity(73L, experiment);
+            CompoundTag experimentTag = new CompoundTag();
+            S2WorldNbt.write(experimentTag, selected);
+            var reopened = S2WorldNbt.read(experimentTag).orElseThrow();
+            check(experiment.equals(reopened.model()) && reopened.equals(selected),
+                    "selected glacier model must survive save and reopen: " + experiment);
+        }
         var climate = restored.glacierClimate();
         check(climate.equals(identity.glacierClimate()) && climate.seed() == restored.seed()
                 && climate.planetWaveSeed() == restored.planetWaveSeed()

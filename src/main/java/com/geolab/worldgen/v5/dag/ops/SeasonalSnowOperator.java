@@ -106,6 +106,10 @@ public final class SeasonalSnowOperator implements GeoOperator {
         }
 
         var id = context.worldIdentity();
+        double airOffset = GlacialClimateForcing.airTemperatureOffset(id);
+        boolean consistentClimate = id != null
+                && com.geolab.worldgen.v5.dag.S2MacroPatchEngine.hasConsistentGlacialClimate(id.model());
+        double snowfallContrast = consistentClimate ? GlacialSnowSeason.contrast(id) : 0;
         boolean ridgeDrift = id != null && enableRidgeDrift;
         var fieldsAt = new L7ClimateFields.PhysicalFields[w * h];
         var driftAt = ridgeDrift ? new RidgeSnowDrift[w * h] : null;
@@ -118,11 +122,11 @@ public final class SeasonalSnowOperator implements GeoOperator {
                 int i = z * w + x;
                 int centre = (z + 1) * (w + 2) + x + 1;
                 if (id != null) {
-                    fieldsAt[i] = L7ClimateFields.sampleFields(
+                    fieldsAt[i] = GlacialClimateForcing.withAirTemperatureOffset(L7ClimateFields.sampleFields(
                             (originX16 + x) * CELL_SIZE + CELL_SIZE / 2,
                             (originZ16 + z) * CELL_SIZE + CELL_SIZE / 2,
                             id.equatorZ(), id.planetWaveSeed(), id.climateThermalCode(),
-                            id.moistureClass(), id.seasonCode());
+                            id.moistureClass(), id.seasonCode()), airOffset);
                     if (ridgeDrift) {
                         driftAt[i] = RidgeSnowDrift.over(fieldsAt[i].windVector(),
                                 elevation[centre - 1], elevation[centre + 1],
@@ -164,7 +168,7 @@ public final class SeasonalSnowOperator implements GeoOperator {
             histories.add(new ArrayList<>(EPOCHS));
         }
 
-        double offset = S2AlpineSnowHistory.temperatureOffset(context.seed());
+        double offset = consistentClimate ? 0 : S2AlpineSnowHistory.temperatureOffset(context.seed());
 
         for (int epoch = 0; epoch < EPOCHS; epoch++) {
             context.checkCancelled();
@@ -183,6 +187,8 @@ public final class SeasonalSnowOperator implements GeoOperator {
                     boolean cold = (epoch % 2) == 0;
                     double temperature;
                     double precipitation;
+                    double integratedSnow = 0;
+                    double integratedMelt = 0;
 
                     if (id != null) {
                         double trueElevation = y + 1024.0;
@@ -201,16 +207,25 @@ public final class SeasonalSnowOperator implements GeoOperator {
                                 + fields.windVector().mcDz() * dzSlope;
                         double orographicFactor = Math.clamp(1.0 + 0.05 * orographicSlope, 0.5, 1.5);
                         precipitation = basePrecip * orographicFactor;
+                        if (consistentClimate) {
+                            double mean = fields.seaLevelTempC() - fields.lapseRate() * trueElevation;
+                            double amplitude = fields.seasonalAmplitudeC();
+                            precipitation = GlacialSnowSeason.halfYearPrecipitation(
+                                    fields.moisturePotential(), snowfallContrast, cold) * orographicFactor;
+                            integratedSnow = GlacialSnowSeason.halfYearSnowWater(mean, amplitude,
+                                    fields.moisturePotential(), snowfallContrast, cold) * orographicFactor;
+                            integratedMelt = RetreatGroundOperator.halfYearSnowMeltFromPositiveDegreeDays(mean, amplitude, cold);
+                        }
                     } else {
                         temperature = (cold ? -8.0 : 1.3) + offset - 0.0065 * (y - 128.0);
                         precipitation = (cold ? 0.6 : 0.3) * 0.5;
                     }
 
                     double fraction = Math.clamp((2.0 - temperature) / 2.0, 0.0, 1.0);
-                    snowfall[i] = precipitation * fraction;
+                    snowfall[i] = consistentClimate ? integratedSnow : precipitation * fraction;
                     rain[i] = precipitation - snowfall[i];
                     available[i] = snow[i] + snowfall[i];
-                    meltDemand[i] = 0.5 * Math.max(0.0, temperature) * 0.5;
+                    meltDemand[i] = consistentClimate ? integratedMelt : 0.5 * Math.max(0.0, temperature) * 0.5;
                     outgoing[i] = Math.max(0.0, available[i] - capacity[i]);
                 }
             }

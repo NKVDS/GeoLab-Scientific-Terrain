@@ -53,14 +53,25 @@ public final class S2SnowWorldQaMod {
     private static final Logger LOGGER = LoggerFactory.getLogger(S2SnowWorldQaMod.class);
     private static final boolean RIDGE = Boolean.getBoolean("geolab.s2RidgeSnowWorldQa");
     private static final boolean HORN = Boolean.getBoolean("geolab.s2HornWorldQa");
+    private static final boolean PEAK = Boolean.getBoolean("geolab.s2PeakRealismWorldQa");
     // Both transects verify adjacent native chunks, disk payloads and their own material/shape evidence.
-    private static final boolean RETREAT = Boolean.getBoolean("geolab.s2RetreatWorldQa") || HORN;
-    private static final String SCOPE = HORN ? "s2_v19_asymmetric_horn" : RETREAT ? "s2_v18_retreat_transect" : RIDGE ? "s2_v17_seed73_ridge_snow_reopen_v1"
-            : "s2_v8_seed73_47chunk_fresh_save_reopen_v2";
+    private static final boolean RETREAT = Boolean.getBoolean("geolab.s2RetreatWorldQa") || HORN || PEAK;
     private static final String WORLD_NAME = "GeoLab-S2-Snow-World-QA";
-    private static final String MODEL = HORN ? "s2-cirque-horn-family-v20" : RETREAT ? "s2-retreat-ground-v18" : RIDGE ? "s2-ridge-snow-drift-v17" : S2AlpineSnowHistory.VERSION;
-    private static final long SEED = HORN ? Long.getLong("geolab.s2HornSeed",73L) : 73L;
-    private static final ChunkPos TARGET = HORN ? new ChunkPos(SEED==73 ? 0 : -15,45) : RETREAT ? new ChunkPos(49,-42) : RIDGE ? new ChunkPos(-7, -7) : new ChunkPos(25, 25);
+    private static final String MODEL = PEAK ? System.getProperty("geolab.s2PeakRealismModel", S2SeededAlpineChunkGenerator.MODEL)
+            : HORN ? "s2-cirque-horn-family-v20" : RETREAT ? "s2-retreat-ground-v18" : RIDGE ? "s2-ridge-snow-drift-v17" : S2AlpineSnowHistory.VERSION;
+    private static final String SCOPE = PEAK ? "s2_" + MODEL.substring(MODEL.lastIndexOf('-')+1) + "_peak_realism"
+            : HORN ? "s2_v20_horn_family" : RETREAT ? "s2_v18_retreat_transect" : RIDGE ? "s2_v17_seed73_ridge_snow_reopen_v1"
+            : "s2_v8_seed73_47chunk_fresh_save_reopen_v2";
+    private static final long SEED = HORN || PEAK ? Long.getLong("geolab.s2HornSeed",73L) : 73L;
+    private static final ChunkPos TARGET = PEAK && S2MacroPatchEngine.hasAspectMelt(MODEL)
+            ? (SEED == 73 ? new ChunkPos(-8,52) : new ChunkPos(-3,55))
+            : PEAK && SEED == 73 && (S2MacroPatchEngine.EXPOSED_HEADWALL_VERSION.equals(MODEL)
+            || S2MacroPatchEngine.BASAL_SEDIMENT_VERSION.equals(MODEL)
+            || S2MacroPatchEngine.FACE_RECESSION_VERSION.equals(MODEL)
+            || S2MacroPatchEngine.STRATIGRAPHIC_HEADWALL_VERSION.equals(MODEL)
+            || S2MacroPatchEngine.hasDegreeDaySnow(MODEL))
+            ? new ChunkPos(3,46) : HORN || PEAK ? new ChunkPos(SEED==73 ? 0 : -15,45)
+            : RETREAT ? new ChunkPos(49,-42) : RIDGE ? new ChunkPos(-7, -7) : new ChunkPos(25, 25);
     private static final ChunkPos NEIGHBOR = new ChunkPos(TARGET.x()-1,TARGET.z());
     private static final String TARGET_COORDS = TARGET.x() + "," + TARGET.z();
     private static final int EXPECTED_CHUNKS = RETREAT ? 2 : RIDGE ? 1 : 47;
@@ -101,6 +112,13 @@ public final class S2SnowWorldQaMod {
         if (phase.equals("fresh")) {
             require(!Files.exists(world), "Fresh phase refuses an existing world directory");
             require(!Files.exists(root.resolve("s2-snow-world-fresh.properties")), "Fresh receipt already exists");
+            if (PEAK && S2MacroPatchEngine.hasAspectMelt(MODEL)) {
+                String packName = "geolab-aspect-melt-qa";
+                Path pack = root.resolve(packName);
+                require(Files.isRegularFile(pack.resolve("pack.mcmeta")), "Staged aspect-melt pack is missing");
+                Files.createDirectories(world.resolve("datapacks"));
+                Files.move(pack, world.resolve("datapacks").resolve(packName));
+            }
         } else {
             require(phase.equals("reopen"), "Unknown QA phase");
             Properties fresh = loadReceipt(root.resolve("s2-snow-world-fresh.properties"));
@@ -158,7 +176,7 @@ public final class S2SnowWorldQaMod {
                 var neighbor=level.getChunk(NEIGHBOR.x(),NEIGHBOR.z());
                 require(neighbor.getPersistedStatus()==ChunkStatus.FULL && neighbor.isLightCorrect(), "Neighbor not ready");
                 chunkBatchCount++;
-                retreatCover=HORN ? HornTransect.inspect(level,SEED) : RetreatTransect.inspect(level,targetChunk,neighbor);
+                retreatCover=PEAK ? HornTransect.inspectRealism(level,TARGET,MODEL) : HORN ? HornTransect.inspect(level,SEED) : RetreatTransect.inspect(level,targetChunk,neighbor);
             }
             chunkBatchNanos = System.nanoTime() - batchStarted;
             chunkBatchMillis = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(chunkBatchNanos);

@@ -6,7 +6,8 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
 /**
  * Continuous uncalibrated inherited bedrock relief in the 8192 container.
  * Multi-scale marked Poisson process convolved with compact radial Wendland C2 kernels across
- * 5 octave scales (8000m, 2400m, 720m, 270m, 90m) with balanced weights ensuring mean slope ~23.7° (< PHI = 35°).
+ * 5 octave scales (8000m, 2400m, 720m, 270m, 90m). Host scenarios use distinct
+ * weights and ridge transformations whose slope distributions require calibration.
  *
  * <p>V5 Wave-1 Architecture Upgrades:
  * <ul>
@@ -16,7 +17,8 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
  *   <li><b>Spectral-Split Batch Evaluators</b>: Evaluates macro bands {@code 0..2} (8000m, 2400m, 720m)
  *       on a world-aligned 16m lattice with local 4x4 Fritsch-Carlson monotone cubic Hermite interpolation
  *       (zero overshoot, 0.0 ULP window/chunk seam invariance) and meso bands {@code 3..4} (270m, 90m)
- *       on a world-aligned 4m lattice.</li>
+ *       on a world-aligned 4m lattice. Resolved-ridge scenarios also sample the
+ *       folded 720m ridge band on the 4m lattice.</li>
  *   <li><b>Tectonic Landform Skeleton Shaping</b>: Supports {@code DEEPLY_INCISED_RANGE},
  *       {@code ELEVATED_ALPINE_PLATEAU}, and {@code FAULT_BLOCK_ESCARPMENT}.</li>
  * </ul>
@@ -24,12 +26,22 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
 public final class S2InheritedRelief {
     public static final String VERSION = "s2-inherited-poisson-relief-v2";
 
-    // 5 Octaves: Macro-uplift, trunk ridges/valleys, secondary spurs, cirques, local surface roughness
+    // Statistical correlation lengths of the inherited bedrock surface.
     private static final double[] SCALES = {8000.0, 2400.0, 720.0, 270.0, 90.0};
     private static final double[] WEIGHTS = {1.000, 0.480, 0.110, 0.030, 0.007};
+    // Host sensitivity case: stronger tributary-scale relief with unchanged regional uplift bands.
+    private static final double[] DISSECTED_HOST_WEIGHTS = {1.000, 0.480, 0.110, 0.090, 0.021};
+    // Statistical inherited relief, before the simulated history. The two meso
+    // bands describe intersecting rock ridges; their amplitudes require DEM checks.
+    private static final double[] RIDGED_HOST_WEIGHTS = {1.000, 0.480, 0.110, 0.140, 0.060};
+    // Sensitivity case moving inherited ridge relief to the 720/270 m bands.
+    // These scenario weights require comparison at several distances from a summit.
+    private static final double[] RANGE_RIDGE_WEIGHTS = {1.000, 0.480, 0.400, 0.055, 0.007};
     private static final int MACRO_BAND_LIMIT = 3; // Bands 0, 1, 2 (>= 720m)
     private static final double INTENSITY_PER_CELL = 2.0;
     private static final double RELIEF_SIGMA = 0.60;
+    private static final double KERNEL_BACKGROUND_WEIGHT = .25;
+    private static final double RIDGE_WEIGHT_SUM = java.util.Arrays.stream(RANGE_RIDGE_WEIGHTS).sum();
 
     // Lock-free 4-way set-associative cache: 2048 sets x 4 ways = 8192 slots
     private static final int EVENT_SETS = 2048;
@@ -47,6 +59,11 @@ public final class S2InheritedRelief {
         FAULT_BLOCK_ESCARPMENT
     }
 
+    public enum HostRelief {
+        BASELINE, DISSECTED, LOCAL_RIDGES, RANGE_RIDGES, RESOLVED_RIDGES, INTERSECTING_RIDGES,
+        AFFINE_RIDGES
+    }
+
     private record Event(double x, double z, double radius, double mark) {}
     private record EventSlot(int band, long x, long z, Event[] events) {}
     private record SupportTileSlot(int tx, int tz, double[] values) {}
@@ -55,6 +72,11 @@ public final class S2InheritedRelief {
     private final int regionalMinY;
     private final int regionalMaxY;
     private final SkeletonKind skeletonKind;
+    private final double[] hostWeights;
+    private final HostRelief hostRelief;
+    private final int macroBandLimit;
+    private final double structuralCos;
+    private final double structuralSin;
     private final double faultCos;
     private final double faultSin;
 
@@ -78,10 +100,40 @@ public final class S2InheritedRelief {
     }
 
     public S2InheritedRelief(long seed, int regionalMinY, int regionalMaxY, String landformSkeleton) {
+        this(seed, regionalMinY, regionalMaxY, landformSkeleton, false);
+    }
+
+    public S2InheritedRelief(long seed, int regionalMinY, int regionalMaxY, String landformSkeleton, boolean dissectedHost) {
+        this(seed, regionalMinY, regionalMaxY, landformSkeleton, dissectedHost, false);
+    }
+
+    public S2InheritedRelief(long seed, int regionalMinY, int regionalMaxY, String landformSkeleton,
+                             boolean dissectedHost, boolean inheritedRidges) {
+        this(seed, regionalMinY, regionalMaxY, landformSkeleton,
+                inheritedRidges ? HostRelief.LOCAL_RIDGES : dissectedHost ? HostRelief.DISSECTED : HostRelief.BASELINE);
+    }
+
+    public S2InheritedRelief(long seed, int regionalMinY, int regionalMaxY, String landformSkeleton,
+                             HostRelief hostRelief) {
         this.seed = seed;
         this.regionalMinY = regionalMinY;
         this.regionalMaxY = regionalMaxY;
         this.skeletonKind = parseSkeleton(landformSkeleton);
+        this.hostRelief = java.util.Objects.requireNonNull(hostRelief, "host relief");
+        this.hostWeights = switch (hostRelief) {
+            case BASELINE -> WEIGHTS;
+            case DISSECTED -> DISSECTED_HOST_WEIGHTS;
+            case LOCAL_RIDGES -> RIDGED_HOST_WEIGHTS;
+            case RANGE_RIDGES, RESOLVED_RIDGES, INTERSECTING_RIDGES, AFFINE_RIDGES -> RANGE_RIDGE_WEIGHTS;
+        };
+        // Folding a signed field creates a crest with a slope discontinuity.
+        // Sample that crest with the 4 m process lattice, including the 720 m band.
+        this.macroBandLimit = hostRelief == HostRelief.RESOLVED_RIDGES || hostRelief == HostRelief.INTERSECTING_RIDGES
+                || hostRelief == HostRelief.AFFINE_RIDGES
+                ? 2 : MACRO_BAND_LIMIT;
+        double structuralAngle = com.geolab.worldgen.v5.dag.S2BedrockLithologyField.structuralStrikeRadians(seed);
+        this.structuralCos = StrictMath.cos(structuralAngle);
+        this.structuralSin = StrictMath.sin(structuralAngle);
         double faultAngle = unit(mix(seed ^ 0x4641554c54534350L)) * StrictMath.PI;
         this.faultCos = StrictMath.cos(faultAngle);
         this.faultSin = StrictMath.sin(faultAngle);
@@ -100,7 +152,7 @@ public final class S2InheritedRelief {
     public int regionalMinY() { return regionalMinY; }
     public int regionalMaxY() { return regionalMaxY; }
 
-    /** Continuous metres; uncompressed into regional elevation band. */
+    /** Continuous inherited bedrock elevation in metres. */
     public double elevation(double x, double z) {
         if (!Double.isFinite(x) || !Double.isFinite(z) || Math.abs(x) > 30_000_000 || Math.abs(z) > 30_000_000)
             throw new IllegalArgumentException("S2 coordinates outside the Minecraft world envelope");
@@ -165,14 +217,14 @@ public final class S2InheritedRelief {
         int w16 = maxX16 - minX16 + 1;
         int h16 = maxZ16 - minZ16 + 1;
 
-        // Step 1: Evaluate macro bands 0..2 on the coarse 16m lattice
+        // Smooth macro bands on the coarse 16m lattice.
         double[] macro16 = new double[w16 * h16];
         for (int iz = 0; iz < h16; iz++) {
             double wz = (minZ16 + iz) * 16.0;
             int row = iz * w16;
             for (int ix = 0; ix < w16; ix++) {
                 double wx = (minX16 + ix) * 16.0;
-                macro16[row + ix] = evaluateBandRange(wx, wz, 0, MACRO_BAND_LIMIT);
+                macro16[row + ix] = evaluateBandRange(wx, wz, 0, macroBandLimit);
             }
         }
 
@@ -199,7 +251,7 @@ public final class S2InheritedRelief {
             }
         }
 
-        // Step 3: Separable Pass 2 along Z + Meso bands 3..4 at 4m + Regional elevation mapping
+        // Interpolate along Z, add the 4m bands, and map to regional elevation.
         for (int lz = 0; lz < side; lz++) {
             int gz4 = minGridZ4 + lz;
             int cellZ16 = Math.floorDiv(gz4, 4);
@@ -224,7 +276,7 @@ public final class S2InheritedRelief {
                                 macroX4Z16[r3 + lx],
                                 tz);
                 double wx = (minGridX4 + lx) * 4.0;
-                double mesoVal = evaluateBandRange(wx, wz, MACRO_BAND_LIMIT, SCALES.length);
+                double mesoVal = evaluateBandRange(wx, wz, macroBandLimit, SCALES.length);
                 outElevation[outRow + lx] = mapRawToElevation(macroVal + mesoVal, wx, wz);
             }
         }
@@ -245,7 +297,7 @@ public final class S2InheritedRelief {
             double wz = (chunkZ - 1 + sz) * 16.0;
             for (int sx = 0; sx < 4; sx++) {
                 double wx = (chunkX - 1 + sx) * 16.0;
-                macro4x4[sz * 4 + sx] = evaluateBandRange(wx, wz, 0, MACRO_BAND_LIMIT);
+                macro4x4[sz * 4 + sx] = evaluateBandRange(wx, wz, 0, macroBandLimit);
             }
         }
 
@@ -269,7 +321,7 @@ public final class S2InheritedRelief {
             double wz = (baseGz4 + mz) * 4.0;
             for (int mx = 0; mx < 5; mx++) {
                 double wx = (baseGx4 + mx) * 4.0;
-                meso5x5[mz * 5 + mx] = evaluateBandRange(wx, wz, MACRO_BAND_LIMIT, SCALES.length);
+                meso5x5[mz * 5 + mx] = evaluateBandRange(wx, wz, macroBandLimit, SCALES.length);
             }
         }
 
@@ -320,13 +372,13 @@ public final class S2InheritedRelief {
         if (z == 0) {
             double zRow = chunkZ * 16.0;
             if (x == 0) {
-                macroVal = evaluateBandRange(chunkX * 16.0, zRow, 0, MACRO_BAND_LIMIT);
+                macroVal = evaluateBandRange(chunkX * 16.0, zRow, 0, macroBandLimit);
             } else {
                 macroVal = monotoneCubic4Point(
-                        evaluateBandRange((chunkX - 1) * 16.0, zRow, 0, MACRO_BAND_LIMIT),
-                        evaluateBandRange(chunkX * 16.0, zRow, 0, MACRO_BAND_LIMIT),
-                        evaluateBandRange((chunkX + 1) * 16.0, zRow, 0, MACRO_BAND_LIMIT),
-                        evaluateBandRange((chunkX + 2) * 16.0, zRow, 0, MACRO_BAND_LIMIT),
+                        evaluateBandRange((chunkX - 1) * 16.0, zRow, 0, macroBandLimit),
+                        evaluateBandRange(chunkX * 16.0, zRow, 0, macroBandLimit),
+                        evaluateBandRange((chunkX + 1) * 16.0, zRow, 0, macroBandLimit),
+                        evaluateBandRange((chunkX + 2) * 16.0, zRow, 0, macroBandLimit),
                         x * 0.0625);
             }
         } else {
@@ -335,13 +387,13 @@ public final class S2InheritedRelief {
             for (int sz = 0; sz < 4; sz++) {
                 double zRow = (chunkZ - 1 + sz) * 16.0;
                 if (x == 0) {
-                    rowX[sz] = evaluateBandRange(chunkX * 16.0, zRow, 0, MACRO_BAND_LIMIT);
+                    rowX[sz] = evaluateBandRange(chunkX * 16.0, zRow, 0, macroBandLimit);
                 } else {
                     rowX[sz] = monotoneCubic4Point(
-                            evaluateBandRange((chunkX - 1) * 16.0, zRow, 0, MACRO_BAND_LIMIT),
-                            evaluateBandRange(chunkX * 16.0, zRow, 0, MACRO_BAND_LIMIT),
-                            evaluateBandRange((chunkX + 1) * 16.0, zRow, 0, MACRO_BAND_LIMIT),
-                            evaluateBandRange((chunkX + 2) * 16.0, zRow, 0, MACRO_BAND_LIMIT),
+                            evaluateBandRange((chunkX - 1) * 16.0, zRow, 0, macroBandLimit),
+                            evaluateBandRange(chunkX * 16.0, zRow, 0, macroBandLimit),
+                            evaluateBandRange((chunkX + 1) * 16.0, zRow, 0, macroBandLimit),
+                            evaluateBandRange((chunkX + 2) * 16.0, zRow, 0, macroBandLimit),
                             tx);
                 }
             }
@@ -352,16 +404,55 @@ public final class S2InheritedRelief {
         int gz0 = chunkZ * 4 + (z >> 2);
         double tx4 = (x & 3) * 0.25;
         double tz4 = (z & 3) * 0.25;
-        double m00 = evaluateBandRange(gx0 * 4.0, gz0 * 4.0, MACRO_BAND_LIMIT, SCALES.length);
-        double m10 = evaluateBandRange((gx0 + 1) * 4.0, gz0 * 4.0, MACRO_BAND_LIMIT, SCALES.length);
-        double m01 = evaluateBandRange(gx0 * 4.0, (gz0 + 1) * 4.0, MACRO_BAND_LIMIT, SCALES.length);
-        double m11 = evaluateBandRange((gx0 + 1) * 4.0, (gz0 + 1) * 4.0, MACRO_BAND_LIMIT, SCALES.length);
+        double m00 = evaluateBandRange(gx0 * 4.0, gz0 * 4.0, macroBandLimit, SCALES.length);
+        double m10 = evaluateBandRange((gx0 + 1) * 4.0, gz0 * 4.0, macroBandLimit, SCALES.length);
+        double m01 = evaluateBandRange(gx0 * 4.0, (gz0 + 1) * 4.0, macroBandLimit, SCALES.length);
+        double m11 = evaluateBandRange((gx0 + 1) * 4.0, (gz0 + 1) * 4.0, macroBandLimit, SCALES.length);
         double mesoVal = (1.0 - tx4) * (1.0 - tz4) * m00
                 + tx4 * (1.0 - tz4) * m10
                 + (1.0 - tx4) * tz4 * m01
                 + tx4 * tz4 * m11;
 
         return mapRawToElevation(macroVal + mesoVal, (double) wx, (double) wz);
+    }
+
+    /** Samples the same field at sparse, 4 m-aligned process nodes. */
+    public void fillProcessWindow(int minX, int minZ, int spacing, int side, double[] elevation, Runnable check) {
+        if (side < 1 || spacing < 4 || ((minX | minZ | spacing) & 3) != 0
+                || elevation.length != Math.multiplyExact(side, side))
+            throw new IllegalArgumentException("process elevation extent");
+        int x16 = Math.floorDiv(minX, 16) - 1;
+        int z16 = Math.floorDiv(minZ, 16) - 1;
+        int span = Math.multiplyExact(side - 1, spacing);
+        int width = Math.floorDiv(Math.addExact(minX, span), 16) - x16 + 3;
+        int height = Math.floorDiv(Math.addExact(minZ, span), 16) - z16 + 3;
+        double[] macro = new double[Math.multiplyExact(width, height)];
+        for (int z = 0; z < height; z++) {
+            check.run();
+            for (int x = 0; x < width; x++)
+                macro[z * width + x] = evaluateBandRange((x16 + x) * 16.0, (z16 + z) * 16.0, 0, macroBandLimit);
+        }
+        for (int z = 0; z < side; z++) {
+            check.run();
+            int wz = minZ + z * spacing;
+            int mz = Math.floorDiv(wz, 16) - z16;
+            int tz = Math.floorMod(wz, 16);
+            for (int x = 0; x < side; x++) {
+                int wx = minX + x * spacing;
+                int mx = Math.floorDiv(wx, 16) - x16;
+                int tx = Math.floorMod(wx, 16);
+                int i = mz * width + mx;
+                double value = macroRow(macro, i, tx);
+                if (tz != 0) value = monotoneCubic4Point(macroRow(macro, i - width, tx), value,
+                        macroRow(macro, i + width, tx), macroRow(macro, i + 2 * width, tx), tz * 0.0625);
+                double meso = evaluateBandRange(wx, wz, macroBandLimit, SCALES.length);
+                elevation[z * side + x] = mapRawToElevation(value + meso, wx, wz);
+            }
+        }
+    }
+
+    private static double macroRow(double[] macro, int i, int tx) {
+        return tx == 0 ? macro[i] : monotoneCubic4Point(macro[i - 1], macro[i], macro[i + 1], macro[i + 2], tx * 0.0625);
     }
 
     /**
@@ -399,31 +490,69 @@ public final class S2InheritedRelief {
     }
 
     private double evaluateRaw(double x, double z) {
-        return evaluateBandRange(x, z, 0, SCALES.length);
+        return evaluateBandRange(x, z, 0, SCALES.length, WEIGHTS);
     }
 
     private double evaluateBandRange(double x, double z, int startBand, int endBand) {
+        return evaluateBandRange(x, z, startBand, endBand, hostWeights);
+    }
+
+    private double evaluateBandRange(double x, double z, int startBand, int endBand, double[] weights) {
         double value = 0.0;
         for (int band = startBand; band < endBand; band++) {
             double scale = SCALES[band];
-            long cx = (long) StrictMath.floor(x / scale);
-            long cz = (long) StrictMath.floor(z / scale);
-            double sum = 0.0;
-            // Maximum radius is 1.3 cells; checking dx, dz in [-2, 2] encloses all contributing events.
-            for (long dz = -2; dz <= 2; dz++) {
-                for (long dx = -2; dx <= 2; dx++) {
-                    for (Event event : events(band, cx + dx, cz + dz)) {
-                        double r = StrictMath.hypot(x - event.x(), z - event.z()) / event.radius();
-                        if (r < 1.0) {
-                            double t = 1.0 - r;
-                            sum += event.mark() * t * t * t * t * (1.0 + 4.0 * r);
-                        }
+            boolean ridgeBand = weights == hostWeights && switch (hostRelief) {
+                case LOCAL_RIDGES -> band >= MACRO_BAND_LIMIT;
+                case RANGE_RIDGES, RESOLVED_RIDGES, INTERSECTING_RIDGES, AFFINE_RIDGES -> band == 2 || band == 3;
+                default -> false;
+            };
+            double sampleX = ridgeBand ? (x * structuralCos + z * structuralSin) * 1.4 : x;
+            double sampleZ = ridgeBand ? (-x * structuralSin + z * structuralCos) * .75 : z;
+            boolean bounded = weights == hostWeights && hostRelief == HostRelief.AFFINE_RIDGES;
+            double sum = kernelSum(band, scale, sampleX, sampleZ, bounded);
+            // Zero crossings retain finite-slope crests. No erosion is booked
+            // here; the initial substrate and every later process read this field.
+            double shaped = ridgeBand ? -Math.abs(sum) : sum;
+            if (ridgeBand && bounded) shaped = 1 - 2 * Math.abs(sum);
+            if (ridgeBand && band == 2 && (hostRelief == HostRelief.INTERSECTING_RIDGES || bounded)) {
+                double across = x * structuralCos + z * structuralSin;
+                double along = -x * structuralSin + z * structuralCos;
+                double crossing = kernelSum(band + SCALES.length, scale, along * 1.4, -across * .75, bounded);
+                // Split the same inherited band between two independent directions.
+                // Variance scaling is a scenario assumption, pending DEM calibration.
+                shaped = bounded ? .5 * (shaped + 1 - 2 * Math.abs(crossing))
+                        : (shaped - Math.abs(crossing)) / StrictMath.sqrt(2);
+            }
+            value += weights[band] * shaped;
+        }
+        return value;
+    }
+
+    private double kernelSum(int band, double scale, double x, double z, boolean bounded) {
+        long cx = (long) StrictMath.floor(x / scale), cz = (long) StrictMath.floor(z / scale);
+        double sum = 0;
+        double weight = KERNEL_BACKGROUND_WEIGHT;
+        // A radius of at most 1.3 cells fits within these five-by-five event cells.
+        for (long dz = -2; dz <= 2; dz++) for (long dx = -2; dx <= 2; dx++) {
+            for (Event event : events(band, cx + dx, cz + dz)) {
+                double ex = x - event.x(), ez = z - event.z(), radius = event.radius();
+                if (Math.abs(ex) >= radius || Math.abs(ez) >= radius) continue;
+                double r = StrictMath.hypot(ex, ez) / radius;
+                if (r < 1) {
+                    double t = 1 - r;
+                    if (bounded) {
+                        double kernel = t * t * t * t * (1 + 4 * r);
+                        // Positive background keeps the convex combination
+                        // continuous even across gaps in Poisson coverage.
+                        sum += Math.copySign(kernel, event.mark());
+                        weight += kernel;
+                    } else {
+                        sum += event.mark() * t * t * t * t * (1 + 4 * r);
                     }
                 }
             }
-            value += WEIGHTS[band] * sum;
         }
-        return value;
+        return bounded ? sum / weight : sum;
     }
 
     /** Stationary dimensionless random field strictly in (-1, 1), independent of terrain elevation. */
@@ -473,10 +602,18 @@ public final class S2InheritedRelief {
     }
 
     private double evaluateElevation(double x, double z) {
-        return mapRawToElevation(evaluateRaw(x, z), x, z);
+        return mapRawToElevation(evaluateBandRange(x, z, 0, SCALES.length), x, z);
     }
 
     private double mapRawToElevation(double raw, double x, double z) {
+        if (hostRelief == HostRelief.AFFINE_RIDGES) {
+            // Every bounded band lies in [-1,1]. Constant gain preserves local
+            // gradients at every regional altitude, with no elevation-tail limiter.
+            double u = raw / RIDGE_WEIGHT_SUM;
+            if (skeletonKind == SkeletonKind.FAULT_BLOCK_ESCARPMENT)
+                u = .78 * u + .34 * faultScarpWave(x, z);
+            return (regionalMinY + regionalMaxY) * .5 + (regionalMaxY - regionalMinY) * .5 * u;
+        }
         double u = raw / (1.75 * RELIEF_SIGMA);
 
         if (skeletonKind == SkeletonKind.ELEVATED_ALPINE_PLATEAU) {
@@ -487,13 +624,7 @@ public final class S2InheritedRelief {
             }
         } else if (skeletonKind == SkeletonKind.FAULT_BLOCK_ESCARPMENT) {
             // Asymmetric tilted fault-block scarp (steep normal-fault front, gentle back-tilted dip slope)
-            double acrossFault = (x * faultCos + z * faultSin) / 3400.0;
-            double phase = acrossFault - StrictMath.floor(acrossFault);
-            // Smooth C1 asymmetric scarp wave: steep rise on [0, 0.18], gentle linear tilt on [0.18, 1.0]
-            double scarpWave = phase < 0.18
-                    ? -0.5 + 0.5 * (1.0 - StrictMath.cos(StrictMath.PI * phase / 0.18))
-                    : 0.5 - (phase - 0.18) / 0.82;
-            u = 0.78 * u + 0.34 * scarpWave;
+            u = 0.78 * u + 0.34 * faultScarpWave(x, z);
         }
 
         double yMid = (regionalMinY + regionalMaxY) * 0.5;
@@ -503,7 +634,7 @@ public final class S2InheritedRelief {
         double headRoomAbove = (4000.0 - regionalMaxY) / Math.max(1.0, yHalf);
         double headRoomBelow = (regionalMinY - (-1500.0)) / Math.max(1.0, yHalf);
 
-        // C1 rational linear-core mapping: 100% linear in [-1, 1], zero crest flattening!
+        // Historical mapping is linear only in [-1,1]. Its tails compress relief.
         double g;
         if (u >= -1.0 && u <= 1.0) {
             g = u;
@@ -524,6 +655,13 @@ public final class S2InheritedRelief {
         }
 
         return yMid + yHalf * g;
+    }
+
+    private double faultScarpWave(double x, double z) {
+        double across = (x * faultCos + z * faultSin) / 3400.0;
+        double phase = across - StrictMath.floor(across);
+        return phase < .18 ? -.5 + .5 * (1 - StrictMath.cos(StrictMath.PI * phase / .18))
+                : .5 - (phase - .18) / .82;
     }
 
     public int surfaceY(int x, int z) {
@@ -557,7 +695,7 @@ public final class S2InheritedRelief {
             cdf += probability;
         }
         Event[] result = new Event[count];
-        double scale = SCALES[band];
+        double scale = SCALES[band % SCALES.length];
         for (int i = 0; i < count; i++) {
             long base = state + (i * 4L + 1) * 0x9e3779b97f4a7c15L;
             result[i] = new Event((cellX + unit(base)) * scale,

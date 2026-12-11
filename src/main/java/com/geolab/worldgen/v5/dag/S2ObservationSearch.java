@@ -65,8 +65,22 @@ public final class S2ObservationSearch {
         labels.put("residual_polyhedral_peak", "S01 残余多面角峰");
         labels.put("tall_narrow_peak", "S01 高窄角峰");
         labels.put("low_stocky_peak", "S01 矮壮角峰");
+        labels.put("blunted_top_horn", "S01 顶部钝化角峰");
         // Compatibility alias retained for existing maps and teaching scripts.
         labels.put("asymmetric_horn", "S01 不等侧三面角峰（偏斜角峰，兼容别名）");
+        labels.replaceAll((key, label) -> label.startsWith("S01 ") ? label+" · 模型候选" : label);
+        labels.put("double_peak", "S02 同一峰冠的双峰");
+        labels.put("toothed_peak", "S02 差异剥蚀的齿状峰列");
+        labels.put(com.geolab.worldgen.v5.dag.ops.JointedCrown.KEY, "S02 节理块化顶 · 模型候选");
+        labels.put("main_secondary_peak", "S02 山体主次峰（定位到次峰）");
+        labels.put("intact_peak_shoulder", "S03 完整宽肩");
+        labels.put("collapsed_peak_shoulder", "S03 局部肩崩");
+        labels.put("remnant_peak_shoulder", "S03 残肩");
+        labels.put("breached_peak_shoulder", "S03 峰肩侧缺口");
+        labels.put("immature_blunt_peak", "S04 低冰蚀宽钝峰顶（发育阶段未判定）");
+        labels.put("blunt_peak", "S04 钝化残峰 · 模型候选");
+        labels.put("truncated_peak", "S04 削截峰顶 · 模型候选");
+        labels.put("breached_peak", "S04 被切穿的原峰冠 · 模型候选");
         LANDFORM_LABELS = Collections.unmodifiableMap(labels);
 
         Map<String, ScientificRockType> rocks = new LinkedHashMap<>();
@@ -114,7 +128,7 @@ public final class S2ObservationSearch {
     private S2ObservationSearch() {}
 
     public static Map<String, String> landformLabels(String model) {
-        return S2MacroPatchEngine.VERSION.equals(model) ? LANDFORM_LABELS :
+        return S2MacroPatchEngine.hasCirques(model) ? LANDFORM_LABELS :
                 S2MacroPatchEngine.RETREAT_VERSION.equals(model) ? RETREAT_LABELS :
                 S2MacroPatchEngine.RIDGE_VERSION.equals(model) ? RIDGE_LABELS : LEGACY_DAG_LABELS;
     }
@@ -136,6 +150,13 @@ public final class S2ObservationSearch {
             int radius,
             Bounds bounds,
             BooleanSupplier cancelled) {
+        return searchLandform(engine, queryKey, originX, originZ, radius, bounds, cancelled, null);
+    }
+
+    public static SearchOutcome searchLandform(
+            S2MacroPatchEngine engine, String queryKey, double originX, double originZ,
+            int radius, Bounds bounds, BooleanSupplier cancelled,
+            java.util.function.Consumer<com.geolab.worldgen.v5.dag.ops.LocalPeakCrown.Measurement> observedCrown) {
         Objects.requireNonNull(engine, "engine");
         Objects.requireNonNull(queryKey, "queryKey");
         Objects.requireNonNull(bounds, "bounds");
@@ -144,7 +165,7 @@ public final class S2ObservationSearch {
         if (humanLabel == null) {
             throw new IllegalArgumentException("Unsupported S2 landform target: " + queryKey);
         }
-        return runBoundedSearch(engine, normKey, humanLabel, null, originX, originZ, radius, bounds, cancelled);
+        return runBoundedSearch(engine, normKey, humanLabel, null, originX, originZ, radius, bounds, cancelled, observedCrown);
     }
 
     public static SearchOutcome searchRock(
@@ -160,7 +181,7 @@ public final class S2ObservationSearch {
         Objects.requireNonNull(bounds, "bounds");
         String key = "rock_" + targetRock.path();
         String label = S2CommandDiagnostics.rockDisplayNameZh(targetRock) + " (" + targetRock.blockId() + ")";
-        return runBoundedSearch(engine, key, label, targetRock, originX, originZ, radius, bounds, cancelled);
+        return runBoundedSearch(engine, key, label, targetRock, originX, originZ, radius, bounds, cancelled, null);
     }
 
     private static String normalizeTargetKey(String raw) {
@@ -177,7 +198,8 @@ public final class S2ObservationSearch {
             double originZ,
             int radius,
             Bounds bounds,
-            BooleanSupplier cancelled) {
+            BooleanSupplier cancelled,
+            java.util.function.Consumer<com.geolab.worldgen.v5.dag.ops.LocalPeakCrown.Measurement> observedCrown) {
         int clampedRadius = Math.clamp(radius, 1, MAX_RADIUS);
         NearestLandformSearch index = new NearestLandformSearch(FrozenMacroPatch.PATCH_METRES);
         String fullLabel = "geolab:" + searchKey;
@@ -188,6 +210,11 @@ public final class S2ObservationSearch {
         AtomicInteger coldCounter = new AtomicInteger(0);
         AtomicBoolean coldBudgetHit = new AtomicBoolean(false);
         double radiusSq = (double) clampedRadius * clampedRadius;
+        var crowns = ("double_peak".equals(searchKey) || "main_secondary_peak".equals(searchKey)
+                || "toothed_peak".equals(searchKey) || "immature_blunt_peak".equals(searchKey)
+                || com.geolab.worldgen.v5.dag.ops.JointedCrown.KEY.equals(searchKey)
+                || com.geolab.worldgen.v5.dag.ops.ErodedSummit.isKey(searchKey))
+                ? new PeakCrownSearch(engine,cancelled) : null;
 
         NearestLandformSearch.Result raw = index.search(query, cell -> {
             if (cancelled != null && cancelled.getAsBoolean()) {
@@ -200,8 +227,54 @@ public final class S2ObservationSearch {
             }
 
             SearchMatch bestInCell;
-            if (isHornQuery(searchKey)) {
-                bestInCell = findHorn(engine,px,pz,searchKey,humanLabel,originX,originZ,radiusSq,bounds,cancelled);
+            if (crowns!=null) {
+                if(coldBudgetHit.get()) return List.of();
+                PeakCrownSearch.Hit hit;
+                try {
+                    hit=crowns.nearest(px,pz,searchKey,originX,originZ,radiusSq,bounds,observedCrown);
+                } catch(PeakCrownSearch.Exhausted exhausted) {
+                    coldBudgetHit.set(true);
+                    return List.of();
+                } catch(java.util.concurrent.CancellationException stopped) {
+                    if(cancelled!=null && cancelled.getAsBoolean()) return List.of();
+                    throw stopped;
+                }
+                if(hit==null) return List.of();
+                var col=engine.projectColumn(hit.x(),hit.z());
+                int y=col.fluidOrGroundTop();
+                int[] land=pickSafeDryLanding(engine,hit.x(),hit.z(),y,bounds);
+                bestInCell=new SearchMatch(searchKey,humanLabel,hit.x(),y,hit.z(),land[0],land[1],land[2],
+                        hit.distance(),hit.description(),col.bedrockRock());
+            } else if (searchKey.endsWith("_peak_shoulder")) {
+                int x0=px*128,z0=pz*128;
+                java.util.List<com.geolab.worldgen.v5.dag.ops.HornShoulder.Observation> shoulders;
+                try {
+                    shoulders = engine.horns().orElseThrow().shoulders(Math.max(x0,bounds.minX()),
+                            Math.max(z0,bounds.minZ()),Math.min(x0+127,bounds.maxX()),Math.min(z0+127,bounds.maxZ()),
+                            cancelled==null ? ()->false : cancelled);
+                } catch (java.util.concurrent.CancellationException stopped) {
+                    if (cancelled != null && cancelled.getAsBoolean()) return List.of();
+                    throw stopped;
+                }
+                bestInCell = null;
+                for (var shoulder : shoulders) {
+                    int x=shoulder.x(), z=shoulder.z();
+                    double distance=Math.hypot(x+.5-originX,z+.5-originZ);
+                    if (!shoulder.key().equals(searchKey) || !bounds.contains(x,z) || distance*distance>radiusSq
+                            || bestInCell!=null && bestInCell.distanceMetres()<=distance) continue;
+                    var col=engine.projectColumn(x,z);
+                    int y=col.fluidOrGroundTop();
+                    int[] land=pickSafeDryLanding(engine,x,z,y,bounds);
+                    bestInCell=new SearchMatch(searchKey,humanLabel,x,y,z,land[0],land[1],land[2],
+                            distance,shoulder.describe(),col.bedrockRock());
+                }
+            } else if (isHornQuery(searchKey)) {
+                try {
+                    bestInCell = findHorn(engine,px,pz,searchKey,humanLabel,originX,originZ,radiusSq,bounds,cancelled);
+                } catch (java.util.concurrent.CancellationException stopped) {
+                    if (cancelled != null && cancelled.getAsBoolean()) return List.of();
+                    throw stopped;
+                }
             } else {
             Optional<FrozenMacroPatch> hot = engine.cachedMacroPatch(px, pz);
             FrozenMacroPatch patch;
@@ -240,6 +313,9 @@ public final class S2ObservationSearch {
                     mixSignature(px, pz, bestInCell.targetX(), bestInCell.targetZ())));
         }, () -> (cancelled != null && cancelled.getAsBoolean()));
 
+        if (crowns!=null && coldBudgetHit.get() && raw.status()!=NearestLandformSearch.Status.CANCELLED)
+            return new SearchOutcome(NearestLandformSearch.Status.BUDGET_EXHAUSTED,Optional.empty(),
+                    raw.visitedCells(),crowns.coldCount(),true);
         Optional<SearchMatch> match = raw.status() == NearestLandformSearch.Status.FOUND
                 ? Optional.ofNullable(details.get(raw.target().orElseThrow().id()))
                 : Optional.empty();
@@ -247,7 +323,7 @@ public final class S2ObservationSearch {
                 && coldBudgetHit.get())
                 ? NearestLandformSearch.Status.BUDGET_EXHAUSTED
                 : raw.status();
-        return new SearchOutcome(status, match, raw.visitedCells(), coldCounter.get(), coldBudgetHit.get());
+        return new SearchOutcome(status, match, raw.visitedCells(), crowns==null ? coldCounter.get() : crowns.coldCount(), coldBudgetHit.get());
     }
 
     private static SearchMatch findHorn(S2MacroPatchEngine e,int px,int pz,String searchKey,String label,double ox,double oz,
@@ -256,14 +332,21 @@ public final class S2ObservationSearch {
         String requested = "asymmetric_horn".equals(searchKey) ? "horn_asymmetric" : searchKey;
         int x0=px*FrozenMacroPatch.PATCH_METRES,z0=pz*FrozenMacroPatch.PATCH_METRES;
         SearchMatch best=null;
-        for(var p:horns.within(x0,z0,x0+127,z0+127,requested,cancelled==null ? ()->false : cancelled)) {
+        double radius = Math.sqrt(radiusSq);
+        int minX = Math.max(Math.max(x0,b.minX()),(int)Math.ceil(ox-radius-.5));
+        int minZ = Math.max(Math.max(z0,b.minZ()),(int)Math.ceil(oz-radius-.5));
+        int maxX = Math.min(Math.min(x0+127,b.maxX()),(int)Math.floor(ox+radius-.5));
+        int maxZ = Math.min(Math.min(z0+127,b.maxZ()),(int)Math.floor(oz+radius-.5));
+        if (minX > maxX || minZ > maxZ) return null;
+        for(var p:horns.within(minX,minZ,maxX,maxZ,requested,cancelled==null ? ()->false : cancelled)) {
             int x=p.summitX(),z=p.summitZ();
             double dist=Math.hypot(x+.5-ox,z+.5-oz);
             if (!b.contains(x,z) || dist*dist>radiusSq || best!=null && dist>=best.distanceMetres()) continue;
             var col=e.projectColumn(x,z);
             int y=col.fluidOrGroundTop();
             int[] land=pickSafeDryLanding(e,x,z,y,b);
-            best=new SearchMatch(requested,label,x,y,z,land[0],land[1],land[2],dist,p.describe(),col.bedrockRock());
+            best=new SearchMatch(requested,label,x,y,z,land[0],land[1],land[2],dist,
+                    p.describe(S2MacroPatchEngine.hasSharedFaceExposure(e.worldIdentity().model())),col.bedrockRock());
         }
         return best;
     }
@@ -271,7 +354,7 @@ public final class S2ObservationSearch {
     private static boolean isHornQuery(String key) {
         return switch (key) {
             case "asymmetric_horn", "horn_symmetric", "horn_asymmetric",
-                    "residual_polyhedral_peak", "tall_narrow_peak", "low_stocky_peak" -> true;
+                    "residual_polyhedral_peak", "tall_narrow_peak", "low_stocky_peak", "blunted_top_horn" -> true;
             default -> false;
         };
     }

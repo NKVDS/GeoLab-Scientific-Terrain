@@ -36,6 +36,12 @@ public final class CascadingExnerRunoffOperator implements GeoOperator {
     private static final double DURATION_YEARS = 1000.0;
     private static final double SHIELDING_M = 0.5;
     private static final double CAPACITY_KT = 0.045;
+    private static final double PULSE_SECONDS = 6 * 3600;
+    static double tillPulseShearPa(double annualVolume,double slope) {
+        double unitQ=.10*annualVolume/(PULSE_SECONDS*GeoStateWindow.GRID_SPACING_METRES);
+        double depth=slope==0?0:StrictMath.pow(.04*unitQ/StrictMath.sqrt(slope),.6);
+        return 1000*9.81*depth*slope;
+    }
 
     private static final int WATER_HOPS = 8;
     private static final int SEDIMENT_HOPS = 7;
@@ -275,11 +281,8 @@ public final class CascadingExnerRunoffOperator implements GeoOperator {
                     // one six-hour representative pulse over a 4 m face before testing shear.
                     double stock = tillCover * SOLID_AREA;
                     double slope = steepestSlope[i];
-                    double pulseSeconds = 6 * 3600;
-                    double unitQ = .10 * qAccum[i] / (pulseSeconds * GeoStateWindow.GRID_SPACING_METRES);
-                    double depth = slope == 0 ? 0 : StrictMath.pow(.04 * unitQ / StrictMath.sqrt(slope), .6);
-                    double shearPa = 1000 * 9.81 * depth * slope;
-                    double attack = Math.min(capacitySolid[i], AREA * pulseSeconds * 1e-8 * Math.max(0, shearPa - 12));
+                    double shearPa = tillPulseShearPa(qAccum[i],slope);
+                    double attack = Math.min(capacitySolid[i], AREA * PULSE_SECONDS * 1e-8 * Math.max(0, shearPa - 12));
                     tillLoad = Math.min(stock, attack);
                     hTill[i] = (stock - tillLoad) / SOLID_AREA;
                     dCut *= attack > stock ? 1 - stock / attack : 0;

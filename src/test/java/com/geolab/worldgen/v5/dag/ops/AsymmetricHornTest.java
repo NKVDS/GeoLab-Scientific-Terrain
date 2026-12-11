@@ -9,9 +9,16 @@ public final class AsymmetricHornTest {
     static void require(boolean condition,String message) { if(!condition) throw new AssertionError(message); }
     public static void main(String[] args) {
         CirqueWallHistoryTest.main(args);
+        CirqueSourceProfileTest.verify();
+        CirqueDrainageBasinsTest.verify();
+        CirqueIceTransportTest.verifyTransientMargin();
+        CirqueIceHeatTest.verify();
+        CirqueIceDebrisTest.verify();
         S01HornFamilyTest.main(args);
+        FixedHornContours.verifyBand();
+        LocalPeakCrownTest.verify();
         for(long seed:new long[]{73,74}) {
-            var e=S2MacroPatchEngine.createDefault(seed);
+            var e=archivedHorn(seed);
             int sx=seed==73?0:-240, sz=720, m=CirqueWallHistory.SPACING, half=CirqueWallHistory.CATCHMENT_HALO+10;
             int n=half*2+1, minX=sx/m-half,minZ=sz/m-half;
             var in=SeededCirqueHistory.occupationStock(SeededCirqueHistory.sample(e.inheritedRelief(),e.worldIdentity(),
@@ -52,16 +59,50 @@ public final class AsymmetricHornTest {
             require(Math.abs(detached-Arrays.stream(full.depositedSolid()).sum())<1e-9*detached,"rock mass balance");
             var match=e.horns().orElseThrow().within(sx-8,sz-8,sx+8,sz+8,()->false);
             require(match.size()==1,"locatable natural example");
+            var actual = match.getFirst();
+            String expected = seed==73 ? "residual_polyhedral_peak" : "horn_asymmetric";
+            String excluded = seed==73 ? "horn_asymmetric" : "residual_polyhedral_peak";
+            require(actual.sides().size() == (seed==73 ? 4 : 3), "natural effective face count "+seed);
+            require(e.horns().orElseThrow().within(actual.summitX(),actual.summitZ(),actual.summitX(),
+                    actual.summitZ(),expected,()->false).equals(match), "typed summit query missed "+seed);
+            require(e.horns().orElseThrow().within(actual.summitX(),actual.summitZ(),actual.summitX(),
+                    actual.summitZ(),excluded,()->false).isEmpty(), "wrong face class "+seed);
+            int ax = actual.summitX(), az = actual.summitZ();
+            var exact = new S2ObservationSearch.Bounds(ax,az,ax,az);
+            var located = S2ObservationSearch.searchLandform(e,expected,ax+.5,az+.5,1,exact,()->false)
+                    .match().orElseThrow();
+            require(located.targetX() == ax && located.targetZ() == az, "bounded player locator missed the summit");
+            System.out.printf("PEAK_WITNESS seed=%d key=%s x=%d z=%d faces=%d%n",
+                    seed,expected,actual.summitX(),actual.summitZ(),actual.sides().size());
+            var crownLine = S2CommandDiagnostics.buildExplainReport(e,actual.summitX(),actual.summitZ())
+                    .lines().stream().filter(line->line.startsWith("· S02 ")).findFirst();
+            require(seed==73 ? crownLine.orElse("").contains("同冠双峰") : crownLine.isEmpty(),
+                    "unexpected closed crown at control point "+seed);
+            if(seed==73) {
+                var bounds=new S2ObservationSearch.Bounds(-80,650,100,790);
+                var doublePeak=S2ObservationSearch.searchLandform(e,"double_peak",8.5,712.5,32,bounds,()->false);
+                var target=doublePeak.match().orElseThrow();
+                require(target.targetX()==-8 && target.targetZ()==713 &&
+                        target.detailSummary().contains("同冠双峰"), "cross-patch crown locator "+target);
+                require(S2ObservationSearch.searchLandform(e,"double_peak",8.5,712.5,12,bounds,()->false)
+                        .match().isEmpty(),"crown outside search radius");
+                require(S2ObservationSearch.searchLandform(e,"main_secondary_peak",-7.5,713.5,1,bounds,()->false)
+                        .match().isEmpty(),"equal summit incorrectly ranked");
+                System.out.printf("DOUBLE_PEAK_LOCATE seed=73 x=%d z=%d distance=%.2f%n",
+                        target.targetX(),target.targetZ(),target.distanceMetres());
+            }
+            System.out.printf("CROWN_EXPLAIN seed=%d closed=%b details=%s%n",
+                    seed,crownLine.isPresent(),crownLine.orElse("unresolved"));
             System.out.printf("HORN_CONTROL seed=%d source=%d,%d full=%.3f weak=%.3f dry=0 %s%n",
                     seed,face.toeX(),face.toeZ(),face.loss(),loss,match.getFirst().describe());
         }
-        var ordinary=S2MacroPatchEngine.createDefault(73).horns().orElseThrow().within(-1570,685,-1550,705,
+        var ordinary=archivedHorn(73).horns().orElseThrow().within(-1570,685,-1550,705,
                 "horn_asymmetric",()->false);
         require(ordinary.isEmpty(),"near-symmetric natural peak was classified as asymmetric");
         require(!S2ObservationSearch.landformLabels(S2MacroPatchEngine.RETREAT_VERSION).containsKey("asymmetric_horn"),
                 "v18 advertised new observation");
         for(int round=0;round<4;round++) {
-            String a=S2MacroPatchEngine.VERSION,b=S2MacroPatchEngine.RETREAT_VERSION;
+            String a=S2MacroPatchEngine.HORN_FAMILY_VERSION,b=S2MacroPatchEngine.RETREAT_VERSION;
             for(String model:round%2==0?new String[]{b,a}:new String[]{a,b}) {
                 var e=new S2MacroPatchEngine(73,S2WorldNbt.prepare(73,model,S2WorldNbt.generationIdentity(model)));
                 long start=System.nanoTime();
@@ -70,5 +111,10 @@ public final class AsymmetricHornTest {
             }
         }
         System.out.println("ASYMMETRIC_HORN_OK");
+    }
+
+    private static S2MacroPatchEngine archivedHorn(long seed) {
+        String model = S2MacroPatchEngine.HORN_FAMILY_VERSION;
+        return new S2MacroPatchEngine(seed,S2WorldNbt.prepare(seed,model,S2WorldNbt.generationIdentity(model)));
     }
 }

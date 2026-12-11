@@ -4,6 +4,7 @@ import com.geolab.worldgen.v5.S2PlanetaryHudPayload;
 import com.geolab.worldgen.v5.climate.ClimateClassification;
 import com.geolab.worldgen.v5.climate.L7ClimateFields;
 import com.geolab.worldgen.v5.climate.PlanetaryCoordinateSystem;
+import com.geolab.worldgen.v5.dag.ops.GlacialClimateForcing;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -103,9 +104,11 @@ public final class PlanetaryHeaderBanner {
         double equatorDistKm = PlanetaryCoordinateSystem.distanceToEquatorKm(pz, id.equatorZ());
         String hemi = effLat >= 0.0 ? "N" : "S";
 
-        L7ClimateFields.PhysicalFields fields = L7ClimateFields.sampleFields(
+        double airOffset = GlacialClimateForcing.airTemperatureOffset(id.modelVersion(), id.equatorZ(),
+                id.planetWaveSeed(), id.thermalCode(), id.moistureClass());
+        L7ClimateFields.PhysicalFields fields = GlacialClimateForcing.withAirTemperatureOffset(L7ClimateFields.sampleFields(
                 px, pz, id.equatorZ(), id.planetWaveSeed(),
-                id.thermalCode(), id.moistureClass(), id.seasonCode());
+                id.thermalCode(), id.moistureClass(), id.seasonCode()), airOffset);
         double localAnnualTempC = fields.seaLevelTempC() - fields.lapseRate() * trueElevationMetres;
         double coldTempC = L7ClimateFields.temperatureAtElevation(
                 fields.seaLevelTempC(), fields.seasonalAmplitudeC(), blockY, true);

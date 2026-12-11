@@ -66,6 +66,10 @@ public final class FrozenMacroPatch {
     private final float[] cirqueDepositMouth;
     private final byte[] spillwayKeepout;
     private final List<PlannedMicroform> microforms;
+    /** Accepted slide and its first talus receiver, before later talus and runoff transport. */
+    public record SlabTransfer(int sourceX, int sourceZ, int receiverX, int receiverZ,
+                               double rockSolidM3, double coverSolidM3, double sourceBedrockY) {}
+    private final List<SlabTransfer> slabTransfers;
     private final long estimatedBytes;
 
     public FrozenMacroPatch(
@@ -88,7 +92,7 @@ public final class FrozenMacroPatch {
                 hAlluvialSilt, cutMassWasting, cutFluvial, qDischarge, wSnow, new float[CORE_AREA], new float[CORE_AREA],
                 spillwayKeepout, microforms,
                 new float[CORE_AREA], new float[CORE_AREA], new float[CORE_AREA],
-                new float[CORE_AREA], new float[CORE_AREA], new float[CORE_AREA]);
+                new float[CORE_AREA], new float[CORE_AREA], new float[CORE_AREA], List.of());
     }
 
     private FrozenMacroPatch(
@@ -114,7 +118,7 @@ public final class FrozenMacroPatch {
             float[] cirqueWallAsymmetry,
             float[] cirqueOpeningDrop,
             float[] cirqueEccentricity,
-            float[] cirqueDepositMouth) {
+            float[] cirqueDepositMouth, List<SlabTransfer> slabTransfers) {
         this.patchX = patchX;
         this.patchZ = patchZ;
         this.minGridX = Math.multiplyExact(patchX, CORE_SIDE - 1);
@@ -142,7 +146,9 @@ public final class FrozenMacroPatch {
             throw new IllegalArgumentException("Invalid spillwayKeepout length");
         this.spillwayKeepout = spillwayKeepout;
         this.microforms = List.copyOf(Objects.requireNonNull(microforms, "microforms"));
-        this.estimatedBytes = 256L + (19L * CORE_AREA * Float.BYTES) + CORE_AREA + (microforms.size() * 48L);
+        this.slabTransfers = List.copyOf(slabTransfers);
+        this.estimatedBytes = 256L + (19L * CORE_AREA * Float.BYTES) + CORE_AREA + (microforms.size() * 48L)
+                + this.slabTransfers.size() * 64L;
     }
 
     private static float[] requireLength(float[] arr, String name) {
@@ -227,7 +233,8 @@ public final class FrozenMacroPatch {
         return new FrozenMacroPatch(window.patchX(), window.patchZ(),
                 fInit, fBed, fReg, fTal, fTil, fGrv, fSlt, fCutM, fCutF, fDis, fSnw, fDrift, fCutG,
                 spillwayKeepout, microforms,
-                fCirqueFloor, fCirqueThreshold, fCirqueAsym, fCirqueOpening, fCirqueEcc, fCirqueMouth);
+                fCirqueFloor, fCirqueThreshold, fCirqueAsym, fCirqueOpening, fCirqueEcc, fCirqueMouth,
+                window.slabTransfers());
     }
 
     public int patchX() { return patchX; }
@@ -236,6 +243,7 @@ public final class FrozenMacroPatch {
     public int minGridZ() { return minGridZ; }
     public long estimatedBytes() { return estimatedBytes; }
     public List<PlannedMicroform> microforms() { return microforms; }
+    public List<SlabTransfer> slabTransfers() { return slabTransfers; }
 
     public int nodeIndex(int worldGridX, int worldGridZ) {
         int lx = worldGridX - minGridX;
@@ -309,10 +317,7 @@ public final class FrozenMacroPatch {
         int i01 = i00 + CORE_SIDE;
         int i11 = i01 + 1;
 
-        double totalCut = w00 * Math.max(0.0, zInitial[i00] - zBedrock[i00])
-                + w10 * Math.max(0.0, zInitial[i10] - zBedrock[i10])
-                + w01 * Math.max(0.0, zInitial[i01] - zBedrock[i01])
-                + w11 * Math.max(0.0, zInitial[i11] - zBedrock[i11]);
+        double totalCut = interpolatedRockCut(i00, w00, w10, w01, w11);
 
         double reg = w00 * hRegolith[i00] + w10 * hRegolith[i10] + w01 * hRegolith[i01] + w11 * hRegolith[i11];
         double tal = w00 * hTalus[i00] + w10 * hTalus[i10] + w01 * hTalus[i01] + w11 * hTalus[i11];
@@ -339,5 +344,21 @@ public final class FrozenMacroPatch {
         return new ColumnHorizons(
                 bedrockTop, regolithTop, talusTop, tillTop, gravelTop, siltTop, waterTop,
                 snowBlocks, snowLayers, bedrockRock, bedrockAxis);
+    }
+
+    /** The exact bedrock surface used before the voxel projection rounds its height. */
+    double continuousBedrock(int x, int z, double inherited) {
+        int i = nodeIndex(x >> 2, z >> 2);
+        if (i % CORE_SIDE == CORE_SIDE - 1 || i / CORE_SIDE == CORE_SIDE - 1)
+            throw new IllegalArgumentException("Column belongs to the adjacent MacroPatch");
+        double fx = (x & 3) * .25, fz = (z & 3) * .25;
+        return inherited - interpolatedRockCut(i, (1 - fx) * (1 - fz), fx * (1 - fz), (1 - fx) * fz, fx * fz);
+    }
+
+    private double interpolatedRockCut(int i, double w00, double w10, double w01, double w11) {
+        return w00 * Math.max(0.0, zInitial[i] - zBedrock[i])
+                + w10 * Math.max(0.0, zInitial[i + 1] - zBedrock[i + 1])
+                + w01 * Math.max(0.0, zInitial[i + CORE_SIDE] - zBedrock[i + CORE_SIDE])
+                + w11 * Math.max(0.0, zInitial[i + CORE_SIDE + 1] - zBedrock[i + CORE_SIDE + 1]);
     }
 }

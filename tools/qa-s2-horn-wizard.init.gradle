@@ -1,6 +1,55 @@
 allprojects { project ->
     project.afterEvaluate {
         def id = project.providers.gradleProperty('hornWizardTrial').get()
+        def model = project.providers.gradleProperty('hornWizardModel').getOrElse('')
+        def polyhedral = project.providers.gradleProperty('hornWizardPolyhedral').getOrElse('false').toBoolean()
+        def symmetric = project.providers.gradleProperty('hornWizardSymmetric').getOrElse('false').toBoolean()
+        def tallNarrow = project.providers.gradleProperty('hornWizardTallNarrow').getOrElse('false').toBoolean()
+        def stocky = project.providers.gradleProperty('hornWizardStocky').getOrElse('false').toBoolean()
+        def asymmetric = project.providers.gradleProperty('hornWizardAsymmetric').getOrElse('false').toBoolean()
+        def cap = project.providers.gradleProperty('hornWizardCap').getOrElse('')
+        if (!(cap in ['', 'positive', 'inherited'])) throw new GradleException('Invalid cap scenario')
+        def capSeed = project.providers.gradleProperty('hornWizardCapSeed').getOrElse(cap=='inherited'?'87':'')
+        def capZone = project.providers.gradleProperty('hornWizardCapZone').getOrElse('Dc')
+        def capMoisture = project.providers.gradleProperty('hornWizardCapMoisture').getOrElse('')
+        if (capMoisture && (!cap || !(capMoisture in ['Im-A','Im-B','Im-C','Im-D_E'])))
+            throw new GradleException('Unknown or unused cap moisture selection')
+        def capHost = project.providers.gradleProperty('hornWizardCapHost').getOrElse('')
+        if (capHost && (cap!='inherited' || !(capHost in ['horn_asymmetric','horn_symmetric','tall_narrow_peak','low_stocky_peak','residual_polyhedral_peak'])))
+            throw new GradleException('Invalid inherited cap host check')
+        def capSkeleton = project.providers.gradleProperty('hornWizardCapSkeleton').getOrElse('DEEPLY_INCISED_RANGE')
+        if (!(capSkeleton in ['DEEPLY_INCISED_RANGE','ELEVATED_ALPINE_PLATEAU','FAULT_BLOCK_ESCARPMENT']))
+            throw new GradleException('Unknown mountain skeleton')
+        if (cap && (!capSeed || !(capZone in ['C','Dc']) || !project.providers.gradleProperty('hornWizardPeakX').isPresent()
+                || !project.providers.gradleProperty('hornWizardPeakZ').isPresent() || !model))
+            throw new GradleException('Cap inspection requires seed, model, X/Z and supported climate')
+        if ([symmetric, polyhedral, tallNarrow, stocky, asymmetric, !cap.isEmpty()].count { it } > 1) throw new GradleException('Select one horn scenario')
+        def season = project.providers.gradleProperty('hornWizardSeason').getOrElse('')
+        if (season && !(season in ['f', 's', 'w'])) throw new GradleException('invalid precipitation season')
+        def peakX = project.providers.gradleProperty('hornWizardPeakX').getOrElse('64').toInteger()
+        def peakZ = project.providers.gradleProperty('hornWizardPeakZ').getOrElse('720').toInteger()
+        def expectNoHorn = project.providers.gradleProperty('hornWizardExpectNoHorn').getOrElse('false').toBoolean()
+        if (Math.abs((long)peakX) > 29999000 || Math.abs((long)peakZ) > 29999000)
+            throw new GradleException('native peak probe outside world envelope')
+        if (model && !(model ==~ /s2-[a-z0-9-]+-v[0-9]+/)) throw new GradleException('invalid model identity')
+        def aridSummit = project.providers.gradleProperty('hornWizardAridSummit').getOrElse('false').toBoolean()
+        def iceHeat = project.providers.gradleProperty('hornWizardIceHeat').getOrElse('false').toBoolean()
+        def iceCargo = project.providers.gradleProperty('hornWizardIceCargo').getOrElse('false').toBoolean()
+        def convergentHeadwaters = project.providers.gradleProperty('hornWizardConvergentHeadwaters').getOrElse('false').toBoolean()
+        def iceStrainHeat = project.providers.gradleProperty('hornWizardIceStrainHeat').getOrElse('false').toBoolean()
+        def drainageBasins = project.providers.gradleProperty('hornWizardDrainageBasins').getOrElse('false').toBoolean()
+        def thermalIceFlow = project.providers.gradleProperty('hornWizardThermalIceFlow').getOrElse('false').toBoolean()
+        def cirqueFlowEvidence = project.providers.gradleProperty('hornWizardCirqueFlowEvidence').getOrElse('false').toBoolean()
+        def retreatTalus = project.providers.gradleProperty('hornWizardRetreatTalus').getOrElse('false').toBoolean()
+        def warmBedWork = project.providers.gradleProperty('hornWizardWarmBedWork').getOrElse('false').toBoolean()
+        def iceSurfaceBalance = project.providers.gradleProperty('hornWizardIceSurfaceBalance').getOrElse('false').toBoolean()
+        def substepSurfaceBalance = project.providers.gradleProperty('hornWizardSubstepSurfaceBalance').getOrElse('false').toBoolean()
+        def elapsedRockTime = project.providers.gradleProperty('hornWizardElapsedRockTime').getOrElse('false').toBoolean()
+        def evolvingSurface = project.providers.gradleProperty('hornWizardEvolvingSurface').getOrElse('false').toBoolean()
+        def totalDischarge = project.providers.gradleProperty('hornWizardTotalDischarge').getOrElse('false').toBoolean()
+        def productionDefault = ![iceHeat, iceCargo, convergentHeadwaters, iceStrainHeat, drainageBasins,
+                thermalIceFlow, cirqueFlowEvidence, retreatTalus, warmBedWork, iceSurfaceBalance,
+                substepSurfaceBalance, elapsedRockTime, evolvingSurface, totalDischarge].any()
         if (!(id ==~ /[a-zA-Z0-9_-]{4,64}/)) throw new GradleException('invalid trial id')
         def root = project.layout.buildDirectory.dir('horn-wizard-qa/'+id).get().asFile
         def qa = project.sourceSets.create('hornWizardQa')
@@ -18,7 +67,7 @@ allprojects { project ->
                 def mods=new File(root,'mods')
                 if (!mods.mkdirs()) throw new GradleException('could not stage isolated client')
                 project.copy { from jar, project.tasks.named('jar'); into mods }
-                new File(root,'options.txt').setText('onboardAccessibility:false\nrenderDistance:2\nsimulationDistance:2\nskipMultiplayerWarning:true\n','UTF-8')
+                new File(root,'options.txt').setText('onboardAccessibility:false\nrenderDistance:2\nsimulationDistance:5\nskipMultiplayerWarning:true\n','UTF-8')
             }
         }
         project.neoForge.runs.create('hornWizardClient') {
@@ -26,15 +75,119 @@ allprojects { project ->
             loadedMods=[]
             gameDirectory=root
             systemProperty 'geolab.hornWizardQa','true'
+            systemProperty 'geolab.hornWizardModel', model
+            systemProperty 'geolab.hornWizardPolyhedral', polyhedral.toString()
+            systemProperty 'geolab.hornWizardSymmetric', symmetric.toString()
+            systemProperty 'geolab.hornWizardTallNarrow', tallNarrow.toString()
+            systemProperty 'geolab.hornWizardStocky', stocky.toString()
+            systemProperty 'geolab.hornWizardAsymmetric', asymmetric.toString()
+            systemProperty 'geolab.hornWizardCap', cap
+            systemProperty 'geolab.hornWizardCapSeed', capSeed
+            systemProperty 'geolab.hornWizardCapZone', capZone
+            systemProperty 'geolab.hornWizardCapMoisture', capMoisture
+            systemProperty 'geolab.hornWizardCapSkeleton', capSkeleton
+            systemProperty 'geolab.hornWizardCapHost', capHost
+            systemProperty 'geolab.hornWizardSeason', season
+            systemProperty 'geolab.hornWizardPeakX', peakX.toString()
+            systemProperty 'geolab.hornWizardPeakZ', peakZ.toString()
+            systemProperty 'geolab.hornWizardExpectNoHorn', expectNoHorn.toString()
+            systemProperty 'geolab.hornWizardAridSummit', aridSummit.toString()
+            systemProperty 'geolab.hornWizardIceHeat', iceHeat.toString()
+            systemProperty 'geolab.hornWizardIceCargo', iceCargo.toString()
+            systemProperty 'geolab.hornWizardConvergentHeadwaters', convergentHeadwaters.toString()
+            systemProperty 'geolab.hornWizardIceStrainHeat', iceStrainHeat.toString()
+            systemProperty 'geolab.hornWizardDrainageBasins', drainageBasins.toString()
+            systemProperty 'geolab.hornWizardThermalIceFlow', thermalIceFlow.toString()
+            systemProperty 'geolab.hornWizardCirqueFlowEvidence', cirqueFlowEvidence.toString()
+            systemProperty 'geolab.hornWizardRetreatTalus', retreatTalus.toString()
+            systemProperty 'geolab.hornWizardWarmBedWork', warmBedWork.toString()
+            systemProperty 'geolab.hornWizardIceSurfaceBalance', iceSurfaceBalance.toString()
+            systemProperty 'geolab.hornWizardSubstepSurfaceBalance', substepSurfaceBalance.toString()
+            systemProperty 'geolab.hornWizardElapsedRockTime', elapsedRockTime.toString()
+            systemProperty 'geolab.hornWizardEvolvingSurface', evolvingSurface.toString()
+            systemProperty 'geolab.hornWizardTotalDischarge', totalDischarge.toString()
             programArguments.addAll '--username','GeoLabWizardQA','--width','1024','--height','720'
             taskBefore stage
         }
         project.tasks.named('runHornWizardClient') {
-            timeout=java.time.Duration.ofMinutes(5)
+            timeout=java.time.Duration.ofMinutes(10)
             doLast {
                 def f=new File(root,'wizard-result.txt')
+                if(cap && (!f.isFile() || !f.readLines('UTF-8').any { it.startsWith(cap=='positive'?'S01_NATIVE_BLUNTED_OK ':'S01_NATIVE_INHERITED_CAP_OK ') }))
+                    throw new GradleException('Missing native cap receipt')
+                if (asymmetric && (!f.isFile() || !f.getText('UTF-8').contains('S01_NATIVE_ASYMMETRIC_OK')))
+                    throw new GradleException('Missing native asymmetric horn receipt')
+                if (stocky && (!f.isFile() || !f.getText('UTF-8').contains('S01_NATIVE_LOW_STOCKY_OK')))
+                    throw new GradleException('Missing native low stocky peak receipt')
+                if (tallNarrow && (!f.isFile() || !f.getText('UTF-8').contains('S01_NATIVE_TALL_NARROW_OK')))
+                    throw new GradleException('Missing native tall narrow peak receipt')
+                if (symmetric && (!f.isFile() || !f.getText('UTF-8').contains('S01_NATIVE_SYMMETRIC_OK')))
+                    throw new GradleException('Missing native symmetric peak receipt')
+                if (polyhedral && (!f.isFile() || !f.getText('UTF-8').contains('S01_NATIVE_POLYHEDRAL_OK')))
+                    throw new GradleException('Missing native polyhedral peak receipt')
                 if(!f.isFile() || !f.getText('UTF-8').startsWith('HORN_WIZARD_PLAY_OK\n'))
                     throw new GradleException('No live client wizard/PLAY proof: '+root)
+                if (aridSummit && !f.readLines('UTF-8').any { it.startsWith('S04_NATIVE_CAP_OK ') })
+                    throw new GradleException('No native S04 peak proof: '+root)
+                if (retreatTalus && !f.readLines('UTF-8').any { it.startsWith('S2_NATIVE_RETREAT_TALUS_OK ') })
+                    throw new GradleException('No native retreat talus proof: '+root)
+                if ((model || productionDefault || elapsedRockTime || evolvingSurface || totalDischarge) && !f.readLines('UTF-8').any { it.startsWith('S2_NATIVE_PEAK_SURFACE_OK ') })
+                    throw new GradleException('No native peak surface proof: '+root)
+                if (expectNoHorn && !f.readLines('UTF-8').any { it.startsWith('S01_NATIVE_NON_HORN_OK ') })
+                    throw new GradleException('No native S01 negative control: '+root)
+            }
+        }
+        project.neoForge.runs.create('hornWizardReopen') {
+            client()
+            loadedMods=[]
+            gameDirectory=root
+            systemProperty 'geolab.hornWizardQa','true'
+            systemProperty 'geolab.hornWizardModel', model
+            systemProperty 'geolab.hornWizardPolyhedral', polyhedral.toString()
+            systemProperty 'geolab.hornWizardSymmetric', symmetric.toString()
+            systemProperty 'geolab.hornWizardTallNarrow', tallNarrow.toString()
+            systemProperty 'geolab.hornWizardStocky', stocky.toString()
+            systemProperty 'geolab.hornWizardAsymmetric', asymmetric.toString()
+            systemProperty 'geolab.hornWizardCap', cap
+            systemProperty 'geolab.hornWizardCapSeed', capSeed
+            systemProperty 'geolab.hornWizardCapZone', capZone
+            systemProperty 'geolab.hornWizardCapMoisture', capMoisture
+            systemProperty 'geolab.hornWizardCapSkeleton', capSkeleton
+            systemProperty 'geolab.hornWizardCapHost', capHost
+            systemProperty 'geolab.hornWizardSeason', season
+            systemProperty 'geolab.hornWizardPeakX', peakX.toString()
+            systemProperty 'geolab.hornWizardPeakZ', peakZ.toString()
+            systemProperty 'geolab.hornWizardExpectNoHorn', expectNoHorn.toString()
+            systemProperty 'geolab.hornWizardAridSummit', aridSummit.toString()
+            systemProperty 'geolab.hornWizardIceHeat', iceHeat.toString()
+            systemProperty 'geolab.hornWizardIceCargo', iceCargo.toString()
+            systemProperty 'geolab.hornWizardConvergentHeadwaters', convergentHeadwaters.toString()
+            systemProperty 'geolab.hornWizardIceStrainHeat', iceStrainHeat.toString()
+            systemProperty 'geolab.hornWizardDrainageBasins', drainageBasins.toString()
+            systemProperty 'geolab.hornWizardThermalIceFlow', thermalIceFlow.toString()
+            systemProperty 'geolab.hornWizardCirqueFlowEvidence', cirqueFlowEvidence.toString()
+            systemProperty 'geolab.hornWizardRetreatTalus', retreatTalus.toString()
+            systemProperty 'geolab.hornWizardWarmBedWork', warmBedWork.toString()
+            systemProperty 'geolab.hornWizardIceSurfaceBalance', iceSurfaceBalance.toString()
+            systemProperty 'geolab.hornWizardSubstepSurfaceBalance', substepSurfaceBalance.toString()
+            systemProperty 'geolab.hornWizardElapsedRockTime', elapsedRockTime.toString()
+            systemProperty 'geolab.hornWizardEvolvingSurface', evolvingSurface.toString()
+            systemProperty 'geolab.hornWizardTotalDischarge', totalDischarge.toString()
+            systemProperty 'geolab.hornWizardReopen','true'
+            programArguments.addAll '--username','GeoLabWizardQA','--width','1024','--height','720'
+            taskBefore project.tasks.named('runHornWizardClient')
+        }
+        project.tasks.named('runHornWizardReopen') {
+            timeout=java.time.Duration.ofMinutes(10)
+            doFirst {
+                if (!new File(root,'saves/HornWizardQA/level.dat').isFile())
+                    throw new GradleException('Missing saved world from fresh client: '+root)
+            }
+            doLast {
+                def fresh = new File(root,'wizard-result.txt')
+                def reopened = new File(root,'wizard-reopen-result.txt')
+                if (!reopened.isFile() || fresh.getText('UTF-8') != reopened.getText('UTF-8'))
+                    throw new GradleException('Client reopen result differs from fresh world: '+root)
             }
         }
     }

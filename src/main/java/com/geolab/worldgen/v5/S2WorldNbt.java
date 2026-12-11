@@ -47,7 +47,8 @@ public final class S2WorldNbt {
             var host = new ElevationMappingMatrix.RegionalProfile(profile.thermalCode(), profile.landformSkeleton(),
                     regionalMinY, regionalMaxY, PlanetaryCoordinateSystem.toTrueElevation(regionalMinY),
                     PlanetaryCoordinateSystem.toTrueElevation(regionalMaxY), profile.baselineElaMetres(), profile.baselineElaY());
-            return new S2GlacierClimate(seed, equatorZ, planetWaveSeed, host, moistureClass, seasonCode);
+            return new S2GlacierClimate(seed, equatorZ, planetWaveSeed, host, moistureClass, seasonCode,
+                    com.geolab.worldgen.v5.dag.ops.GlacialClimateForcing.airTemperatureOffset(this));
         }
 
         public Identity {

@@ -7,6 +7,7 @@ import com.geolab.client.gui.ShakeAnimation;
 import com.geolab.client.gui.SpringPhysics;
 import com.geolab.client.gui.StepTimelineHeader;
 import com.geolab.worldgen.v5.S2SeededAlpineChunkGenerator;
+import com.geolab.worldgen.v5.dag.S2MacroPatchEngine;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -14,6 +15,7 @@ import java.util.Optional;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
@@ -35,14 +37,52 @@ import net.minecraft.world.level.levelgen.WorldDimensions;
  */
 public final class ScientificTerrainPresetScreen extends Screen {
     private static final String CANONICAL_BIOME = "alpine_bare_rock";
+    private static final int MODEL_ROW_HEIGHT = 21;
 
     private final CreateWorldScreen parent;
     private final WorldCreationContext context;
     private final ClimateTerrainDecisionDraft draft;
 
     // Wizard Navigation State (fields/methods also inspected by Tier1UIWizardTest reflection)
+    private enum PeakProcess {
+        STANDARD("标准 v66", S2SeededAlpineChunkGenerator.MODEL),
+        ICE_HEAT("冰川热史 v50（试验）", S2MacroPatchEngine.ICE_HEAT_HISTORY_VERSION),
+        ICE_CARGO("冰运碎屑 v51（试验）", S2MacroPatchEngine.ICE_CARGO_VERSION),
+        CONVERGENT_HEADWATERS("汇流谷头 v52（试验）", S2MacroPatchEngine.CONVERGENT_HEADWATER_VERSION),
+        ICE_STRAIN_HEAT("冰流变形生热 v53（试验）", S2MacroPatchEngine.ICE_STRAIN_HEAT_VERSION),
+        CIRQUE_DRAINAGE_BASINS("冰斗盆地识别 v54（试验）", S2MacroPatchEngine.CIRQUE_DRAINAGE_BASIN_VERSION),
+        THERMAL_ICE_FLOW("冰温耦合冰流 v55（试验）", S2MacroPatchEngine.THERMAL_ICE_FLOW_VERSION),
+        CIRQUE_FLOW_EVIDENCE("同阶段冰斗冰流 v56（试验）", S2MacroPatchEngine.CIRQUE_FLOW_EVIDENCE_VERSION),
+        RETREAT_TALUS("退冰坡脚崩积 v57（试验）", S2MacroPatchEngine.RETREAT_TALUS_VERSION),
+        WARM_BED_WORK("暖床滑动侵蚀 v58（试验）", S2MacroPatchEngine.WARM_BED_WORK_VERSION),
+        ICE_SURFACE_BALANCE("冰面积融反馈 v59（试验）", S2MacroPatchEngine.ICE_SURFACE_BALANCE_VERSION),
+        SUBSTEP_SURFACE_BALANCE("逐步积融与冷期修复 v60（试验）", S2MacroPatchEngine.SUBSTEP_SURFACE_BALANCE_VERSION),
+        ELAPSED_ROCK_TIME("实际侵蚀时长 v61", S2MacroPatchEngine.ELAPSED_ROCK_TIME_VERSION),
+        EVOLVING_SURFACE("地表气候反馈 v62（试验）", S2MacroPatchEngine.EVOLVING_SURFACE_CLIMATE_VERSION),
+        CIRQUE_TOTAL_DISCHARGE("多向冰流搬运 v63（试验）", S2MacroPatchEngine.CIRQUE_TOTAL_DISCHARGE_VERSION),
+        INHERITED_ALPINE_RIDGES("继承岩脊 v67（试验）", S2MacroPatchEngine.INHERITED_ALPINE_RIDGES_VERSION),
+        INHERITED_RANGE_RIDGES("山系岩脊 v68（试验）", S2MacroPatchEngine.INHERITED_RANGE_RIDGES_VERSION),
+        RESOLVED_INHERITED_RIDGES("细化岩脊 v69（试验）", S2MacroPatchEngine.RESOLVED_INHERITED_RIDGES_VERSION),
+        INTERSECTING_INHERITED_RIDGES("交叉岩脊 v70（试验）", S2MacroPatchEngine.INTERSECTING_INHERITED_RIDGES_VERSION),
+        AFFINE_INHERITED_RIDGES("线性高程岩脊 v71（试验）", S2MacroPatchEngine.AFFINE_INHERITED_RIDGES_VERSION),
+        SEASONAL_CIRQUE_SNOW("分季降雪 v72（试验）", S2MacroPatchEngine.SEASONAL_CIRQUE_SNOW_VERSION),
+        CONSISTENT_GLACIAL_CLIMATE("一致气候 v73（试验）", S2MacroPatchEngine.CONSISTENT_GLACIAL_CLIMATE_VERSION),
+        DIRECTED_WALL_PROJECTION("定向后壁投影 v74（试验）", S2MacroPatchEngine.DIRECTED_WALL_PROJECTION_VERSION),
+        SHARED_EXPOSURE("多侧后壁出露 v75（试验）", S2MacroPatchEngine.SHARED_EXPOSURE_VERSION),
+        FACE_ALIGNED_WALL("按坡向分配壁蚀 v76（试验）", S2MacroPatchEngine.FACE_ALIGNED_WALL_VERSION),
+        LAYERED_RETREAT_TALUS("分层壁脚崩积 v77（试验）", S2MacroPatchEngine.LAYERED_RETREAT_TALUS_VERSION);
+
+        final String label, model;
+
+        PeakProcess(String label, String model) {
+            this.label = label;
+            this.model = model;
+        }
+    }
+
     private int activePage = 0; // 0..3
     private boolean skipAnimations = false;
+    private PeakProcess peakProcess = PeakProcess.STANDARD;
 
     // Timing & Animation Controllers
     private final long screenInitNano;
@@ -452,7 +492,19 @@ public final class ScientificTerrainPresetScreen extends Screen {
 
     // --- Page 3: Summary & Commit ---
     private void initPage3SummaryAndCommit(Layout layout) {
-        // Rendered with wrapped clipping in extractRenderState
+        addRenderableWidget(CycleButton.builder(mode -> Component.literal(mode.label), peakProcess)
+                .withValues(PeakProcess.values())
+                .displayOnlyValue()
+                .withTooltip(mode -> Tooltip.create(Component.literal(mode == PeakProcess.CONSISTENT_GLACIAL_CLIMATE
+                        ? "按参考 ELA、降水与年温差反演统一气温的条件情景；气温和峰形仍待实测校准。"
+                        : mode == PeakProcess.STANDARD ? "按实际累计时长演化；峰冠形态校准中。"
+                        : "只影响本次新建世界；峰冠形态尚未通过实地校准。")))
+                .create(layout.leftX, layout.leftContentTopY, layout.leftW, 20, Component.literal("冰川生成模式"),
+                        (button, selected) -> peakProcess = selected));
+    }
+
+    private String selectedModel() {
+        return peakProcess.model;
     }
 
     // --- Bottom Action Bar Footer ---
@@ -533,7 +585,7 @@ public final class ScientificTerrainPresetScreen extends Screen {
                 Holder<Biome> biomeHolder = registryAccess.lookupOrThrow(Registries.BIOME).getOrThrow(biomeKey);
                 var generator = new S2SeededAlpineChunkGenerator(
                         new FixedBiomeSource(biomeHolder),
-                        S2SeededAlpineChunkGenerator.MODEL,
+                        selectedModel(),
                         Optional.of(draft.toClimateDraftSpec())
                 );
                 return dimensions.replaceOverworldGenerator(registryAccess, generator);
@@ -589,7 +641,8 @@ public final class ScientificTerrainPresetScreen extends Screen {
         renderDualLayerDeck(graphics, layout.rightX, layout.deckY, layout.rightW, layout.deckH);
 
         if (activePage == 3) {
-            renderPage3Content(graphics, leftX, layout.leftContentTopY, layout.leftW, layout.panelBottom - layout.leftContentTopY);
+            int summaryTop = layout.leftContentTopY + MODEL_ROW_HEIGHT;
+            renderPage3Content(graphics, leftX, summaryTop, layout.leftW, layout.panelBottom - summaryTop);
         }
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
@@ -853,7 +906,7 @@ public final class ScientificTerrainPresetScreen extends Screen {
             long seed = context != null ? context.options().seed() : 0L;
             boolean validOverall = draft.isValidC1(seed);
             boolean supply = validOverall && com.geolab.worldgen.v5.dag.ops.SeededCirqueHistory.permitsIceAtSpawnHighland(
-                    draft.toClimateDraftSpec().resolveIdentity(seed, S2SeededAlpineChunkGenerator.MODEL));
+                    draft.toClimateDraftSpec().resolveIdentity(seed, selectedModel()));
             String[] infoLines = {
                 "· 气候定性: 特里瓦萨 " + zone.code() + " · " + moisture.code() + " · 季节 " + season.code(),
                 String.format(Locale.ROOT, "· 行星坐标: 纬度 %.1f° · 赤道距 %dkm · Z_eq=%d",
