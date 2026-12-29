@@ -9,6 +9,7 @@ import com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor;
 import com.geolab.worldgen.v6.spi.FoundationFieldBus;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Comparator;
 import java.util.List;
 import java.util.PriorityQueue;
@@ -35,11 +36,19 @@ public final class AlpineCirqueBasin {
     /** Fluxes are in m3/year at the bare-rock spill stage. Net is potential overflow,
      * or a deficit. Dry candidates have no simulated standing water or outflow. */
     public record Budget(double precipitation, double bankRunoff, double evaporation, double seepage,
-                         int contributingBankM2) {
-        static final Budget EMPTY = new Budget(0, 0, 0, 0, 0);
+                         int contributingBankM2, double uplandRunoff, int contributingUplandM2) {
+        static final Budget EMPTY = new Budget(0, 0, 0, 0, 0, 0, 0);
+
+        public double runoff() {
+            return bankRunoff + uplandRunoff;
+        }
+
+        public int runoffAreaM2() {
+            return contributingBankM2 + contributingUplandM2;
+        }
 
         public double net() {
-            return precipitation + bankRunoff - evaporation - seepage;
+            return precipitation + runoff() - evaporation - seepage;
         }
     }
 
@@ -63,11 +72,13 @@ public final class AlpineCirqueBasin {
     private final int side;
     // Private fresh array transferred from Builder. Positive values encode depth of silt + 1.
     private final byte[] mask;
+    private final BitSet runoff;
 
-    private AlpineCirqueBasin(Report report, int side, byte[] mask) {
+    private AlpineCirqueBasin(Report report, int side, byte[] mask, BitSet runoff) {
         this.report = report;
         this.side = side;
         this.mask = mask;
+        this.runoff = runoff;
     }
 
     public Report report() {
@@ -78,6 +89,18 @@ public final class AlpineCirqueBasin {
         int i = x - report.site().x() + side / 2;
         int j = z - report.site().z() + side / 2;
         return i >= 0 && i < side && j >= 0 && j < side ? mask[j * side + i] : 0;
+    }
+
+    /** True on the conservative rock catchment outside the lake at reference stage. */
+    public boolean drainsToBasin(int x, int z) {
+        int i = x - report.site().x() + side / 2;
+        int j = z - report.site().z() + side / 2;
+        return i >= 0 && i < side && j >= 0 && j < side && runoff.get(j * side + i);
+    }
+
+    public boolean footprintAt(int x, int z) {
+        byte mark = cell(x, z);
+        return mark == BASIN || mark > 0;
     }
 
     public boolean wetAt(int x, int z) {
@@ -148,6 +171,7 @@ public final class AlpineCirqueBasin {
         private final int[] offsets;
         private final int[] bed, queue;
         private final byte[] mask;
+        private final BitSet runoff = new BitSet();
         private int samples;
         private int spill = UNSEEN, low, area, capacity, removed, supply, silt;
         private double maxK = Double.NEGATIVE_INFINITY;
@@ -196,6 +220,8 @@ public final class AlpineCirqueBasin {
             if (spill - low > MAX_DEPTH) return unresolved();
             outlet = downhillOutlet();
             if (outlet.isEmpty() || samples >= MAX_SAMPLES) return unresolved();
+            traceRunoff();
+            if (samples >= MAX_SAMPLES) return unresolved();
             State state = account();
             if (samples >= MAX_SAMPLES) return unresolved();
             if (state == State.TARN) {
@@ -301,15 +327,22 @@ public final class AlpineCirqueBasin {
         }
 
         private State account() {
-            double rain = 0, runoff = 0, evaporated = 0, seepage = 0, fines = 0;
-            int contributing = 0;
+            double rain = 0, bank = 0, upland = 0, evaporated = 0, seepage = 0, fines = 0;
+            int bankArea = 0, uplandArea = 0;
             boolean arid = false, leaky = false, frozen = false;
             for (int i = 0; i < mask.length; i++) {
-                if (mask[i] == BANK && suppliesLake(i)) {
+                if (runoff.get(i)) {
                     var f = terrain.at(x(i), z(i), bed[i]);
                     double infiltrating = V6DeterministicHash.smoothRamp(-15.0, -10.5, f.permeabilityLog10());
-                    runoff += Math.max(0, f.precipitationM() * (1.0 - infiltrating) - evaporation(f.temperatureC()));
-                    contributing++;
+                    double supply = bed[i] >= f.elaY() || f.temperatureC() + f.annualAmplitudeC() <= 0 ? 0.0
+                            : Math.max(0, f.precipitationM() * (1.0 - infiltrating) - evaporation(f.temperatureC()));
+                    if (mask[i] == BANK) {
+                        bank += supply;
+                        bankArea++;
+                    } else {
+                        upland += supply;
+                        uplandArea++;
+                    }
                 }
                 if (mask[i] != BASIN) continue;
                 var f = terrain.at(x(i), z(i), bed[i]);
@@ -329,7 +362,7 @@ public final class AlpineCirqueBasin {
                 fines += f.cutM() * (0.016 + 0.050 * weak);
             }
             supply = (int) Math.floor(fines);
-            budget = new Budget(rain, runoff, evaporated, seepage, contributing);
+            budget = new Budget(rain, bank, evaporated, seepage, bankArea, upland, uplandArea);
             if (leaky) return State.PERMEABLE;
             if (arid) return State.ARID;
             if (frozen) return State.ICE_BOUND;
@@ -340,15 +373,37 @@ public final class AlpineCirqueBasin {
             return Math.max(0.0, tempC + 5.0) * 0.030;
         }
 
-        /** Only count a bank square once and only when its steepest face unambiguously
-         * drains to the stage. Unresolved upslope sources contribute nothing. */
-        private boolean suppliesLake(int i) {
-            if (bed[i] <= spill) return false;
-            for (int d : offsets) {
-                int n = i + d;
-                if (mask[n] != BASIN && height(n) <= spill) return false;
+        /**
+         * Reverse the steepest-face network on the pre-cover bed, with lake cells held
+         * at the common spill head. A donor joins only once all its steepest neighbours
+         * are already proved. Flat and ambiguous divides contribute nothing. A cell
+         * rejected on a tie is reconsidered when its other receiver joins the queue.
+         * The site boundary truncates inflow and is never used as a retaining wall.
+         */
+        private void traceRunoff() {
+            int count = 0;
+            for (int i = 0; i < mask.length; i++) if (mask[i] == BASIN) queue[count++] = i;
+            for (int cursor = 0; cursor < count && samples < MAX_SAMPLES; cursor++) {
+                int receiver = queue[cursor];
+                int head = mask[receiver] == BASIN ? spill : bed[receiver];
+                for (int d : offsets) {
+                    int n = receiver + d;
+                    if (mask[n] == BASIN || runoff.get(n) || edge(n) || height(n) <= head) continue;
+                    boolean certain = true;
+                    for (int step : offsets) {
+                        int next = n + step;
+                        int level = mask[next] == BASIN ? spill : height(next);
+                        if (level < head || (level == head && mask[next] != BASIN && !runoff.get(next))) {
+                            certain = false;
+                            break;
+                        }
+                    }
+                    if (certain) {
+                        runoff.set(n);
+                        queue[count++] = n;
+                    }
+                }
             }
-            return true;
         }
 
         /** Level only complete fine-grained layers supported by the excavated inventory.
@@ -370,7 +425,7 @@ public final class AlpineCirqueBasin {
 
         private AlpineCirqueBasin unresolved() {
             return new AlpineCirqueBasin(new Report(site, State.UNRESOLVED, samples, UNSEEN, 0, 0, 0, 0, 0,
-                    0, 0, Double.NaN, Budget.EMPTY, List.of()), 0, new byte[0]);
+                    0, 0, Double.NaN, Budget.EMPTY, List.of()), 0, new byte[0], new BitSet());
         }
 
         private AlpineCirqueBasin finish(State state) {
@@ -382,7 +437,7 @@ public final class AlpineCirqueBasin {
             }
             return new AlpineCirqueBasin(new Report(site, state, samples, spill, area, capacity, removed, supply,
                     silt, wet ? capacity - silt : 0, depth, Double.isFinite(maxK) ? maxK : Double.NaN,
-                    budget, outlet), side, mask);
+                    budget, outlet), side, mask, runoff);
         }
     }
 }

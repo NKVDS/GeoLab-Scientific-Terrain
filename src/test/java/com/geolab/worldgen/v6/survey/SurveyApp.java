@@ -19,7 +19,7 @@ public final class SurveyApp {
                     locate seed x z radius [thermal latitude moisture season skeleton]
                     explain seed x z [thermal latitude moisture season skeleton]
                     Defaults for survey and climate: 73  -421  -358  Dc 42.5 Im-B w DEEPLY_INCISED_RANGE
-                    With no directory, survey writes five field sheets in a new build/v6-survey folder.
+                    With no directory, survey writes six field sheets in a new build/v6-survey folder.
                     This is an offline model utility. It cannot be installed as a Minecraft mod.
                     """);
             return;

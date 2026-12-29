@@ -136,6 +136,9 @@ final class SurveyPlate {
             double t = Math.exp(-c.depth() * 0.34);
             return rgb(5 + t * 60, 70 + 150 * t, 99 + 118 * t);
         }
+        if (c.drainage().equals("BANK") || c.drainage().equals("UPLAND")) {
+            return rgb(68 * value, 189 * value, 128 * value);
+        }
         if (c.column().snowBlocks() > 0 || c.column().snowLayers() > 0 || c.column().iceThicknessBlocks() > 0) {
             return rgb(201 * value, 228 * value, 235 * value);
         }
@@ -193,10 +196,12 @@ final class SurveyPlate {
         }
         title("20 m", base + 124, markerY + 8, 20, PAPER);
         g.setClip(oldClip);
-        label(tr("北向上 · 地表晕渲 · 20 m 等高距", "Surface hillshade · north up · 20 m interval"), LEFT, 1066, 18, FAINT);
-        if (report != null && !report.outlet().isEmpty()) {
-            line(LEFT + 442, 1059, LEFT + 472, 1059, HOT, 4);
-            label(tr("下泄路径", "Outlet route"), LEFT + 485, 1066, 18, INK);
+        label(tr("北向上 · 20 m 等高距", "North up · contours 20 m"), LEFT, 1066, 18, FAINT);
+        if (resolved()) {
+            legend(LEFT + 259, 1066, 0x329661,
+                    tr("汇水坡面 ", "Catchment ") + report.budget().runoffAreaM2() + " m²");
+            line(LEFT + 516, 1059, LEFT + 546, 1059, HOT, 4);
+            label(tr("下泄路径", "Outlet route"), LEFT + 557, 1066, 18, INK);
         }
         end("A – B    " + tr("剖面", "Section"), LEFT + MAP, 1066, 18, INK);
     }
@@ -314,18 +319,22 @@ final class SurveyPlate {
             title(tr("岩槛水位下的年收支估算", "Annual balance at sill stage"), PANEL, 828, 22, INK);
             end(tr("m³ / 年", "m³ / year"), RIGHT, 828, 18, FAINT);
             var b = report.budget();
-            row(874, tr("直接降水 + 岸坡径流", "Precipitation + bank runoff"),
-                    dec(b.precipitation()) + " + " + dec(b.bankRunoff()));
+            row(874, tr("直接降水 + 坡面径流", "Precipitation + slope runoff"),
+                    dec(b.precipitation()) + " + " + dec(b.runoff()));
             row(913, tr("蒸发 + 岩床潜在渗漏", "Evaporation + potential seepage"),
                     dec(b.evaporation()) + " + " + dec(b.seepage()));
             line(PANEL, 934, RIGHT, 934, RULE, 1);
             title(report.wet() ? tr("潜在溢流", "Potential overflow") : tr("假设蓄满时的净收支", "Net if filled"),
                     PANEL, 977, 22, INK);
             type((b.net() > 0 ? "+" : "") + dec(b.net()), RIGHT, 977, 29, report.wet() ? WATER : HOT, true, 1);
-            label(report.wet() ? tr("出水岩槽在常水位出露，橙线为高水位下泄路径。",
-                    "The exposed spillway carries potential high-stage overflow.")
-                    : tr("无常年地表水。橙线为地形路径，通量是假设值。", "Dry bed. The route and budget are hypothetical."),
-                    PANEL, 1024, 18, FAINT);
+            double stressed = b.net() - 0.02 * b.seepage();
+            String note = !report.wet() ? tr("无常年地表水。橙线为地形路径，通量是假设值。",
+                    "Dry bed. The route and budget are hypothetical.")
+                    : stressed < 0 ? tr("若渗漏增加 2%，年收支为 ", "With 2% more leakage, net annual balance is ")
+                            + dec(stressed) + " m³"
+                    : tr("出水岩槽在常水位出露，橙线为高水位下泄路径。",
+                            "The exposed spillway carries potential high-stage overflow.");
+            label(note, PANEL, 1024, 18, FAINT);
         } else {
             title(tr("测点信息", "Survey point"), PANEL, 828, 22, INK);
             var c = survey.at(survey.x, survey.z);

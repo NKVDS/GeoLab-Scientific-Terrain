@@ -20,9 +20,9 @@ java tools/V6Model.java survey
 java tools/V6Model.java survey build/plateau 51338 -443 1778 Do 46.5 Im-A f ELEVATED_ALPINE_PLATEAU
 ```
 
-[`survey`](../../src/test/java/com/geolab/worldgen/v6/survey/V6TerrainSurvey.java) 默认在 `build/v6-survey` 输出五处 176 × 176 m 样地，已有输出时另开带序号的目录。自选坐标时参数依次为新目录、种子、X、Z，可再接温度带、纬度、湿度、季节和山系。图中橙线为四邻接地形路径。干盆中的橙线只表示假设蓄满后的可能路径。剖面按测线最近整格回读，纵横比例见图。地形来自模型投影，未使用游戏截图。
+[`survey`](../../src/test/java/com/geolab/worldgen/v6/survey/V6TerrainSurvey.java) 默认在 `build/v6-survey` 输出六处 176 × 176 m 样地，已有输出时另开带序号的目录。自选坐标时参数依次为新目录、种子、X、Z，可再接温度带、纬度、湿度、季节和山系。图中橙线为四邻接地形路径。干盆中的橙线只表示假设蓄满后的可能路径。剖面按测线最近整格回读，纵横比例见图。地形来自模型投影，未使用游戏截图。
 
-The survey writes five 176 × 176 m sheets to a fresh directory. For a custom point, supply an empty output directory, seed, X and Z. Optionally append all five climate and terrain fields as above. The A–B profile follows nearest metre columns. Orange shows a local spillway on rock, hypothetical for dry controls. These images are model projections.
+The survey writes six 176 × 176 m sheets to a fresh directory. For a custom point, supply an empty output directory, seed, X and Z. Optionally append all five climate and terrain fields as above. The A–B profile follows nearest metre columns. Orange shows a local spillway on rock, hypothetical for dry controls. These images are model projections.
 
 | 文件 / File | 内容 / Contents |
 |---|---|
@@ -64,32 +64,43 @@ The format 8 [tarn search](../../src/main/java/com/geolab/worldgen/v6/carrier/V6
 
 ## 逐米实测 / Checked metre columns
 
-[回读测试](../../src/test/java/com/geolab/worldgen/v6/V6CirqueProjectionTest.java)通过 [`projectChunkColumns`](../../src/main/java/com/geolab/worldgen/v6/core/V6PipelineEngine.java) 生成 44 个完整区块、11,264 根地形柱。按四邻接重新遍历实际水体，核验岩岸、底泥、水面和出口。Y 为世界方块顶层坐标，真海拔为 Y + 1,024 m。
+[回读测试](../../src/test/java/com/geolab/worldgen/v6/V6CirqueProjectionTest.java)通过 [`projectChunkColumns`](../../src/main/java/com/geolab/worldgen/v6/core/V6PipelineEngine.java) 生成 60 个完整区块、15,360 根地形柱。按四邻接重新遍历实际水体，核验岩岸、底泥、水面和出口。Y 为世界方块顶层坐标，真海拔为 Y + 1,024 m。
 
 The test reads the production chunk projection and counts actual material layers. Each cell is 1 m². Water and silt volumes add up to the void below the spill. Annual export is a model estimate. Elevation above sea level is Y + 1,024 m.
 
 | 湖心 x,z / centre | 水位 Y / stage | 面积 m² / area | 水 m³ / water | 粉砂 m³ / silt | 最大水深 m / depth | 出口格数 / path | 年盈余 m³ / surplus |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| −421, −358 | 2112 | 1056 | 3605 | 2368 | 4 | 57 | 1328.37 |
+| −421, −358 | 2112 | 1056 | 3605 | 2368 | 4 | 57 | 1796.97 |
 | −275, −624 | 2042 | 669 | 2522 | 522 | 5 | 42 | 917.67 |
-| −509, 1571 | 2125 | 674 | 4136 | 401 | 9 | 33 | 922.43 |
-| −658, 2061 | 2379 | 624 | 2532 | 889 | 5 | 48 | 736.50 |
+| −509, 1571 | 2125 | 674 | 4136 | 401 | 9 | 33 | 1008.81 |
+| −658, 2061 | 2379 | 624 | 2532 | 889 | 5 | 48 | 816.49 |
+| −1089, 2120 | 2342 | 1313 | 5423 | 598 | 6 | 30 | 29.09 |
 
 - `(-421,-358)` 湖心岩床顶 Y=2104，粉砂 Y=2105…2108，静水 Y=2109…2112。主湖岩槛下容积 5,973 m³。The centre exposes four metres each of buried silt and water. Variable rock heights lie beneath the flat sediment horizon.
-- `(-509,1571)` 水面跨 512 m 主批次分区。`(-658,2061)` 同时跨 2,048 m 预批次分区。The last two lakes cross domain seams. The last also crosses a pre-batch tile seam.
+- `(-509,1571)` 水面跨 512 m 主批次分区。`(-658,2061)` 同时跨 2,048 m 预批次分区。The third and fourth lakes cross domain seams. The fourth also crosses a pre-batch tile seam.
 - `(-473,-885)` 高渗，空余容积 5,386 m³。`(1238,310)` 年水量亏损，空余容积 2,645 m³。`(775,-752)` 未证实有效出口，容量未知。三者都无地表水。These three dry controls respectively fail permeability, annual balance and local outlet proof. Unknown capacity is kept distinct from measured zero water.
+
+## 反事实检验 / A runoff-sensitive site
+
+[临界湖图](figures/runoff-73.png)的绿色格子是局部供水坡面。`(-1089,2120)` 只有直接降水和岸坡径流时，年收支为 −35.71 m³。50 m² 上游坡面增加了 64.80 m³，净值变为 +29.09 m³。只把估计渗漏量提高 2%，它就会回到负值。这个例子检验模型对供水量的响应，不能据此推断真实地区会常年有湖。
+
+At (−1089, 2120), removing the 50 m² upland contribution changes the annual net from +29.09 to −35.71 m³. Increasing the assumed leakage by 2% also reverses the result. This sensitivity test is conditional on the chosen parameters.
+
+- 反向追踪从岩槛水位出发，按四邻接最陡坡递推。每个格只计一次。平地、范围外来水、可能分流到外部的并列最低格均不计入。高于冰川平衡线或全年不融的坡面不供水。CSV 的 `local_drainage` 列标明洼地、直接岸坡、上游、出水路径或未计入。
+- The pre-cover rock surface determines the steepest D4 route to the reference water stage. All tied steepest receivers must lead to the same footprint. Strict descent excludes flats. A [separate test](../../src/test/java/com/geolab/worldgen/v6/V6CirqueRunoffTest.java) reconstructs the donor set in elevation order from checked rock columns. The survey shows this local bedrock catchment in green. Terrain cover can change the present-day surface path.
+- 六个样地共 185,856 根逐米柱。由导出 CSV 重算的基岩汇水格全部一致。改用覆盖层顶高代替岩床时，主湖和高渗干盆各有 2 格不同。Across six surveys, routing on the final top surface instead of bedrock changes two donors at each of the first wet and permeable sites. The other four sites agree.
 
 ## 地形与守恒边界 / Model and limits
 
 1. [冰蚀](../../src/main/java/com/geolab/worldgen/v6/mainbatch/CirqueErosion.java)在既有峰体开口内选取坡肩，流向受坡降偏转，岩石强度、节理方向和冰蚀供给控制侵蚀。相邻开口共用连续权重。冰蚀只能减去岩石。The shoulder follows an inherited cirque and slope. Joint orientation deflects the trough. This is a bounded parametric reconstruction of erosion.
 2. [岩盆](../../src/main/java/com/geolab/worldgen/v6/modules/alpine/AlpineCirqueBasin.java)按逐米四邻接最低逃逸高程定水位，仅取湖心连通且严格低于岩槛的区域。必须沿原岩连续平走或下行，至范围边缘至少降低 2 m。在可用路径中先最小化各步相对最陡相邻格少降的累计高差，再选较短路径。岸和出水岩槽不垫高。最多采 12,288 格，湖面上限 4,096 格，路径上限 256 格。The local minimax flood requires a separate nonascending outlet to a lower receiver. Routes first minimize cumulative missed descent relative to the steepest available face, then path length. A failed proof leaves the hollow dry. No downstream river network is implied.
-3. 年尺度采用稳态近似。降水和可确认流入湖中的直接岸坡径流为输入，扣除蒸发与渗漏，正余额作为潜在溢流。蒸发为 `0.03 × max(0,T+5)` m/年。将渗透率场解释为 `log10(k / m²)`，以水黏度 0.0015 Pa·s、20 m 岩层及裸岩水头估算达西渗漏。高渗、灰岩、干旱或无法季节解冻的候选不蓄水。The storage test uses an annual steady balance on bare rock. Only unambiguous immediate bank runoff is credited. Silt gets no sealing credit. A positive surplus can leave via the exposed rock sill during high flow. The generated snapshot has a level lake and a dry spillway. Constants are uncalibrated approximations.
+3. 年尺度采用稳态近似。降水、直接岸坡和已证实连通的上游坡面径流为输入，扣除蒸发与渗漏，正余额作为潜在溢流。蒸发为 `0.03 × max(0,T+5)` m/年。将渗透率场解释为 `log10(k / m²)`，以水黏度 0.0015 Pa·s、20 m 岩层及裸岩水头估算达西渗漏。高渗、灰岩、干旱或无法季节解冻的候选不蓄水。The storage test uses an annual steady balance on bare rock. Runoff is restricted to proved donors in the local rock catchment. Silt gets no sealing credit. A positive surplus can leave via the exposed rock sill during high flow. The generated snapshot has a level lake and a dry spillway. Constants are uncalibrated approximations.
 4. 粉砂供给取足迹内实际挖蚀整格体积的 1.6%–6.6%，软岩比例较高。从最低处逐层铺满，剩量不入床。沉积厚度随岩面改变，容积耗尽后允许泥滩出露。The fine fraction varies with rock strength. Complete layers settle from the deepest rock upwards. Surplus sediment remains unplaced. A filled basin may lose all standing water. These are volume budgets without compaction or time evolution.
 
 地貌参考包括 [冰川侵蚀和岩盆](https://opentextbc.ca/physicalgeology2ed/chapter/16-3-glacial-erosion/)、[布里恩茨湖湖底调查](https://doi.org/10.1186/s00015-021-00399-1)、[Priority-Flood](https://doi.org/10.1016/j.cageo.2013.04.024) 和 [USGS 湖泊水量收支](https://pubs.usgs.gov/wri/wrir-03-4238/)。布里恩茨的细泥平底用作成因对照。此处的小冰斗湖没有按该湖比例拟合。The Brienz study motivates a distinction between flat sediment and a clipped rock surface. Its geometry and sediment ratios were not transferred to these headwaters.
 
 ## 验证范围 / Verification boundary
 
-[独立入口](../../tools/V6Model.java)通过 19 组模型检查，含[旧格式回归](../../src/test/java/com/geolab/worldgen/v6/V6SavedTerrainRegressionTest.java) 21,504 根抽样柱。完整游戏构建使用 `./gradlew --no-daemon verifyV6All jar` 或 Windows 的 `.\gradlew.bat --no-daemon verifyV6All jar`。当前环境访问 NeoForm Runtime 2.0.27 时收到 HTTP 403。
+[独立入口](../../tools/V6Model.java)通过 20 组模型检查，含[旧格式回归](../../src/test/java/com/geolab/worldgen/v6/V6SavedTerrainRegressionTest.java) 21,504 根抽样柱。完整游戏构建使用 `./gradlew --no-daemon verifyV6All jar` 或 Windows 的 `.\gradlew.bat --no-daemon verifyV6All jar`。当前环境访问 NeoForm Runtime 2.0.27 时收到 HTTP 403。
 
-The JDK-only run passed 19 model checks. It excludes the native adapter, Minecraft block registration, NBT, actual server reopening, fluid ticks and client rendering. Full build and native validation remain pending. [V6.7 evidence](PLAYTEST-0.4.0-v6.7.md) covers its own product JAR only.
+The JDK-only run passed 20 model checks. It excludes the native adapter, Minecraft block registration, NBT, actual server reopening, fluid ticks and client rendering. Full build and native validation remain pending. [V6.7 evidence](PLAYTEST-0.4.0-v6.7.md) covers its own product JAR only.

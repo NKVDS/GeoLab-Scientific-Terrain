@@ -26,7 +26,7 @@ public final class V6TerrainSurvey {
             GlaciatedAlpineModule.ID, "Dc", 42.5, "Im-B", "w", RANGE);
     private static final int SPAN = 176;
 
-    record Cell(V6ColumnProfile column, double inheritedM, double incisionM, double logK) {
+    record Cell(V6ColumnProfile column, double inheritedM, double incisionM, double logK, String drainage) {
         int top() { return column.topY(); }
         int rock() { return column.bedrockTopY(); }
         int floor() { return column.solidOrIceTopY(); }
@@ -39,7 +39,7 @@ public final class V6TerrainSurvey {
                     + "," + top() + "," + elevation(top()) + "," + depth() + "," + column.surfaceWaterKind()
                     + "," + column.surfaceBedrock() + "," + logK + ","
                     + (column.depositType() == null ? "NONE" : column.depositType()) + ","
-                    + column.depositThicknessBlocks() + "," + column.iceThicknessBlocks() + "," + column.situationId();
+                    + column.depositThicknessBlocks() + "," + column.iceThicknessBlocks() + "," + column.situationId() + "," + drainage;
         }
     }
 
@@ -48,7 +48,7 @@ public final class V6TerrainSurvey {
     }
 
     private static final String HEADER = "x,z,pre_local_cut_m,local_cut_m,rock_y,solid_or_ice_y,top_y,top_m,"
-            + "water_depth_m,water_kind,rock,log10_k,deposit,deposit_m,ice_m,situation";
+            + "water_depth_m,water_kind,rock,log10_k,deposit,deposit_m,ice_m,situation,local_drainage";
 
     final int x, z, side, minX, minZ;
     final V6WorldIdentity id;
@@ -80,13 +80,23 @@ public final class V6TerrainSurvey {
                     var lithology = fields.lithologyAt(wx, elevation(c.bedrockTopY()), wz);
                     int i = (wz - minZ) * side + wx - minX;
                     cells[i] = new Cell(c, point.continuousBedrockElevationM() + point.cirqueCutM(),
-                            point.cirqueCutM(), lithology.permeabilityLog10());
+                            point.cirqueCutM(), lithology.permeabilityLog10(), drainage(wx, wz));
                     minTop = Math.min(minTop, c.topY());
                     maxTop = Math.max(maxTop, c.topY());
                 }
             }
         }
         section = makeSection();
+    }
+
+    private String drainage(int x, int z) {
+        if (basin == null) return "NONE";
+        if (basin.footprintAt(x, z)) return "BASIN";
+        if (basin.drainsToBasin(x, z)) {
+            return basin.footprintAt(x - 1, z) || basin.footprintAt(x + 1, z)
+                    || basin.footprintAt(x, z - 1) || basin.footprintAt(x, z + 1) ? "BANK" : "UPLAND";
+        }
+        return basin.spillwayAt(x, z) ? "SPILLWAY" : "NONE";
     }
 
     static int elevation(int y) {
@@ -164,10 +174,13 @@ public final class V6TerrainSurvey {
                         + "\nsamples=" + r.samples() + "\nwater_m3=" + r.waterM3() + "\nsilt_m3=" + r.retainedSiltM3()
                         + "\nmax_depth_m=" + r.maxDepthM() + "\n");
                 if (!r.outlet().isEmpty()) {
+                    f.write("site_radius_m=" + r.site().lengthM() + "\n");
                     f.write("sill_y=" + r.spillY() + "\nfootprint_m2=" + r.footprintM2() + "\ncapacity_m3=" + r.capacityM3()
                             + "\nremoved_m3=" + r.excavatedM3() + "\nfine_supply_m3=" + r.fineSupplyM3()
                             + "\nmax_log10_k=" + r.maxPermeabilityLog10() + "\nannual_precipitation_m3=" + b.precipitation()
-                            + "\nannual_runoff_m3=" + b.bankRunoff() + "\ncontributing_bank_m2=" + b.contributingBankM2()
+                            + "\nannual_runoff_m3=" + b.runoff() + "\ncontributing_bank_m2=" + b.contributingBankM2()
+                            + "\ncontributing_upland_m2=" + b.contributingUplandM2() + "\nannual_bank_m3=" + b.bankRunoff()
+                            + "\nannual_upland_m3=" + b.uplandRunoff()
                             + "\nannual_evaporation_m3=" + b.evaporation() + "\nannual_seepage_m3=" + b.seepage()
                             + "\nannual_potential_net_m3=" + b.net() + "\nannual_overflow_m3=" + r.annualOverflowM3() + "\n");
                 }
@@ -223,7 +236,7 @@ public final class V6TerrainSurvey {
             new V6TerrainSurvey(engine, x, z, SPAN).write(out);
         } else {
             for (int[] p : List.of(new int[]{-421, -358}, new int[]{-473, -885},
-                    new int[]{-509, 1571}, new int[]{-658, 2061}, new int[]{1238, 310})) {
+                    new int[]{-509, 1571}, new int[]{-658, 2061}, new int[]{1238, 310}, new int[]{-1089, 2120})) {
                 new V6TerrainSurvey(engine, p[0], p[1], SPAN).write(out.resolve("x" + p[0] + "_z" + p[1]));
             }
         }

@@ -21,6 +21,7 @@ public final class V6CirqueBasinTest {
         referenceBasin();
         dryControls();
         topologyControls();
+        drainageDivides();
         naturalBasins();
     }
 
@@ -106,6 +107,24 @@ public final class V6CirqueBasinTest {
                 (x, z) -> x * x + z * z < 80 * 80 ? 0 : 1, WET).report();
         check(plateau.state() == State.UNRESOLVED && plateau.samples() == AlpineCirqueBasin.MAX_SAMPLES,
                 "Budget exhaustion must leave the site dry");
+    }
+
+    private static void drainageDivides() {
+        // Two equally steep exits. One feeds the lake and the second ends in an external hollow.
+        IntBinaryOperator divide = (x, z) -> {
+            if (x == -3 && z == 0) return 12;
+            if (x == -4 && z == 0) return 13;
+            if (x == -4 && z == 1) return 12;
+            return reference(x, z);
+        };
+        var blocked = solve(divide, WET);
+        check(blocked.drainsToBasin(-3, 0) && !blocked.drainsToBasin(-4, 0), "Unresolved divide credited");
+        // A lower step completes both branches. Credit the shared donor once.
+        var joining = solve((x, z) -> x == -3 && z == 1 ? 11 : divide.applyAsInt(x, z), WET);
+        var b = joining.report().budget();
+        check(joining.drainsToBasin(-4, 0) && joining.drainsToBasin(-4, 1), "Converging ties rejected");
+        check(!joining.drainsToBasin(0, 0) && !joining.drainsToBasin(-8, -8), "Rain or external flow counted twice");
+        check(Math.abs(b.runoff() - 0.9 * b.runoffAreaM2()) < 1e-9, "Donor double-counted");
     }
 
     private static void naturalBasins() {

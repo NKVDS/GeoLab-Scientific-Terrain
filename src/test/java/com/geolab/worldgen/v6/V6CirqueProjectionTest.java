@@ -40,6 +40,7 @@ public final class V6CirqueProjectionTest {
         test.lake(-275, -624, false);
         test.lake(-509, 1571, true);
         test.lake(-658, 2061, true);
+        test.lake(-1089, 2120, false);
         test.dry(-473, -885, AlpineCirqueBasin.State.PERMEABLE);
         test.dry(1238, 310, AlpineCirqueBasin.State.WATER_DEFICIT);
         test.dry(775, -752, AlpineCirqueBasin.State.UNRESOLVED);
@@ -127,9 +128,12 @@ public final class V6CirqueProjectionTest {
                 && capacity == volume + silt && maxDepth == r.maxDepthM() && removed == r.excavatedM3(), "Volume mismatch");
         check(silt > 0 && buriedRockLevels.size() > 1, "Sediment flat must bury variable rock elevations");
         var b = r.budget();
+        if (x == -1089 && z == 2120) {
+            check(b.net() > 0 && b.net() < b.uplandRunoff(), "Missing uphill water subsidy");
+        }
         check(Math.abs(rain - b.precipitation()) < 1e-7 && Math.abs(evaporation - b.evaporation()) < 1e-7
                 && Math.abs(leakage - b.seepage()) < 1e-7 && r.annualOverflowM3() > 0
-                && Math.abs(rain + b.bankRunoff() - evaporation - leakage - r.annualOverflowM3()) < 1e-7,
+                && Math.abs(rain + b.runoff() - evaporation - leakage - r.annualOverflowM3()) < 1e-7,
                 "Annual balance on projected bed");
         var previous = r.outlet().getFirst();
         check(previous.bedrockY() == stage && banks.contains(new Cell(previous.x(), previous.z())), "Disconnected sill");

@@ -190,8 +190,11 @@ public final class V6CommandDiagnostics {
                 r.footprintM2(), r.capacityM3(), r.retainedSiltM3(), r.waterM3(), r.maxDepthM()));
         var b = r.budget();
         lines.add(String.format(Locale.ROOT,
-                "· [假设蓄满，m³/年] 降水 %.1f + 岸坡 %.1f − 蒸发 %.1f − 潜在渗漏 %.1f | 净值 %+.1f",
-                b.precipitation(), b.bankRunoff(), b.evaporation(), b.seepage(), b.net()));
+                "· [局地汇水] 直接岸坡 %d m² | 上游坡面 %d m² | 本柱%s",
+                b.contributingBankM2(), b.contributingUplandM2(), basin.drainsToBasin(x, z) ? "计入汇水" : "未计入坡面汇水"));
+        lines.add(String.format(Locale.ROOT,
+                "· [假设蓄满，m³/年] 降水 %.1f + 坡面径流 %.1f − 蒸发 %.1f − 潜在渗漏 %.1f | 净值 %+.1f",
+                b.precipitation(), b.runoff(), b.evaporation(), b.seepage(), b.net()));
         if (r.retainedSiltM3() > 0) {
             lines.add(String.format(Locale.ROOT,
                     "· [底泥来源] 局地挖蚀 %d m³ | 可供细料 %d m³ | 本柱沉积 %d m",
