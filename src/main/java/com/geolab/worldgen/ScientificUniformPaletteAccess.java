@@ -4,4 +4,5 @@ package com.geolab.worldgen;
 public interface ScientificUniformPaletteAccess<T> {
     void geolab$fillUniformUnchecked(T value);
     void geolab$shareStorageUnchecked(ScientificPackedStorage.Pool pool);
+    boolean geolab$sameSnapshotContents(ScientificUniformPaletteAccess<?> other);
 }

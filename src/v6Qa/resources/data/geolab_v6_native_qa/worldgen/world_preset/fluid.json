@@ -1,0 +1,28 @@
+{
+  "dimensions": {
+    "minecraft:overworld": {
+      "type": "geolab:scientific_tall_overworld",
+      "generator": {
+        "type": "geolab:v6_scientific_terrain",
+        "biome_source": {"type": "minecraft:fixed", "biome": "geolab:alpine_bare_rock"},
+        "climate_draft": {
+          "scope_mode": "DESIGNATED_SYSTEM",
+          "designated_system_id": "geolab:glaciated_alpine",
+          "thermal_zone": "Dc",
+          "spawn_latitude_deg": 43.0,
+          "moisture_class": "Im-C",
+          "season_code": "w",
+          "mountain_skeleton": "DEEPLY_INCISED_RANGE"
+        }
+      }
+    },
+    "minecraft:the_nether": {
+      "type": "minecraft:the_nether",
+      "generator": {"type": "minecraft:noise", "biome_source": {"type": "minecraft:multi_noise", "preset": "minecraft:nether"}, "settings": "minecraft:nether"}
+    },
+    "minecraft:the_end": {
+      "type": "minecraft:the_end",
+      "generator": {"type": "minecraft:noise", "biome_source": {"type": "minecraft:the_end"}, "settings": "minecraft:end"}
+    }
+  }
+}

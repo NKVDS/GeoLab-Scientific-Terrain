@@ -8,6 +8,7 @@ import com.geolab.worldgen.ScientificRuntimeAudit;
 import com.geolab.worldgen.ShortOutletRuntimeAudit;
 import com.geolab.worldgen.height.TallRegistryRuntimeProbe;
 import com.geolab.worldgen.height.TallProductionRuntimeProbe;
+import com.geolab.worldgen.v6.carrier.V6ScenicSpawn;
 import net.neoforged.neoforge.common.NeoForge;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.registries.Registries;
@@ -45,6 +46,7 @@ public class GeoLab {
         }
         NeoForge.EVENT_BUS.addListener(GeoLabCommands::register);
         NeoForge.EVENT_BUS.addListener(GeoLabCommands::onStopping);
+        NeoForge.EVENT_BUS.addListener(V6ScenicSpawn::onCreateSpawn);
         NeoForge.EVENT_BUS.addListener(com.geolab.worldgen.ScientificRegionalPrefetch::onTick);
         NeoForge.EVENT_BUS.addListener(com.geolab.worldgen.ScientificRegionalPrefetch::onStopped);
         NeoForge.EVENT_BUS.addListener(com.geolab.worldgen.ScientificGenerationTelemetry::onTick);
@@ -84,6 +86,9 @@ public class GeoLab {
             event.register(Registries.CHUNK_GENERATOR, helper -> helper.register(
                     Identifier.fromNamespaceAndPath(MODID, "s2_seeded_alpine"),
                     com.geolab.worldgen.v5.S2SeededAlpineChunkGenerator.CODEC));
+            event.register(Registries.CHUNK_GENERATOR, helper -> helper.register(
+                    Identifier.fromNamespaceAndPath(MODID, "v6_scientific_terrain"),
+                    com.geolab.worldgen.v6.carrier.V6ChunkGenerator.CODEC));
         }
         if (event.getRegistryKey().equals(Registries.FEATURE)) {
             event.register(Registries.FEATURE, helper -> {

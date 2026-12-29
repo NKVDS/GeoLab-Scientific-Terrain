@@ -1,6 +1,5 @@
 {
-  "replace": false,
   "values": [
-    "geolab:s2_seeded_alpine"
+    "geolab:v6_scientific_terrain"
   ]
 }

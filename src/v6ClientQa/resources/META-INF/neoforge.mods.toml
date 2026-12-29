@@ -1,0 +1,11 @@
+license="AGPL-3.0-only"
+[[mods]]
+modId="geolab_v6_client_qa"
+version="1"
+displayName="GeoLab V6 isolated client verification"
+[[dependencies.geolab_v6_client_qa]]
+modId="geolab"
+type="required"
+versionRange="[0,)"
+ordering="AFTER"
+side="CLIENT"

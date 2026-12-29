@@ -1,15 +1,25 @@
 package com.geolab.mixin;
 
+import com.geolab.worldgen.height.lighting.ScientificBlockLightPipeline;
 import com.geolab.worldgen.height.lighting.ScientificBlockLightStorage;
+import com.geolab.worldgen.height.lighting.ScientificLightPages;
 import com.geolab.worldgen.height.lighting.TallBlockLightNodes;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.DataLayer;
+import net.minecraft.world.level.chunk.LightChunkGetter;
+import net.minecraft.world.level.lighting.BlockLightSectionStorage;
+import net.minecraft.world.level.lighting.DataLayerStorageMap;
 import net.minecraft.world.level.lighting.LayerLightSectionStorage;
 import net.minecraft.world.level.lighting.LightEngine;
+import net.minecraft.world.level.lighting.SkyLightSectionStorage;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Mirrors LayerLightSectionStorage's copy-on-write semantics, but never packs a block position. */
 @Mixin(LayerLightSectionStorage.class)
@@ -21,6 +31,16 @@ public abstract class ScientificBlockLightStorageMixin implements ScientificBloc
     @Shadow protected abstract boolean lightOnInSection(long sectionNode);
     @Shadow protected abstract void markNewInconsistencies(LightEngine<?, ?> engine);
     @Shadow protected abstract void swapSectionMap();
+
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void geolab$pageTallLight(LightLayer layer, LightChunkGetter source, DataLayerStorageMap<?> initial,
+                                      CallbackInfo ci) {
+        Class<?> storage = ((Object) this).getClass();
+        if ((storage == BlockLightSectionStorage.class || storage == SkyLightSectionStorage.class)
+                && ScientificBlockLightPipeline.scientific(source)) {
+            ((ScientificLightPages.Access) initial).geolab$attachLightPages(new ScientificLightPages());
+        }
+    }
 
     @Override public boolean geolab$stores(TallBlockLightNodes.Node node) {
         return getDataLayer(node.sectionLong(), true) != null;

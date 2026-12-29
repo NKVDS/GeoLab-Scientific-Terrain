@@ -14,7 +14,7 @@
 
 GeoLab 是一个面向 Minecraft Java 版（`26.2` / NeoForge `26.2.0.76` / Java `25`）的**受地球物理与自然地理成因约束的科学教学世界生成模组**。
 
-**当前分支与源码状态。** [构建配置](gradle.properties)声明基础源码版本为 `0.3.8.8`（`mod_license=AGPL-3.0-only`），使用 Gradle Wrapper `9.2.1`。当前分支 `codex/v6-scientific-materialism` 已完成 **V6 科学唯物主义架构规范体系（[`docs/v6/01`–`07`](docs/v6/README.md)）的完整建立与旧 V5 文档整体封存**，即将启动从 V5 时间步演化算子链向 **V6“双批次（预先批次 + 主批次）· 四职责（PG/PC/MG/MC）· 详尽判断树 + 单轮参数化科学构型与融合”**的代码重构（当前源码尚未修改，仍保留合并后的 `0.3.8.8` 编译基线）。
+**当前源码范围。** [构建配置](gradle.properties)声明版本为 `0.4.0-v6.7`（`AGPL-3.0-only`），使用 Gradle Wrapper `9.2.1`。V6 已接入 `geolab:v6_scientific_terrain`、双批次四职责、8192 高度载体、四页向导和诊断命令。新世界使用格式 7，在格式 6 的异质峰形和外伸冰斗上，新增沿局地节理与交叉节理变化的峰壁切蚀。格式 1 至 6 保留各自的生成规则，光照采用分页快照。见[试玩说明与实测](docs/v6/PLAYTEST-0.4.0-v6.7.md)。当前宏观模块仍仅为**冰川山地系统**，24 类情况的判断路由与实际几何证据分别核验。完整全球水系、其他宏观地貌及部分冰川地物仍未完成。请以 [实时状态卡](docs/v6/README.md) 和 [逐项实施审计](docs/v6/08-IMPLEMENTATION-AUDIT-2026-12-13.md) 查询已通过的门禁、确切测试制品和未验证项，不把版本号或枚举覆盖当作完整交付证明。
 
 V6 体系坚守以下八大核心设计铁律（详见 [`docs/v6/README.md`](docs/v6/README.md)）：
 
@@ -49,7 +49,7 @@ V6 体系坚守以下八大核心设计铁律（详见 [`docs/v6/README.md`](doc
 
 ```powershell
 git status --short --branch
-.\gradlew.bat --no-daemon compileJava compileTestJava jar
+.\gradlew.bat --no-daemon verifyV6All jar
 ```
 
 JAR 输出到 `build/libs/`。离线编译或纯模型门禁不替代完整客户端目视、存档独立进程重开与长距离飞行性能验收。
@@ -72,21 +72,21 @@ JAR 输出到 `build/libs/`。离线编译或纯模型门禁不替代完整客�
 
 GeoLab is a **geophysically and geomorphologically constrained scientific geography teaching world-generation mod** for Minecraft Java Edition (`26.2` / NeoForge `26.2.0.76` / Java `25`).
 
-**Current branch & source status.** The [build configuration](gradle.properties) declares base source version `0.3.8.8` (`mod_license=AGPL-3.0-only`) using Gradle Wrapper `9.2.1`. On `codex/v6-scientific-materialism`, the complete **V6 Scientific Materialist Worldgen Specification (`docs/v6/01`–`07`)** has been established and all V5 documents have been sealed, ready to begin code refactoring from V5 time-stepping PDE operators to the V6 architecture (source code under `src/` remains at the pre-refactor `0.3.8.8` merged baseline prior to `M0` implementation).
+**Current source scope.** The [build configuration](gradle.properties) declares `0.4.0-v6.7` (`AGPL-3.0-only`) with Gradle Wrapper `9.2.1`. V6 integrates `geolab:v6_scientific_terrain`, the dual-batch four-role pipeline, an 8192-block carrier, the four-page wizard and diagnostic commands. New worlds use format 7, adding joint-aligned fracture relief and cross-joint hollows to format 6's varied crowns and elongated cirques. Formats 1 through 6 retain their original generators. Lighting uses paged snapshots. See the [playtest results](docs/v6/PLAYTEST-0.4.0-v6.7.md). **Glaciated Alpine** remains the only macro module. Its 24 situation routes and actual geometry have separate verification requirements. Global drainage, other macro systems and some glacier features remain incomplete. Consult the [live status card](docs/v6/README.md) and [implementation audit](docs/v6/08-IMPLEMENTATION-AUDIT-2026-12-13.md) for passed gates, exact tested artifacts and outstanding checks.
 
 Core V6 architectural invariants (see [`docs/v6/README.md`](docs/v6/README.md)):
 
 1. **Scientific materialism & zero time-stepping PDE loops**: replaces slow, diffusive time-stepped grid calculus with an **exhaustive qualitative/edge-case judgment tree** coupled with **single-pass continuous parametric scientific synthesis and 3D stratigraphic cutting**.
 2. **Dual-batch, four-role gated pipeline (`PG → PC → MG → MC`)**: the **Pre-Batch** (`PreGenerator` + `PreChecker`) samples covariance-constrained geophysical fields (crustal thickness & Airy isostasy, tectonic faults, magma intrusions & metamorphic aureoles, geothermal heat flux, 3D lithology provinces, and `90,000 m` planetary three-cell climate) and allocates macro landform systems; the **Main-Batch** (`MainGenerator` + `MainChecker`) synthesizes concrete landform situations, locks longitudinal potential grades, propagates upstream rock provenance, and rejects unscientific adjacencies (e.g., prohibiting a river delta adjacent to a glacial trough).
 3. **Dual world-scope modes**: in Phase-1 **Designated Landform System Mode**, generation honors the player's explicit command by anchoring geophysical fields within the chosen system's valid causal envelope rather than generating unrelated oceans or plains, preserving 100% internal scientific causality.
-4. **Lossless $O(1)$ modular framework**: typed read-only field bus, declarative judgment-tree mounting, and `BoundaryPortContract` allow future landform modules to plug in with zero edits to existing modules and zero $O(N^2)$ pairwise glue rules. Phase 1 delivers the complete **Glaciated Alpine System** (horns, beveled summit caps, arêtes, cirques, active and semi-ablated glaciers, U-troughs, hanging valleys, moraines, tarns, and glaciofluvial outlets).
+4. **Modular framework**: a typed read-only field bus, declarative judgment tree and `BoundaryPortContract` provide extension points for future modules. Phase 1 implements **Glaciated Alpine** morphology with the remaining gaps documented in the implementation audit.
 5. **Unified 1-metre scale, `8192` tall-world container (`Y = -2048..6143`, sea level `-1024`), proprietary geological blocks, metallogenic ore causality, and a single Create-World preset entry**.
 
 ### 2. Build & Documentation Navigation
 
 ```powershell
 git status --short --branch
-.\gradlew.bat --no-daemon compileJava compileTestJava jar
+.\gradlew.bat --no-daemon verifyV6All jar
 ```
 
 The JAR is written to `build/libs/`. Full documentation navigation and sealed archive boundaries are detailed in [`docs/README.md`](docs/README.md#english).

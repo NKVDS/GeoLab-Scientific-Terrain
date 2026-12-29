@@ -14,6 +14,11 @@ public final class ScientificPackedStorage {
 
     public static boolean isManaged(BitStorage storage) { return storage instanceof Shared; }
 
+    public static boolean sameImmutablePayload(BitStorage a, BitStorage b) {
+        return a instanceof Shared left && b instanceof Shared right
+                && left.shared && right.shared && left.backing == right.backing;
+    }
+
     /** Read-only native packet operations must not export a mutable backing array. */
     public static int serializedPayloadBytes(BitStorage storage) {
         var backing = storage instanceof Shared shared ? shared.backing : storage;

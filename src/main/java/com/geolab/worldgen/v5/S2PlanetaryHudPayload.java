@@ -62,6 +62,23 @@ public record S2PlanetaryHudPayload(
         );
     }
 
+    public static S2PlanetaryHudPayload fromV6Identity(com.geolab.worldgen.v6.core.V6WorldIdentity id) {
+        Objects.requireNonNull(id, "id");
+        return new S2PlanetaryHudPayload(
+                true,
+                id.equatorZ(),
+                id.planetWaveSeed(),
+                id.spawnLatitudeDeg(),
+                id.climateThermalCode(),
+                id.moistureClass(),
+                id.seasonCode(),
+                id.mountainSkeleton(),
+                id.regionalMinY(),
+                id.regionalMaxY(),
+                id.generationIdentity()
+        );
+    }
+
     private static void write(S2PlanetaryHudPayload payload, FriendlyByteBuf out) {
         out.writeBoolean(payload.active);
         out.writeInt(payload.equatorZ);

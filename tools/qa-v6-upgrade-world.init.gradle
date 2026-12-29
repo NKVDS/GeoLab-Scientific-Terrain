@@ -1,0 +1,201 @@
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
+import java.security.MessageDigest
+import java.time.Duration
+
+// Run separately from qa-v6-native-world.init.gradle with --no-configuration-cache.
+allprojects { project ->
+    project.afterEvaluate {
+        def props = project.providers
+        def runId = props.gradleProperty('v6UpgradeRunId').getOrElse('')
+        def controlId = props.gradleProperty('v6UpgradeControlRunId').getOrElse('')
+        def witness = props.gradleProperty('v6UpgradeExpectedWitness').getOrElse('')
+        def baselineJar = props.gradleProperty('v6UpgradeBaselineJar').getOrElse('')
+        def patchedJar = props.gradleProperty('v6UpgradeProductJar').getOrElse('')
+        def heap = props.gradleProperty('v6NativeHeapMiB').getOrElse('1536')
+        if (!(runId ==~ /[A-Za-z0-9_-]{8,64}/) || !(controlId ==~ /[A-Za-z0-9_-]{8,64}/))
+            throw new GradleException('Specify unique v6UpgradeRunId and existing v6UpgradeControlRunId')
+        if (!(witness ==~ /[a-f0-9]{64}/))
+            throw new GradleException('Specify the independently verified v6UpgradeExpectedWitness')
+        if (!(heap ==~ /[0-9]{3,4}/) || heap.toInteger() < 768 || heap.toInteger() > 4096)
+            throw new GradleException('v6NativeHeapMiB must be between 768 and 4096')
+
+        Path workspace = project.projectDir.toPath().toRealPath()
+        Path root = workspace.resolve('build/v6-native-world/upgrades').resolve(runId)
+        Path control = workspace.resolve('build/v6-native-world/trials').resolve(controlId)
+        Path baseline = workspace.resolve(baselineJar).normalize()
+        if (baselineJar.isEmpty()) throw new GradleException('Specify v6UpgradeBaselineJar')
+        if (Path.of(baselineJar).isAbsolute()) throw new GradleException('v6UpgradeBaselineJar must be workspace-relative')
+        if (!baseline.startsWith(workspace)) throw new GradleException('v6UpgradeBaselineJar resolves outside the workspace')
+        if (!Files.isRegularFile(baseline, LinkOption.NOFOLLOW_LINKS))
+            throw new GradleException('v6UpgradeBaselineJar is not a regular workspace file: ' + baseline)
+        if (baseline.toRealPath() != baseline)
+            throw new GradleException('v6UpgradeBaselineJar resolves through a filesystem redirect: ' + baseline)
+        def assertReal = { Path path ->
+            for (def item = path; item != workspace; item = item.parent) {
+                if (item == null || !item.startsWith(workspace)
+                        || (Files.exists(item, LinkOption.NOFOLLOW_LINKS) && item.toRealPath() != item))
+                    throw new GradleException('Redirected or out-of-workspace V6 upgrade path: ' + path)
+            }
+        }
+        assertReal(root)
+        assertReal(control)
+        def readProperties = { Path path ->
+            def result = new Properties()
+            Files.newInputStream(path).withCloseable { result.load(it) }
+            result
+        }
+        def digest = { Path path ->
+            def md = MessageDigest.getInstance('SHA-256')
+            Files.newInputStream(path).withCloseable { input ->
+                new java.security.DigestInputStream(input, md).transferTo(OutputStream.nullOutputStream())
+            }
+            md.digest().encodeHex().toString()
+        }
+        def freshControl = readProperties(control.resolve('fresh.properties'))
+        def reopenControl = readProperties(control.resolve('reopen.properties'))
+        if (freshControl.getProperty('run_id') != controlId || freshControl.getProperty('phase') != 'fresh'
+                || freshControl.getProperty('profile') != 'quick' || !(freshControl.getProperty('generation_format') in ['1', '2', '3', '4', '5'])
+                || freshControl.getProperty('semantic_sha256') != witness
+                || reopenControl.getProperty('semantic_sha256') != witness
+                || reopenControl.getProperty('independent_reopen_verified') != 'true'
+                || freshControl.getProperty('generation_identity') != reopenControl.getProperty('generation_identity')
+                || freshControl.getProperty('product_sha256') != digest(baseline))
+            throw new GradleException('The legacy source must have exact verified format-1 through format-5 fresh/reopen evidence')
+
+        def productTask = project.tasks.named('jar', Jar)
+        Path patchedProduct = patchedJar.isEmpty() ? null : workspace.resolve(patchedJar).normalize()
+        if (patchedProduct != null && (Path.of(patchedJar).isAbsolute() || !patchedProduct.startsWith(workspace)
+                || !Files.isRegularFile(patchedProduct, LinkOption.NOFOLLOW_LINKS) || patchedProduct.toRealPath() != patchedProduct))
+            throw new GradleException('v6UpgradeProductJar must be an archived, workspace-relative JAR')
+        def product = { patchedProduct == null ? productTask.get().archiveFile.get().asFile.toPath() : patchedProduct }
+        def qaSources = project.sourceSets.create('v6Qa')
+        qaSources.compileClasspath += project.sourceSets.main.compileClasspath +
+                (patchedProduct == null ? project.sourceSets.main.output : project.files(patchedProduct.toFile()))
+        def qaJar = project.tasks.register('v6UpgradeQaJar', Jar) {
+            from qaSources.output
+            archiveBaseName = 'geolab-v6-upgrade-qa'
+            archiveVersion = '1'
+            destinationDirectory = project.layout.buildDirectory.dir('qa-harness')
+        }
+        def stage = { String phase, boolean patched ->
+            project.tasks.register('stageV6Upgrade' + (patched ? 'Patched' : 'Oracle')) {
+                notCompatibleWithConfigurationCache('Copies an immutable old-save compatibility fixture')
+                dependsOn qaJar
+                if (patched && patchedProduct == null) dependsOn productTask
+                doLast {
+                    assertReal(root)
+                    assertReal(control)
+                    Path destination = root.resolve(phase)
+                    if (Files.exists(destination, LinkOption.NOFOLLOW_LINKS))
+                        throw new GradleException('V6 upgrade phase already exists: ' + destination)
+                    Files.createDirectories(root)
+                    Files.createDirectory(destination)
+                    Path sourceWorld = control.resolve('v6-native-world')
+                    assertReal(sourceWorld)
+                    Files.walk(sourceWorld).withCloseable { paths ->
+                        paths.forEach { source ->
+                            Path target = destination.resolve('v6-native-world').resolve(sourceWorld.relativize(source))
+                            if (Files.isDirectory(source, LinkOption.NOFOLLOW_LINKS)) Files.createDirectory(target)
+                            else if (Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) Files.copy(source, target)
+                            else throw new GradleException('Legacy fixture contains a non-regular entry: ' + source)
+                        }
+                    }
+                    Files.copy(control.resolve('server.properties'), destination.resolve('server.properties'))
+                    Files.copy(control.resolve('fresh.properties'), destination.resolve('control.properties'))
+                    if (patched) Files.copy(root.resolve('oracle/oracle.properties'), destination.resolve('oracle.properties'))
+                    Path mods = Files.createDirectory(destination.resolve('mods'))
+                    Path candidate = patched ? product() : baseline
+                    Path companion = qaJar.get().archiveFile.get().asFile.toPath()
+                    Files.copy(candidate, mods.resolve(candidate.fileName))
+                    Files.copy(companion, mods.resolve(companion.fileName))
+                }
+            }
+        }
+        def stageOracle = stage('oracle', false)
+        def stagePatched = stage('upgrade', true)
+        def configureRun = { String name, String phase, def stageTask ->
+            project.neoForge.runs.create(name) {
+                server()
+                loadedMods = []
+                gameDirectory = root.resolve(phase).toFile()
+                programArgument '--nogui'
+                jvmArgument '-Xmx' + heap + 'm'
+                jvmArgument '-Xlog:gc*,safepoint:file=gc-' + phase + '.log:time,uptime,level,tags'
+                systemProperty 'geolab.v6NativeRunId', runId
+                systemProperty 'geolab.v6NativeProfile', 'quick'
+                systemProperty 'geolab.v6NativePhase', phase
+                systemProperty 'geolab.v6NativeSeed', freshControl.getProperty('seed')
+                systemProperty 'geolab.v6NativeCarrierProbe', 'false'
+                taskBefore stageTask
+            }
+        }
+        configureRun('v6LegacyOracle', 'oracle', stageOracle)
+        configureRun('v6PatchedUpgrade', 'upgrade', stagePatched)
+        project.tasks.named('prepareV6LegacyOracleRun') { dependsOn stageOracle }
+        project.tasks.named('prepareV6PatchedUpgradeRun') { dependsOn stagePatched }
+        def oracleRun = project.tasks.named('runV6LegacyOracle')
+        def upgradeRun = project.tasks.named('runV6PatchedUpgrade')
+        stagePatched.configure { dependsOn oracleRun }
+        def validateRun = { def task, String phase, boolean patched ->
+            task.configure {
+                notCompatibleWithConfigurationCache('Checks archived-code compatibility evidence after save')
+                timeout = Duration.ofMinutes(8)
+                ignoreExitValue = true
+                doFirst {
+                    assertReal(root)
+                    Path directory = root.resolve(phase)
+                    Path candidate = patched ? product() : baseline
+                    Path companion = qaJar.get().archiveFile.get().asFile.toPath()
+                    Path mods = directory.resolve('mods')
+                    if (mods.toFile().listFiles().size() != 2
+                            || digest(mods.resolve(candidate.fileName)) != digest(candidate)
+                            || digest(mods.resolve(companion.fileName)) != digest(companion))
+                        throw new GradleException('Upgrade must execute the exact staged product and companion')
+                    ext.productSha = digest(candidate)
+                    ext.qaSha = digest(companion)
+                    ext.startedAt = System.currentTimeMillis()
+                    systemProperty 'geolab.v6NativeProductSha', ext.productSha
+                    systemProperty 'geolab.v6NativeQaSha', ext.qaSha
+                }
+                doLast {
+                    Path directory = root.resolve(phase)
+                    Path log = directory.resolve('logs/latest.log')
+                    Path file = directory.resolve(phase + '.properties')
+                    if (executionResult.get().exitValue != 0 || !Files.isRegularFile(file)
+                            || Files.getLastModifiedTime(file).toMillis() < ext.startedAt)
+                        throw new GradleException('Legacy compatibility phase has no current saved receipt: ' + directory)
+                    def result = readProperties(file)
+                    def logText = Files.readString(log)
+                    if (result.getProperty('run_id') != runId || result.getProperty('phase') != phase
+                            || result.getProperty('product_sha256') != ext.productSha
+                            || result.getProperty('qa_sha256') != ext.qaSha
+                            || result.getProperty('generation_format') != freshControl.getProperty('generation_format')
+                            || result.getProperty('generation_identity') != freshControl.getProperty('generation_identity')
+                            || result.getProperty('original_semantic_sha256') != witness
+                            || result.getProperty('legacy_saved_witness_verified') != 'true'
+                            || result.getProperty('identity_rewritten') != 'false'
+                            || !logText.contains('GEOLAB_V6_NATIVE_SAVED run_id=' + runId + ' phase=' + phase)
+                            || logText.contains('GEOLAB_V6_NATIVE_FAILED') || logText.contains('OutOfMemoryError'))
+                        throw new GradleException('Legacy saved chunks or generation identity changed: ' + file)
+                    if (patched) {
+                        def expected = readProperties(root.resolve('oracle/oracle.properties'))
+                        if (result.getProperty('semantic_sha256') != expected.getProperty('semantic_sha256')
+                                || result.getProperty('virgin_legacy_continuation_verified') != 'true')
+                            throw new GradleException('Virgin legacy chunks differ from the archived-code oracle')
+                    }
+                    Files.copy(log, directory.resolve(phase + '.log'))
+                    logger.lifecycle('V6 legacy ' + phase + ' saved receipt: ' + file)
+                }
+            }
+        }
+        validateRun(oracleRun, 'oracle', false)
+        validateRun(upgradeRun, 'upgrade', true)
+        project.tasks.register('verifyV6LegacyUpgrade') {
+            group = 'verification'
+            description = 'Checks old-save chunks and virgin continuation against an archived-code server oracle.'
+            dependsOn upgradeRun
+        }
+    }
+}

@@ -1,0 +1,219 @@
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
+import java.security.MessageDigest
+import java.time.Duration
+
+// Run with --no-configuration-cache. Use a unique run ID per fresh/reopen pair.
+allprojects { project ->
+    project.afterEvaluate {
+        def props = project.providers
+        def runId = props.gradleProperty('v6NativeRunId').getOrElse('')
+        def profile = props.gradleProperty('v6NativeProfile').getOrElse('quick')
+        def heap = props.gradleProperty('v6NativeHeapMiB').getOrElse('1536')
+        def seed = props.gradleProperty('v6NativeSeed').getOrElse('73')
+        def carrierProbe = props.gradleProperty('v6NativeCarrierProbe').getOrElse('false')
+        def recordProfile = props.gradleProperty('v6NativeJfr').getOrElse('false') == 'true'
+        def jarProperty = props.gradleProperty('v6NativeProductJar').getOrElse('')
+        if (!(runId ==~ /[A-Za-z0-9_-]{8,64}/))
+            throw new GradleException('Specify a unique -Pv6NativeRunId of 8..64 letters, digits, underscores or hyphens')
+        if (!(profile in ['quick', 'flight', 'fluid']))
+            throw new GradleException('v6NativeProfile must be quick, flight or fluid')
+        if (!(carrierProbe in ['true', 'false']))
+            throw new GradleException('v6NativeCarrierProbe must be true or false')
+        if (!(heap ==~ /[0-9]{3,4}/) || heap.toInteger() < 768 || heap.toInteger() > 4096)
+            throw new GradleException('v6NativeHeapMiB must be between 768 and 4096')
+        try {
+            Long.parseLong(seed)
+        } catch (NumberFormatException e) {
+            throw new GradleException('v6NativeSeed must be a signed 64-bit integer', e)
+        }
+
+        def workspace = project.projectDir.toPath().toRealPath()
+        def root = workspace.resolve('build/v6-native-world/trials').resolve(runId)
+        def jarTask = project.tasks.named('jar', Jar)
+        Path externalProduct = null
+        if (!jarProperty.isEmpty()) {
+            def relative = Path.of(jarProperty)
+            externalProduct = workspace.resolve(relative).normalize()
+            if (relative.isAbsolute() || !externalProduct.startsWith(workspace)
+                    || !Files.isRegularFile(externalProduct, LinkOption.NOFOLLOW_LINKS)
+                    || externalProduct.toRealPath() != externalProduct)
+                throw new GradleException('v6NativeProductJar must be a real, workspace-relative JAR')
+        }
+        def product = {
+            externalProduct == null ? jarTask.get().archiveFile.get().asFile.toPath() : externalProduct
+        }
+        def digest = { Path path ->
+            def md = MessageDigest.getInstance('SHA-256')
+            Files.newInputStream(path).withCloseable { stream ->
+                new java.security.DigestInputStream(stream, md).transferTo(OutputStream.nullOutputStream())
+            }
+            md.digest().encodeHex().toString()
+        }
+        def readReceipt = { String phase ->
+            def receipt = new Properties()
+            Files.newInputStream(root.resolve(phase + '.properties')).withCloseable { receipt.load(it) }
+            receipt
+        }
+        def assertRoot = {
+            if (Files.exists(root, LinkOption.NOFOLLOW_LINKS) && root.toRealPath() != root)
+                throw new GradleException('Redirected V6 trial: ' + root)
+            for (def parent = root.parent; parent != workspace; parent = parent.parent) {
+                if (Files.exists(parent, LinkOption.NOFOLLOW_LINKS) && parent.toRealPath() != parent)
+                    throw new GradleException('Redirected V6 trial parent: ' + parent)
+            }
+        }
+
+        def qaSources = project.sourceSets.create('v6Qa')
+        qaSources.compileClasspath += project.sourceSets.main.compileClasspath +
+                (externalProduct == null ? project.sourceSets.main.output : project.files(externalProduct.toFile()))
+        def qaJar = project.tasks.register('v6NativeQaJar', Jar) {
+            from qaSources.output
+            if (profile == 'fluid') {
+                from('src/v6Qa/resources/data/geolab_v6_native_qa/worldgen/world_preset/fluid.json') {
+                    into 'data/geolab/worldgen/world_preset'
+                    rename { 'v6_scientific_terrain.json' }
+                }
+            }
+            archiveBaseName = 'geolab-v6-native-qa'
+            archiveVersion = '1'
+            destinationDirectory = project.layout.buildDirectory.dir('qa-harness')
+        }
+        def stageFresh = project.tasks.register('stageV6NativeFresh') {
+            notCompatibleWithConfigurationCache('Stages an isolated native V6 QA trial')
+            dependsOn qaJar
+            if (externalProduct == null) dependsOn jarTask
+            doLast {
+                assertRoot()
+                if (Files.exists(root, LinkOption.NOFOLLOW_LINKS))
+                    throw new GradleException('V6 trial already exists: ' + root)
+                Files.createDirectories(root.parent)
+                Files.createDirectory(root)
+                def mods = Files.createDirectory(root.resolve('mods'))
+                def candidate = product()
+                def companion = qaJar.get().archiveFile.get().asFile.toPath()
+                Files.copy(candidate, mods.resolve(candidate.fileName))
+                Files.copy(companion, mods.resolve(companion.fileName))
+                Files.writeString(root.resolve('server.properties'), '''server-ip=127.0.0.1
+server-port=0
+online-mode=false
+enable-query=false
+enable-rcon=false
+management-server-enabled=false
+level-name=v6-native-world
+level-type=geolab:v6_scientific_terrain
+initial-enabled-packs=vanilla,mod_data
+generate-structures=false
+view-distance=2
+simulation-distance=2
+pause-when-empty-seconds=0
+max-tick-time=120000
+''' + 'level-seed=' + seed + '\n')
+                if (profile == 'fluid') {
+                    if (seed != '73') throw new GradleException('The explicit fluid fixture requires seed 73')
+                }
+            }
+        }
+
+        def configureRun = { String name, String phase ->
+            project.neoForge.runs.create(name) {
+                server()
+                loadedMods = []
+                gameDirectory = root.toFile()
+                programArgument '--nogui'
+                jvmArgument '-Xmx' + heap + 'm'
+                jvmArgument '-Xlog:gc*,safepoint:file=gc-' + phase + '.log:time,uptime,level,tags'
+                if (recordProfile && phase == 'fresh') {
+                    jvmArgument '-XX:StartFlightRecording=settings=profile,filename=native.jfr,maxsize=96m,dumponexit=true'
+                }
+                systemProperty 'geolab.v6NativeRunId', runId
+                systemProperty 'geolab.v6NativeProfile', profile
+                systemProperty 'geolab.v6NativePhase', phase
+                systemProperty 'geolab.v6NativeSeed', seed
+                systemProperty 'geolab.v6NativeCarrierProbe', carrierProbe
+                if (phase == 'fresh') taskBefore stageFresh
+            }
+        }
+        configureRun('v6NativeFresh', 'fresh')
+        configureRun('v6NativeReopen', 'reopen')
+        project.tasks.named('prepareV6NativeFreshRun') { dependsOn stageFresh }
+        def fresh = project.tasks.named('runV6NativeFresh')
+        def reopen = project.tasks.named('runV6NativeReopen')
+        project.tasks.named('prepareV6NativeReopenRun') { dependsOn fresh }
+
+        def validateRun = { task, String phase ->
+            task.configure {
+                notCompatibleWithConfigurationCache('Validates same-launch V6 runtime receipts')
+                timeout = profile == 'quick' ? Duration.ofMinutes(5) : Duration.ofMinutes(12)
+                ignoreExitValue = true
+                doFirst {
+                    if (profile == 'fluid' && phase == 'reopen')
+                        throw new GradleException('Use verifyV6NativeFluid for the dynamic fluid fixture')
+                    assertRoot()
+                    def candidate = product()
+                    def companion = qaJar.get().archiveFile.get().asFile.toPath()
+                    def mods = root.resolve('mods')
+                    def stagedProduct = mods.resolve(candidate.fileName)
+                    def stagedQa = mods.resolve(companion.fileName)
+                    if (!Files.isRegularFile(stagedProduct) || !Files.isRegularFile(stagedQa)
+                            || mods.toFile().listFiles().size() != 2
+                            || digest(stagedProduct) != digest(candidate) || digest(stagedQa) != digest(companion))
+                        throw new GradleException('V6 run requires the staged product and companion JARs')
+                    ext.productSha = digest(stagedProduct)
+                    ext.qaSha = digest(stagedQa)
+                    ext.startedAt = System.currentTimeMillis()
+                    if (phase == 'reopen') {
+                        def receipt = readReceipt('fresh')
+                        if (receipt.getProperty('product_sha256') != ext.productSha
+                                || receipt.getProperty('qa_sha256') != ext.qaSha
+                                || receipt.getProperty('run_id') != runId
+                                || receipt.getProperty('profile') != profile)
+                            throw new GradleException('Reopen requires the same fresh trial, product and companion')
+                    }
+                    systemProperty 'geolab.v6NativeProductSha', ext.productSha
+                    systemProperty 'geolab.v6NativeQaSha', ext.qaSha
+                }
+                doLast {
+                    def log = root.resolve('logs/latest.log')
+                    def file = root.resolve(phase + '.properties')
+                    if (executionResult.get().exitValue != 0 || !Files.isRegularFile(log)
+                            || !Files.isRegularFile(file) || Files.getLastModifiedTime(file).toMillis() < ext.startedAt)
+                        throw new GradleException('V6 ' + phase + ' native run produced no current saved receipt: ' + root)
+                    def logText = Files.readString(log)
+                    if (!logText.contains('GEOLAB_V6_NATIVE_SAVED run_id=' + runId + ' phase=' + phase)
+                            || logText.contains('GEOLAB_V6_NATIVE_FAILED') || logText.contains('OutOfMemoryError'))
+                        throw new GradleException('V6 native run logged an error or lacks a saved-world marker: ' + log)
+                    def receipt = readReceipt(phase)
+                    if (receipt.getProperty('product_sha256') != ext.productSha
+                            || receipt.getProperty('qa_sha256') != ext.qaSha
+                            || receipt.getProperty('run_id') != runId
+                            || receipt.getProperty('phase') != phase
+                            || receipt.getProperty('profile') != profile
+                            || receipt.getProperty('carrier_probe') != carrierProbe
+                            || receipt.getProperty('world_height') != '8192'
+                            || receipt.getProperty('seed') != Long.toString(Long.parseLong(seed))
+                            || !(receipt.getProperty('semantic_sha256') ==~ /[a-f0-9]{64}/))
+                        throw new GradleException('V6 runtime receipt does not match trial identity')
+                    Files.copy(log, root.resolve(phase + '.log'))
+                    logger.lifecycle('V6 native ' + phase + ' saved receipt: ' + file)
+                }
+            }
+        }
+        validateRun(fresh, 'fresh')
+        validateRun(reopen, 'reopen')
+        project.tasks.register('verifyV6NativeWorld') {
+            group = 'verification'
+            description = 'Generates, saves, and independently reopens a real V6 world in isolated server JVMs.'
+            dependsOn reopen
+        }
+        project.tasks.register('verifyV6NativeFluid') {
+            group = 'verification'
+            description = 'Ticks the explicit natural Dc43 drainage fixture in real simulated chunks.'
+            dependsOn fresh
+            doFirst {
+                if (profile != 'fluid') throw new GradleException('verifyV6NativeFluid requires v6NativeProfile=fluid')
+            }
+        }
+    }
+}

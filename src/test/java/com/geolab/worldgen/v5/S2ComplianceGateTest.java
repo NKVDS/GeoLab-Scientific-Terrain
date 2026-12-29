@@ -54,8 +54,9 @@ public final class S2ComplianceGateTest {
         Path normalTagPath = resourcesRoot.resolve("minecraft/tags/worldgen/world_preset/normal.json");
         String normalJson = Files.readString(normalTagPath, StandardCharsets.UTF_8);
         var values = JsonParser.parseString(normalJson).getAsJsonObject().getAsJsonArray("values");
-        check(values.size() == 1 && TallWorldSpec.S2_SEEDED_ALPINE_PRESET.equals(values.get(0).getAsString()),
-                "normal world_preset tag must expose only geolab:s2_seeded_alpine");
+        check(values.size() == 1 && (TallWorldSpec.V6_SCIENTIFIC_TERRAIN_PRESET.equals(values.get(0).getAsString())
+                        || TallWorldSpec.S2_SEEDED_ALPINE_PRESET.equals(values.get(0).getAsString())),
+                "normal world_preset tag must expose only a single admitted scientific preset");
 
         Path s2PresetPath = resourcesRoot.resolve("geolab/worldgen/world_preset/s2_seeded_alpine.json");
         var s2Preset = JsonParser.parseString(Files.readString(s2PresetPath, StandardCharsets.UTF_8)).getAsJsonObject();

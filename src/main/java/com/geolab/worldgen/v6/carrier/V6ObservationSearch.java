@@ -1,0 +1,274 @@
+package com.geolab.worldgen.v6.carrier;
+
+import com.geolab.worldgen.geology.ScientificRockType;
+import com.geolab.worldgen.performance.PlanningCancellation;
+import com.geolab.worldgen.v6.core.V6PipelineEngine;
+import com.geolab.worldgen.v6.core.V6WorldIdentity;
+import com.geolab.worldgen.v6.mainbatch.FrozenSituationDomain;
+import com.geolab.worldgen.v6.mainbatch.FrozenSituationDomain.NodeWitness;
+import com.geolab.worldgen.v6.modules.alpine.AlpineSituation;
+import com.geolab.worldgen.v6.spi.V6ColumnProfile;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.BooleanSupplier;
+
+/**
+ * Bounded, non-chunk-generating observation search across V6 {@code 512m} {@link FrozenSituationDomain}s
+ * for all 24 {@link AlpineSituation}s, 6 subsystem aliases, and 16 {@link ScientificRockType}s.
+ */
+public final class V6ObservationSearch {
+    public static final int DEFAULT_RADIUS = 6144;
+    public static final int MAX_RADIUS = 32768;
+    public static final int MAX_VISITED_DOMAINS = 512;
+
+    public enum Status {
+        FOUND,
+        NOT_FOUND_IN_RADIUS,
+        BUDGET_EXHAUSTED,
+        CANCELLED
+    }
+
+    public static final Map<String, String> SITUATION_LABELS;
+    public static final Map<String, ScientificRockType> ROCK_TYPES_BY_KEY;
+
+    static {
+        Map<String, String> labels = new LinkedHashMap<>();
+        for (AlpineSituation sit : AlpineSituation.values()) {
+            String shortKey = sit.situationId().substring("geolab:alpine/".length());
+            labels.put(shortKey, sit.displayNameZh() + " [" + sit.subsystemId() + "]");
+        }
+        labels.put("horn", "角峰全族 (对称/偏斜/窄岩塔/宽基多面角峰)");
+        labels.put("broad_summit_cap", "低冰蚀缓倾硬岩宽钝峰帽");
+        labels.put("tarn", "退冰过深无造墙冰斗湖");
+        labels.put("semi_ablated_glacier", "半消融冰川全族 (洁净退缩/表碛覆盖/高地热塌陷)");
+        labels.put("geothermal_glacier", "高地热加速底融塌陷半消融冰川");
+        labels.put("u_trough", "抛物线型 U 形冰川槽谷与岩槛阶地");
+        labels.put("moraine", "物源守恒终碛/退缩碛弧垄");
+        SITUATION_LABELS = Collections.unmodifiableMap(labels);
+
+        Map<String, ScientificRockType> rocks = new LinkedHashMap<>();
+        for (ScientificRockType r : ScientificRockType.values()) {
+            rocks.put(r.path(), r);
+        }
+        ROCK_TYPES_BY_KEY = Collections.unmodifiableMap(rocks);
+    }
+
+    public record Bounds(int minX, int minZ, int maxX, int maxZ) {
+        public boolean contains(int x, int z) {
+            return x >= minX && x <= maxX && z >= minZ && z <= maxZ;
+        }
+    }
+
+    public record SearchMatch(
+            String key,
+            String label,
+            int targetX,
+            int targetY,
+            int targetZ,
+            int landingX,
+            int landingY,
+            int landingZ,
+            double distanceMetres,
+            ScientificRockType primaryRock,
+            String detailSummary
+    ) {}
+
+    public record SearchOutcome(
+            Status status,
+            Optional<SearchMatch> match,
+            int visitedDomains
+    ) {}
+
+    private V6ObservationSearch() {}
+
+    public static Optional<ScientificRockType> parseRockType(String raw) {
+        if (raw == null) return Optional.empty();
+        String clean = raw.toLowerCase(Locale.ROOT).trim();
+        if (clean.startsWith("geolab:")) clean = clean.substring(7);
+        return Optional.ofNullable(ROCK_TYPES_BY_KEY.get(clean));
+    }
+
+    public static SearchOutcome searchSituation(
+            V6PipelineEngine engine,
+            String rawKey,
+            double originX,
+            double originZ,
+            int radius,
+            Bounds bounds,
+            BooleanSupplier cancelled
+    ) {
+        String key = normalizeKey(rawKey);
+        if (!SITUATION_LABELS.containsKey(key)) {
+            return new SearchOutcome(Status.NOT_FOUND_IN_RADIUS, Optional.empty(), 0);
+        }
+        return runDomainSpiral(engine, originX, originZ, radius, bounds, cancelled,
+                (domain, wx, wz, col) -> matchesSituationKey(key, col)
+                        ? Optional.of(buildMatch(key, SITUATION_LABELS.get(key), originX, originZ, domain, wx, wz, col))
+                        : Optional.empty());
+    }
+
+    public static SearchOutcome searchRock(
+            V6PipelineEngine engine,
+            ScientificRockType rock,
+            double originX,
+            double originZ,
+            int radius,
+            Bounds bounds,
+            BooleanSupplier cancelled
+    ) {
+        String label = V6CommandDiagnostics.rockDisplayNameZh(rock) + " (" + rock.blockId() + ")";
+        return runDomainSpiral(engine, originX, originZ, radius, bounds, cancelled,
+                (domain, wx, wz, col) -> (col.surfaceBedrock() == rock || col.erraticClastRock() == rock)
+                        ? Optional.of(buildMatch(rock.path(), label, originX, originZ, domain, wx, wz, col))
+                        : Optional.empty());
+    }
+
+    @FunctionalInterface
+    private interface NodePredicate {
+        Optional<SearchMatch> evaluate(FrozenSituationDomain domain, int wx, int wz, NodeWitness col);
+    }
+
+    private static SearchOutcome runDomainSpiral(
+            V6PipelineEngine engine,
+            double originX,
+            double originZ,
+            int radius,
+            Bounds bounds,
+            BooleanSupplier cancelled,
+            NodePredicate predicate
+    ) {
+        int centerDx = FrozenSituationDomain.domainCoordForBlock((int) Math.floor(originX));
+        int centerDz = FrozenSituationDomain.domainCoordForBlock((int) Math.floor(originZ));
+        int domainRadius = Math.ceilDiv(radius, FrozenSituationDomain.CORE_SIZE_M) + 1;
+
+        List<int[]> domainOrder = new ArrayList<>();
+        for (int dz = -domainRadius; dz <= domainRadius; dz++) {
+            for (int dx = -domainRadius; dx <= domainRadius; dx++) {
+                int domX = centerDx + dx;
+                int domZ = centerDz + dz;
+                double cx = domX * FrozenSituationDomain.CORE_SIZE_M + FrozenSituationDomain.CORE_SIZE_M * 0.5;
+                double cz = domZ * FrozenSituationDomain.CORE_SIZE_M + FrozenSituationDomain.CORE_SIZE_M * 0.5;
+                double minPossibleDist = Math.max(0.0, Math.hypot(cx - originX, cz - originZ) - 365.0);
+                if (minPossibleDist <= radius) {
+                    domainOrder.add(new int[]{domX, domZ, (int) Math.round(minPossibleDist)});
+                }
+            }
+        }
+        domainOrder.sort(Comparator.comparingInt(a -> a[2]));
+
+        SearchMatch best = null;
+        int visited = 0;
+        for (int[] entry : domainOrder) {
+            PlanningCancellation.run(cancelled, () -> Boolean.TRUE);
+            if (best != null && entry[2] > best.distanceMetres()) {
+                break;
+            }
+            if (visited >= MAX_VISITED_DOMAINS) {
+                return best != null
+                        ? new SearchOutcome(Status.FOUND, Optional.of(best), visited)
+                        : new SearchOutcome(Status.BUDGET_EXHAUSTED, Optional.empty(), visited);
+            }
+            visited++;
+            FrozenSituationDomain domain = engine.situationDomainAt(entry[0], entry[1]);
+            for (int nz = FrozenSituationDomain.HALO_NODES;
+                 nz < FrozenSituationDomain.HALO_NODES + FrozenSituationDomain.CORE_NODES; nz++) {
+                int wz = domain.windowMinZ() + nz * FrozenSituationDomain.NODE_STEP_M + FrozenSituationDomain.NODE_STEP_M / 2;
+                for (int nx = FrozenSituationDomain.HALO_NODES;
+                     nx < FrozenSituationDomain.HALO_NODES + FrozenSituationDomain.CORE_NODES; nx++) {
+                    int wx = domain.windowMinX() + nx * FrozenSituationDomain.NODE_STEP_M + FrozenSituationDomain.NODE_STEP_M / 2;
+                    if (!bounds.contains(wx, wz)) continue;
+                    double dist = Math.hypot(wx + 0.5 - originX, wz + 0.5 - originZ);
+                    if (dist > radius || (best != null && dist >= best.distanceMetres())) continue;
+                    NodeWitness col = domain.observationAtNode(nz * FrozenSituationDomain.GRID_DIM + nx);
+                    Optional<SearchMatch> candidate = predicate.evaluate(domain, wx, wz, col);
+                    if (candidate.isPresent()) {
+                        best = candidate.get();
+                    }
+                }
+            }
+        }
+
+        return best != null
+                ? new SearchOutcome(Status.FOUND, Optional.of(best), visited)
+                : new SearchOutcome(Status.NOT_FOUND_IN_RADIUS, Optional.empty(), visited);
+    }
+
+    private static SearchMatch buildMatch(
+            String key,
+            String label,
+            double originX,
+            double originZ,
+            FrozenSituationDomain domain,
+            int wx,
+            int wz,
+            NodeWitness col
+    ) {
+        int lx = wx;
+        int lz = wz;
+        int ly = col.topY() + 1;
+        if (col.hasStandingWater()) {
+            for (int r = 4; r <= 28; r += 4) {
+                boolean foundDry = false;
+                for (int[] dir : new int[][]{{r, 0}, {-r, 0}, {0, r}, {0, -r}}) {
+                    V6ColumnProfile rim = domain.synthesizeColumnAt(wx + dir[0], wz + dir[1]);
+                    if (!rim.hasStandingWater()) {
+                        lx = wx + dir[0];
+                        lz = wz + dir[1];
+                        ly = rim.topY() + 1;
+                        foundDry = true;
+                        break;
+                    }
+                }
+                if (foundDry) break;
+            }
+        }
+        String detail = String.format(Locale.ROOT, "情况=%s | 海拔=%dm | 热流=%.0fmW/m²",
+                V6CommandDiagnostics.situationDisplayNameZh(col.situationId()),
+                V6WorldIdentity.toTrueElevationMetres(col.topY()),
+                col.geothermalFluxMwM2());
+        return new SearchMatch(
+                key,
+                label,
+                wx,
+                col.topY(),
+                wz,
+                lx,
+                ly,
+                lz,
+                Math.hypot(wx + 0.5 - originX, wz + 0.5 - originZ),
+                col.surfaceBedrock(),
+                detail
+        );
+    }
+
+    private static boolean matchesSituationKey(String key, NodeWitness col) {
+        String sitId = col.situationId();
+        if (sitId.equals("geolab:alpine/" + key)) return true;
+        return switch (key) {
+            case "horn" -> sitId.endsWith("_horn");
+            case "broad_summit_cap" -> sitId.endsWith("low_glaciation_broad_summit_cap");
+            case "tarn" -> sitId.endsWith("overdeepened_tarn_cirque") && col.hasStandingWater();
+            case "semi_ablated_glacier" -> sitId.endsWith("clean_retreating_ablation_tongue")
+                    || sitId.endsWith("debris_mantled_semi_ablated_glacier")
+                    || sitId.endsWith("geothermal_enhanced_collapsing_glacier");
+            case "geothermal_glacier" -> sitId.endsWith("geothermal_enhanced_collapsing_glacier");
+            case "u_trough" -> sitId.endsWith("parabolic_u_trough")
+                    || sitId.endsWith("stepped_riegel_and_paternoster_basins");
+            case "moraine" -> sitId.endsWith("terminal_and_recessional_moraine_loops");
+            default -> false;
+        };
+    }
+
+    public static String normalizeKey(String raw) {
+        String k = raw.toLowerCase(Locale.ROOT).trim();
+        if (k.startsWith("geolab:alpine/")) return k.substring("geolab:alpine/".length());
+        if (k.startsWith("geolab:")) return k.substring("geolab:".length());
+        return k;
+    }
+}

@@ -10,6 +10,9 @@ import com.geolab.worldgen.v5.S2WorldLifecycle;
 import com.geolab.worldgen.v5.V5S1ChunkGenerator;
 import com.geolab.worldgen.v5.V5S1WorldLifecycle;
 import com.geolab.worldgen.v5.V5S1ProductionAdmission;
+import com.geolab.worldgen.v6.carrier.V6ChunkGenerator;
+import com.geolab.worldgen.v6.carrier.V6ProductionAdmission;
+import com.geolab.worldgen.v6.carrier.V6WorldLifecycle;
 import com.geolab.client.ScientificWorldPreparationScreen;
 import net.minecraft.client.Minecraft;
 import com.geolab.worldgen.ScientificChunkMapRuntimeBinder;
@@ -35,13 +38,14 @@ abstract class ClientNewWorldIdentityMixin {
     @Unique private ScientificFreshWorldPreparation.Prepared geolab$prepared;
     @Unique private V5S1WorldLifecycle.Prepared geolab$v5Prepared;
     @Unique private S2WorldLifecycle.Prepared geolab$s2Prepared;
+    @Unique private V6WorldLifecycle.Prepared geolab$v6Prepared;
 
     @Inject(method = "onCreate", at = @At("HEAD"), cancellable = true)
     private void geolab$prepareBeforeCreation(CallbackInfo callback) {
         var selected = uiState.getWorldType().preset();
         if (selected == null || selected.unwrapKey().isEmpty()
                 || !TallWorldSpec.isScientificRegionPreset(selected.unwrapKey().orElseThrow().identifier().toString())
-                || geolab$prepared != null || geolab$v5Prepared != null || geolab$s2Prepared != null) return;
+                || geolab$prepared != null || geolab$v5Prepared != null || geolab$s2Prepared != null || geolab$v6Prepared != null) return;
         callback.cancel();
         CreateWorldScreen parent = (CreateWorldScreen) (Object) this;
         Minecraft minecraft = Minecraft.getInstance();
@@ -55,7 +59,20 @@ abstract class ClientNewWorldIdentityMixin {
             if (context.selectedDimensions().overworld() instanceof S2SeededAlpineChunkGenerator requested
                     && (overworld == null || overworld.generator() != requested))
                 throw new IllegalStateException("A data pack replaced the selected S2 alpine generator");
+            if (context.selectedDimensions().overworld() instanceof V6ChunkGenerator requested
+                    && (overworld == null || overworld.generator() != requested))
+                throw new IllegalStateException("A data pack replaced the selected V6 scientific generator");
             long seed = context.options().seed();
+            if (overworld != null && overworld.generator() instanceof V6ChunkGenerator v6) {
+                var capabilities = V6ProductionAdmission.capabilities();
+                minecraft.setScreenAndShow(new ScientificWorldPreparationScreen<>(parent,
+                        () -> V6WorldLifecycle.prepareFresh(v6, seed, capabilities), prepared -> {
+                    geolab$v6Prepared = prepared;
+                    try { onCreate(); }
+                    finally { geolab$v6Prepared = null; }
+                }));
+                return;
+            }
             if (overworld != null && overworld.generator() instanceof V5S1ChunkGenerator v5) {
                 var capabilities = V5S1ProductionAdmission.capabilities();
                 minecraft.setScreenAndShow(new ScientificWorldPreparationScreen<>(parent,
@@ -109,6 +126,11 @@ abstract class ClientNewWorldIdentityMixin {
         if (overworld != null && overworld.generator() instanceof S2SeededAlpineChunkGenerator s2) {
             if (geolab$s2Prepared == null) throw new IllegalStateException("S2 fresh-world preparation is missing");
             geolab$s2Prepared.commit(s2, data, context.options().seed(), V5S1ProductionAdmission.capabilities());
+            return data;
+        }
+        if (overworld != null && overworld.generator() instanceof V6ChunkGenerator v6) {
+            if (geolab$v6Prepared == null) throw new IllegalStateException("V6 fresh-world preparation is missing");
+            geolab$v6Prepared.commit(v6, data, context.options().seed(), V6ProductionAdmission.capabilities());
             return data;
         }
         if (overworld == null || !(overworld.generator() instanceof NoiseBasedChunkGenerator generator))

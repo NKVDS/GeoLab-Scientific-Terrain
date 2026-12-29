@@ -1,0 +1,230 @@
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
+import java.security.MessageDigest
+import java.time.Duration
+
+// Each invocation creates a disposable client directory and preserves its evidence.
+allprojects { project ->
+    project.afterEvaluate {
+        def props = project.providers
+        def runId = props.gradleProperty('v6ClientRunId').getOrElse('')
+        def heap = props.gradleProperty('v6ClientHeapMiB').getOrElse('3072')
+        def seed = props.gradleProperty('v6ClientSeed').getOrElse('73')
+        def valleySurvey = props.gradleProperty('v6ClientValleySurvey').getOrElse('false') == 'true'
+        def format = props.gradleProperty('v6ClientFormat').getOrElse('7')
+        if (!(format in ['3', '4', '5', '6', '7'])) throw new GradleException('Expected client terrain format 3 through 7')
+        def flight = props.gradleProperty('v6ClientFlightSeconds').getOrElse('30')
+        def distance = props.gradleProperty('v6ClientRenderDistance').getOrElse('12')
+        def simulation = props.gradleProperty('v6ClientSimulationDistance').getOrElse('5')
+        def cap = props.gradleProperty('v6ClientExpectedCap').getOrElse('8')
+        def jarProperty = props.gradleProperty('v6ClientProductJar').getOrElse('')
+        def dhProperty = props.gradleProperty('v6ClientDhJar').getOrElse('')
+        def collector = props.gradleProperty('v6ClientCollector').getOrElse('G1')
+        if (!(collector in ['G1', 'Z']))
+            throw new GradleException('v6ClientCollector must be G1 or Z')
+        if (!(runId ==~ /[A-Za-z0-9_-]{8,64}/))
+            throw new GradleException('Specify a unique -Pv6ClientRunId of 8..64 letters, digits, underscores or hyphens')
+        if (!(heap ==~ /[0-9]{3,4}/) || heap.toInteger() < 1536 || heap.toInteger() > 8192)
+            throw new GradleException('v6ClientHeapMiB must be between 1536 and 8192')
+        if (!(flight ==~ /[0-9]{2,3}/) || flight.toInteger() < 15 || flight.toInteger() > 180)
+            throw new GradleException('v6ClientFlightSeconds must be between 15 and 180')
+        if (!(distance ==~ /[0-9]{1,2}/) || distance.toInteger() < 12 || distance.toInteger() > 32)
+            throw new GradleException('v6ClientRenderDistance must be between 12 and 32')
+        if (!(simulation ==~ /[0-9]{1,2}/) || simulation.toInteger() < 5 || simulation.toInteger() > 32)
+            throw new GradleException('v6ClientSimulationDistance must be between 5 and 32')
+        if (!(cap ==~ /[0-9]{1,2}/) || cap.toInteger() < 2 || cap.toInteger() > 32)
+            throw new GradleException('v6ClientExpectedCap must be between 2 and 32')
+        try {
+            Long.parseLong(seed)
+        } catch (NumberFormatException failure) {
+            throw new GradleException('v6ClientSeed must be a signed 64-bit integer', failure)
+        }
+
+        def workspace = project.projectDir.toPath().toRealPath()
+        def root = workspace.resolve('build/v6-client/trials').resolve(runId)
+        def jarTask = project.tasks.named('jar', Jar)
+        Path externalProduct = null
+        if (!jarProperty.isEmpty()) {
+            def relative = Path.of(jarProperty)
+            externalProduct = workspace.resolve(relative).normalize()
+            if (relative.isAbsolute() || !externalProduct.startsWith(workspace)
+                    || !Files.isRegularFile(externalProduct, LinkOption.NOFOLLOW_LINKS)
+                    || externalProduct.toRealPath() != externalProduct)
+                throw new GradleException('v6ClientProductJar must be a real, workspace-relative JAR: '
+                        + jarProperty + ' resolved to ' + externalProduct + ' under ' + workspace)
+        }
+        Path distantHorizons = null
+        if (!dhProperty.isEmpty()) {
+            def relative = Path.of(dhProperty)
+            distantHorizons = workspace.resolve(relative).normalize()
+            if (relative.isAbsolute() || !distantHorizons.startsWith(workspace)
+                    || !Files.isRegularFile(distantHorizons, LinkOption.NOFOLLOW_LINKS)
+                    || distantHorizons.toRealPath() != distantHorizons)
+                throw new GradleException('v6ClientDhJar must be a real, workspace-relative Distant Horizons JAR')
+            new java.util.zip.ZipFile(distantHorizons.toFile()).withCloseable { archive ->
+                def entry = archive.getEntry('META-INF/neoforge.mods.toml')
+                if (entry == null || !archive.getInputStream(entry).getText('UTF-8').contains('distanthorizons'))
+                    throw new GradleException('Optional compatibility test JAR must identify Distant Horizons')
+            }
+        }
+        def product = {
+            externalProduct == null ? jarTask.get().archiveFile.get().asFile.toPath() : externalProduct
+        }
+        def digest = { Path path ->
+            def md = MessageDigest.getInstance('SHA-256')
+            Files.newInputStream(path).withCloseable { stream ->
+                new java.security.DigestInputStream(stream, md).transferTo(OutputStream.nullOutputStream())
+            }
+            md.digest().encodeHex().toString()
+        }
+        def assertRoot = {
+            if (Files.exists(root, LinkOption.NOFOLLOW_LINKS) && root.toRealPath() != root)
+                throw new GradleException('Redirected client trial: ' + root)
+            for (def parent = root.parent; parent != workspace; parent = parent.parent) {
+                if (Files.exists(parent, LinkOption.NOFOLLOW_LINKS) && parent.toRealPath() != parent)
+                    throw new GradleException('Redirected client trial parent: ' + parent)
+            }
+        }
+
+        def qaSources = project.sourceSets.create('v6ClientQa')
+        qaSources.compileClasspath += project.sourceSets.main.compileClasspath +
+                (externalProduct == null ? project.sourceSets.main.output : project.files(externalProduct.toFile()))
+        def qaJar = project.tasks.register('v6ClientQaJar', Jar) {
+            from qaSources.output
+            archiveBaseName = 'geolab-v6-client-qa'
+            archiveVersion = '1'
+            destinationDirectory = project.layout.buildDirectory.dir('qa-harness')
+        }
+        def stage = project.tasks.register('stageV6Client') {
+            notCompatibleWithConfigurationCache('Stages an isolated native V6 client trial')
+            dependsOn qaJar
+            if (externalProduct == null) dependsOn jarTask
+            doLast {
+                assertRoot()
+                if (Files.exists(root, LinkOption.NOFOLLOW_LINKS))
+                    throw new GradleException('Client trial already exists: ' + root)
+                Files.createDirectories(root.parent)
+                Files.createDirectory(root)
+                def mods = Files.createDirectory(root.resolve('mods'))
+                def candidate = product()
+                def companion = qaJar.get().archiveFile.get().asFile.toPath()
+                Files.copy(candidate, mods.resolve(candidate.fileName))
+                Files.copy(companion, mods.resolve(companion.fileName))
+                if (distantHorizons != null) Files.copy(distantHorizons, mods.resolve(distantHorizons.fileName))
+                Files.writeString(root.resolve('options.txt'), '''onboardAccessibility:false
+pauseOnLostFocus:false
+skipMultiplayerWarning:true
+enableVsync:false
+maxFps:120
+inactivityFpsLimit:"minimized"
+''' + 'renderDistance:' + distance + '\nsimulationDistance:' + simulation + '\n')
+            }
+        }
+        project.neoForge.runs.create('v6Client') {
+            client()
+            loadedMods = []
+            gameDirectory = root.toFile()
+            if (props.gradleProperty('v6ClientJfr').getOrElse('false') == 'true')
+                jvmArgument '-XX:StartFlightRecording=filename=client.jfr,settings=profile,maxsize=128m,dumponexit=true'
+            jvmArgument '-Xmx' + heap + 'm'
+            jvmArgument '-XX:+Use' + collector + 'GC'
+            jvmArgument '-Xlog:gc*,safepoint:file=gc-client.log:time,uptime,level,tags'
+            systemProperty 'geolab.v6ClientQa', 'true'
+            systemProperty 'geolab.v6ClientValleySurvey', Boolean.toString(valleySurvey)
+            systemProperty 'geolab.v6ClientRunId', runId
+            systemProperty 'geolab.v6ClientSeed', seed
+            systemProperty 'geolab.v6ClientFlightSeconds', flight
+            systemProperty 'geolab.v6ClientRenderDistance', distance
+            systemProperty 'geolab.v6ClientSimulationDistance', simulation
+            systemProperty 'geolab.v6ClientExpectedCap', cap
+            systemProperty 'geolab.v6ClientDistantHorizons', Boolean.toString(distantHorizons != null)
+            programArguments.addAll '--username', 'GeoLabV6ClientQA', '--width', '1280', '--height', '720'
+            taskBefore stage
+        }
+        project.tasks.named('prepareV6ClientRun') { dependsOn stage }
+        def run = project.tasks.named('runV6Client')
+        run.configure {
+            notCompatibleWithConfigurationCache('Validates same-launch native V6 client evidence')
+            timeout = Duration.ofMinutes(10)
+            ignoreExitValue = true
+            doFirst {
+                assertRoot()
+                def candidate = product()
+                def companion = qaJar.get().archiveFile.get().asFile.toPath()
+                def mods = root.resolve('mods')
+                def stagedProduct = mods.resolve(candidate.fileName)
+                def stagedQa = mods.resolve(companion.fileName)
+                if (!Files.isRegularFile(stagedProduct) || !Files.isRegularFile(stagedQa)
+                        || mods.toFile().listFiles().size() != (distantHorizons == null ? 2 : 3)
+                        || digest(stagedProduct) != digest(candidate) || digest(stagedQa) != digest(companion))
+                    throw new GradleException('Client run has missing or unexpected staged JARs')
+                if (distantHorizons != null && digest(mods.resolve(distantHorizons.fileName)) != digest(distantHorizons))
+                    throw new GradleException('Client compatibility run has mismatched Distant Horizons JAR')
+                ext.productSha = digest(stagedProduct)
+                ext.qaSha = digest(stagedQa)
+                ext.startedAt = System.currentTimeMillis()
+                systemProperty 'geolab.v6ClientProductSha', ext.productSha
+                systemProperty 'geolab.v6ClientQaSha', ext.qaSha
+                ext.dhSha = distantHorizons == null ? 'absent' : digest(distantHorizons)
+                systemProperty 'geolab.v6ClientDhSha', ext.dhSha
+            }
+            doLast {
+                def log = root.resolve('logs/latest.log')
+                def receiptPath = root.resolve('client.properties')
+                if (executionResult.get().exitValue != 0 || !Files.isRegularFile(log)
+                        || !Files.isRegularFile(receiptPath)
+                        || Files.getLastModifiedTime(receiptPath).toMillis() < ext.startedAt)
+                    throw new GradleException('Client run produced no current receipt: ' + root)
+                def logText = Files.readString(log)
+                if (!logText.contains('GEOLAB_V6_CLIENT_OK run_id=' + runId)
+                        || logText.contains('GEOLAB_V6_CLIENT_FAILED') || logText.contains('OutOfMemoryError')
+                        || logText.contains('Client shutdown watchdog') || Files.exists(root.resolve('crash-reports')))
+                    throw new GradleException('Client run logged a failure or lacks its completion marker: ' + log)
+                def receipt = new Properties()
+                Files.newInputStream(receiptPath).withCloseable { receipt.load(it) }
+                if (receipt.getProperty('status') != 'ok' || receipt.getProperty('run_id') != runId
+                        || receipt.getProperty('product_sha256') != ext.productSha
+                        || receipt.getProperty('qa_sha256') != ext.qaSha
+                        || receipt.getProperty('world_height') != '8192'
+                        || receipt.getProperty('seed') != Long.toString(Long.parseLong(seed))
+                        || receipt.getProperty('distant_horizons') != (distantHorizons == null ? 'absent' : 'present')
+                        || receipt.getProperty('dh_guard_active') != Boolean.toString(distantHorizons != null)
+                        || receipt.getProperty('dh_sha256') != ext.dhSha
+                        || !receipt.getProperty('generation_identity', '').endsWith('/terrain-' + format)
+                        || receipt.getProperty('sampled_relief_m', '0').toInteger() < 600
+                        || receipt.getProperty('flight_samples', '0').toInteger() < 100
+                        || receipt.getProperty('flight_metres', '0').toDouble() < 90
+                        || receipt.getProperty('requested_render_distance') != distance
+                        || receipt.getProperty('requested_simulation_distance') != simulation
+                        || receipt.getProperty('effective_render_distance') != Integer.toString(Math.min(distance.toInteger(), cap.toInteger()))
+                        || receipt.getProperty('integrated_view_distance') != Integer.toString(Math.min(distance.toInteger(), cap.toInteger()))
+                        || receipt.getProperty('integrated_simulation_distance') != Integer.toString(Math.min(simulation.toInteger(), cap.toInteger())))
+                    throw new GradleException('Client receipt does not match the required V6 trial identity')
+                def screenshot = root.resolve(receipt.getProperty('screenshot')).normalize()
+                if (!screenshot.startsWith(root.resolve('screenshots')) || !Files.isRegularFile(screenshot)
+                        || Files.size(screenshot) <= 4096
+                        || digest(screenshot) != receipt.getProperty('screenshot_sha256'))
+                    throw new GradleException('Client screenshot does not match the native framebuffer receipt')
+                def surveyCount = valleySurvey ? 7 : 4
+                if ((0..surveyCount).any { receipt.getProperty('terrain_edges_' + it, '0').toInteger() < 180 })
+                    throw new GradleException('A summit capture lacks verified terrain contrast')
+                if (receipt.getProperty('survey_screenshots') != '4')
+                    throw new GradleException('Four-angle summit survey was not captured')
+                (1..surveyCount).each { index ->
+                    def survey = root.resolve('screenshots/v6-survey-' + index + '.png')
+                    if (!Files.isRegularFile(survey) || Files.size(survey) <= 4096
+                            || digest(survey) != receipt.getProperty('survey_screenshot_sha256_' + index))
+                        throw new GradleException('Summit survey image failed hash validation: ' + survey)
+                }
+                Files.copy(log, root.resolve('client.log'))
+                logger.lifecycle('V6 client evidence: ' + receiptPath)
+            }
+        }
+        project.tasks.register('verifyV6Client') {
+            group = 'verification'
+            description = 'Creates a native V6 world, observes a rendered summit, and measures creative-flight frames.'
+            dependsOn run
+        }
+    }
+}

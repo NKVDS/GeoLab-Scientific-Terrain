@@ -3,6 +3,7 @@ package com.geolab.mixin;
 import com.geolab.worldgen.ScientificPackedStorage;
 import com.geolab.worldgen.v5.S2SeededAlpineChunkGenerator;
 import com.geolab.worldgen.v5.V5S1ChunkGenerator;
+import com.geolab.worldgen.v6.carrier.V6ChunkGenerator;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -29,7 +30,9 @@ abstract class ScientificLoadedChunkStorageMixin {
     private void geolab$compactLoadedChunk(ServerLevel level, PoiManager poiManager,
             RegionStorageInfo regionInfo, ChunkPos pos, CallbackInfoReturnable<ProtoChunk> callback) {
         var generator = level.getChunkSource().getGenerator();
-        if ((generator instanceof V5S1ChunkGenerator || generator instanceof S2SeededAlpineChunkGenerator)
+        if ((generator instanceof V5S1ChunkGenerator
+                || generator instanceof S2SeededAlpineChunkGenerator
+                || generator instanceof V6ChunkGenerator)
                 && level.dimensionTypeRegistration().is(geolab$packedLoadDimension))
             // ImposterProtoChunk.getSections() exposes the wrapped full chunk's sections.
             ScientificPackedStorage.compact(callback.getReturnValue());

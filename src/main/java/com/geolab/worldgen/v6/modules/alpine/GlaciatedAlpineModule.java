@@ -1,0 +1,1185 @@
+package com.geolab.worldgen.v6.modules.alpine;
+
+import com.geolab.worldgen.geology.ScientificDepositType;
+import com.geolab.worldgen.geology.ScientificRockType;
+import com.geolab.worldgen.v6.core.V6DeterministicHash;
+import com.geolab.worldgen.v6.core.V6WorldIdentity;
+import com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor;
+import com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor.SkeletonSample;
+import com.geolab.worldgen.v6.modules.alpine.AlpineMicroforms.PondCandidate;
+import com.geolab.worldgen.v6.modules.alpine.AlpineMicroforms.PondLayout;
+import com.geolab.worldgen.v6.modules.alpine.AlpineMicroforms.PondSurface;
+import com.geolab.worldgen.v6.spi.BoundaryPortContract;
+import com.geolab.worldgen.v6.spi.BoundaryPortContract.BaseLevelRegime;
+import com.geolab.worldgen.v6.spi.BoundaryPortContract.ElevationGradePort;
+import com.geolab.worldgen.v6.spi.BoundaryPortContract.GrainClass;
+import com.geolab.worldgen.v6.spi.BoundaryPortContract.HydroCryoPhase;
+import com.geolab.worldgen.v6.spi.BoundaryPortContract.HydroCryoPhasePort;
+import com.geolab.worldgen.v6.spi.BoundaryPortContract.PortAcceptanceSpec;
+import com.geolab.worldgen.v6.spi.BoundaryPortContract.PortState;
+import com.geolab.worldgen.v6.spi.BoundaryPortContract.SedimentCargoPort;
+import com.geolab.worldgen.v6.spi.CausalDomainEnvelope;
+import com.geolab.worldgen.v6.spi.CheckerRuleRegistry;
+import com.geolab.worldgen.v6.spi.CheckerRuleRegistry.AdjustmentDirective;
+import com.geolab.worldgen.v6.spi.CheckerRuleRegistry.Violation;
+import com.geolab.worldgen.v6.spi.CompiledJudgmentTree;
+import com.geolab.worldgen.v6.spi.CompiledJudgmentTree.GuardedRule;
+import com.geolab.worldgen.v6.spi.ContactTransitionOperators;
+import com.geolab.worldgen.v6.spi.FoundationFieldBus;
+import com.geolab.worldgen.v6.spi.MacroLandformModule;
+import com.geolab.worldgen.v6.spi.V6ColumnProfile;
+import com.geolab.worldgen.v6.spi.V6ColumnProfile.IcePhase;
+import com.geolab.worldgen.v6.spi.V6ColumnProfile.SurfaceWaterKind;
+import com.geolab.worldgen.v6.spi.LithologyProvenanceVector;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReferenceArray;
+
+/**
+ * Phase-1 Deliverable Landform System Module: {@code geolab:glaciated_alpine}.
+ *
+ * <p>Implements 100% lossless O(1) modular isolation (zero imports of any sibling landform module),
+ * an exhaustive 24-leaf Situation &amp; Edge-Case Judgment Tree, and single-pass continuous
+ * parametric 3D synthesis with upstream provenance inheritance and zero time-stepping PDE loops.</p>
+ */
+public final class GlaciatedAlpineModule implements MacroLandformModule {
+    public static final String ID = V6WorldIdentity.GLACIATED_ALPINE_ID;
+    private static final PortAcceptanceSpec CHANNEL_ACCEPTANCE = new PortAcceptanceSpec(ID, 0.0, 1.80, 450.0,
+            BoundaryPortContract.maskOf(HydroCryoPhase.COLD_CHANNEL_RUNOFF),
+            BoundaryPortContract.maskOf(GrainClass.COARSE_BRAIDED_GRAVEL),
+            BoundaryPortContract.maskOf(BaseLevelRegime.GLACIAL_VALLEY_FLOOR, BaseLevelRegime.PIEDMONT_TRANSITION_BREAK));
+
+    public record AlpinePointContext(
+            int worldX,
+            int worldZ,
+            FoundationFieldBus.CrustSample crust,
+            FoundationFieldBus.TectonicStressSample stress,
+            FoundationFieldBus.MagmaIntrusionSample magma,
+            FoundationFieldBus.GeothermalSample geothermal,
+            FoundationFieldBus.Lithology3DSample summitLitho,
+            FoundationFieldBus.Lithology3DSample bedLitho,
+            FoundationFieldBus.PlanetaryClimateSample climate,
+            double localElaM,
+            SkeletonSample skel,
+            double rawBedElevationM
+    ) {
+        public boolean isAboveEla() {
+            return rawBedElevationM >= localElaM;
+        }
+
+        public boolean isAridRegime() {
+            return climate.moistureIndexIm() < -25.0;
+        }
+
+        public double structuralAsymmetry() {
+            return stress.thrustProximity();
+        }
+    }
+
+    private static final CompiledJudgmentTree<AlpinePointContext, AlpineSituation> SITUATION_TREE =
+            buildSituationJudgmentTree(false);
+    private static final CompiledJudgmentTree<AlpinePointContext, AlpineSituation> REVISED_SITUATION_TREE =
+            buildSituationJudgmentTree(true);
+
+    private static final List<String> DECLARED_SITUATIONS = Arrays.stream(AlpineSituation.values())
+            .map(AlpineSituation::situationId)
+            .toList();
+
+    @Override
+    public String moduleId() {
+        return ID;
+    }
+
+    @Override
+    public String displayNameZh() {
+        return "冰川山地自然地理系统 (V6 科学唯物主义第一期)";
+    }
+
+    @Override
+    public String displayNameEn() {
+        return "Glaciated Alpine Geomorphic System (V6 Phase 1)";
+    }
+
+    @Override
+    public CausalDomainEnvelope designatedEnvelopeFor(String thermalCode, String moistureClass, String mountainSkeleton) {
+        // Exact geophysical & elevation envelopes from docs/v6/06-PHASE1-GLACIATED-ALPINE-SYSTEM-SPEC.md §1,
+        // keeping maxSummitEnvelopeM <= 4960m (World Y <= 3936 <= 4000) without any tanh summit flattening.
+        double skeletonLiftM = ("ELEVATED_ALPINE_PLATEAU".equalsIgnoreCase(mountainSkeleton)
+                || "BROAD_OROGENIC_BELT".equalsIgnoreCase(mountainSkeleton)) ? 220.0 : 0.0;
+
+        return switch (thermalCode == null ? "Dc" : thermalCode.trim()) {
+            case "A" -> new CausalDomainEnvelope(ID, "A", 60.0, 74.0,
+                    3350.0, 4120.0, 3100.0, 4960.0, 4620.0, true);
+            case "B" -> new CausalDomainEnvelope(ID, "B", 54.0, 68.0,
+                    2700.0, 3920.0, 2400.0, 4920.0, 4550.0, true);
+            case "C" -> new CausalDomainEnvelope(ID, "C", 54.0, 68.0,
+                    2650.0, 3880.0, 2350.0, 4920.0, 4180.0, true);
+            case "Do" -> new CausalDomainEnvelope(ID, "Do", 45.0, 58.0,
+                    1650.0 + skeletonLiftM * 0.5, 2950.0 + skeletonLiftM * 0.5,
+                    1350.0, 4280.0, 2720.0, true);
+            case "E" -> new CausalDomainEnvelope(ID, "E", 40.0, 52.0,
+                    950.0 + skeletonLiftM * 0.4, 2150.0 + skeletonLiftM * 0.4,
+                    720.0, 3480.0, 2050.0, true);
+            case "F" -> new CausalDomainEnvelope(ID, "F", 37.0, 46.0,
+                    450.0, 1450.0, 260.0, 2580.0, 1080.0, true);
+            default -> new CausalDomainEnvelope(ID, "Dc", 48.0, 62.0,
+                    2050.0 + skeletonLiftM, 3320.0 + skeletonLiftM * 0.6,
+                    1750.0, 4580.0, 3520.0, true);
+        };
+    }
+
+    @Override
+    public double macroSuitabilityScore(FoundationFieldBus fieldBus, int worldX, int worldZ) {
+        var crust = fieldBus.crustAt(worldX, worldZ);
+        double ela = fieldBus.localElaElevationM(worldX, worldZ);
+        double potentialSummit = crust.isostaticBaseElevationM() + 1250.0;
+        double crustScore = V6DeterministicHash.smoothRamp(36.0, 52.0, crust.thicknessKm());
+        double nivalScore = V6DeterministicHash.smoothRamp(-150.0, 500.0, potentialSummit - ela);
+        return crustScore * nivalScore;
+    }
+
+    @Override
+    public PortAcceptanceSpec systemEntryAcceptance() {
+        return new PortAcceptanceSpec(
+                ID,
+                0.01,
+                1.80,
+                450.0,
+                BoundaryPortContract.maskOf(
+                        HydroCryoPhase.SOLID_ACTIVE_ICE,
+                        HydroCryoPhase.ABLATING_ICE_MELTWATER_MIX,
+                        HydroCryoPhase.COLD_CHANNEL_RUNOFF,
+                        HydroCryoPhase.DRY_EPHEMERAL,
+                        HydroCryoPhase.STANDING_WATER_BODY),
+                BoundaryPortContract.maskOf(
+                        GrainClass.BEDROCK_MONOLITH,
+                        GrainClass.ANGULAR_BOULDER_TALUS,
+                        GrainClass.DIAMICTON_TILL,
+                        GrainClass.COARSE_BRAIDED_GRAVEL),
+                BoundaryPortContract.maskOf(
+                        BaseLevelRegime.OROGENIC_HIGH_RELIEF,
+                        BaseLevelRegime.GLACIAL_VALLEY_FLOOR,
+                        BaseLevelRegime.PIEDMONT_TRANSITION_BREAK)
+        );
+    }
+
+    @Override
+    public List<String> declaredSituationIds() {
+        return DECLARED_SITUATIONS;
+    }
+
+    public static CompiledJudgmentTree<AlpinePointContext, AlpineSituation> situationTree() {
+        return SITUATION_TREE;
+    }
+
+    @Override
+    public DomainSynthesizer createSynthesizer(V6WorldIdentity worldIdentity) {
+        return new AlpineDomainSynthesizer(worldIdentity);
+    }
+
+    private static final List<CheckerRuleRegistry.MainCheckRule<V6ColumnProfile>> COLUMN_CHECK_RULES =
+            List.of((col, sink) -> {
+            // Geothermal consistency rule specific to semi-ablated/active alpine glaciers:
+            // Where Q_geo >= 115 mW/m^2, thick cold-based DENSE_GLACIER_CORE (> 18m) without basal melt/ablation is unscientific.
+            if (col.geothermalFluxMwM2() >= 115.0
+                    && col.icePhase() == IcePhase.DENSE_GLACIER_CORE
+                    && col.iceThicknessBlocks() > 18) {
+                sink.add(new Violation(
+                        "MC-03-ALPINE-GEOTHERMAL-COLD-ICE-CLASH",
+                        col.situationId(),
+                        col.worldX(),
+                        col.worldZ(),
+                        "High geothermal flux (" + String.format("%.1f", col.geothermalFluxMwM2())
+                                + " mW/m^2) contradicts thick cold-based dense glacier core",
+                        AdjustmentDirective.FORCE_THERMAL_ABLATION_REGIME
+                ));
+            }
+        });
+
+    @Override
+    public List<CheckerRuleRegistry.MainCheckRule<V6ColumnProfile>> moduleColumnCheckRules() {
+        return COLUMN_CHECK_RULES;
+    }
+
+    private static CompiledJudgmentTree<AlpinePointContext, AlpineSituation> buildSituationJudgmentTree(boolean revisedTerrain) {
+        // --- Subsystem 1 Leaves: Summits & Crests ---
+        var broadCapLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-SUMMIT-BROAD-CAP", AlpineSituation.LOW_GLACIATION_BROAD_SUMMIT_CAP);
+        var monolithHornLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-HORN-MONOLITH", AlpineSituation.TALL_NARROW_MONOLITH_HORN);
+        var skewedHornLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-HORN-ASYMMETRIC", AlpineSituation.ASYMMETRIC_SKEWED_HORN);
+        var stockyHornLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-HORN-STOCKY", AlpineSituation.LOW_STOCKY_POLYHEDRAL_HORN);
+        var symmetricHornLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-HORN-SYMMETRIC", AlpineSituation.SYMMETRIC_PYRAMIDAL_HORN);
+
+        var colSaddleLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-CREST-COL-SADDLE", AlpineSituation.GLACIAL_COL_SADDLE);
+        var knifeAreteLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-CREST-KNIFE-ARETE", AlpineSituation.KNIFE_EDGED_ARETE);
+        var asymRidgeLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-CREST-ASYMMETRIC-RIDGE", AlpineSituation.ASYMMETRIC_STRUCTURAL_RIDGE);
+
+        var summitSubtree = CompiledJudgmentTree.priorityGroup(
+                "MG-GROUP-SUMMIT-HORN-VARIANTS",
+                List.of(
+                        new GuardedRule<>("EDGE-BROAD-CAPROCK", 100,
+                                c -> c.skel().multiCirqueFacetCount() <= 2
+                                        || (c.summitLitho().beddingDipDeg() < 16.5 && c.skel().supraElaIceSupply() < 0.55),
+                                broadCapLeaf),
+                        new GuardedRule<>("EDGE-MONOLITH-TOWER", 85,
+                                c -> c.summitLitho().ucsMpa() >= 200.0 && c.stress().jointDipDeg() >= 68.0,
+                                monolithHornLeaf),
+                        new GuardedRule<>("HORN-ASYMMETRIC-SKEWED", 70,
+                                c -> c.structuralAsymmetry() >= 0.62,
+                                skewedHornLeaf),
+                        new GuardedRule<>("HORN-LOW-STOCKY", 55,
+                                c -> c.summitLitho().ucsMpa() < 115.0,
+                                stockyHornLeaf)
+                ),
+                symmetricHornLeaf
+        );
+
+        var crestSubtree = CompiledJudgmentTree.softThresholdBranch(
+                "MG-BRANCH-COL-SADDLE",
+                c -> c.skel().colSaddleAffinity() - 0.52,
+                0.08,
+                colSaddleLeaf,
+                CompiledJudgmentTree.softThresholdBranch(
+                        "MG-BRANCH-ARETE-VS-ASYM-RIDGE",
+                        c -> 0.58 - c.structuralAsymmetry(),
+                        0.08,
+                        knifeAreteLeaf,
+                        asymRidgeLeaf
+                )
+        );
+
+        // --- Subsystem 2 Leaves: Cirque Headwaters ---
+        var hangingCirqueLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-CIRQUE-HANGING", AlpineSituation.HANGING_SIDE_CIRQUE);
+        var firnCirqueLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-CIRQUE-FIRN", AlpineSituation.ACCUMULATION_FIRN_CIRQUE);
+        var tarnCirqueLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-CIRQUE-TARN", AlpineSituation.OVERDEEPENED_TARN_CIRQUE);
+        var dryPermeableCirqueLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-CIRQUE-PERMEABLE-DRY", AlpineSituation.BREACHED_OR_PERMEABLE_DRY_CIRQUE);
+
+        var cirqueSubtree = CompiledJudgmentTree.priorityGroup(
+                "MG-GROUP-CIRQUE-HEADWATERS",
+                List.of(
+                        new GuardedRule<>("CIRQUE-HANGING-SIDE", 90,
+                                c -> c.skel().hangingTributaryAffinity() >= 0.45 && c.skel().distToSummitM() < 140.0,
+                                hangingCirqueLeaf),
+                        new GuardedRule<>("CIRQUE-SUPRA-ELA-FIRN", 75,
+                                c -> c.rawBedElevationM() >= c.localElaM() - 45.0 && !c.isAridRegime(),
+                                firnCirqueLeaf),
+                        new GuardedRule<>("CIRQUE-KARST-OR-ARID-DRY", 60,
+                                c -> !c.skel().cirqueTarnEligible() || c.isAridRegime()
+                                        || c.bedLitho().rockType() == ScientificRockType.LIMESTONE,
+                                dryPermeableCirqueLeaf)
+                ),
+                tarnCirqueLeaf
+        );
+
+        // --- Subsystem 3, 4, 5, 6: Valley Glaciers, Semi-Ablated Variants, Troughs, Moraines & Outwash ---
+        var geothermalCollapsingGlacierLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-GLACIER-GEOTHERMAL-COLLAPSE", AlpineSituation.GEOTHERMAL_ENHANCED_COLLAPSING_GLACIER);
+        var activeTrunkGlacierLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-GLACIER-ACTIVE-TRUNK", AlpineSituation.ACTIVE_VALLEY_GLACIER_TRUNK);
+        var debrisSemiAblatedLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-GLACIER-DEBRIS-SEMI-ABLATED", AlpineSituation.DEBRIS_MANTLED_SEMI_ABLATED_GLACIER);
+        var cleanAblationTongueLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-GLACIER-CLEAN-ABLATION", AlpineSituation.CLEAN_RETREATING_ABLATION_TONGUE);
+
+        var hangingMouthLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-TROUGH-HANGING-MOUTH", AlpineSituation.HANGING_TRIBUTARY_MOUTH);
+        var steppedRiegelLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-TROUGH-STEPPED-RIEGEL", AlpineSituation.STEPPED_RIEGEL_AND_PATERNOSTER_BASINS);
+        var parabolicTroughLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-TROUGH-PARABOLIC-U", AlpineSituation.PARABOLIC_U_TROUGH);
+
+        var terminalMoraineLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-MORAINE-TERMINAL-LOOP", AlpineSituation.TERMINAL_AND_RECESSIONAL_MORAINE_LOOPS);
+        var talusApronLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-DEBRIS-TALUS-APRON", AlpineSituation.TALUS_CONES_AND_COLLUVIAL_APRONS);
+        var rockGlacierLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-DEBRIS-ROCK-GLACIER", AlpineSituation.RELICT_ROCK_GLACIER_TONGUE);
+
+        var antecedentGorgeLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-OUTLET-ANTECEDENT-GORGE", AlpineSituation.ALPINE_ANTECEDENT_GORGE_OUTLET);
+        var braidedOutwashLeaf = CompiledJudgmentTree.<AlpinePointContext, AlpineSituation>leaf(
+                "MG-ALPINE-OUTLET-BRAIDED-OUTWASH", AlpineSituation.PROGLACIAL_BRAIDED_OUTWASH_HEAD);
+
+        // Proglacial outlet margin (longitudinalProgress >= 0.84)
+        var proglacialSubtree = CompiledJudgmentTree.softThresholdBranch(
+                "MG-BRANCH-GORGE-VS-OUTWASH",
+                c -> (c.stress().shearProximity() * 0.6 + (c.bedLitho().ucsMpa() / 250.0) * 0.5) - 0.72,
+                0.06,
+                antecedentGorgeLeaf,
+                braidedOutwashLeaf
+        );
+
+        // Ice-occupied vs deglaciated valley corridor
+        var glacierCorridorSubtree = CompiledJudgmentTree.priorityGroup(
+                "MG-GROUP-GLACIER-CORRIDOR",
+                List.of(
+                        new GuardedRule<>("EDGE-GEOTHERMAL-COLLAPSING-GLACIER", 100,
+                                c -> c.geothermal().heatFluxMwM2() >= 105.0 && c.skel().supraElaIceSupply() >= 0.22,
+                                geothermalCollapsingGlacierLeaf),
+                        new GuardedRule<>("EDGE-ARID-ROCK-GLACIER", 88,
+                                revisedTerrain ? GlaciatedAlpineModule::hasColdShadedDebrisSupply
+                                        : c -> c.isAridRegime() && c.rawBedElevationM() < c.localElaM() + 110.0,
+                                rockGlacierLeaf),
+                        new GuardedRule<>("GLACIER-ACTIVE-TRUNK", 75,
+                                c -> c.skel().longitudinalProgress01() < 0.50
+                                        && c.rawBedElevationM() >= c.localElaM() - 360.0
+                                        && c.skel().supraElaIceSupply() >= 0.35,
+                                activeTrunkGlacierLeaf),
+                        new GuardedRule<>("GLACIER-DEBRIS-SEMI-ABLATED", 60,
+                                revisedTerrain ? c -> c.bedLitho().ucsMpa() < 155.0
+                                        || (c.skel().longitudinalProgress01() >= 0.60 && c.bedLitho().ucsMpa() < 185.0)
+                                        : c -> c.bedLitho().ucsMpa() < 155.0 || c.skel().longitudinalProgress01() >= 0.60,
+                                debrisSemiAblatedLeaf)
+                ),
+                cleanAblationTongueLeaf
+        );
+
+        var deglaciatedTroughSubtree = CompiledJudgmentTree.priorityGroup(
+                "MG-GROUP-DEGLACIATED-TROUGH",
+                List.of(
+                        new GuardedRule<>("TROUGH-HANGING-MOUTH", 92,
+                                c -> c.skel().hangingTributaryAffinity() >= 0.42,
+                                hangingMouthLeaf),
+                        new GuardedRule<>("TROUGH-TERMINAL-MORAINE", 82,
+                                c -> c.skel().longitudinalProgress01() >= 0.71 && c.skel().longitudinalProgress01() < 0.84,
+                                terminalMoraineLeaf),
+                        new GuardedRule<>("TROUGH-HARD-ROCK-RIEGEL", 70,
+                                c -> c.bedLitho().ucsMpa() >= 195.0
+                                        && (c.bedLitho().contactMetamorphicAureole()
+                                            || c.bedLitho().rockType() == ScientificRockType.QUARTZITE
+                                            || c.bedLitho().rockType() == ScientificRockType.HORNFELS),
+                                steppedRiegelLeaf)
+                ),
+                parabolicTroughLeaf
+        );
+
+        var valleyFloorSubtree = CompiledJudgmentTree.branch(
+                "MG-BRANCH-PROGLACIAL-MARGIN",
+                c -> c.skel().longitudinalProgress01() >= 0.84,
+                proglacialSubtree,
+                CompiledJudgmentTree.branch(
+                        "MG-BRANCH-GLACIER-TONGUE-REACH",
+                        c -> c.skel().longitudinalProgress01() < 0.71
+                                && c.skel().supraElaIceSupply() >= 0.24
+                                && c.rawBedElevationM() >= c.localElaM() - 620.0,
+                        glacierCorridorSubtree,
+                        deglaciatedTroughSubtree
+                )
+        );
+
+        // Valley wall / foot-slope talus transition vs inner trough floor
+        CompiledJudgmentTree.Node<AlpinePointContext, AlpineSituation> valleyAndSlopeSubtree = CompiledJudgmentTree.softThresholdBranch(
+                "MG-BRANCH-WALL-TALUS-VS-FLOOR",
+                c -> (c.skel().troughCrossDistM() / Math.max(30.0, c.skel().troughHalfWidthM())) - 0.86,
+                0.10,
+                talusApronLeaf,
+                valleyFloorSubtree
+        );
+        if (revisedTerrain) {
+            valleyAndSlopeSubtree = CompiledJudgmentTree.priorityGroup(
+                    "MG-GROUP-COLD-PERIGLACIAL-FOOTSLOPE",
+                    List.of(new GuardedRule<>("EDGE-RELICT-ROCK-GLACIER-FOOTSLOPE", 100,
+                            GlaciatedAlpineModule::hasColdShadedDebrisSupply, rockGlacierLeaf)),
+                    valleyAndSlopeSubtree);
+        }
+
+        // Root structural partition: Summit Apex -> Connecting Arête/Col -> Cirque Amphitheatre -> Trough/Glacier/Outwash
+        var root = CompiledJudgmentTree.softThresholdBranch(
+                "MG-ROOT-SUMMIT-CONE",
+                c -> 58.0 - c.skel().distToSummitM(),
+                8.0,
+                summitSubtree,
+                CompiledJudgmentTree.softThresholdBranch(
+                        "MG-ROOT-RIDGE-CREST",
+                        c -> c.skel().ridgeCrestAffinity() - 0.56,
+                        0.08,
+                        crestSubtree,
+                        CompiledJudgmentTree.softThresholdBranch(
+                                "MG-ROOT-CIRQUE-AMPHITHEATRE",
+                                c -> c.skel().cirqueBowlAffinity() - 0.46,
+                                0.08,
+                                cirqueSubtree,
+                                valleyAndSlopeSubtree
+                        )
+                )
+        );
+
+        return new CompiledJudgmentTree<>("geolab:v6_glaciated_alpine_24_situations", root);
+    }
+
+    private static boolean hasColdShadedDebrisSupply(AlpinePointContext c) {
+        if (c.climate().moistureIndexIm() >= -17.0 || c.rawBedElevationM() >= c.localElaM() + 110.0) {
+            return false;
+        }
+        double meanLocalTempC = c.climate().meanSeaLevelTempC()
+                - c.rawBedElevationM() * c.climate().lapseRateCPerM();
+        double polewardAspect = -Math.signum(c.climate().latitudeDeg()) * Math.sin(c.skel().aspectAngleRad());
+        double cross = c.skel().troughCrossDistM() / Math.max(30.0, c.skel().troughHalfWidthM());
+        double progress = c.skel().longitudinalProgress01();
+        return meanLocalTempC <= 1.0 && polewardAspect >= 0.23 && cross >= 0.34 && cross <= 0.88
+                && progress >= 0.18 && progress < 0.63;
+    }
+
+    static final class AlpineDomainSynthesizer implements DomainSynthesizer {
+        private static final int POND_CACHE_SIZE = 64;
+        private final boolean revisedTerrain;
+        private final boolean alpineReaches;
+        private final boolean sculptedCrowns;
+        private final TectonicSkeletonExtractor.Geometry geometry;
+        private final AtomicReferenceArray<PondEntry> pondCache;
+        private volatile DrainageEntry drainageEntry;
+
+        private record DrainageEntry(FoundationFieldBus bus, AlpineDrainage drainage) {}
+
+        private record PondEntry(FoundationFieldBus fieldBus, PondCandidate candidate, int attempt,
+                                 boolean rockBasin, PondLayout layout) {
+            boolean matches(FoundationFieldBus bus, PondCandidate target, int candidateAttempt, boolean rock) {
+                return fieldBus == bus && candidate.equals(target) && attempt == candidateAttempt && rockBasin == rock;
+            }
+        }
+
+        AlpineDomainSynthesizer(V6WorldIdentity identity) {
+            revisedTerrain = identity.usesRevisedTerrain();
+            alpineReaches = identity.usesAlpineReaches();
+            sculptedCrowns = identity.usesSculptedCrowns();
+            geometry = TectonicSkeletonExtractor.Geometry.forWorld(identity);
+            pondCache = revisedTerrain ? new AtomicReferenceArray<>(POND_CACHE_SIZE) : null;
+        }
+
+        private TectonicSkeletonExtractor.SampledTerrainPoint samplePoint(FoundationFieldBus bus, int x, int z) {
+            return TectonicSkeletonExtractor.evaluatePoint(bus, x, z, geometry);
+        }
+
+        private double sampleBedrock(FoundationFieldBus bus, int x, int z) {
+            return TectonicSkeletonExtractor.evaluateBedrockElevationOnly(
+                    bus, x, z, geometry);
+        }
+
+        private SkeletonSample sampleSkeleton(FoundationFieldBus bus, int x, int z) {
+            return TectonicSkeletonExtractor.sampleAt(bus, x, z, geometry);
+        }
+
+        @Override
+        public V6ColumnProfile synthesizeColumn(FoundationFieldBus bus, int worldX, int worldZ, int mainAttempt) {
+            return synthesizeColumn(bus, worldX, worldZ, mainAttempt, true, true, true);
+        }
+
+        private V6ColumnProfile synthesizeColumn(FoundationFieldBus bus, int worldX, int worldZ,
+                                                int mainAttempt, boolean allowPondWater, boolean proveTalusSurface,
+                                                boolean proveTarnWater) {
+            long seed = bus.worldSeed();
+            var crust = bus.crustAt(worldX, worldZ);
+            var stress = bus.stressAt(worldX, worldZ);
+            var magma = bus.magmaAt(worldX, worldZ);
+            var geo = bus.geothermalAt(worldX, worldZ);
+            var climate = bus.climateAt(worldX, worldZ);
+            double elaM = bus.localElaElevationM(worldX, worldZ);
+            var sampledPoint = samplePoint(bus, worldX, worldZ);
+            SkeletonSample skel = sampledPoint.skeleton();
+
+            var summitLitho = bus.lithologyAt(worldX, (int) Math.round(skel.summitElevationM()), worldZ);
+
+            // Step 1: Single-pass continuous parametric bedrock elevation synthesis (H in metres above sea level)
+            double rawBedElevM = sampledPoint.continuousBedrockElevationM();
+
+            // Clamp strictly to natural carrier limits without tanh summit compression
+            rawBedElevM = V6DeterministicHash.clamp(rawBedElevM, -460.0, 4985.0);
+            int bedrockElevInt = (int) Math.round(rawBedElevM);
+            var exactBedLitho = bus.lithologyAt(worldX, bedrockElevInt, worldZ);
+            var deepBasalLitho = bus.lithologyAt(worldX, -800, worldZ);
+
+            AlpinePointContext ctx = new AlpinePointContext(
+                    worldX, worldZ, crust, stress, magma, geo, summitLitho, exactBedLitho,
+                    climate, elaM, skel, rawBedElevM
+            );
+            AlpineSituation situation = resolveSituation(ctx, sampledPoint.summitStyle());
+
+            // Estimate true local slope from fast analytical finite difference (4m baseline)
+            double hEast = sampleBedrock(bus, worldX + 4, worldZ);
+            double hNorth = sampleBedrock(bus, worldX, worldZ - 4);
+            double slopeTan = Math.hypot((hEast - rawBedElevM) / 4.0, (hNorth - rawBedElevM) / 4.0);
+
+            int bedrockTopY = V6WorldIdentity.toWorldY(rawBedElevM);
+            ScientificRockType surfaceBedrock = exactBedLitho.rockType();
+            var rockBasin = revisedTerrain && situation == AlpineSituation.OVERDEEPENED_TARN_CIRQUE
+                    ? AlpineMicroforms.pondCandidate(seed, worldX, worldZ) : null;
+            if (rockBasin != null) {
+                bedrockTopY -= (int) Math.round(1.6 * rockBasin.depressionAt(worldX, worldZ));
+                surfaceBedrock = bus.lithologyAt(worldX,
+                        V6WorldIdentity.toTrueElevationMetres(bedrockTopY), worldZ).rockType();
+            }
+
+            // Step 2: Material horizons, provenance-inherited clasts, ice phases, and wall-free tarns
+            ScientificDepositType depositType = null;
+            int depositBlocks = 0;
+            ScientificRockType clastRock = null;
+            int clastBlocks = 0;
+            IcePhase icePhase = IcePhase.NONE;
+            int iceBlocks = 0;
+            int cavityBlocks = 0;
+            int waterSurfaceY = V6ColumnProfile.NO_WATER;
+            SurfaceWaterKind waterKind = SurfaceWaterKind.NONE;
+            LithologyProvenanceVector provenance = skel.upstreamProvenance();
+
+            long colHash = V6DeterministicHash.hashCoords(seed ^ 0xC010_9911L, worldX, worldZ);
+            double rand01 = V6DeterministicHash.unitDouble(colHash);
+            boolean forceThermalAblation = (mainAttempt > 0 && geo.heatFluxMwM2() >= 105.0);
+            var pond = revisedTerrain && situation == AlpineSituation.DEBRIS_MANTLED_SEMI_ABLATED_GLACIER
+                    ? AlpineMicroforms.pondCandidate(seed, worldX, worldZ) : null;
+            var microforms = revisedTerrain ? AlpineMicroforms.sample(situation, ctx, seed, colHash, slopeTan, pond, alpineReaches) : null;
+            if ((geometry == TectonicSkeletonExtractor.Geometry.VALLEY
+                    || geometry == TectonicSkeletonExtractor.Geometry.DIVERSE
+                    || geometry == TectonicSkeletonExtractor.Geometry.STRUCTURAL)
+                    && (situation == AlpineSituation.PARABOLIC_U_TROUGH
+                    || situation == AlpineSituation.HANGING_TRIBUTARY_MOUTH
+                    || (situation == AlpineSituation.TERMINAL_AND_RECESSIONAL_MORAINE_LOOPS
+                    && microforms != null && microforms.depositDepth() == 0))) {
+                microforms = AlpineMicroforms.valleyDrift(ctx, seed, colHash, slopeTan);
+            }
+            boolean exposesIce = false;
+
+            if (microforms != null) {
+                depositType = microforms.deposit();
+                depositBlocks = microforms.depositDepth();
+                clastRock = microforms.clast();
+                clastBlocks = microforms.clastDepth();
+                icePhase = microforms.icePhase();
+                iceBlocks = microforms.iceDepth();
+                cavityBlocks = microforms.cavityDepth();
+                exposesIce = microforms.exposesIce();
+                if (allowPondWater && pond != null && iceBlocks >= 5) {
+                    waterSurfaceY = pondLayout(bus, pond, mainAttempt, false).waterYAt(worldX - pond.x(), worldZ - pond.z());
+                }
+                if (alpineReaches && situation == AlpineSituation.ACTIVE_VALLEY_GLACIER_TRUNK && iceBlocks >= 8) {
+                    var mixed = confluenceCargo(bus, ctx, iceBlocks);
+                    if (mixed != null) {
+                        provenance = mixed;
+                        icePhase = IcePhase.DEBRIS_MANTLED_ICE_CORE;
+                        depositType = ScientificDepositType.GLACIAL_TILL;
+                        depositBlocks = 1;
+                        clastRock = mixed.sampleClast(colHash ^ 0x77AAL);
+                        clastBlocks = 1;
+                        exposesIce = true;
+                    }
+                }
+            } else switch (situation) {
+                case LOW_GLACIATION_BROAD_SUMMIT_CAP -> {
+                    if (slopeTan < 0.42) {
+                        depositType = ScientificDepositType.WEATHERED_REGOLITH;
+                        depositBlocks = 1 + (rand01 < 0.45 ? 1 : 0);
+                    }
+                }
+                case SYMMETRIC_PYRAMIDAL_HORN, ASYMMETRIC_SKEWED_HORN,
+                     TALL_NARROW_MONOLITH_HORN, LOW_STOCKY_POLYHEDRAL_HORN,
+                     KNIFE_EDGED_ARETE, ASYMMETRIC_STRUCTURAL_RIDGE -> {
+                    // Steep frost-shattered bare rock faces; thin regolith only on low-angle ledges
+                    if (slopeTan < 0.35 && rand01 < 0.30) {
+                        depositType = ScientificDepositType.WEATHERED_REGOLITH;
+                        depositBlocks = 1;
+                    }
+                }
+                case GLACIAL_COL_SADDLE -> {
+                    if (slopeTan < 0.55) {
+                        depositType = ScientificDepositType.GLACIAL_TILL;
+                        depositBlocks = 1 + (int) (rand01 * 2.0);
+                    }
+                }
+                case ACCUMULATION_FIRN_CIRQUE -> {
+                    double bowlCapture = V6DeterministicHash.smoothRamp(0.34, 0.84, skel.cirqueBowlAffinity());
+                    double snowlineSupply = V6DeterministicHash.smoothRamp(-110.0, 70.0,
+                            rawBedElevM - elaM);
+                    double moistureSupply = V6DeterministicHash.smoothRamp(-42.0, 36.0,
+                            climate.moistureIndexIm());
+                    double slopeRetention = V6DeterministicHash.clamp(1.12 - 0.32 * slopeTan, 0.32, 1.0);
+                    double thermalLoss = geo.hydrothermalAnomaly() ? 0.45 : 1.0;
+                    double firnMass = bowlCapture * snowlineSupply * moistureSupply * slopeRetention * thermalLoss;
+                    iceBlocks = (int) Math.round(27.0 * firnMass);
+                    if (iceBlocks > 0) {
+                        depositType = ScientificDepositType.GLACIAL_TILL;
+                        depositBlocks = 1;
+                        icePhase = (geo.heatFluxMwM2() >= 105.0 || forceThermalAblation)
+                                ? IcePhase.TEMPERATE_PACKED_ICE
+                                : IcePhase.DENSE_GLACIER_CORE;
+                    }
+                }
+                case HANGING_SIDE_CIRQUE -> {
+                    double snowAvalancheFeed = V6DeterministicHash.smoothRamp(0.12, 0.64,
+                            skel.supraElaIceSupply());
+                    double shelteredBasin = V6DeterministicHash.smoothRamp(0.28, 0.76,
+                            skel.cirqueBowlAffinity());
+                    double shaded = 0.55 + 0.45 * V6DeterministicHash.smoothRamp(-0.05, 0.62,
+                            Math.cos(skel.aspectAngleRad() - Math.atan2(climate.windV(), climate.windU() + 1.0e-9)));
+                    iceBlocks = (int) Math.round(20.0 * snowAvalancheFeed * shelteredBasin * shaded);
+                    if (iceBlocks > 0) {
+                        depositType = ScientificDepositType.GLACIAL_TILL;
+                        depositBlocks = 1;
+                        icePhase = (geo.heatFluxMwM2() >= 105.0 || forceThermalAblation)
+                                ? IcePhase.TEMPERATE_PACKED_ICE
+                                : IcePhase.DENSE_GLACIER_CORE;
+                    }
+                }
+                case OVERDEEPENED_TARN_CIRQUE -> {
+                    // Wall-free overdeepened bedrock tarn: water fills ONLY columns whose natural bedrock/silt floor
+                    // lies strictly below the constant nucleus spill-sill elevation!
+                    int sillWorldY = V6WorldIdentity.toWorldY(skel.cirqueSpillSillM());
+                    if (bedrockTopY < sillWorldY - 1 && slopeTan < 0.65) {
+                        depositType = ScientificDepositType.ALLUVIAL_SILT;
+                        depositBlocks = 1;
+                    }
+                    int solidTop = bedrockTopY + depositBlocks;
+                    if (solidTop < sillWorldY && proveTarnWater) {
+                        waterSurfaceY = revisedTerrain
+                                ? rockBasin == null ? V6ColumnProfile.NO_WATER
+                                    : pondLayout(bus, rockBasin, mainAttempt, true)
+                                            .waterYAt(worldX - rockBasin.x(), worldZ - rockBasin.z())
+                                : sillWorldY;
+                    }
+                }
+                case BREACHED_OR_PERMEABLE_DRY_CIRQUE -> {
+                    if (slopeTan < 0.62) {
+                        depositType = ScientificDepositType.TALUS_BRECCIA;
+                        depositBlocks = 1 + (int) (rand01 * 2.0);
+                    }
+                }
+                case ACTIVE_VALLEY_GLACIER_TRUNK -> {
+                    depositType = ScientificDepositType.GLACIAL_TILL;
+                    depositBlocks = 1 + (rand01 < 0.4 ? 1 : 0);
+                    double centerFactor = 1.0 - V6DeterministicHash.clamp(
+                            skel.troughCrossDistM() / Math.max(25.0, skel.troughHalfWidthM()), 0.0, 1.0);
+                    iceBlocks = Math.max(8, (int) Math.round(12.0 + 34.0 * centerFactor * Math.min(1.2, skel.supraElaIceSupply())));
+                    icePhase = (geo.heatFluxMwM2() >= 105.0 || forceThermalAblation)
+                            ? IcePhase.TEMPERATE_PACKED_ICE
+                            : IcePhase.DENSE_GLACIER_CORE;
+                    // Medial moraine clast ribbon near valley center
+                    if (centerFactor > 0.84 && rand01 < 0.35) {
+                        icePhase = IcePhase.DEBRIS_MANTLED_ICE_CORE;
+                        clastRock = skel.upstreamProvenance().sampleClast(colHash ^ 0x77AAL);
+                        clastBlocks = 1;
+                    }
+                }
+                case CLEAN_RETREATING_ABLATION_TONGUE -> {
+                    depositType = ScientificDepositType.GLACIAL_TILL;
+                    depositBlocks = 1 + (int) (rand01 * 2.0);
+                    double snoutProgress = V6DeterministicHash.clamp((skel.longitudinalProgress01() - 0.48) / 0.24, 0.0, 0.95);
+                    double centerFactor = 1.0 - V6DeterministicHash.clamp(
+                            skel.troughCrossDistM() / Math.max(24.0, skel.troughHalfWidthM() * 0.85), 0.0, 1.0);
+                    double rawIce = ContactTransitionOperators.ablationSnoutIceThicknessM(22.0 * centerFactor, snoutProgress);
+                    iceBlocks = (int) Math.round(rawIce);
+                    if (iceBlocks > 0) {
+                        icePhase = IcePhase.ABLATING_SURFACE_ICE;
+                    }
+                }
+                case DEBRIS_MANTLED_SEMI_ABLATED_GLACIER -> {
+                    double snoutProgress = V6DeterministicHash.clamp((skel.longitudinalProgress01() - 0.46) / 0.26, 0.0, 0.92);
+                    double hummock = 0.75 + 0.45 * V6DeterministicHash.gradientNoise2D(seed ^ 0xDEB2_1501L, worldX / 22.0, worldZ / 22.0);
+                    double rawIce = ContactTransitionOperators.ablationSnoutIceThicknessM(18.0 * hummock, snoutProgress);
+                    iceBlocks = Math.max(4, (int) Math.round(rawIce));
+                    icePhase = IcePhase.DEBRIS_MANTLED_ICE_CORE;
+                    // Supraglacial debris mantle strictly inherited from upstream provenance
+                    depositType = ScientificDepositType.GLACIAL_TILL;
+                    depositBlocks = 1 + (rand01 < 0.55 ? 1 : 0);
+                    if (rand01 < 0.38) {
+                        clastRock = skel.upstreamProvenance().sampleClast(colHash ^ 0x33CCL);
+                        clastBlocks = 1;
+                    }
+                }
+                case GEOTHERMAL_ENHANCED_COLLAPSING_GLACIER -> {
+                    // High geothermal basal melting: thinned, pitted ice roof with subglacial meltwater cavity portals
+                    double collapseWave = V6DeterministicHash.gradientNoise2D(seed ^ 0x6E07_4E2AL, worldX / 18.0, worldZ / 18.0);
+                    depositType = ScientificDepositType.GLACIAL_TILL;
+                    depositBlocks = 1;
+                    if (collapseWave < -0.45) {
+                        // Collapsed thermokarst kettle / open meltwater conduit window
+                        iceBlocks = 0;
+                        icePhase = IcePhase.NONE;
+                        depositType = ScientificDepositType.ALLUVIAL_GRAVEL;
+                        depositBlocks = 1;
+                    } else {
+                        iceBlocks = 7 + (int) Math.round((collapseWave + 0.45) * 7.5);
+                        icePhase = IcePhase.TEMPERATE_PACKED_ICE;
+                        if (iceBlocks >= 8 && collapseWave > 0.15) {
+                            cavityBlocks = 3; // Subglacial ice cave portal with basal meltwater stream
+                        }
+                    }
+                }
+                case TERMINAL_AND_RECESSIONAL_MORAINE_LOOPS -> {
+                    depositType = ScientificDepositType.GLACIAL_TILL;
+                    double moraineCrest = 1.0 + 0.6 * V6DeterministicHash.ridgedFbm2D(seed ^ 0x402A_19EL, worldX / 34.0, worldZ / 34.0, 2);
+                    depositBlocks = Math.max(2, (int) Math.round(4.0 * moraineCrest));
+                    if (rand01 < 0.32) {
+                        clastRock = skel.upstreamProvenance().sampleClast(colHash ^ 0x91BBL);
+                        clastBlocks = 1 + (rand01 < 0.08 ? 1 : 0);
+                    }
+                }
+                case TALUS_CONES_AND_COLLUVIAL_APRONS -> {
+                    double maxReposeTan = Math.tan(Math.toRadians(exactBedLitho.frictionAngleDeg() + 2.5));
+                    if (slopeTan <= maxReposeTan) {
+                        depositType = ScientificDepositType.TALUS_BRECCIA;
+                        depositBlocks = 2 + (int) Math.round(rand01 * 3.0);
+                        if (rand01 < 0.22) {
+                            clastRock = skel.upstreamProvenance().sampleClast(colHash ^ 0x51A1L);
+                            clastBlocks = 1;
+                        }
+                    } else {
+                        depositType = ScientificDepositType.WEATHERED_REGOLITH;
+                        depositBlocks = 1;
+                    }
+                }
+                case RELICT_ROCK_GLACIER_TONGUE -> {
+                    // Transverse wrinkled periglacial boulder-ice tongue (non-periodic ridged flow lobes)
+                    double flowRidge = V6DeterministicHash.ridgedFbm2D(seed ^ 0x8C61_AC1EL, worldX / 24.0, worldZ / 24.0, 2);
+                    iceBlocks = 4 + (int) Math.round(2.0 * flowRidge);
+                    icePhase = IcePhase.DEBRIS_MANTLED_ICE_CORE;
+                    depositType = ScientificDepositType.WEATHERED_REGOLITH;
+                    depositBlocks = 2;
+                    clastRock = skel.upstreamProvenance().sampleClast(colHash ^ 0x88DDL);
+                    clastBlocks = 1;
+                }
+                case PARABOLIC_U_TROUGH, STEPPED_RIEGEL_AND_PATERNOSTER_BASINS, HANGING_TRIBUTARY_MOUTH -> {
+                    if (situation == AlpineSituation.STEPPED_RIEGEL_AND_PATERNOSTER_BASINS && exactBedLitho.ucsMpa() >= 195.0) {
+                        // Striated bare rock riegel bar
+                        depositBlocks = 0;
+                    } else if (slopeTan < 0.55) {
+                        depositType = (skel.troughCrossDistM() < 14.0)
+                                ? ScientificDepositType.ALLUVIAL_GRAVEL
+                                : ScientificDepositType.GLACIAL_TILL;
+                        depositBlocks = 1 + (int) (rand01 * 2.0);
+                    }
+                }
+                case PROGLACIAL_BRAIDED_OUTWASH_HEAD -> {
+                    if (slopeTan < 0.45) {
+                        double braid = Math.abs(V6DeterministicHash.gradientNoise2D(seed ^ 0xB2A1_D001L, worldX / 19.0, worldZ / 19.0));
+                        depositType = (braid < 0.16) ? ScientificDepositType.ALLUVIAL_SILT : ScientificDepositType.ALLUVIAL_GRAVEL;
+                        depositBlocks = 2 + (int) (rand01 * 3.0);
+                    } else {
+                        depositType = ScientificDepositType.WEATHERED_REGOLITH;
+                        depositBlocks = 1;
+                    }
+                }
+                case ALPINE_ANTECEDENT_GORGE_OUTLET -> {
+                    if (skel.troughCrossDistM() < 12.0 && slopeTan < 0.45) {
+                        depositType = ScientificDepositType.ALLUVIAL_GRAVEL;
+                        depositBlocks = 1 + (rand01 < 0.5 ? 1 : 0);
+                    }
+                }
+            }
+
+            if (revisedTerrain && proveTalusSurface && depositType == ScientificDepositType.TALUS_BRECCIA
+                    && !hasStableTalusSurface(bus, worldX, worldZ, mainAttempt, exactBedLitho.frictionAngleDeg())) {
+                depositType = ScientificDepositType.WEATHERED_REGOLITH;
+                depositBlocks = 1;
+                clastRock = null;
+                clastBlocks = 0;
+            }
+
+            if (revisedTerrain && iceBlocks == 0 && depositBlocks == 0 && clastBlocks == 0
+                    && waterSurfaceY == V6ColumnProfile.NO_WATER && skel.cirqueBowlAffinity() == 0.0
+                    && !drainageEligible(situation) && slopeTan >= 0.40) {
+                var ledge = AlpineBedrockLedges.apply(bus, worldX, worldZ, rawBedElevM,
+                        (hEast - rawBedElevM) / 4.0, (rawBedElevM - hNorth) / 4.0);
+                bedrockTopY = V6WorldIdentity.toWorldY(ledge.elevationM());
+                surfaceBedrock = ledge.exposedRock();
+            }
+            if (revisedTerrain && drainageEligible(situation)) {
+                var channel = drainage(bus).sampleAt(worldX, worldZ, alpineReaches);
+                if (channel != null && channel.dischargeShare() == 0.0) {
+                    depositType = ScientificDepositType.ALLUVIAL_GRAVEL;
+                    depositBlocks = 1;
+                    provenance = channel.localCargo();
+                } else if (channel != null) {
+                    bedrockTopY = channel.floorY();
+                    surfaceBedrock = bus.lithologyAt(worldX,
+                            V6WorldIdentity.toTrueElevationMetres(bedrockTopY), worldZ).rockType();
+                    depositType = null;
+                    depositBlocks = 0;
+                    clastRock = null;
+                    clastBlocks = 0;
+                    icePhase = IcePhase.NONE;
+                    iceBlocks = 0;
+                    cavityBlocks = 0;
+                    if (channel.frozen()) {
+                        icePhase = IcePhase.TEMPERATE_PACKED_ICE;
+                        iceBlocks = channel.waterY() - channel.floorY();
+                        exposesIce = true;
+                    } else {
+                        waterSurfaceY = channel.waterY();
+                        waterKind = SurfaceWaterKind.FLOWING;
+                    }
+                    provenance = channel.localCargo();
+                }
+            }
+            if (waterSurfaceY != V6ColumnProfile.NO_WATER && waterKind == SurfaceWaterKind.NONE) {
+                waterKind = SurfaceWaterKind.STANDING;
+            }
+
+            // Step 3: Elevation, slope, and geothermal-consistent snow cover
+            int snowBlocks = 0;
+            int snowLayers = 0;
+            int solidOrIceTopY = (icePhase == IcePhase.DEBRIS_MANTLED_ICE_CORE && iceBlocks > 0)
+                    ? (bedrockTopY + iceBlocks + depositBlocks + clastBlocks)
+                    : (bedrockTopY + depositBlocks + clastBlocks + iceBlocks);
+            double surfaceElevM = V6WorldIdentity.toTrueElevationMetres(solidOrIceTopY);
+
+            if (waterSurfaceY == V6ColumnProfile.NO_WATER
+                    && icePhase != IcePhase.DEBRIS_MANTLED_ICE_CORE
+                    && !exposesIce
+                    && !geo.hydrothermalAnomaly()) {
+                double aboveSnowlineM = surfaceElevM - (elaM - 180.0);
+                // Steep horn rock faces (> 53 deg, tan > 1.33) shed snow avalanches naturally!
+                if (aboveSnowlineM > 0.0 && slopeTan < 1.32 && climate.moistureIndexIm() > -45.0) {
+                    double snowDepthM = V6DeterministicHash.clamp(
+                            (aboveSnowlineM / 380.0) * (1.15 - 0.65 * slopeTan), 0.0, 3.2);
+                    if (sculptedCrowns && skel.distToSummitM() < 200.0) {
+                        double wind = Math.hypot(climate.windU(), climate.windV());
+                        double lee = -((hEast - rawBedElevM) * climate.windU()
+                                + (rawBedElevM - hNorth) * climate.windV()) / (4.0 * Math.max(1.0, wind));
+                        double retention = V6DeterministicHash.clamp(1.0 + 0.55 * lee
+                                + 0.45 * skel.cirqueBowlAffinity() - 0.28 * skel.ridgeCrestAffinity(), 0.25, 1.75);
+                        snowDepthM = Math.min(3.2, snowDepthM * V6DeterministicHash.lerp(retention, 1.0,
+                                V6DeterministicHash.smoothRamp(110.0, 200.0, skel.distToSummitM())));
+                    }
+                    snowBlocks = (int) Math.floor(snowDepthM);
+                    snowLayers = Math.min(7, (int) Math.round((snowDepthM - snowBlocks) * 7.0));
+                }
+            }
+
+            // Final guard ensuring total column height never exceeds TallWorldSpec.NATURAL_MAX_Y (4000)
+            int projectedTop = (waterSurfaceY != V6ColumnProfile.NO_WATER && waterSurfaceY > solidOrIceTopY)
+                    ? waterSurfaceY
+                    : (solidOrIceTopY + snowBlocks + (snowLayers > 0 ? 1 : 0));
+            if (projectedTop > 3996) {
+                int excess = projectedTop - 3996;
+                bedrockTopY -= excess;
+                if (waterSurfaceY != V6ColumnProfile.NO_WATER) waterSurfaceY -= excess;
+            }
+
+            return new V6ColumnProfile(
+                    worldX,
+                    worldZ,
+                    ID,
+                    situation.subsystemId(),
+                    situation.situationId(),
+                    bedrockTopY,
+                    deepBasalLitho.rockType(),
+                    surfaceBedrock,
+                    depositType,
+                    depositBlocks,
+                    clastRock,
+                    clastBlocks,
+                    icePhase,
+                    iceBlocks,
+                    cavityBlocks,
+                    waterSurfaceY,
+                    snowBlocks,
+                    snowLayers,
+                    provenance,
+                    slopeTan,
+                    geo.heatFluxMwM2(),
+                    waterKind
+            );
+        }
+
+        private AlpineSituation resolveSituation(AlpinePointContext ctx,
+                TectonicSkeletonExtractor.SummitStyle summitStyle) {
+            var skel = ctx.skel();
+            if (revisedTerrain && skel.distToSummitM() <= 58.0) {
+                return switch (summitStyle) {
+                    case BROAD_CAP -> AlpineSituation.LOW_GLACIATION_BROAD_SUMMIT_CAP;
+                    case NARROW_MONOLITH -> AlpineSituation.TALL_NARROW_MONOLITH_HORN;
+                    case STOCKY_POLYHEDRAL -> AlpineSituation.LOW_STOCKY_POLYHEDRAL_HORN;
+                    case ASYMMETRIC -> AlpineSituation.ASYMMETRIC_SKEWED_HORN;
+                    case SYMMETRIC -> AlpineSituation.SYMMETRIC_PYRAMIDAL_HORN;
+                };
+            }
+            if (revisedTerrain && skel.cirqueBowlAffinity() > 0.0 && skel.cirqueTarnEligible()
+                    && !ctx.isAridRegime() && ctx.bedLitho().rockType() != ScientificRockType.LIMESTONE
+                    && ctx.rawBedElevationM() < ctx.localElaM() - 45.0
+                    && ctx.rawBedElevationM() < skel.cirqueSpillSillM() - 1.0) {
+                return AlpineSituation.OVERDEEPENED_TARN_CIRQUE;
+            }
+            return (revisedTerrain ? REVISED_SITUATION_TREE : SITUATION_TREE).evaluatePayload(ctx);
+        }
+
+        private static boolean drainageEligible(AlpineSituation situation) {
+            return switch (situation) {
+                case PARABOLIC_U_TROUGH, STEPPED_RIEGEL_AND_PATERNOSTER_BASINS,
+                     HANGING_TRIBUTARY_MOUTH, PROGLACIAL_BRAIDED_OUTWASH_HEAD,
+                     ALPINE_ANTECEDENT_GORGE_OUTLET -> true;
+                default -> false;
+            };
+        }
+
+        private record IceFeed(int bed, int roof, double summitX, double summitZ, ScientificRockType source) {}
+
+        // Sample the unmantled ice geometry directly. Calling synthesizeColumn here
+        // would recurse into the same junction when following a neighboring arm.
+        private IceFeed iceFeed(FoundationFieldBus bus, int x, int z) {
+            var point = samplePoint(bus, x, z);
+            var s = point.skeleton();
+            double h = V6DeterministicHash.clamp(point.continuousBedrockElevationM(), -460, 4985);
+            var context = new AlpinePointContext(x, z, bus.crustAt(x, z), bus.stressAt(x, z),
+                    bus.magmaAt(x, z), bus.geothermalAt(x, z), bus.lithologyAt(x, (int) Math.round(s.summitElevationM()), z),
+                    bus.lithologyAt(x, (int) Math.round(h), z), bus.climateAt(x, z), bus.localElaElevationM(x, z), s, h);
+            if (resolveSituation(context, point.summitStyle()) != AlpineSituation.ACTIVE_VALLEY_GLACIER_TRUNK) return null;
+            int depth = activeIceDepth(bus, context);
+            if (depth < 8) return null;
+            int bed = V6WorldIdentity.toWorldY(h);
+            var rock = bus.lithologyAt((int) Math.round(s.primarySummitX()), (int) Math.round(s.summitElevationM()),
+                    (int) Math.round(s.primarySummitZ())).rockType();
+            return new IceFeed(bed, bed + depth, s.primarySummitX(), s.primarySummitZ(), rock);
+        }
+
+        private int activeIceDepth(FoundationFieldBus bus, AlpinePointContext c) {
+            int x = c.worldX(), z = c.worldZ();
+            double east = sampleBedrock(bus, x + 4, z);
+            double north = sampleBedrock(bus, x, z - 4);
+            double slope = Math.hypot(east - c.rawBedElevationM(), north - c.rawBedElevationM()) / 4.0;
+            return AlpineMicroforms.sample(AlpineSituation.ACTIVE_VALLEY_GLACIER_TRUNK, c, bus.worldSeed(),
+                    V6DeterministicHash.hashCoords(bus.worldSeed() ^ 0xC010_9911L, x, z), slope, null, true).iceDepth();
+        }
+
+        private LithologyProvenanceVector confluenceCargo(FoundationFieldBus bus, AlpinePointContext c, int depth) {
+            var s = c.skel();
+            if (depth < 8 || s.troughCrossDistM() > Math.min(4, 0.045 * s.troughHalfWidthM())) return null;
+            int x = c.worldX(), z = c.worldZ();
+            double dx = s.primarySummitX() - x, dz = s.primarySummitZ() - z;
+            double distance = Math.hypot(dx, dz);
+            if (distance < 1) return null;
+            double across = Math.clamp(s.troughHalfWidthM() * 0.16, 8, 15) / distance;
+            double along = Math.min(10, depth * 0.45) / distance;
+            int bed = V6WorldIdentity.toWorldY(c.rawBedElevationM());
+            for (int direction : new int[]{1, -1}) {
+                double ax = -direction * dz * along, az = direction * dx * along;
+                int lx = (int) Math.round(ax + dx * across), lz = (int) Math.round(az + dz * across);
+                int rx = (int) Math.round(ax - dx * across), rz = (int) Math.round(az - dz * across);
+                var left = iceFeed(bus, x + lx, z + lz);
+                if (left == null || left.roof() <= bed + depth + 1) continue;
+                var right = iceFeed(bus, x + rx, z + rz);
+                if (right == null || right.roof() <= bed + depth + 1
+                        || Math.hypot(left.summitX() - right.summitX(), left.summitZ() - right.summitZ()) < 120) continue;
+                if (connectedIce(bus, x, z, bed, depth, lx, lz)
+                        && connectedIce(bus, x, z, bed, depth, rx, rz)) {
+                    return LithologyProvenanceVector.blend(LithologyProvenanceVector.single(left.source()),
+                            left.roof() - left.bed(), LithologyProvenanceVector.single(right.source()), right.roof() - right.bed());
+                }
+            }
+            return null;
+        }
+
+        private boolean connectedIce(FoundationFieldBus bus, int x, int z, int bed, int depth, int dx, int dz) {
+            int roof = bed + depth;
+            int steps = Math.abs(dx) + Math.abs(dz);
+            for (int i = 1; i <= steps; i++) {
+                int ox = (int) Math.round((double) i * Math.abs(dx) / steps);
+                int oz = i - ox;
+                var feed = iceFeed(bus, x + Integer.signum(dx) * ox, z + Integer.signum(dz) * oz);
+                if (feed == null || Math.min(roof, feed.roof()) - Math.max(bed, feed.bed()) < 4) return false;
+                bed = feed.bed();
+                roof = feed.roof();
+            }
+            return true;
+        }
+
+        AlpineDrainage drainage(FoundationFieldBus bus) {
+            DrainageEntry current = drainageEntry;
+            if (current != null && current.bus() == bus) return current.drainage();
+            synchronized (this) {
+                current = drainageEntry;
+                if (current == null || current.bus() != bus) {
+                    var network = new AlpineDrainage(bus.worldSeed(), (x, z) -> {
+                        var point = samplePoint(bus, x, z);
+                        var skeleton = point.skeleton();
+                        int elevation = (int) Math.round(point.continuousBedrockElevationM());
+                        var lithology = bus.lithologyAt(x, elevation, z);
+                        var climate = bus.climateAt(x, z);
+                        var context = new AlpinePointContext(x, z, bus.crustAt(x, z), bus.stressAt(x, z),
+                                bus.magmaAt(x, z), bus.geothermalAt(x, z),
+                                bus.lithologyAt(x, (int) Math.round(skeleton.summitElevationM()), z), lithology,
+                                climate, bus.localElaElevationM(x, z), skeleton, point.continuousBedrockElevationM());
+                        AlpineSituation situation = alpineReaches ? resolveSituation(context, point.summitStyle())
+                                : REVISED_SITUATION_TREE.evaluatePayload(context);
+                        double waterBalance = surfaceWaterBalance(climate, elevation, lithology.permeabilityLog10());
+                        boolean alluvial = alpineReaches && skeleton.troughHalfWidthM() >= 45.0
+                                && (situation == AlpineSituation.PROGLACIAL_BRAIDED_OUTWASH_HEAD
+                                || situation == AlpineSituation.PARABOLIC_U_TROUGH
+                                || situation == AlpineSituation.STEPPED_RIEGEL_AND_PATERNOSTER_BASINS);
+                        return new AlpineDrainage.TerrainPoint(V6WorldIdentity.toWorldY(point.continuousBedrockElevationM()),
+                                waterBalance, drainageEligible(situation), lithology.rockType(), alluvial,
+                                alpineReaches && situation == AlpineSituation.HANGING_TRIBUTARY_MOUTH
+                                        ? skeleton.hangingDropM() : 0.0,
+                                climate.meanSeaLevelTempC() - climate.lapseRateCPerM() * elevation <= -3.0);
+                    });
+                    current = new DrainageEntry(bus, network);
+                    drainageEntry = current;
+                }
+                return current.drainage();
+            }
+        }
+
+        private static double surfaceWaterBalance(FoundationFieldBus.PlanetaryClimateSample climate,
+                                                   int elevation, double permeability) {
+            double localTemperature = climate.meanSeaLevelTempC() - climate.lapseRateCPerM() * elevation;
+            double evaporativeDemand = Math.max(0.0, localTemperature + 5.0) * 30.0;
+            double infiltration = climate.annualPrecipMm()
+                    * V6DeterministicHash.smoothRamp(-15.0, -10.5, permeability);
+            return climate.annualPrecipMm() - evaporativeDemand - infiltration;
+        }
+
+        private PondLayout pondLayout(FoundationFieldBus bus, PondCandidate candidate, int attempt, boolean rock) {
+            int slot = (int) V6DeterministicHash.hashCoords(0L, candidate.x(), candidate.z()) & (POND_CACHE_SIZE - 1);
+            var cached = pondCache.get(slot);
+            if (cached != null && cached.matches(bus, candidate, attempt, rock)) {
+                return cached.layout();
+            }
+            synchronized (pondCache) {
+                cached = pondCache.get(slot);
+                if (cached != null && cached.matches(bus, candidate, attempt, rock)) {
+                    return cached.layout();
+                }
+                var layout = AlpineMicroforms.provePond(candidate, (x, z) -> {
+                    V6ColumnProfile profile = synthesizeColumn(bus, x, z, attempt, false, false, false);
+                    boolean supportsWater = rock
+                            ? AlpineSituation.OVERDEEPENED_TARN_CIRQUE.situationId().equals(profile.situationId())
+                            : AlpineSituation.DEBRIS_MANTLED_SEMI_ABLATED_GLACIER.situationId()
+                                    .equals(profile.situationId()) && profile.iceThicknessBlocks() >= 5;
+                    if (rock && supportsWater) {
+                        int elevation = V6WorldIdentity.toTrueElevationMetres(profile.bedrockTopY());
+                        var bed = bus.lithologyAt(x, elevation, z);
+                        supportsWater = bed.permeabilityLog10() < -13.2
+                                && surfaceWaterBalance(bus.climateAt(x, z), elevation, bed.permeabilityLog10()) > 0.0;
+                    }
+                    return new PondSurface(profile.solidOrIceTopY(), supportsWater, profile.hasStandingWater());
+                });
+                pondCache.set(slot, new PondEntry(bus, candidate, attempt, rock, layout));
+                return layout;
+            }
+        }
+
+        private boolean hasStableTalusSurface(FoundationFieldBus bus, int x, int z, int attempt, double frictionDeg) {
+            V6ColumnProfile east = synthesizeColumn(bus, x + 8, z, attempt, false, false, false);
+            V6ColumnProfile west = synthesizeColumn(bus, x - 8, z, attempt, false, false, false);
+            V6ColumnProfile south = synthesizeColumn(bus, x, z + 8, attempt, false, false, false);
+            V6ColumnProfile north = synthesizeColumn(bus, x, z - 8, attempt, false, false, false);
+            double dx = maximumSurfaceDifference(east, west) / 16.0;
+            double dz = maximumSurfaceDifference(south, north) / 16.0;
+            return Math.hypot(dx, dz) <= Math.tan(Math.toRadians(V6DeterministicHash.clamp(frictionDeg, 29.0, 38.5)));
+        }
+
+        private static double maximumSurfaceDifference(V6ColumnProfile a, V6ColumnProfile b) {
+            int aLow = a.depositType() == ScientificDepositType.TALUS_BRECCIA ? a.bedrockTopY() : a.solidOrIceTopY();
+            int bLow = b.depositType() == ScientificDepositType.TALUS_BRECCIA ? b.bedrockTopY() : b.solidOrIceTopY();
+            return Math.max(Math.abs(a.solidOrIceTopY() - bLow), Math.abs(b.solidOrIceTopY() - aLow));
+        }
+
+        @Override
+        public com.geolab.worldgen.v6.spi.LithologyProvenanceVector expectedUpstreamProvenance(
+                FoundationFieldBus bus, int worldX, int worldZ) {
+            if (revisedTerrain) {
+                var point = samplePoint(bus, worldX, worldZ);
+                var skeleton = point.skeleton();
+                double elevation = V6DeterministicHash.clamp(point.continuousBedrockElevationM(), -460.0, 4985.0);
+                var context = new AlpinePointContext(worldX, worldZ, bus.crustAt(worldX, worldZ),
+                        bus.stressAt(worldX, worldZ), bus.magmaAt(worldX, worldZ), bus.geothermalAt(worldX, worldZ),
+                        bus.lithologyAt(worldX, (int) Math.round(skeleton.summitElevationM()), worldZ),
+                        bus.lithologyAt(worldX, (int) Math.round(elevation), worldZ), bus.climateAt(worldX, worldZ),
+                        bus.localElaElevationM(worldX, worldZ), skeleton, elevation);
+                var situation = resolveSituation(context, point.summitStyle());
+                if (alpineReaches && situation == AlpineSituation.ACTIVE_VALLEY_GLACIER_TRUNK
+                        && skeleton.troughCrossDistM() <= 4) {
+                    var mixed = confluenceCargo(bus, context, activeIceDepth(bus, context));
+                    if (mixed != null) return mixed;
+                }
+                if (drainageEligible(situation)) {
+                    var channel = drainage(bus).sampleAt(worldX, worldZ, alpineReaches);
+                    if (channel != null) return channel.localCargo();
+                }
+                return skeleton.upstreamProvenance();
+            }
+            return sampleSkeleton(bus, worldX, worldZ).upstreamProvenance();
+        }
+
+        @Override
+        public long estimatedRetainedBytes() {
+            return revisedTerrain ? 96L * 1024L + AlpineDrainage.MAX_RETAINED_BYTES : 0L;
+        }
+
+        @Override
+        public List<BoundaryConnection> auditConnections(FoundationFieldBus bus, int minX, int minZ,
+                int maxXExclusive, int maxZExclusive, int attempt) {
+            if (!revisedTerrain) return List.of();
+            var connections = new ArrayList<BoundaryConnection>();
+            int windowSize = AlpineDrainage.WINDOW_SIZE_M;
+            for (int wz = Math.floorDiv(minZ, windowSize); wz <= Math.floorDiv(maxZExclusive - 1, windowSize); wz++) {
+                for (int wx = Math.floorDiv(minX, windowSize); wx <= Math.floorDiv(maxXExclusive - 1, windowSize); wx++) {
+                    for (var edge : drainage(bus).connectionsAtWindow(wx * windowSize, wz * windowSize)) {
+                        if (edge.sourceX() < minX || edge.sourceX() >= maxXExclusive
+                                || edge.sourceZ() < minZ || edge.sourceZ() >= maxZExclusive) continue;
+                        var emitted = new PortState(Long.toUnsignedString(edge.edgeId()),
+                                new ElevationGradePort(V6WorldIdentity.toTrueElevationMetres(edge.sourceFloorY() + 1),
+                                        edge.grade(), 3.0),
+                                new HydroCryoPhasePort(BoundaryPortContract.maskOf(HydroCryoPhase.COLD_CHANNEL_RUNOFF),
+                                        Math.max(0.15, edge.localContributingAreaM2() / 4096.0)),
+                                new SedimentCargoPort(BoundaryPortContract.maskOf(GrainClass.COARSE_BRAIDED_GRAVEL),
+                                        edge.expectedSourceProvenance()), BaseLevelRegime.GLACIAL_VALLEY_FLOOR);
+                        connections.add(new BoundaryConnection(Long.toUnsignedString(edge.edgeId()), edge.sourceX(),
+                                edge.sourceZ(), edge.targetX(), edge.targetZ(), edge.sourceFloorY(), edge.targetFloorY(),
+                                emitted, CHANNEL_ACCEPTANCE, edge.expectedSourceProvenance(),
+                                edge.expectedTargetProvenance(), edge.boundaryOutlet()));
+                    }
+                }
+            }
+            return List.copyOf(connections);
+        }
+
+        @Override
+        public PortState emittedOutletPort(FoundationFieldBus bus, int worldX, int worldZ) {
+            return emittedOutletPort(bus, worldX, worldZ, 0);
+        }
+
+        @Override
+        public PortState emittedOutletPort(FoundationFieldBus bus, int worldX, int worldZ, int mainAttempt) {
+            V6ColumnProfile col = synthesizeColumn(bus, worldX, worldZ, mainAttempt);
+            return emittedOutletPort(bus, worldX, worldZ, mainAttempt, col);
+        }
+
+        @Override
+        public PortState emittedOutletPort(FoundationFieldBus bus, int worldX, int worldZ, int mainAttempt,
+                                           V6ColumnProfile col) {
+            SkeletonSample skel = sampleSkeleton(bus, worldX, worldZ);
+            AlpineSituation matched = AlpineSituation.PARABOLIC_U_TROUGH;
+            for (AlpineSituation s : AlpineSituation.values()) {
+                if (s.situationId().equals(col.situationId())) {
+                    matched = s;
+                    break;
+                }
+            }
+            double elevM = V6WorldIdentity.toTrueElevationMetres(col.solidOrIceTopY());
+            double qSpec = Math.max(0.15, skel.supraElaIceSupply() * 2.4);
+            var channel = revisedTerrain && col.surfaceWaterKind() == SurfaceWaterKind.FLOWING
+                    ? drainage(bus).sampleAt(worldX, worldZ) : null;
+            return new PortState(
+                    matched.situationId(),
+                    new ElevationGradePort(channel == null ? elevM : V6WorldIdentity.toTrueElevationMetres(col.waterSurfaceY()),
+                            channel == null ? skel.longitudinalSlope() : channel.grade(), skel.troughHalfWidthM() * 2.0),
+                    new HydroCryoPhasePort(channel == null ? matched.emittedPhaseMask()
+                            : BoundaryPortContract.maskOf(HydroCryoPhase.COLD_CHANNEL_RUNOFF),
+                            channel == null ? qSpec : channel.dischargeShare()
+                                    * Math.max(0.15, channel.localContributingAreaM2() / 4096.0)),
+                    new SedimentCargoPort(matched.emittedGrainMask(), col.provenance()),
+                    matched.baseLevelRegime()
+            );
+        }
+    }
+}

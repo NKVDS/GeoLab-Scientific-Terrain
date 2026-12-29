@@ -38,6 +38,15 @@ public final class TallWorldContractTest {
                 "S2 preset classification stays distinct from V5 S1");
         check(TallWorldSpec.forPreset(TallWorldSpec.S2_SEEDED_ALPINE_PRESET).equals(spec),
                 "S2 seeded alpine preset resolves canonical 8192 recipe");
+        check(TallWorldSpec.V6_SCIENTIFIC_TERRAIN_PRESET.equals("geolab:v6_scientific_terrain"),
+                "V6 scientific terrain preset ID");
+        check(TallWorldSpec.isScientificRegionPreset(TallWorldSpec.V6_SCIENTIFIC_TERRAIN_PRESET)
+                        && TallWorldSpec.isV6Preset(TallWorldSpec.V6_SCIENTIFIC_TERRAIN_PRESET)
+                        && !TallWorldSpec.isV5S2Preset(TallWorldSpec.V6_SCIENTIFIC_TERRAIN_PRESET)
+                        && !TallWorldSpec.isV5S1Preset(TallWorldSpec.V6_SCIENTIFIC_TERRAIN_PRESET),
+                "V6 preset classification stays distinct from V5 S1 and S2");
+        check(TallWorldSpec.forPreset(TallWorldSpec.V6_SCIENTIFIC_TERRAIN_PRESET).equals(spec),
+                "V6 scientific terrain preset resolves canonical 8192 recipe");
         check(spec.minY() == -2048 && spec.maxBlockY() == 6143, "8192 block interval is fixed");
         check(spec.maxYExclusive() == 6144 && spec.logicalHeight() == 8192, "exclusive and logical bounds");
         check(spec.naturalMinY() == -1500 && spec.naturalMaxY() == 4000, "natural envelope remains below capacity");

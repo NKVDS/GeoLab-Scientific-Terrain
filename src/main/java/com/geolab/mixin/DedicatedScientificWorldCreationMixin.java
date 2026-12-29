@@ -8,6 +8,8 @@ import com.geolab.worldgen.v5.S2SeededAlpineChunkGenerator;
 import com.geolab.worldgen.v5.V5S1ProductionAdmission;
 import com.geolab.worldgen.v5.V5S1ChunkGenerator;
 import com.geolab.worldgen.v5.V5S1SceneGenerator;
+import com.geolab.worldgen.v6.carrier.V6ChunkGenerator;
+import com.geolab.worldgen.v6.carrier.V6ProductionAdmission;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.WorldDimensions;
@@ -33,16 +35,25 @@ abstract class DedicatedScientificWorldCreationMixin {
                                                         CallbackInfoReturnable<WorldDimensions> callback) {
         if (!TallWorldRecipeGate.permits(this.levelType)) return;
         TallWorldSpec recipe = TallWorldRecipeGate.require(this.levelType);
-        var capabilities = (TallWorldSpec.isV5S1Preset(this.levelType)
-                || TallWorldSpec.isV5S2Preset(this.levelType))
-                ? V5S1ProductionAdmission.capabilities()
-                : TallWorldProductionAdmission.capabilities();
+        var capabilities = TallWorldSpec.isV6Preset(this.levelType)
+                ? V6ProductionAdmission.capabilities()
+                : (TallWorldSpec.isV5S1Preset(this.levelType)
+                    || TallWorldSpec.isV5S2Preset(this.levelType))
+                    ? V5S1ProductionAdmission.capabilities()
+                    : TallWorldProductionAdmission.capabilities();
         TallWorldAdmission.requireCommit(recipe.presetId(), recipe, capabilities, false);
     }
 
     @Inject(method = "create", at = @At("RETURN"))
     private void geolab$requireShelteredSnowIdentity(HolderLookup.Provider registries,
                                                    CallbackInfoReturnable<WorldDimensions> callback) {
+        if (TallWorldSpec.isV6Preset(this.levelType)) {
+            boolean v6Matches = callback.getReturnValue().get(LevelStem.OVERWORLD)
+                    .map(stem -> stem.generator() instanceof V6ChunkGenerator)
+                    .orElse(false);
+            if (!v6Matches) throw new IllegalStateException("V6 preset has incompatible generator identity");
+            return;
+        }
         if (TallWorldSpec.isV5S2Preset(this.levelType)) {
             boolean s2Matches = callback.getReturnValue().get(LevelStem.OVERWORLD)
                     .map(stem -> stem.generator() instanceof S2SeededAlpineChunkGenerator generator

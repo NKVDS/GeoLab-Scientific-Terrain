@@ -176,8 +176,8 @@ public final class Tier1UIWizardTest implements E2ETestSuite {
             var json = JsonParser.parseString(content).getAsJsonObject();
             var values = json.getAsJsonArray("values");
             E2EAssert.assertEquals(1, values.size(), "normal.json must expose exactly 1 canonical preset");
-            E2EAssert.assertEquals("geolab:s2_seeded_alpine", values.get(0).getAsString(),
-                    "Canonical normal preset must be geolab:s2_seeded_alpine");
+            E2EAssert.assertEquals("geolab:v6_scientific_terrain", values.get(0).getAsString(),
+                    "Canonical normal preset must be geolab:v6_scientific_terrain");
         }));
 
         cases.add(new E2ETestCase("T1_F18_04_S2SeededAlpineJsonDefinition",

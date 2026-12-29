@@ -36,6 +36,7 @@
   "geolab.command.natural_directory": "GeoLab TEST detector criteria (not morphology certification):",
   "geolab.command.natural_unavailable": "Natural TEST locating is unavailable: no independently observed detector directory is bound.",
   "geolab.title": "GeoLab",
+  "generator.geolab.v6_scientific_terrain": "Scientific Terrain System (V6 Scientific Materialism · Glaciated Alpine)",
   "generator.geolab.s2_seeded_alpine": "Alpine High-Cold Scientific Terrain (S2 Seeded Mainline)",
   "generator.geolab.scientific_region_terrain": "Scientific Region Terrain",
   "generator.geolab.scientific_region_terrain_playable": "Scientific Region Terrain (V5 S1 Playable Prototype)",

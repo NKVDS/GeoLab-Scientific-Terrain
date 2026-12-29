@@ -59,6 +59,7 @@ public record TallWorldSpec(
     public static final String SCIENTIFIC_REGION_EXPANDED_DRAINING_FINITE_PRESET =
             "geolab:scientific_region_terrain_expanded_draining_finite";
     public static final String S2_SEEDED_ALPINE_PRESET = "geolab:s2_seeded_alpine";
+    public static final String V6_SCIENTIFIC_TERRAIN_PRESET = "geolab:v6_scientific_terrain";
     public static final int MIN_Y = -2048;
     public static final int HEIGHT = 8192;
     public static final int MAX_BLOCK_Y = MIN_Y + HEIGHT - 1;
@@ -140,7 +141,13 @@ public record TallWorldSpec(
                 || SCIENTIFIC_REGION_HETEROGENEOUS_SNOW_FINITE_PRESET.equals(selectedPresetId)
                 || SCIENTIFIC_REGION_EXPANDED_DRAINING_PRESET.equals(selectedPresetId)
                 || SCIENTIFIC_REGION_EXPANDED_DRAINING_FINITE_PRESET.equals(selectedPresetId)
-                || S2_SEEDED_ALPINE_PRESET.equals(selectedPresetId);
+                || S2_SEEDED_ALPINE_PRESET.equals(selectedPresetId)
+                || V6_SCIENTIFIC_TERRAIN_PRESET.equals(selectedPresetId);
+    }
+
+    /** V6 Scientific Materialism dual-batch preset uses its own V6WorldIdentity lifecycle. */
+    public static boolean isV6Preset(String selectedPresetId) {
+        return V6_SCIENTIFIC_TERRAIN_PRESET.equals(selectedPresetId);
     }
 
     /** Seeded S2 alpine preset uses its own S2 identity/compliance lifecycle. */

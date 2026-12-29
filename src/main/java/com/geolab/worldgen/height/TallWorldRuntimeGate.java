@@ -7,6 +7,9 @@ import com.geolab.worldgen.v5.S2WorldLifecycle;
 import com.geolab.worldgen.v5.V5S1ChunkGenerator;
 import com.geolab.worldgen.v5.V5S1WorldLifecycle;
 import com.geolab.worldgen.v5.V5S1ProductionAdmission;
+import com.geolab.worldgen.v6.carrier.V6ChunkGenerator;
+import com.geolab.worldgen.v6.carrier.V6ProductionAdmission;
+import com.geolab.worldgen.v6.carrier.V6WorldLifecycle;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
@@ -57,6 +60,8 @@ public final class TallWorldRuntimeGate {
             throw new IllegalStateException("V5 generator differs from its saved scene identity");
         if (overworld.generator() instanceof S2SeededAlpineChunkGenerator s2 && !S2WorldLifecycle.matches(data, s2))
             throw new IllegalStateException("S2 generator differs from its saved creation identity");
+        if (overworld.generator() instanceof V6ChunkGenerator v6 && !V6WorldLifecycle.matches(data, v6))
+            throw new IllegalStateException("V6 generator differs from its saved creation identity");
         for (var entry : effectiveDimensions.entrySet()) {
             if (!entry.getKey().equals(LevelStem.OVERWORLD) && hasUnadmittedTallTuple(entry.getValue()))
                 throw new IllegalStateException("Scientific world identity does not authorize additional tall dimensions");
@@ -71,6 +76,10 @@ public final class TallWorldRuntimeGate {
         if (stem.generator() instanceof S2SeededAlpineChunkGenerator s2) {
             return s2.hasBoundIdentity()
                     && s2.getMinY() == TallWorldSpec.MIN_Y && s2.getGenDepth() == TallWorldSpec.HEIGHT;
+        }
+        if (stem.generator() instanceof V6ChunkGenerator v6) {
+            return v6.hasBoundIdentity()
+                    && v6.getMinY() == TallWorldSpec.MIN_Y && v6.getGenDepth() == TallWorldSpec.HEIGHT;
         }
         if (!(stem.generator() instanceof NoiseBasedChunkGenerator noise)) return false;
         requireSupportedGenerationAlgorithms(noise.generatorSettings().value());
@@ -133,6 +142,8 @@ public final class TallWorldRuntimeGate {
             return ScientificTallCodecBounds.tallTuple(generator.getMinY(), generator.getGenDepth());
         if (stem.generator() instanceof S2SeededAlpineChunkGenerator generator)
             return ScientificTallCodecBounds.tallTuple(generator.getMinY(), generator.getGenDepth());
+        if (stem.generator() instanceof V6ChunkGenerator generator)
+            return ScientificTallCodecBounds.tallTuple(generator.getMinY(), generator.getGenDepth());
         if (stem.generator() instanceof NoiseBasedChunkGenerator generator) {
             NoiseSettings noise = generator.generatorSettings().value().noiseSettings();
             return ScientificTallCodecBounds.tallTuple(noise.minY(), noise.height());
@@ -152,10 +163,12 @@ public final class TallWorldRuntimeGate {
                         || !ScientificTallCodecBounds.tallTuple(stem.type().value().minY(), stem.type().value().height())
                         || stem.type().value().logicalHeight() != TallWorldSpec.HEIGHT
                         || !hasAdmittedGenerator(stem)
-                        || !(stem.generator() instanceof V5S1ChunkGenerator
-                                || stem.generator() instanceof S2SeededAlpineChunkGenerator
-                            ? V5S1ProductionAdmission.capabilities().h1bReady()
-                            : TallWorldProductionAdmission.capabilities().h1bReady())) {
+                        || !(stem.generator() instanceof V6ChunkGenerator
+                            ? V6ProductionAdmission.capabilities().h1bReady()
+                            : (stem.generator() instanceof V5S1ChunkGenerator
+                                    || stem.generator() instanceof S2SeededAlpineChunkGenerator)
+                                ? V5S1ProductionAdmission.capabilities().h1bReady()
+                                : TallWorldProductionAdmission.capabilities().h1bReady())) {
                     throw new IllegalStateException("Scientific 8192 world cannot instantiate before H1b admission: "
                             + entry.getKey().identifier());
                 }

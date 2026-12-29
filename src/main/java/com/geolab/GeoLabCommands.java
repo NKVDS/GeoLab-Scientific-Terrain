@@ -24,6 +24,14 @@ import com.geolab.worldgen.v5.climate.PlanetaryCoordinateSystem;
 import com.geolab.worldgen.v5.dag.S2CommandDiagnostics;
 import com.geolab.worldgen.v5.dag.S2MacroPatchEngine;
 import com.geolab.worldgen.v5.dag.S2ObservationSearch;
+import com.geolab.worldgen.v6.carrier.V6ChunkGenerator;
+import com.geolab.worldgen.v6.carrier.V6CommandDiagnostics;
+import com.geolab.worldgen.v6.carrier.V6ObservationSearch;
+import com.geolab.worldgen.v6.carrier.V6ScenicSpawn;
+import com.geolab.worldgen.v6.carrier.V6WorldLifecycle;
+import com.geolab.worldgen.v6.core.V6PipelineEngine;
+import com.geolab.worldgen.v6.core.V6WorldAccess;
+import com.geolab.worldgen.v6.core.V6WorldIdentity;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -105,6 +113,12 @@ public final class GeoLabCommands {
             Optional<S2MacroPatchEngine> engine
     ) {}
 
+    private record V6Context(
+            V6ChunkGenerator generator,
+            V6WorldIdentity identity,
+            V6PipelineEngine engine
+    ) {}
+
     private GeoLabCommands() {}
 
     /** Bind only a world/profile-specific observation directory; registration is not morphology evidence. */
@@ -133,6 +147,9 @@ public final class GeoLabCommands {
                         .executes(c -> executeFields(c, null))
                         .then(Commands.argument("id", StringArgumentType.word())
                                 .suggests((c, b) -> {
+                                    if (tryV6Context(c.getSource()).isPresent()) {
+                                        return SharedSuggestionProvider.suggest(V6CommandDiagnostics.registeredFieldIds(), b);
+                                    }
                                     var s2Opt = tryS2Context(c.getSource());
                                     if (s2Opt.isPresent() && s2Opt.get().engine().isPresent()) {
                                         return SharedSuggestionProvider.suggest(
@@ -147,6 +164,10 @@ public final class GeoLabCommands {
                         .then(Commands.literal("operators").executes(c -> executePerf(c, true))))
                 .then(Commands.literal("list").executes(GeoLabCommands::executeList))
                 .then(Commands.literal("cancel").executes(GeoLabCommands::executeCancel))
+                .then(Commands.literal("skyline")
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .executes(c -> beginV6Skyline(c, false))
+                        .then(Commands.literal("go").executes(c -> beginV6Skyline(c, true))))
                 .then(branch("locate", false))
                 .then(branch("tp", true))
                 .then(Commands.literal("observe")
@@ -174,6 +195,9 @@ public final class GeoLabCommands {
                 .then(Commands.literal("rock")
                         .then(Commands.argument("rock_type", StringArgumentType.word())
                                 .suggests((c, b) -> {
+                                    if (tryV6Context(c.getSource()).isPresent()) {
+                                        return SharedSuggestionProvider.suggest(V6ObservationSearch.ROCK_TYPES_BY_KEY.keySet(), b);
+                                    }
                                     var s2Opt = tryS2Context(c.getSource());
                                     if (s2Opt.isPresent() && s2Opt.get().engine().isPresent()) {
                                         return SharedSuggestionProvider.suggest(S2ObservationSearch.ROCK_TYPES_BY_KEY.keySet(), b);
@@ -188,6 +212,9 @@ public final class GeoLabCommands {
                             try {
                                 ServerLevel level = c.getSource().getLevel();
                                 ChunkGenerator gen = level.getChunkSource().getGenerator();
+                                if (gen instanceof V6ChunkGenerator) {
+                                    return SharedSuggestionProvider.suggest(V6ObservationSearch.SITUATION_LABELS.keySet(), b);
+                                }
                                 if (gen instanceof S2SeededAlpineChunkGenerator s2Gen) {
                                     return s2Gen.macroPatchEngine().isPresent()
                                             ? SharedSuggestionProvider.suggest(S2ObservationSearch.landformLabels(s2Gen.modelVersion()).keySet(), b)
@@ -215,7 +242,21 @@ public final class GeoLabCommands {
         boolean isOp = Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source);
 
         List<String> lines = new ArrayList<>();
-        if (gen instanceof S2SeededAlpineChunkGenerator s2Gen) {
+        if (gen instanceof V6ChunkGenerator v6Gen) {
+            String sys = v6Gen.boundIdentity().map(V6WorldIdentity::designatedSystemId).orElse("geolab:glaciated_alpine");
+            lines.add("【GeoLab V6 科学唯物主义指令导航】双批次门禁管线 (PG → PC → MG → MC) · 系统=" + sys);
+            lines.add("· /geolab status — V6 世界身份、行星气候骨架与 8192 包络体检");
+            lines.add("· /geolab climate — 脚下三圈环流纬带、局地雪线 ELA 与温度梯度");
+            lines.add("· /geolab planet — 切换顶部行星地理定位仪 HUD（客户端）");
+            lines.add("· /geolab explain — 剖析预批次地球物理场、主批次情况判断树与物源守恒层序");
+            lines.add("· /geolab fields [id] — 查看 FoundationFieldBus 开放物理场总线通道读数");
+            lines.add("· /geolab list — 查看 24 种具体高山情况与 16 种自有地质基岩目录");
+            if (isOp) {
+                lines.add("· /geolab locate|tp <具体情况> [半径] 及 locate|tp rock <岩石名> [半径]");
+                lines.add("· /geolab perf — 双批次无锁单飞缓存命中与内存驻留诊断");
+                lines.add("· /geolab skyline [go] — 查找近距离山峰观景机位；go 仅允许创造或旁观模式");
+            }
+        } else if (gen instanceof S2SeededAlpineChunkGenerator s2Gen) {
             boolean hasMacroPatch = s2Gen.macroPatchEngine().isPresent();
             lines.add("【GeoLab 科学地理指令导航】当前模型=" + s2Gen.modelVersion()
                     + (hasMacroPatch ? " (V5 Wave-1 宏分片 DAG)" : " (历史兼容模式)"));
@@ -247,6 +288,17 @@ public final class GeoLabCommands {
         CommandSourceStack source = context.getSource();
         ServerLevel level = source.getLevel();
         ChunkGenerator gen = level.getChunkSource().getGenerator();
+        if (gen instanceof V6ChunkGenerator v6Gen) {
+            boolean matched = V6WorldLifecycle.matches(source.getServer().getWorldData(), v6Gen);
+            V6WorldIdentity id = resolveV6Identity(source, v6Gen);
+            List<String> lines = V6CommandDiagnostics.buildStatusLines(id, matched);
+            MutableComponent msg = Component.literal(String.join("\n", lines));
+            if (source.getEntity() instanceof ServerPlayer) {
+                msg.append(Component.literal("\n")).append(planetButton());
+            }
+            source.sendSuccess(() -> msg, false);
+            return matched ? 1 : 0;
+        }
         if (gen instanceof S2SeededAlpineChunkGenerator s2Gen) {
             boolean matched = S2WorldLifecycle.matches(source.getServer().getWorldData(), s2Gen);
             S2WorldNbt.Identity id = resolveIdentity(source, s2Gen);
@@ -280,6 +332,9 @@ public final class GeoLabCommands {
     private static int executeExplain(CommandContext<CommandSourceStack> context, ColumnPos explicitPos)
             throws CommandSyntaxException {
         CommandSourceStack source = context.getSource();
+        if (source.getLevel().getChunkSource().getGenerator() instanceof V6ChunkGenerator) {
+            return executeV6Explain(source, explicitPos);
+        }
         Optional<S2Context> ctxOpt = requireS2MacroEngine(source, "explain");
         if (ctxOpt.isEmpty()) return 0;
 
@@ -372,6 +427,21 @@ public final class GeoLabCommands {
     private static int executeClimate(CommandContext<CommandSourceStack> context, ColumnPos explicitPos, Integer explicitY) {
         CommandSourceStack source = context.getSource();
         ServerLevel level = source.getLevel();
+        if (level.getChunkSource().getGenerator() instanceof V6ChunkGenerator) {
+            Optional<V6Context> v6Opt = requireV6Context(source);
+            if (v6Opt.isEmpty()) return 0;
+            int wx = explicitPos != null ? explicitPos.x() : (int) Math.floor(source.getPosition().x);
+            int wz = explicitPos != null ? explicitPos.z() : (int) Math.floor(source.getPosition().z);
+            int blockY = explicitY != null ? explicitY
+                    : (explicitPos != null ? V6WorldIdentity.toWorldY(1500) : (int) Math.floor(source.getPosition().y));
+            List<String> lines = V6CommandDiagnostics.buildClimateReport(v6Opt.get().engine(), wx, wz, blockY);
+            MutableComponent msg = Component.literal(String.join("\n", lines));
+            if (source.getEntity() instanceof ServerPlayer) {
+                msg.append(Component.literal("\n")).append(planetButton());
+            }
+            source.sendSuccess(() -> msg, false);
+            return 1;
+        }
         if (!(level.getChunkSource().getGenerator() instanceof S2SeededAlpineChunkGenerator s2Gen)) {
             source.sendFailure(Component.literal("当前维度不是 GeoLab S2 行星气候世界。"));
             return 0;
@@ -397,6 +467,15 @@ public final class GeoLabCommands {
 
     private static int executeFields(CommandContext<CommandSourceStack> context, String filterId) {
         CommandSourceStack source = context.getSource();
+        if (source.getLevel().getChunkSource().getGenerator() instanceof V6ChunkGenerator) {
+            Optional<V6Context> v6Opt = requireV6Context(source);
+            if (v6Opt.isEmpty()) return 0;
+            int wx = (int) Math.floor(source.getPosition().x);
+            int wz = (int) Math.floor(source.getPosition().z);
+            List<String> lines = V6CommandDiagnostics.buildFieldsReport(v6Opt.get().engine(), wx, wz, filterId);
+            source.sendSuccess(() -> Component.literal(String.join("\n", lines)), false);
+            return 1;
+        }
         Optional<S2Context> ctxOpt = requireS2MacroEngine(source, "fields");
         if (ctxOpt.isEmpty()) return 0;
         S2MacroPatchEngine engine = ctxOpt.get().engine().orElseThrow();
@@ -407,6 +486,13 @@ public final class GeoLabCommands {
 
     private static int executePerf(CommandContext<CommandSourceStack> context, boolean detailedOperators) {
         CommandSourceStack source = context.getSource();
+        if (source.getLevel().getChunkSource().getGenerator() instanceof V6ChunkGenerator) {
+            Optional<V6Context> v6Opt = requireV6Context(source);
+            if (v6Opt.isEmpty()) return 0;
+            List<String> lines = V6CommandDiagnostics.buildPerfReport(v6Opt.get().engine(), PENDING.size(), 8);
+            source.sendSuccess(() -> Component.literal(String.join("\n", lines)), false);
+            return 1;
+        }
         Optional<S2Context> ctxOpt = requireS2MacroEngine(source, "perf");
         if (ctxOpt.isEmpty()) return 0;
         S2MacroPatchEngine engine = ctxOpt.get().engine().orElseThrow();
@@ -420,6 +506,16 @@ public final class GeoLabCommands {
         try {
             ServerLevel level = source.getLevel();
             ChunkGenerator gen = level.getChunkSource().getGenerator();
+            if (gen instanceof V6ChunkGenerator) {
+                var labels = V6ObservationSearch.SITUATION_LABELS;
+                StringBuilder sb = new StringBuilder("【GeoLab V6 冰川高山系统具体情况观测目录】共 ")
+                        .append(labels.size()).append(" 项：\n");
+                labels.forEach((k, v) -> sb.append("  ").append(k).append(" — ").append(v).append('\n'));
+                sb.append("【16 种自有地质基岩专项搜索】/geolab locate|tp rock <rock_type> [半径]：\n  ")
+                        .append(String.join(", ", V6ObservationSearch.ROCK_TYPES_BY_KEY.keySet()));
+                source.sendSuccess(() -> Component.literal(sb.toString()), false);
+                return labels.size();
+            }
             if (gen instanceof S2SeededAlpineChunkGenerator s2Gen) {
                 if (s2Gen.macroPatchEngine().isPresent()) {
                     var labels = S2ObservationSearch.landformLabels(s2Gen.modelVersion());
@@ -481,6 +577,18 @@ public final class GeoLabCommands {
     private static int beginRockSearch(CommandContext<CommandSourceStack> context, int radius, boolean teleport)
             throws CommandSyntaxException {
         CommandSourceStack source = context.getSource();
+        if (source.getLevel().getChunkSource().getGenerator() instanceof V6ChunkGenerator) {
+            Optional<V6Context> v6Opt = requireV6Context(source);
+            if (v6Opt.isEmpty()) return 0;
+            String rawRock = StringArgumentType.getString(context, "rock_type");
+            Optional<ScientificRockType> rockOpt = V6ObservationSearch.parseRockType(rawRock);
+            if (rockOpt.isEmpty()) {
+                source.sendFailure(Component.literal("未知的 GeoLab 基岩类型: '" + rawRock + "'。可用 /geolab list 查看 16 种基岩。"));
+                return 0;
+            }
+            int searchRadius = Math.min(Math.max(1, radius), V6ObservationSearch.MAX_RADIUS);
+            return startV6Search(source, v6Opt.get(), rockOpt.get().path(), rockOpt.get(), searchRadius, teleport);
+        }
         Optional<S2Context> ctxOpt = requireS2MacroEngine(source, teleport ? "tp rock" : "locate rock");
         if (ctxOpt.isEmpty()) return 0;
 
@@ -654,6 +762,356 @@ public final class GeoLabCommands {
 
     // --- Context Helpers & Clickable MC 26.2 Chat Widgets ---
 
+    private static Optional<V6Context> tryV6Context(CommandSourceStack source) {
+        ServerLevel level = source.getLevel();
+        if (!(level.getChunkSource().getGenerator() instanceof V6ChunkGenerator v6Gen)) {
+            return Optional.empty();
+        }
+        if (!V6WorldLifecycle.matches(source.getServer().getWorldData(), v6Gen)) {
+            return Optional.empty();
+        }
+        return v6Gen.pipelineEngine().map(eng -> new V6Context(v6Gen, resolveV6Identity(source, v6Gen), eng));
+    }
+
+    private static Optional<V6Context> requireV6Context(CommandSourceStack source) {
+        ServerLevel level = source.getLevel();
+        if (!(level.getChunkSource().getGenerator() instanceof V6ChunkGenerator v6Gen)) {
+            source.sendFailure(Component.literal("当前维度未使用 GeoLab V6 科学唯物主义生成器。"));
+            return Optional.empty();
+        }
+        if (!V6WorldLifecycle.matches(source.getServer().getWorldData(), v6Gen) || v6Gen.pipelineEngine().isEmpty()) {
+            source.sendFailure(Component.literal("V6 世界身份与存档不匹配或未绑定，拒绝执行。"));
+            return Optional.empty();
+        }
+        return Optional.of(new V6Context(v6Gen, resolveV6Identity(source, v6Gen), v6Gen.pipelineEngine().orElseThrow()));
+    }
+
+    private static V6WorldIdentity resolveV6Identity(CommandSourceStack source, V6ChunkGenerator v6Gen) {
+        if (source.getServer().getWorldData() instanceof V6WorldAccess access) {
+            var opt = access.geolab$v6Identity();
+            if (opt.isPresent()) return opt.get();
+        }
+        if (v6Gen.boundIdentity().isPresent()) {
+            return v6Gen.boundIdentity().get();
+        }
+        long seed = v6Gen.boundSeed().orElse(source.getServer().getWorldGenSettings().options().seed());
+        return v6Gen.resolveWorldIdentity(seed);
+    }
+
+    private static int executeV6Explain(CommandSourceStack source, ColumnPos explicitPos) throws CommandSyntaxException {
+        Optional<V6Context> ctxOpt = requireV6Context(source);
+        if (ctxOpt.isEmpty()) return 0;
+        V6Context ctx = ctxOpt.get();
+        int wx = explicitPos != null ? explicitPos.x() : (int) Math.floor(source.getPosition().x);
+        int wz = explicitPos != null ? explicitPos.z() : (int) Math.floor(source.getPosition().z);
+        ServerLevel level = source.getLevel();
+        if (!level.getWorldBorder().isWithinBounds(new BlockPos(wx, 0, wz))) {
+            source.sendFailure(Component.literal("目标坐标 (" + wx + ", " + wz + ") 超出当前世界边界。"));
+            return 0;
+        }
+        if (!(source.getEntity() instanceof ServerPlayer player)) {
+            V6CommandDiagnostics.ExplainReport report = V6CommandDiagnostics.buildExplainReport(ctx.engine(), wx, wz);
+            source.sendSuccess(() -> Component.literal(String.join("\n", report.lines())), false);
+            return 1;
+        }
+        MinecraftServer server = source.getServer();
+        Pending pending = new Pending(server, player, new AtomicBoolean());
+        if (EXPLAIN_PENDING.size() >= 16 || EXPLAIN_PENDING.putIfAbsent(player.getUUID(), pending) != null) {
+            source.sendFailure(Component.literal("已有剖面解析正在后台求解，请稍候或使用 /geolab cancel。"));
+            return 0;
+        }
+        EXPLAIN_POOL.execute(() -> {
+            try {
+                if (pending.cancelled.get()) return;
+                V6CommandDiagnostics.ExplainReport report = V6CommandDiagnostics.buildExplainReport(ctx.engine(), wx, wz);
+                server.execute(() -> {
+                    try {
+                        if (pending.cancelled.get()
+                                || server.getPlayerList().getPlayer(player.getUUID()) != player
+                                || player.level() != level
+                                || level.getChunkSource().getGenerator() != ctx.generator()
+                                || !V6WorldLifecycle.matches(server.getWorldData(), ctx.generator())) {
+                            return;
+                        }
+                        MutableComponent msg = Component.literal(String.join("\n", report.lines()));
+                        msg.append(Component.literal("\n快捷操作: "))
+                                .append(suggestTpButton(report.worldX(), report.safeSuggestedY(), report.worldZ()))
+                                .append(Component.literal(" "))
+                                .append(planetButton());
+                        source.sendSuccess(() -> msg, false);
+                    } finally {
+                        EXPLAIN_PENDING.remove(player.getUUID(), pending);
+                    }
+                });
+            } catch (Throwable err) {
+                GeoLab.LOGGER.error("V6 explain async failed at {},{}", wx, wz, err);
+                server.execute(() -> {
+                    EXPLAIN_PENDING.remove(player.getUUID(), pending);
+                    if (!pending.cancelled.get()) {
+                        source.sendFailure(Component.literal("V6 剖面成因解析失败，详情见服务端日志。"));
+                    }
+                });
+            }
+        });
+        return 1;
+    }
+
+    private static int beginV6Situation(CommandContext<CommandSourceStack> context, String targetRaw, int radius, boolean teleport)
+            throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        Optional<V6Context> ctxOpt = requireV6Context(source);
+        if (ctxOpt.isEmpty()) return 0;
+        String normKey = V6ObservationSearch.normalizeKey(targetRaw);
+        if (!V6ObservationSearch.SITUATION_LABELS.containsKey(normKey)) {
+            source.sendFailure(Component.literal("未知的 V6 具体情况目标 '" + targetRaw + "'，请先运行 /geolab list 查看目录。"));
+            return 0;
+        }
+        int searchRadius = radius == 0 ? V6ObservationSearch.DEFAULT_RADIUS : Math.min(radius, V6ObservationSearch.MAX_RADIUS);
+        return startV6Search(source, ctxOpt.get(), normKey, null, searchRadius, teleport);
+    }
+
+    private static int startV6Search(
+            CommandSourceStack source,
+            V6Context ctx,
+            String key,
+            ScientificRockType targetRock,
+            int searchRadius,
+            boolean teleport) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        ServerLevel level = source.getLevel();
+        MinecraftServer server = source.getServer();
+        V6PipelineEngine engine = ctx.engine();
+
+        var border = level.getWorldBorder();
+        V6ObservationSearch.Bounds bounds = new V6ObservationSearch.Bounds(
+                (int) Math.ceil(border.getMinX()),
+                (int) Math.ceil(border.getMinZ()),
+                (int) Math.floor(border.getMaxX() - 1),
+                (int) Math.floor(border.getMaxZ() - 1));
+
+        double originX = source.getPosition().x;
+        double originZ = source.getPosition().z;
+
+        Pending pending = new Pending(server, player, new AtomicBoolean());
+        if (PENDING.size() >= 8 || PENDING.putIfAbsent(player.getUUID(), pending) != null) {
+            source.sendFailure(Component.literal("已有搜索尚未结束，或服务器搜索队列已满。可用 /geolab cancel。"));
+            return 0;
+        }
+
+        String displayLabel = targetRock != null
+                ? V6CommandDiagnostics.rockDisplayNameZh(targetRock) + " (" + targetRock.blockId() + ")"
+                : V6ObservationSearch.SITUATION_LABELS.get(key);
+        source.sendSuccess(() -> Component.literal("正在后台沿 V6 情况域搜索最近的 "
+                + displayLabel + "（半径 " + searchRadius + "m，不生成沿途区块）……"), false);
+
+        SEARCH.execute(() -> {
+            try {
+                V6ObservationSearch.SearchOutcome outcome = targetRock != null
+                        ? V6ObservationSearch.searchRock(engine, targetRock, originX, originZ, searchRadius, bounds, pending.cancelled::get)
+                        : V6ObservationSearch.searchSituation(engine, key, originX, originZ, searchRadius, bounds, pending.cancelled::get);
+                server.execute(() -> {
+                    try {
+                        if (pending.cancelled.get()
+                                || PENDING.get(player.getUUID()) != pending
+                                || server.getPlayerList().getPlayer(player.getUUID()) != player
+                                || player.level() != level) {
+                            return;
+                        }
+                        if (!Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(player.createCommandSourceStack())) {
+                            source.sendFailure(Component.literal("搜索期间权限已撤销，已放弃操作。"));
+                            return;
+                        }
+                        if (level.getChunkSource().getGenerator() != ctx.generator()
+                                || !V6WorldLifecycle.matches(server.getWorldData(), ctx.generator())
+                                || ctx.generator().pipelineEngine().orElse(null) != engine) {
+                            source.sendFailure(Component.literal("世界生成器或身份状态已变化，已中止操作。"));
+                            return;
+                        }
+                        finishV6Search(source, player, outcome, searchRadius, teleport);
+                    } finally {
+                        PENDING.remove(player.getUUID(), pending);
+                    }
+                });
+            } catch (PlanningCancellation.Cancelled stopped) {
+                server.execute(() -> PENDING.remove(player.getUUID(), pending));
+            } catch (Throwable err) {
+                GeoLab.LOGGER.error("V6 observation search failed key={} at={},{}", key, originX, originZ, err);
+                server.execute(() -> {
+                    PENDING.remove(player.getUUID(), pending);
+                    if (!pending.cancelled.get() && server.getPlayerList().getPlayer(player.getUUID()) == player) {
+                        source.sendFailure(Component.literal("V6 地貌检索失败，请查看服务端日志。"));
+                    }
+                });
+            }
+        });
+        return 1;
+    }
+
+    private static int beginV6Skyline(CommandContext<CommandSourceStack> context, boolean teleport)
+            throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        Optional<V6Context> ctxOpt = requireV6Context(source);
+        if (ctxOpt.isEmpty()) return 0;
+        V6Context ctx = ctxOpt.orElseThrow();
+        if (!ctx.identity().usesRevisedTerrain()) {
+            source.sendFailure(Component.literal("此观景搜索仅适用于新版 V6 地形，历史世界保持原有生成身份。"));
+            return 0;
+        }
+        ServerPlayer player = source.getPlayerOrException();
+        if (teleport && !canUseAerialView(player)) {
+            source.sendFailure(Component.literal("空中观景传送仅允许创造或旁观模式；当前游戏模式未改变。"));
+            return 0;
+        }
+        ServerLevel level = source.getLevel();
+        MinecraftServer server = source.getServer();
+        int x = (int) Math.floor(source.getPosition().x);
+        int z = (int) Math.floor(source.getPosition().z);
+        Pending pending = new Pending(server, player, new AtomicBoolean());
+        if (PENDING.size() >= 8 || PENDING.putIfAbsent(player.getUUID(), pending) != null) {
+            source.sendFailure(Component.literal("已有搜索尚未结束，或服务器搜索队列已满。可用 /geolab cancel。"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("正在附近四个 V6 地貌区中核验山峰视线，不生成沿途区块……"), false);
+        SEARCH.execute(() -> {
+            try {
+                var view = V6ScenicSpawn.findAerial(ctx.engine(), x, z, pending.cancelled::get);
+                server.execute(() -> {
+                    try {
+                        if (pending.cancelled.get() || PENDING.get(player.getUUID()) != pending
+                                || server.getPlayerList().getPlayer(player.getUUID()) != player || player.level() != level
+                                || !Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(player.createCommandSourceStack())
+                                || level.getChunkSource().getGenerator() != ctx.generator()
+                                || !V6WorldLifecycle.matches(server.getWorldData(), ctx.generator())
+                                || ctx.generator().pipelineEngine().orElse(null) != ctx.engine()) return;
+                        if (view.isEmpty()) {
+                            source.sendFailure(Component.literal("附近四个地貌区未找到通过视线核验的山峰机位，位置未改变。"));
+                            return;
+                        }
+                        V6ScenicSpawn.AerialView target = view.orElseThrow();
+                        if (!level.getWorldBorder().isWithinBounds(new BlockPos(target.cameraX(), target.cameraY(), target.cameraZ()))
+                                || !level.getWorldBorder().isWithinBounds(new BlockPos(target.summit().worldX(), target.summit().topY(), target.summit().worldZ()))) {
+                            source.sendFailure(Component.literal("观景机位或山峰超出当前世界边界，位置未改变。"));
+                            return;
+                        }
+                        if (teleport) {
+                            TeleportResult moved = teleportToV6Skyline(player, target);
+                            if (!moved.moved()) {
+                                source.sendFailure(Component.literal(moved.message()));
+                                return;
+                            }
+                        }
+                        String result = String.format(Locale.ROOT,
+                                "%s V6 山峰观景机位 (%d, %d, %d)；山峰 (%d, %d, %d) [%s]。\n"
+                                        + "水平距离约 80 m。",
+                                teleport ? "已传送至" : "找到", target.cameraX(), target.cameraY(), target.cameraZ(),
+                                target.summit().worldX(), target.summit().topY(), target.summit().worldZ(), target.summit().situationId());
+                        source.sendSuccess(() -> Component.literal(result), false);
+                    } finally {
+                        PENDING.remove(player.getUUID(), pending);
+                    }
+                });
+            } catch (Throwable error) {
+                GeoLab.LOGGER.error("V6 skyline search failed at {},{}", x, z, error);
+                server.execute(() -> {
+                    PENDING.remove(player.getUUID(), pending);
+                    if (!pending.cancelled.get() && server.getPlayerList().getPlayer(player.getUUID()) == player)
+                        source.sendFailure(Component.literal("V6 观景机位核验失败，详情见服务端日志。"));
+                });
+            }
+        });
+        return 1;
+    }
+
+    private static boolean canUseAerialView(ServerPlayer player) {
+        return player.isSpectator() || player.isCreative() && player.getAbilities().mayfly;
+    }
+
+    /** Server-thread commit for the explicit V6 skyline go command. */
+    public static TeleportResult teleportToV6Skyline(ServerPlayer player, V6ScenicSpawn.AerialView target) {
+        if (!canUseAerialView(player))
+            return new TeleportResult(false, "空中观景传送仅允许创造或旁观模式。", player.getX(), player.getY(), player.getZ());
+        ServerLevel level = player.level();
+        double x = target.cameraX() + 0.5, y = target.cameraY(), z = target.cameraZ() + 0.5;
+        var event = EventHooks.onEntityTeleportCommand(player, level, x, y, z);
+        if (event.isCanceled() || event.getTargetX() != x || event.getTargetY() != y || event.getTargetZ() != z)
+            return new TeleportResult(false, "传送被其他模组取消或改动，观景机位未应用。", player.getX(), player.getY(), player.getZ());
+        BlockPos feet = new BlockPos(target.cameraX(), target.cameraY(), target.cameraZ());
+        if (!level.getWorldBorder().isWithinBounds(feet) || y < level.getMinY() || y + 2 > level.getMaxY())
+            return new TeleportResult(false, "观景机位超出当前世界边界。", player.getX(), player.getY(), player.getZ());
+        level.getChunkAt(feet);
+        if (!level.getBlockState(feet).isAir() || !level.getBlockState(feet.above()).isAir())
+            return new TeleportResult(false, "实机机位被方块占据，未传送。", player.getX(), player.getY(), player.getZ());
+        boolean wasFlying = player.getAbilities().flying;
+        player.getAbilities().flying = true;
+        boolean moved = player.teleportTo(level, x, y, z, Set.of(), target.yaw(), target.pitch(), true);
+        if (moved) {
+            player.onUpdateAbilities();
+            player.setDeltaMovement(Vec3.ZERO);
+            player.resetFallDistance();
+            return new TeleportResult(true, "ok", x, y, z);
+        }
+        player.getAbilities().flying = wasFlying;
+        return new TeleportResult(false, "观景传送没有完成。", player.getX(), player.getY(), player.getZ());
+    }
+
+    private static void finishV6Search(
+            CommandSourceStack source,
+            ServerPlayer player,
+            V6ObservationSearch.SearchOutcome outcome,
+            int radius,
+            boolean teleport) {
+        if (outcome.status() != V6ObservationSearch.Status.FOUND || outcome.match().isEmpty()) {
+            String reason = switch (outcome.status()) {
+                case NOT_FOUND_IN_RADIUS -> String.format(Locale.ROOT,
+                        "半径 %dm 内未发现该 V6 具体情况/岩性（检索 %d 个 512m 情况域）。可增大半径或更换方向。",
+                        radius, outcome.visitedDomains());
+                case BUDGET_EXHAUSTED -> String.format(Locale.ROOT,
+                        "已达单次安全检索预算上限（检索 %d 个情况域），建议缩小目标或分段检索。",
+                        outcome.visitedDomains());
+                case CANCELLED -> "已取消搜索。";
+                default -> "搜索未找到结果。";
+            };
+            source.sendFailure(Component.literal(reason));
+            return;
+        }
+        V6ObservationSearch.SearchMatch match = outcome.match().get();
+        if (!teleport) {
+            MutableComponent msg = Component.literal(String.format(Locale.ROOT,
+                    "找到最近 [%s]：目标 (%d, %d, %d) · 水平距离 %.1fm | 基岩=%s | %s (扫过 %d 个情况域)\n快捷操作: ",
+                    match.label(), match.targetX(), match.targetY(), match.targetZ(),
+                    match.distanceMetres(),
+                    V6CommandDiagnostics.rockDisplayNameZh(match.primaryRock()),
+                    match.detailSummary(), outcome.visitedDomains()));
+            msg.append(suggestTpButton(match.landingX(), match.landingY(), match.landingZ()))
+                    .append(Component.literal(" "))
+                    .append(explainButton(match.targetX(), match.targetZ()));
+            source.sendSuccess(() -> msg, false);
+            return;
+        }
+        var targetObj = new NearestLandformSearch.Target(
+                "geolab:v6/" + match.key(),
+                Set.of("geolab:" + match.key()),
+                match.landingX() + 0.5,
+                match.landingY(),
+                match.landingZ() + 0.5,
+                0L);
+        TeleportResult moved = teleportToTarget(player, targetObj, 12,
+                (lx, lz) -> Math.hypot(lx - match.targetX(), lz - match.targetZ()) <= 24);
+        if (moved.moved()) {
+            MutableComponent msg = Component.literal(String.format(Locale.ROOT,
+                    "已安全传送至 [%s] 观测点 (%.1f, %.1f, %.1f) | 距目标 %.1fm | %s\n",
+                    match.label(), moved.x(), moved.y(), moved.z(),
+                    Math.hypot(moved.x() - match.targetX(), moved.z() - match.targetZ()),
+                    match.detailSummary()));
+            msg.append(explainButton(match.targetX(), match.targetZ()))
+                    .append(Component.literal(" "))
+                    .append(planetButton());
+            source.sendSuccess(() -> msg, false);
+        } else {
+            source.sendFailure(Component.literal(moved.message()));
+        }
+    }
+
     private static Optional<S2Context> tryS2Context(CommandSourceStack source) {
         ServerLevel level = source.getLevel();
         if (!(level.getChunkSource().getGenerator() instanceof S2SeededAlpineChunkGenerator s2Gen)) {
@@ -721,6 +1179,9 @@ public final class GeoLabCommands {
         String text = StringArgumentType.getString(context, "target").toLowerCase(Locale.ROOT);
         ServerLevel level = source.getLevel();
         ChunkGenerator chunkGen = level.getChunkSource().getGenerator();
+        if (chunkGen instanceof V6ChunkGenerator) {
+            return beginV6Situation(context, text, radius, teleport);
+        }
         if (chunkGen instanceof S2SeededAlpineChunkGenerator) {
             return beginS2Landform(context, text, radius, teleport);
         }

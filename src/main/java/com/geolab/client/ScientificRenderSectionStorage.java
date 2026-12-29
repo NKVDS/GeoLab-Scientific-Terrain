@@ -9,9 +9,10 @@ import net.minecraft.client.RotatingSectionStorage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 
-/** Retains the native occlusion graph's vertical view range without allocating the full world height. */
+/** Retains a bounded but taller occlusion window for the 8192-block terrain world. */
 public final class ScientificRenderSectionStorage<T extends RotatingSectionStorage.Value>
         extends RotatingSectionStorage<T> {
+    private static final int MAX_VERTICAL_WINDOW_SECTIONS = 112;
     private final Object[] values;
     private final int viewRadius;
     private final int worldMinSectionY;
@@ -30,7 +31,8 @@ public final class ScientificRenderSectionStorage<T extends RotatingSectionStora
         worldMaxSectionY = maxY;
         worldSectionCount = Math.addExact(Math.subtractExact(maxY, minY), 1);
         width = Math.addExact(Math.multiplyExact(radius, 2), 1);
-        depth = Math.min(worldSectionCount, width);
+        depth = Math.min(worldSectionCount, Math.max(width,
+                Math.min(Math.multiplyExact(width, 6), MAX_VERTICAL_WINDOW_SECTIONS)));
         values = new Object[Math.multiplyExact(Math.multiplyExact(width, width), depth)];
         for (int x = 0; x < width; x++) {
             for (int y = 0; y < depth; y++) {
@@ -46,7 +48,7 @@ public final class ScientificRenderSectionStorage<T extends RotatingSectionStora
     @Override public boolean repositionCenter(SectionPos center) {
         Window previous = window;
         if (previous != null && previous.center().equals(center)) return false;
-        int lowY = Math.clamp(center.y() - viewRadius, worldMinSectionY, worldMaxSectionY - depth + 1);
+        int lowY = Math.clamp(center.y() - (depth - 1) / 2, worldMinSectionY, worldMaxSectionY - depth + 1);
         int lowX = center.x() - viewRadius;
         int lowZ = center.z() - viewRadius;
         for (int slotX = 0; slotX < width; slotX++) {
@@ -86,6 +88,8 @@ public final class ScientificRenderSectionStorage<T extends RotatingSectionStora
     }
 
     @Override public int radius() { return viewRadius; }
+    public int verticalDepth() { return depth; }
+    public int verticalLowSection() { return window == null ? worldMinSectionY : window.lowY(); }
     @Override public int minY() { return worldMinSectionY; }
     @Override public int maxY() { return worldMaxSectionY; }
     // ViewArea passes these full world bounds to Octree; returning the window height would misplace it.

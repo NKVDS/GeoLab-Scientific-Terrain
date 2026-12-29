@@ -48,6 +48,10 @@ public final class TallWorldRecipeGateTest {
         check(TallWorldRecipeGate.permits(s2Preset), "S2 seeded alpine preset is permitted");
         check(TallWorldRecipeGate.require(s2Preset).presetId().equals(scientific),
                 "S2 seeded alpine preset resolves to canonical saved identity");
+        String v6Preset = TallWorldSpec.V6_SCIENTIFIC_TERRAIN_PRESET;
+        check(TallWorldRecipeGate.permits(v6Preset), "V6 scientific terrain preset is permitted");
+        check(TallWorldRecipeGate.require(v6Preset).presetId().equals(scientific),
+                "V6 scientific terrain preset resolves to canonical saved identity");
         check(!TallWorldRecipeGate.permits(shelteredSnow + "_invalid"),
                 "unregistered sheltered-snow preset is rejected");
         rejects(() -> TallWorldRecipeGate.require(shelteredSnow + "_invalid"));

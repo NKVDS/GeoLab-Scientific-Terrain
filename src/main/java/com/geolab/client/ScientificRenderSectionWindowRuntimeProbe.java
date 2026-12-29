@@ -35,7 +35,8 @@ public final class ScientificRenderSectionWindowRuntimeProbe {
                     "allocation hook missing from " + target.getName());
         }
         var large = new ScientificRenderSectionStorage<>(32, MIN, MAX, Value::new);
-        check(large.size() == 65 * 65 * 65 && large.height() == 512, "bounded radius32 allocation and full world height");
+        check(large.verticalDepth() == 112 && large.size() == 65 * 65 * 112 && large.height() == 512,
+                "radius32 retains a bounded tall vertical view window");
         large.repositionCenter(SectionPos.of(0, 62, 0));
         Value retained = large.getValue(0, 62, 0);
         long moves = moves(large);
@@ -46,7 +47,7 @@ public final class ScientificRenderSectionWindowRuntimeProbe {
         large.repositionCenter(SectionPos.of(1, 63, 0));
         check(moves(large) - moves == 65 * 65, "vertical movement only resets the incoming slab");
         large.repositionCenter(SectionPos.of(-1_874_990, MAX, 1_874_990));
-        check(large.size() == 274_625 && large.getValue(-1_874_990, MAX, 1_874_990) != null,
+        check(large.size() == 65 * 65 * 112 && large.getValue(-1_874_990, MAX, 1_874_990) != null,
                 "teleport retains the allocation bound and full Y");
         checkIteration(large);
 
@@ -65,11 +66,12 @@ public final class ScientificRenderSectionWindowRuntimeProbe {
         Random random = new Random(20261025);
         for (int i = 0; i < 128; i++) compareWindow(window, nativeStorage,
                 SectionPos.of(random.nextInt(4001) - 2000, random.nextInt(640) + MIN - 64, random.nextInt(4001) - 2000));
-        check(created[0] == 125 && window.size() == 125, "exploration allocates no new render values");
+        check(created[0] == 25 * window.verticalDepth() && window.size() == created[0],
+                "exploration allocates no new render values");
         checkIteration(window);
         var zero = new ScientificRenderSectionStorage<>(0, MIN, MAX, Value::new);
         zero.repositionCenter(SectionPos.of(-1, MAX, -1));
-        check(zero.size() == 1 && zero.getValue(-1, MAX, -1) != null, "zero-radius window");
+        check(zero.size() == 6 && zero.getValue(-1, MAX, -1) != null, "zero-radius vertical window");
         var fullHeight = new ScientificRenderSectionStorage<>(3, -2, 1, Value::new);
         fullHeight.repositionCenter(SectionPos.of(-7, -1, 9));
         check(fullHeight.height() == 4 && fullHeight.size() == 7 * 7 * 4
@@ -89,13 +91,14 @@ public final class ScientificRenderSectionWindowRuntimeProbe {
                 && window.centerSectionPos().equals(center), "world/graph metadata preserved");
         Set<Integer> indices = new HashSet<>();
         Set<Long> nodes = new HashSet<>();
-        int lowY = Math.clamp(center.y() - 2, MIN, MAX - 4);
+        int lowY = Math.clamp(center.y() - (window.verticalDepth() - 1) / 2,
+                MIN, MAX - window.verticalDepth() + 1);
         for (int x = center.x() - 3; x <= center.x() + 3; x++) {
             for (int z = center.z() - 3; z <= center.z() + 3; z++) {
                 for (int y = MIN - 1; y <= MAX + 1; y++) {
                     Value actual = window.getValue(x, y, z);
                     boolean inWindow = Math.abs(x - center.x()) <= 2 && Math.abs(z - center.z()) <= 2
-                            && y >= lowY && y < lowY + 5;
+                            && y >= lowY && y < lowY + window.verticalDepth();
                     if (!inWindow) {
                         check(actual == null, "window boundary cannot wrap to an unrelated section");
                     } else {

@@ -1,0 +1,17 @@
+license="AGPL-3.0-only"
+[[mods]]
+modId="geolab_v6_native_qa"
+version="1"
+displayName="GeoLab V6 Native World QA"
+description="Isolated native generation, save, and reopen verification."
+[[dependencies.geolab_v6_native_qa]]
+modId="geolab"
+type="required"
+ordering="AFTER"
+side="SERVER"
+[[dependencies.geolab_v6_native_qa]]
+modId="minecraft"
+type="required"
+versionRange="[26.2]"
+ordering="NONE"
+side="SERVER"

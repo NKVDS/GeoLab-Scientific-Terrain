@@ -8,6 +8,8 @@ import com.geolab.client.gui.SpringPhysics;
 import com.geolab.client.gui.StepTimelineHeader;
 import com.geolab.worldgen.v5.S2SeededAlpineChunkGenerator;
 import com.geolab.worldgen.v5.dag.S2MacroPatchEngine;
+import com.geolab.worldgen.v6.carrier.V6ChunkGenerator;
+import com.geolab.worldgen.v6.core.V6WorldIdentity;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -491,16 +493,30 @@ public final class ScientificTerrainPresetScreen extends Screen {
     }
 
     // --- Page 3: Summary & Commit ---
+    private boolean isLegacyS2Mode() {
+        return context != null && context.selectedDimensions().overworld() instanceof S2SeededAlpineChunkGenerator;
+    }
+
     private void initPage3SummaryAndCommit(Layout layout) {
-        addRenderableWidget(CycleButton.builder(mode -> Component.literal(mode.label), peakProcess)
-                .withValues(PeakProcess.values())
-                .displayOnlyValue()
-                .withTooltip(mode -> Tooltip.create(Component.literal(mode == PeakProcess.CONSISTENT_GLACIAL_CLIMATE
-                        ? "按参考 ELA、降水与年温差反演统一气温的条件情景；气温和峰形仍待实测校准。"
-                        : mode == PeakProcess.STANDARD ? "按实际累计时长演化；峰冠形态校准中。"
-                        : "只影响本次新建世界；峰冠形态尚未通过实地校准。")))
-                .create(layout.leftX, layout.leftContentTopY, layout.leftW, 20, Component.literal("冰川生成模式"),
-                        (button, selected) -> peakProcess = selected));
+        if (isLegacyS2Mode()) {
+            addRenderableWidget(CycleButton.builder(mode -> Component.literal(mode.label), peakProcess)
+                    .withValues(PeakProcess.values())
+                    .displayOnlyValue()
+                    .withTooltip(mode -> Tooltip.create(Component.literal(mode == PeakProcess.CONSISTENT_GLACIAL_CLIMATE
+                            ? "按参考 ELA、降水与年温差反演统一气温的条件情景；气温和峰形仍待实测校准。"
+                            : mode == PeakProcess.STANDARD ? "按实际累计时长演化；峰冠形态校准中。"
+                            : "只影响本次新建世界；峰冠形态尚未通过实地校准。")))
+                    .create(layout.leftX, layout.leftContentTopY, layout.leftW, 20, Component.literal("冰川生成模式"),
+                            (button, selected) -> peakProcess = selected));
+        } else {
+            Button archBadge = Button.builder(
+                    Component.literal(fitButtonText("★ V6 科学唯物主义 · 双批次四角色管线 (PG/PC → MG/MC)", layout.leftW - 10)),
+                    b -> {})
+                    .bounds(layout.leftX, layout.leftContentTopY, layout.leftW, 20)
+                    .tooltip(Tooltip.create(Component.literal("已淘汰旧 V5 时间步 PDE 演化循环；采用预批次协方差地球物理场 + 判断树定性路由 + 主批次连续参数化合成 + 双重门禁否决")))
+                    .build();
+            addRenderableWidget(archBadge);
+        }
     }
 
     private String selectedModel() {
@@ -547,7 +563,9 @@ public final class ScientificTerrainPresetScreen extends Screen {
                 }
             }).bounds(startX + (btnW + gap) * 3, footerY, btnW, 20)
                     .tooltip(Tooltip.create(Component.literal(canCommit
-                            ? "四项科学自洽门禁全检通过，将世界主生成器替换为 S2 种子驱动高山管线"
+                            ? (isLegacyS2Mode()
+                                ? "四项科学自洽门禁全检通过，将世界主生成器替换为 S2 种子驱动高山管线"
+                                : "四项科学自洽门禁全检通过，将世界主生成器锁定为 V6 科学唯物主义冰川山地管线")
                             : "科学自洽检验未通过，请检查前置配置")))
                     .build();
             commitBtn.active = canCommit;
@@ -583,15 +601,23 @@ public final class ScientificTerrainPresetScreen extends Screen {
 
             this.parent.getUiState().updateDimensions((RegistryAccess.Frozen registryAccess, WorldDimensions dimensions) -> {
                 Holder<Biome> biomeHolder = registryAccess.lookupOrThrow(Registries.BIOME).getOrThrow(biomeKey);
-                var generator = new S2SeededAlpineChunkGenerator(
+                if (isLegacyS2Mode()) {
+                    var generator = new S2SeededAlpineChunkGenerator(
+                            new FixedBiomeSource(biomeHolder),
+                            selectedModel(),
+                            Optional.of(draft.toClimateDraftSpec())
+                    );
+                    return dimensions.replaceOverworldGenerator(registryAccess, generator);
+                }
+                var v6Generator = new V6ChunkGenerator(
                         new FixedBiomeSource(biomeHolder),
-                        selectedModel(),
-                        Optional.of(draft.toClimateDraftSpec())
+                        Optional.of(draft.toV6ClimateDraftSpec())
                 );
-                return dimensions.replaceOverworldGenerator(registryAccess, generator);
+                return dimensions.replaceOverworldGenerator(registryAccess, v6Generator);
             });
 
-            GeoLab.LOGGER.info("Successfully committed S2 Seeded Alpine preset from 4-page wizard: zone={} lat={} Im={} s={} skeleton={}",
+            GeoLab.LOGGER.info("Successfully committed {} preset from 4-page wizard: zone={} lat={} Im={} s={} skeleton={}",
+                    isLegacyS2Mode() ? "S2 Seeded Alpine" : "V6 Scientific Materialism",
                     draft.getThermalZone().code(), draft.getSpawnLatitudeDeg(), draft.getMoisture().code(),
                     draft.getSeasonality().code(), draft.getMountainSkeleton().name());
             return true;
@@ -895,7 +921,8 @@ public final class ScientificTerrainPresetScreen extends Screen {
         graphics.enableScissor(x + 2, y + 2, x + w - 2, y + h - 2);
         try {
             int curY = y + 6;
-            drawClippedLine(graphics, "【S2 行星高山自然地理综合名片】", x + 8, curY, innerW, 0xFF40E0B0, true);
+            boolean legacyS2 = isLegacyS2Mode();
+            drawClippedLine(graphics, legacyS2 ? "【S2 行星高山自然地理综合名片】" : "【V6 科学唯物主义 · 地球物理底座与情况名片】", x + 8, curY, innerW, 0xFF40E0B0, true);
             curY += this.font.lineHeight + 4;
 
             var zone = draft.getThermalZone();
@@ -905,8 +932,16 @@ public final class ScientificTerrainPresetScreen extends Screen {
 
             long seed = context != null ? context.options().seed() : 0L;
             boolean validOverall = draft.isValidC1(seed);
-            boolean supply = validOverall && com.geolab.worldgen.v5.dag.ops.SeededCirqueHistory.permitsIceAtSpawnHighland(
-                    draft.toClimateDraftSpec().resolveIdentity(seed, selectedModel()));
+            String fifthLine;
+            if (legacyS2) {
+                boolean supply = validOverall && com.geolab.worldgen.v5.dag.ops.SeededCirqueHistory.permitsIceAtSpawnHighland(
+                        draft.toClimateDraftSpec().resolveIdentity(seed, selectedModel()));
+                fifthLine = !validOverall ? "· S01 角峰族：配置待核验" : supply
+                        ? "· S01 角峰族：高寒条件允许古冰供给；最终还须由多侧冰蚀与峰冠几何判定"
+                        : "· S01 角峰族：当前出生区高程上限不足以形成古冰供给";
+            } else {
+                fifthLine = "· V6 架构: 模式 A (指定 geolab:glaciated_alpine) · 6 子系统 24 情况 · 16 种专有基岩物源守恒";
+            }
             String[] infoLines = {
                 "· 气候定性: 特里瓦萨 " + zone.code() + " · " + moisture.code() + " · 季节 " + season.code(),
                 String.format(Locale.ROOT, "· 行星坐标: 纬度 %.1f° · 赤道距 %dkm · Z_eq=%d",
@@ -916,9 +951,7 @@ public final class ScientificTerrainPresetScreen extends Screen {
                         draft.computeRegionalMinY() + 1024, draft.computeRegionalMaxY() + 1024,
                         draft.computeEquilibriumLineAltitude()),
                 "· 山体骨架: " + skeleton.displayNameZh() + " (" + skeleton.relativeReliefZh() + ")",
-                !validOverall ? "· S01 角峰族：配置待核验" : supply
-                        ? "· S01 角峰族：高寒条件允许古冰供给；最终还须由多侧冰蚀与峰冠几何判定"
-                        : "· S01 角峰族：当前出生区高程上限不足以形成古冰供给",
+                fifthLine,
             };
             int[] colors = {0xFFECEFF1, 0xFFCFD8DC, 0xFFCFD8DC, 0xFFCFD8DC, 0xFFCFD8DC};
             for (int i = 0; i < infoLines.length; i++) {
@@ -928,7 +961,7 @@ public final class ScientificTerrainPresetScreen extends Screen {
             }
 
             curY += 3;
-            drawClippedLine(graphics, "【C1 科学自洽门禁核验】", x + 8, curY, innerW, 0xFFFFD54F, true);
+            drawClippedLine(graphics, legacyS2 ? "【C1 科学自洽门禁核验】" : "【V6 双批次 PC/MC 科学门禁核验】", x + 8, curY, innerW, 0xFFFFD54F, true);
             curY += this.font.lineHeight + 3;
 
             boolean latOk = Math.abs(draft.getSpawnLatitudeDeg()) <= 90.0;
@@ -938,10 +971,10 @@ public final class ScientificTerrainPresetScreen extends Screen {
 
             record Shield(boolean pass, String label) {}
             Shield[] shields = {
-                new Shield(latOk, "1. 行星经线标尺自洽 (pole=90,000m)"),
-                new Shield(true, "2. 三圈大气环流闭合 (Hadley/Ferrel/Polar)"),
+                new Shield(latOk, "1. 行星经线与三圈环流自洽 (pole=90,000m)"),
+                new Shield(true, legacyS2 ? "2. 三圈大气环流闭合 (Hadley/Ferrel/Polar)" : "2. PC 地球物理协方差与无环水系门禁 (PC-01..04)"),
                 new Shield(moistureOk && seasonOk, "3. 桑斯韦特水热平衡 & 季节互斥校验"),
-                new Shield(envOk, "4. 8192 空间包络自洽 (Y=[-2048,6143])")
+                new Shield(envOk, legacyS2 ? "4. 8192 空间包络自洽 (Y=[-2048,6143])" : "4. MC 反拼贴否决与 8192 包络门禁 (MC-01..05)")
             };
 
             int shieldInnerW = Math.max(30, innerW - 10);

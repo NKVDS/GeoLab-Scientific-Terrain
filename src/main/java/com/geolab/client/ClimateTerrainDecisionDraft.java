@@ -468,6 +468,18 @@ public final class ClimateTerrainDecisionDraft {
         );
     }
 
+    public com.geolab.worldgen.v6.core.V6ClimateDraftSpec toV6ClimateDraftSpec() {
+        return new com.geolab.worldgen.v6.core.V6ClimateDraftSpec(
+                com.geolab.worldgen.v6.core.V6WorldIdentity.ScopeMode.DESIGNATED_SYSTEM.code(),
+                com.geolab.worldgen.v6.core.V6WorldIdentity.GLACIATED_ALPINE_ID,
+                this.thermalZone.code(),
+                this.spawnLatitudeDeg,
+                this.moisture.code(),
+                this.seasonality.code(),
+                this.mountainSkeleton.code()
+        );
+    }
+
     public S2WorldNbt.Identity toIdentity(long seed, String model, String generationIdentity, int minY, int height) {
         if (!isValidC1(seed)) {
             throw new IllegalStateException("Cannot export invalid C1 draft: " + getC1ViolationReason(seed).orElse("unknown"));

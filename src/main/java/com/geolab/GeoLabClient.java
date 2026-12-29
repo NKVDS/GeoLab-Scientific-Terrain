@@ -13,6 +13,7 @@ import net.neoforged.neoforge.common.NeoForge;
 public final class GeoLabClient {
     public GeoLabClient(IEventBus modEventBus) {
         com.geolab.client.ScientificClientFrameTelemetry.install();
+        com.geolab.client.V6DistantHorizonsCompatibility.install();
         GeoLabClientEvents.init();
         NeoForge.EVENT_BUS.addListener(GeoLabClientEvents::registerCommands);
         modEventBus.addListener(GeoLabClientEvents::registerPresetEditor);

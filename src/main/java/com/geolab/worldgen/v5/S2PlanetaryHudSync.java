@@ -36,6 +36,17 @@ public final class S2PlanetaryHudSync {
     }
 
     public static S2PlanetaryHudPayload resolvePayload(MinecraftServer server, WorldData worldData) {
+        if (worldData instanceof com.geolab.worldgen.v6.core.V6WorldAccess v6) {
+            var v6Id = v6.geolab$v6Identity();
+            if (v6Id.isPresent()) {
+                return S2PlanetaryHudPayload.fromV6Identity(v6Id.get());
+            }
+        }
+        if (server.overworld() != null
+                && server.overworld().getChunkSource().getGenerator() instanceof com.geolab.worldgen.v6.carrier.V6ChunkGenerator v6Gen) {
+            long seed = server.getWorldGenSettings().options().seed();
+            return S2PlanetaryHudPayload.fromV6Identity(v6Gen.boundIdentity().orElseGet(() -> v6Gen.resolveWorldIdentity(seed)));
+        }
         if (worldData instanceof S2WorldAccess s2) {
             var fullId = s2.geolab$s2Identity();
             if (fullId.isPresent()) {

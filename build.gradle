@@ -521,10 +521,61 @@ tasks.register('verifyE2ETier4', JavaExec) {
     args '--tier=4'
 }
 tasks.named('check') {
-    dependsOn tasks.named('verifyS2SeededAlpineRegion'), tasks.named('verifyS2InheritedRelief'), tasks.named('verifyS2ComplianceGate')
+    dependsOn tasks.named('verifyS2SeededAlpineRegion'), tasks.named('verifyS2InheritedRelief'), tasks.named('verifyS2ComplianceGate'), tasks.named('verifyV6All')
 }
 tasks.named('test') {
-    dependsOn tasks.named('verifyS2ComplianceGate')
+    dependsOn tasks.named('verifyS2ComplianceGate'), tasks.named('verifyV6All')
+}
+
+[
+    verifyV6M0Spi: 'com.geolab.worldgen.v6.V6ModularSpiAndJudgmentTreeTest',
+    verifyV6M1PreBatch: 'com.geolab.worldgen.v6.V6PreBatchVerificationTest',
+    verifyV6M2MainBatch: 'com.geolab.worldgen.v6.V6AlpineMainBatchVerificationTest',
+    verifyV6AlpineGeometry: 'com.geolab.worldgen.v6.V6AlpineGeometryRegressionTest',
+    verifyV6AlpineMicroforms: 'com.geolab.worldgen.v6.modules.alpine.V6AlpineMicroformsTest',
+    verifyV6AlpineDrainage: 'com.geolab.worldgen.v6.modules.alpine.V6AlpineDrainageTest',
+    verifyV6AlpineBedrockLedges: 'com.geolab.worldgen.v6.modules.alpine.V6AlpineBedrockLedgesTest',
+    verifyV6ScenicSpawn: 'com.geolab.worldgen.v6.V6ScenicSpawnVerificationTest',
+    verifyV6MainCheckerIntegrity: 'com.geolab.worldgen.v6.V6MainCheckerIntegrityTest',
+    verifyV6RuntimeSafety: 'com.geolab.worldgen.v6.V6RuntimeSafetyVerificationTest',
+    verifyV6LightPages: 'com.geolab.worldgen.height.lighting.ScientificLightPagesTest',
+    verifyV6PreparedStrata: 'com.geolab.worldgen.v6.V6PreparedStrataRegressionTest',
+    verifyV6DistantHorizonsGuard: 'com.geolab.worldgen.v6.V6DistantHorizonsGuardTest',
+    verifyV6M3Compliance: 'com.geolab.worldgen.v6.V6ComplianceAndCarrierGateTest'
+].each { taskName, entry ->
+    tasks.register(taskName, JavaExec) {
+        group = 'verification'
+        dependsOn tasks.named('testClasses')
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = entry
+        maxHeapSize = '2G'
+    }
+}
+[
+    verifyV6NaturalMicroforms: '--natural',
+    verifyV6NaturalDrainage: '--drainage',
+    verifyV6NaturalPortals: '--portals'
+].each { taskName, argument ->
+    tasks.register(taskName, JavaExec) {
+        group = 'verification'
+        dependsOn tasks.named('testClasses')
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = 'com.geolab.worldgen.v6.modules.alpine.V6AlpineMicroformsTest'
+        args argument
+        maxHeapSize = '2G'
+    }
+}
+tasks.register('verifyV6All') {
+    group = 'verification'
+    description = 'Executes all V6 Scientific Materialism M0-M3 verification and compliance suites.'
+    dependsOn tasks.named('verifyV6M0Spi'), tasks.named('verifyV6M1PreBatch'), tasks.named('verifyV6M2MainBatch'),
+            tasks.named('verifyV6AlpineGeometry'), tasks.named('verifyV6AlpineMicroforms'),
+            tasks.named('verifyV6AlpineDrainage'), tasks.named('verifyV6M3Compliance'),
+            tasks.named('verifyV6ScenicSpawn'), tasks.named('verifyV6MainCheckerIntegrity'),
+            tasks.named('verifyV6RuntimeSafety'), tasks.named('verifyV6PreparedStrata'),
+            tasks.named('verifyV6DistantHorizonsGuard'), tasks.named('verifyV6NaturalMicroforms'),
+            tasks.named('verifyV6NaturalDrainage'), tasks.named('verifyV6NaturalPortals'),
+            tasks.named('verifyV6AlpineBedrockLedges'), tasks.named('verifyV6LightPages')
 }
 tasks.register('verifyScientificGenerationOptions', JavaExec) {
     dependsOn tasks.named('testClasses')

@@ -31,6 +31,8 @@
     "ScientificBlockIntersectionMixin",
     "ScientificEntityIntersectionMixin",
     "ScientificBlockLightStorageMixin",
+    "ScientificLightPagesMixin",
+    "ScientificLightSnapshotMixin",
     "ScientificBlockLightEngineMixin",
     "ScientificAuxiliaryLightNbtMixin",
     "ScientificBlockLightSourceMixin",
@@ -69,7 +71,8 @@
     "ScientificClientPositionMapsMixin",
     "ScientificDestructionRenderMixin",
     "ScientificClientSectionIteratorMixin",
-    "ScientificRenderSectionWindowMixin"
+    "ScientificRenderSectionWindowMixin",
+    "V6IntegratedChunkDistanceMixin"
   ],
   "server": [
     "DedicatedScientificWorldCreationMixin",

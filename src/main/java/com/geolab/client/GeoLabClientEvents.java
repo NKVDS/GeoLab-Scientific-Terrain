@@ -65,6 +65,10 @@ public final class GeoLabClientEvents {
         Registries.WORLD_PRESET,
         Identifier.fromNamespaceAndPath(GeoLab.MODID, "s2_seeded_alpine")
     );
+    public static final ResourceKey<WorldPreset> V6_SCIENTIFIC_TERRAIN = ResourceKey.create(
+        Registries.WORLD_PRESET,
+        Identifier.fromNamespaceAndPath(GeoLab.MODID, "v6_scientific_terrain")
+    );
 
     private GeoLabClientEvents() {}
 
@@ -89,7 +93,8 @@ public final class GeoLabClientEvents {
         event.register(EXPANDED_DRAINING, ScientificTerrainPresetScreen::new);
         event.register(EXPANDED_DRAINING_FINITE, ScientificTerrainPresetScreen::new);
         event.register(S2_SEEDED_ALPINE, ScientificTerrainPresetScreen::new);
-        GeoLab.LOGGER.info("Registered Scientific Region Terrain and S2 Seeded Alpine preset editors");
+        event.register(V6_SCIENTIFIC_TERRAIN, ScientificTerrainPresetScreen::new);
+        GeoLab.LOGGER.info("Registered Scientific Region Terrain, S2 Seeded Alpine, and V6 Scientific Terrain preset editors");
     }
 
     public static void registerCommands(RegisterClientCommandsEvent event) {
