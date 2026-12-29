@@ -88,6 +88,13 @@ public final class AlpineCirqueBasin {
         return Math.max(0, cell(x, z) - 1);
     }
 
+    public boolean shoreAt(int x, int z) {
+        if (!report.wet()) return false;
+        if (cell(x, z) == BANK) return true;
+        Step sill = report.outlet().getFirst();
+        return sill.x() == x && sill.z() == z;
+    }
+
     public boolean spillwayAt(int x, int z) {
         return cell(x, z) == SPILLWAY;
     }

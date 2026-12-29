@@ -34,6 +34,12 @@ The survey writes five 176 × 176 m sheets to a fresh directory. For a custom po
 
 `pre_local_cut_m` 指格式 8 施加局部二次冰蚀前的连续岩床海拔。格式 7 的生成规则不同。The pre-cut height is the inherited format 8 surface before local scour. To convert any `*_y` coordinate to metres above sea level, add 1,024.
 
+## 查找和解释 / Locate and explain
+
+有命令权限时，`/geolab locate tarn 1024` 查找最近的可观测湖面，`/geolab tp tarn 1024` 以干燥岩岸为落点。`/geolab explain -421 -358` 查看湖心的水深、岩槛、年通量和粉砂来源，`/geolab explain -473 -885` 查看干盆成因。检索半径针对水面，落点可以在半径外，仍须位于世界边界内。只包含水面、没有可用岩岸的边界不会返回可传送目标。
+
+The format 8 [tarn search](../../src/main/java/com/geolab/worldgen/v6/carrier/V6TarnSearch.java) checks metre footprints between the 32 m samples. Both `tarn` and `overdeepened_tarn_cirque` select real standing water. Radius applies to the water target. The dry landing may be farther away but must remain inside the border. With the settings above and origin (0.5, 0.5), the [model test](../../src/test/java/com/geolab/worldgen/v6/V6CirqueObservationTest.java) locates water at (−424, −340) and exposed rock at (−423, −340). It exercises the command logic without starting a game server.
+
 ## 逐米实测 / Checked metre columns
 
 [回读测试](../../src/test/java/com/geolab/worldgen/v6/V6CirqueProjectionTest.java)通过 [`projectChunkColumns`](../../src/main/java/com/geolab/worldgen/v6/core/V6PipelineEngine.java) 生成 44 个完整区块、11,264 根地形柱。按四邻接重新遍历实际水体，核验岩岸、底泥、水面和出口。Y 为世界方块顶层坐标，真海拔为 Y + 1,024 m。
@@ -62,6 +68,6 @@ The test reads the production chunk projection and counts actual material layers
 
 ## 验证范围 / Verification boundary
 
-[独立入口](../../tools/V6Model.java)通过 18 组模型检查，含[旧格式回归](../../src/test/java/com/geolab/worldgen/v6/V6SavedTerrainRegressionTest.java) 21,504 根抽样柱。完整游戏构建使用 `./gradlew --no-daemon verifyV6All jar` 或 Windows 的 `.\gradlew.bat --no-daemon verifyV6All jar`。当前环境访问 NeoForm Runtime 2.0.27 时收到 HTTP 403。
+[独立入口](../../tools/V6Model.java)通过 19 组模型检查，含[旧格式回归](../../src/test/java/com/geolab/worldgen/v6/V6SavedTerrainRegressionTest.java) 21,504 根抽样柱。完整游戏构建使用 `./gradlew --no-daemon verifyV6All jar` 或 Windows 的 `.\gradlew.bat --no-daemon verifyV6All jar`。当前环境访问 NeoForm Runtime 2.0.27 时收到 HTTP 403。
 
-The JDK-only run passed 18 model checks. It excludes the native adapter, Minecraft block registration, NBT, actual server reopening, fluid ticks and client rendering. Full build and native validation remain pending. [V6.7 evidence](PLAYTEST-0.4.0-v6.7.md) covers its own product JAR only.
+The JDK-only run passed 19 model checks. It excludes the native adapter, Minecraft block registration, NBT, actual server reopening, fluid ticks and client rendering. Full build and native validation remain pending. [V6.7 evidence](PLAYTEST-0.4.0-v6.7.md) covers its own product JAR only.

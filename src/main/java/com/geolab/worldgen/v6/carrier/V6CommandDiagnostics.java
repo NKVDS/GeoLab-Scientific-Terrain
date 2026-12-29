@@ -5,7 +5,9 @@ import com.geolab.worldgen.geology.ScientificRockType;
 import com.geolab.worldgen.v6.core.V6PipelineEngine;
 import com.geolab.worldgen.v6.core.V6WorldIdentity;
 import com.geolab.worldgen.v6.mainbatch.FrozenSituationDomain;
+import com.geolab.worldgen.v6.modules.alpine.AlpineCirqueBasin;
 import com.geolab.worldgen.v6.modules.alpine.AlpineSituation;
+import com.geolab.worldgen.v6.modules.alpine.GlaciatedAlpineModule;
 import com.geolab.worldgen.v6.prebatch.FrozenPreBatchTile;
 import com.geolab.worldgen.v6.spi.FoundationFieldBus;
 import com.geolab.worldgen.v6.spi.LithologyProvenanceVector;
@@ -138,7 +140,7 @@ public final class V6CommandDiagnostics {
                 stress.compressiveIntensity(), stress.thrustProximity(),
                 geo.heatFluxMwM2(), geo.hydrothermalAnomaly() ? " [高地热异常区]" : ""));
         lines.add(String.format(Locale.ROOT,
-                "· [三维岩性与侵入] 出露基岩=%s (%s) | 深部基底=%s | 产状倾角=%.1f° | UCS=%.0f MPa%s | 岩体距离=%.0fm",
+                "· [三维岩性与侵入] 基岩=%s (%s) | 深部基底=%s | 产状倾角=%.1f° | UCS=%.0f MPa%s | 岩体距离=%.0fm",
                 rockDisplayNameZh(col.surfaceBedrock()), col.surfaceBedrock().blockId(),
                 rockDisplayNameZh(col.basalBedrock()), litho.beddingDipDeg(), litho.ucsMpa(),
                 litho.contactMetamorphicAureole() ? " [接触变质晕]" : "", magma.nearestContactDistanceM()));
@@ -152,10 +154,49 @@ public final class V6CommandDiagnostics {
                 depositDisplayNameZh(col.depositType()), col.depositThicknessBlocks(),
                 rockDisplayNameZh(col.erraticClastRock()), col.erraticClastBlocks(),
                 col.icePhase().name(), col.iceThicknessBlocks(), col.subglacialCavityBlocks(),
-                col.hasStandingWater() ? ("Y=" + col.waterSurfaceY()) : "无",
+                col.hasSurfaceWater() ? ((col.hasStandingWater() ? "静水" : "流水") + " Y=" + col.waterSurfaceY()) : "无",
                 col.snowBlocks(), col.snowLayers()));
+        GlaciatedAlpineModule.basinAt(domain, wx, wz).ifPresent(basin -> explainBasin(lines, basin, col));
         lines.add("· [上游物源向量守恒] 主导母岩=" + formatTopProvenance(col.provenance()));
         return new ExplainReport(wx, wz, col.topY() + 2, lines);
+    }
+
+    private static void explainBasin(List<String> lines, AlpineCirqueBasin basin, V6ColumnProfile column) {
+        var r = basin.report();
+        int x = column.worldX(), z = column.worldZ();
+        String state = switch (r.state()) {
+            case TARN -> "年收支有盈余，可蓄水";
+            case ARID -> "干旱区，保留干地";
+            case WATER_DEFICIT -> "蓄满所需水量不足";
+            case PERMEABLE -> "高渗或岩溶基底，无法确认保水";
+            case ICE_BOUND -> "高于平衡线或缺少季节融化";
+            case OPEN_BED -> "岩床敞开";
+            case SMALL_POCKET -> "洼地过小或过浅";
+            case UNRESOLVED -> "局部未证实封闭性和下泄路径";
+            case INFILLED -> "粉砂已填至岩槛";
+        };
+        String point = basin.wetAt(x, z) ? "本柱水深 " + (column.waterSurfaceY() - column.solidOrIceTopY()) + " m"
+                : basin.spillwayAt(x, z) ? "出水岩槽" : basin.shoreAt(x, z) ? "岩岸" : "本柱无湖水";
+        lines.add(String.format(Locale.ROOT, "· [冰蚀岩盆] 中心 (%d,%d) | %s | %s",
+                r.site().x(), r.site().z(), state, point));
+        if (r.outlet().isEmpty()) return;
+        var sill = r.outlet().getFirst();
+        var end = r.outlet().getLast();
+        lines.add(String.format(Locale.ROOT,
+                "· [地形出口] 岩槛 (%d,%d) Y=%d → 局部低点 (%d,%d) Y=%d | %d 格非上坡路径",
+                sill.x(), sill.z(), r.spillY(), end.x(), end.z(), end.bedrockY(), r.outlet().size()));
+        lines.add(String.format(Locale.ROOT,
+                "· [容量] 面积 %d m² | 岩槛下 %d m³ | 粉砂 %d m³ | 水 %d m³ | 最深 %d m",
+                r.footprintM2(), r.capacityM3(), r.retainedSiltM3(), r.waterM3(), r.maxDepthM()));
+        var b = r.budget();
+        lines.add(String.format(Locale.ROOT,
+                "· [假设蓄满，m³/年] 降水 %.1f + 岸坡 %.1f − 蒸发 %.1f − 潜在渗漏 %.1f | 净值 %+.1f",
+                b.precipitation(), b.bankRunoff(), b.evaporation(), b.seepage(), b.net()));
+        if (r.retainedSiltM3() > 0) {
+            lines.add(String.format(Locale.ROOT,
+                    "· [底泥来源] 局地挖蚀 %d m³ | 可供细料 %d m³ | 本柱沉积 %d m",
+                    r.excavatedM3(), r.fineSupplyM3(), basin.siltAt(x, z)));
+        }
     }
 
     private static String formatTopProvenance(LithologyProvenanceVector prov) {

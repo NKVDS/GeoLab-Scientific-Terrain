@@ -17,6 +17,8 @@ public final class CirqueErosion {
     static final double MIN_DISTANCE_M = 180;
     static final double MAX_DISTANCE_M = 320;
     static final double MAX_RADIUS_M = 82;
+    /** Bound including rounding of an opening's centre to the block grid. */
+    public static final int MAX_REACH_M = (int) (MAX_DISTANCE_M + MAX_RADIUS_M) + 1;
 
     private CirqueErosion() {}
 

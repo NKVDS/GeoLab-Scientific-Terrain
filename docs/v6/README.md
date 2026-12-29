@@ -12,13 +12,13 @@
 |---|---|
 | **最高总体精神** | 本总纲及 [`01`–`07`](01-SCIENTIFIC-MATERIALISM-AND-JUDGMENT-PARADIGM.md) V6 主干系列规范（独立完整定义，不依赖已封存旧文档作为执行前提） |
 | **开发分支 / Development branch** | 基于 `codex/v6-scientific-materialism` 的 `f09f35f` 独立开发 `codex/v6-alpine-hydrology`。原分支与历史包保持不变。Independent worktree based on V6.7 at `f09f35f`. Original branch and archived packages preserved. |
-| **模型验证 / Model verification** | 仓库根目录用 JDK 25 运行 [`java tools/V6Model.java verify`](../../tools/V6Model.java)。18 组模型测试通过，含[格式 1–7 续生成](../../src/test/java/com/geolab/worldgen/v6/V6SavedTerrainRegressionTest.java)各 3,072 柱和[逐米材质](../../src/test/java/com/geolab/worldgen/v6/V6ColumnMaterialTest.java)。18 model runs passed on Java 25, including 3,072 columns per saved format. |
+| **模型验证 / Model verification** | 仓库根目录用 JDK 25 运行 [`java tools/V6Model.java verify`](../../tools/V6Model.java)。19 组模型测试通过，含[格式 1–7 续生成](../../src/test/java/com/geolab/worldgen/v6/V6SavedTerrainRegressionTest.java)各 3,072 柱和[逐米材质](../../src/test/java/com/geolab/worldgen/v6/V6ColumnMaterialTest.java)。19 model runs passed on Java 25, including 3,072 columns per saved format. |
 | **核心范式** | 双批次四职责、定性判断树与连续单轮构型已实现。V6 规范的完整科学覆盖仍未验收。当前版本只核实到表内列出的局部机制与几何，不能以源码架构宣称全套流程完整 |
 | **世界范围双模式契约** | 已落地 **模式 A：指定地貌系统模式（`DESIGNATED_SYSTEM`，首期默认锚定 `geolab:glaciated_alpine` 合法地球物理与水热成因包络）** 与 **模式 B：行星全域自由耦合模式（`PLANETARY_COUPLED` SPI 已就绪）** |
 | **模块化扩展架构** | 已落地 $O(1)$ 无损模块化 SPI（`FoundationFieldBus` 开放只读总线与纯函数派生通道、`CompiledJudgmentTree`、`BoundaryPortContract` 物理边界端口反拼贴语法、`CheckerRuleRegistry`），实测动态挂载第 2 模块后既有模式 A 世界生成与重开 100% 逐位不变 |
 | **首期专题范围** | 冰川山地 `geolab:glaciated_alpine` 为当前唯一宏观模块。六个子系统共 24 类情况均已在自然样本中命中。新建世界含局部双源汇冰中碛、分汊复汇砾石滩、液态跌水和冰瀑。大型冰川流域与跨窗口水量物质量守恒仍未完成。早期逐项证据见 [v6.2 实施审计](08-IMPLEMENTATION-AUDIT-2026-12-13.md) |
 | **生成器与身份 / Generation** | `geolab:v6_scientific_terrain`，容器 `Y=-2048..6143`，海平面 `-1024`。新世界[格式 8](../../src/main/java/com/geolab/worldgen/v6/core/V6WorldIdentity.java)生成局地冰蚀洼地，逐米判定泄水岩槛、水量和沉积。旧格式 1 至 7 按原身份续生成。New worlds use `/terrain-8` with metre-scale cirque hydrology and silt. Existing worlds keep formats 1–7. |
-| **冰斗验证 / Cirque evidence** | [逐区块回读](../../src/test/java/com/geolab/worldgen/v6/V6CirqueProjectionTest.java)实测 4 个湖和 3 个干地对照，含跨 512 m 和 2,048 m 接缝的等水位湖。可查[复现坐标、成因和限制](PLAYTEST-0.4.0-v6.8.md)。Checked chunk projections for four tarns and three dry controls, including a lake crossing both domain and pre-batch seams. Local overflow potential only. |
+| **冰斗验证 / Cirque evidence** | [逐区块回读](../../src/test/java/com/geolab/worldgen/v6/V6CirqueProjectionTest.java)实测 4 个湖和 3 个干地对照，含跨 512 m 和 2,048 m 接缝的等水位湖。`/geolab locate tarn` 逐米查湖面并另选岩岸，`/geolab explain` 显示沉积和收支。可查[复现坐标、成因和限制](PLAYTEST-0.4.0-v6.8.md)。Checked chunk projections for four tarns and three dry controls, including a lake crossing both domain and pre-batch seams. Tarn search checks the water target and dry shore separately. Local overflow potential only. |
 | **游戏验收 / Native checks** | 当前环境下载 NeoForm Runtime 2.0.27 返回 HTTP 403。V6.8 尚未执行完整 `verifyV6All jar`、服务器重开、流体和客户端飞行。V6.8 still needs native build, save/reopen, fluid and client checks. [V6.7](PLAYTEST-0.4.0-v6.7.md) evidence applies only to its archived JAR. |
 
 ---

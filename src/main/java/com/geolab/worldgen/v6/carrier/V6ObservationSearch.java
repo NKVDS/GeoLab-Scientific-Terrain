@@ -107,6 +107,10 @@ public final class V6ObservationSearch {
         if (!SITUATION_LABELS.containsKey(key)) {
             return new SearchOutcome(Status.NOT_FOUND_IN_RADIUS, Optional.empty(), 0);
         }
+        if (engine.identity().usesCirqueBasins() && (key.equals("tarn") || key.equals("overdeepened_tarn_cirque"))) {
+            var search = new V6TarnSearch(engine, key, originX, originZ, radius, bounds);
+            return scanDomains(originX, originZ, radius, bounds, cancelled, search::scan);
+        }
         return runDomainSpiral(engine, originX, originZ, radius, bounds, cancelled,
                 (domain, wx, wz, col) -> matchesSituationKey(key, col)
                         ? Optional.of(buildMatch(key, SITUATION_LABELS.get(key), originX, originZ, domain, wx, wz, col))
@@ -143,6 +147,37 @@ public final class V6ObservationSearch {
             BooleanSupplier cancelled,
             NodePredicate predicate
     ) {
+        return scanDomains(originX, originZ, radius, bounds, cancelled, (domainX, domainZ, best) -> {
+            FrozenSituationDomain domain = engine.situationDomainAt(domainX, domainZ);
+            for (int nz = FrozenSituationDomain.HALO_NODES;
+                 nz < FrozenSituationDomain.HALO_NODES + FrozenSituationDomain.CORE_NODES; nz++) {
+                int wz = domain.windowMinZ() + nz * FrozenSituationDomain.NODE_STEP_M + FrozenSituationDomain.NODE_STEP_M / 2;
+                for (int nx = FrozenSituationDomain.HALO_NODES;
+                     nx < FrozenSituationDomain.HALO_NODES + FrozenSituationDomain.CORE_NODES; nx++) {
+                    int wx = domain.windowMinX() + nx * FrozenSituationDomain.NODE_STEP_M + FrozenSituationDomain.NODE_STEP_M / 2;
+                    if (!bounds.contains(wx, wz)) continue;
+                    double dist = Math.hypot(wx + 0.5 - originX, wz + 0.5 - originZ);
+                    if (dist > radius || (best != null && dist >= best.distanceMetres())) continue;
+                    NodeWitness col = domain.observationAtNode(nz * FrozenSituationDomain.GRID_DIM + nx);
+                    Optional<SearchMatch> candidate = predicate.evaluate(domain, wx, wz, col);
+                    if (candidate.isPresent()) {
+                        best = candidate.get();
+                    }
+                }
+            }
+            return best;
+        });
+    }
+
+    @FunctionalInterface
+    private interface DomainScan {
+        SearchMatch scan(int domainX, int domainZ, SearchMatch best);
+    }
+
+    private static SearchOutcome scanDomains(double originX, double originZ, int radius, Bounds bounds,
+                                              BooleanSupplier cancelled, DomainScan scan) {
+        if (radius < 0 || radius > MAX_RADIUS) throw new IllegalArgumentException("Search radius out of range");
+        PlanningCancellation.run(cancelled, () -> Boolean.TRUE);
         int centerDx = FrozenSituationDomain.domainCoordForBlock((int) Math.floor(originX));
         int centerDz = FrozenSituationDomain.domainCoordForBlock((int) Math.floor(originZ));
         int domainRadius = Math.ceilDiv(radius, FrozenSituationDomain.CORE_SIZE_M) + 1;
@@ -152,11 +187,15 @@ public final class V6ObservationSearch {
             for (int dx = -domainRadius; dx <= domainRadius; dx++) {
                 int domX = centerDx + dx;
                 int domZ = centerDz + dz;
-                double cx = domX * FrozenSituationDomain.CORE_SIZE_M + FrozenSituationDomain.CORE_SIZE_M * 0.5;
-                double cz = domZ * FrozenSituationDomain.CORE_SIZE_M + FrozenSituationDomain.CORE_SIZE_M * 0.5;
-                double minPossibleDist = Math.max(0.0, Math.hypot(cx - originX, cz - originZ) - 365.0);
+                int size = FrozenSituationDomain.CORE_SIZE_M;
+                int x0 = Math.max(domX * size, bounds.minX()), z0 = Math.max(domZ * size, bounds.minZ());
+                int x1 = Math.min(domX * size + size - 1, bounds.maxX());
+                int z1 = Math.min(domZ * size + size - 1, bounds.maxZ());
+                if (x0 > x1 || z0 > z1) continue;
+                double minPossibleDist = Math.hypot(Math.clamp(originX, x0 + .5, x1 + .5) - originX,
+                        Math.clamp(originZ, z0 + .5, z1 + .5) - originZ);
                 if (minPossibleDist <= radius) {
-                    domainOrder.add(new int[]{domX, domZ, (int) Math.round(minPossibleDist)});
+                    domainOrder.add(new int[]{domX, domZ, (int) Math.floor(minPossibleDist)});
                 }
             }
         }
@@ -175,23 +214,8 @@ public final class V6ObservationSearch {
                         : new SearchOutcome(Status.BUDGET_EXHAUSTED, Optional.empty(), visited);
             }
             visited++;
-            FrozenSituationDomain domain = engine.situationDomainAt(entry[0], entry[1]);
-            for (int nz = FrozenSituationDomain.HALO_NODES;
-                 nz < FrozenSituationDomain.HALO_NODES + FrozenSituationDomain.CORE_NODES; nz++) {
-                int wz = domain.windowMinZ() + nz * FrozenSituationDomain.NODE_STEP_M + FrozenSituationDomain.NODE_STEP_M / 2;
-                for (int nx = FrozenSituationDomain.HALO_NODES;
-                     nx < FrozenSituationDomain.HALO_NODES + FrozenSituationDomain.CORE_NODES; nx++) {
-                    int wx = domain.windowMinX() + nx * FrozenSituationDomain.NODE_STEP_M + FrozenSituationDomain.NODE_STEP_M / 2;
-                    if (!bounds.contains(wx, wz)) continue;
-                    double dist = Math.hypot(wx + 0.5 - originX, wz + 0.5 - originZ);
-                    if (dist > radius || (best != null && dist >= best.distanceMetres())) continue;
-                    NodeWitness col = domain.observationAtNode(nz * FrozenSituationDomain.GRID_DIM + nx);
-                    Optional<SearchMatch> candidate = predicate.evaluate(domain, wx, wz, col);
-                    if (candidate.isPresent()) {
-                        best = candidate.get();
-                    }
-                }
-            }
+            var previous = best;
+            best = PlanningCancellation.run(cancelled, () -> scan.scan(entry[0], entry[1], previous));
         }
 
         return best != null
