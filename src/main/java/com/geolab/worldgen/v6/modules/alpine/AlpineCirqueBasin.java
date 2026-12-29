@@ -242,34 +242,52 @@ public final class AlpineCirqueBasin {
             return true;
         }
 
-        /** Require a real spillway to a lower local receiver. Minimax alone permits
-         * overflow into another closed basin or an uphill re-crossing downstream. */
+        private record Trail(int cell, int missedFall, int length) {}
+
+        /** Minimax alone would permit a downstream re-climb. Seek a nonascending
+         * D4 spillway with the least cumulative departure from the steepest available
+         * face at each step. Distance breaks ties, including on level sills. */
         private List<Step> downhillOutlet() {
             int[] parent = new int[bed.length];
-            int count = 0;
+            Trail[] best = new Trail[bed.length];
+            var order = Comparator.comparingInt(Trail::missedFall).thenComparingInt(Trail::length)
+                    .thenComparingInt(Trail::cell);
+            var frontier = new PriorityQueue<>(order);
             for (int i = 0; i < mask.length; i++) {
                 if (mask[i] == BANK && bed[i] == spill) {
                     parent[i] = -1;
-                    queue[count++] = i;
+                    best[i] = new Trail(i, 0, 1);
+                    frontier.add(best[i]);
                 }
             }
-            for (int cursor = 0; cursor < count && samples < MAX_SAMPLES; cursor++) {
-                int i = queue[cursor];
+            while (!frontier.isEmpty() && samples < MAX_SAMPLES) {
+                var current = frontier.remove();
+                int i = current.cell();
+                if (current != best[i]) continue;
                 if (edge(i)) {
                     if (bed[i] > spill - 2) continue;
                     var path = new ArrayList<Step>();
                     for (int k = i; k != -1; k = parent[k]) {
-                        if (path.size() == MAX_OUTLET) return List.of();
                         path.add(new Step(x(k), z(k), bed[k]));
                         mask[k] = SPILLWAY;
                     }
                     return path.reversed();
                 }
+                if (current.length() >= MAX_OUTLET) continue;
+                int lowest = bed[i];
                 for (int d : offsets) {
                     int n = i + d;
-                    if (mask[n] == BASIN || parent[n] != 0 || height(n) > bed[i]) continue;
-                    parent[n] = i;
-                    queue[count++] = n;
+                    if (mask[n] != BASIN) lowest = Math.min(lowest, height(n));
+                }
+                for (int d : offsets) {
+                    int n = i + d;
+                    if (mask[n] == BASIN || height(n) > bed[i]) continue;
+                    var next = new Trail(n, current.missedFall() + bed[n] - lowest, current.length() + 1);
+                    if (best[n] == null || order.compare(next, best[n]) < 0) {
+                        parent[n] = i;
+                        best[n] = next;
+                        frontier.add(next);
+                    }
                 }
             }
             return List.of();

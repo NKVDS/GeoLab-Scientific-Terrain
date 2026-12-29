@@ -90,6 +90,9 @@ public final class V6CirqueBasinTest {
 
     private static void topologyControls() {
         check(solve((x, z) -> 5 - x, WET).report().state() == State.OPEN_BED, "Open flank");
+        var fork = solve((x, z) -> x == 4 && z > 0 ? 9 - z : reference(x, z), WET);
+        check(fork.spillwayAt(4, 1) && !fork.spillwayAt(5, 0),
+                "The steeper outlet should win even when it is longer");
         var belowSeaLevel = solve((x, z) -> reference(x, z) - 1500, WET).report();
         check(belowSeaLevel.wet() && belowSeaLevel.spillY() == -1490 && belowSeaLevel.waterM3() == 75,
                 "Signed elevations must not change hydraulic connectivity");

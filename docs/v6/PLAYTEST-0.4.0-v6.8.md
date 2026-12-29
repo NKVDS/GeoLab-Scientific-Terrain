@@ -36,16 +36,16 @@ The survey writes five 176 × 176 m sheets to a fresh directory. For a custom po
 
 ## 逐米实测 / Checked metre columns
 
-[回读测试](../../src/test/java/com/geolab/worldgen/v6/V6CirqueProjectionTest.java)通过 [`projectChunkColumns`](../../src/main/java/com/geolab/worldgen/v6/core/V6PipelineEngine.java) 生成 43 个完整区块、11,008 根地形柱。按四邻接重新遍历实际水体，核验岩岸、底泥、水面和出口。Y 为世界方块顶层坐标，真海拔为 Y + 1,024 m。
+[回读测试](../../src/test/java/com/geolab/worldgen/v6/V6CirqueProjectionTest.java)通过 [`projectChunkColumns`](../../src/main/java/com/geolab/worldgen/v6/core/V6PipelineEngine.java) 生成 44 个完整区块、11,264 根地形柱。按四邻接重新遍历实际水体，核验岩岸、底泥、水面和出口。Y 为世界方块顶层坐标，真海拔为 Y + 1,024 m。
 
 The test reads the production chunk projection and counts actual material layers. Each cell is 1 m². Water and silt volumes add up to the void below the spill. Annual export is a model estimate. Elevation above sea level is Y + 1,024 m.
 
 | 湖心 x,z / centre | 水位 Y / stage | 面积 m² / area | 水 m³ / water | 粉砂 m³ / silt | 最大水深 m / depth | 出口格数 / path | 年盈余 m³ / surplus |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| −421, −358 | 2112 | 1056 | 3605 | 2368 | 4 | 51 | 1328.37 |
-| −275, −624 | 2042 | 669 | 2522 | 522 | 5 | 38 | 917.67 |
-| −509, 1571 | 2125 | 674 | 4136 | 401 | 9 | 28 | 922.43 |
-| −658, 2061 | 2379 | 624 | 2532 | 889 | 5 | 46 | 736.50 |
+| −421, −358 | 2112 | 1056 | 3605 | 2368 | 4 | 57 | 1328.37 |
+| −275, −624 | 2042 | 669 | 2522 | 522 | 5 | 42 | 917.67 |
+| −509, 1571 | 2125 | 674 | 4136 | 401 | 9 | 33 | 922.43 |
+| −658, 2061 | 2379 | 624 | 2532 | 889 | 5 | 48 | 736.50 |
 
 - `(-421,-358)` 湖心岩床顶 Y=2104，粉砂 Y=2105…2108，静水 Y=2109…2112。主湖岩槛下容积 5,973 m³。The centre exposes four metres each of buried silt and water. Variable rock heights lie beneath the flat sediment horizon.
 - `(-509,1571)` 水面跨 512 m 主批次分区。`(-658,2061)` 同时跨 2,048 m 预批次分区。The last two lakes cross domain seams. The last also crosses a pre-batch tile seam.
@@ -54,7 +54,7 @@ The test reads the production chunk projection and counts actual material layers
 ## 地形与守恒边界 / Model and limits
 
 1. [冰蚀](../../src/main/java/com/geolab/worldgen/v6/mainbatch/CirqueErosion.java)在既有峰体开口内选取坡肩，流向受坡降偏转，岩石强度、节理方向和冰蚀供给控制侵蚀。相邻开口共用连续权重。冰蚀只能减去岩石。The shoulder follows an inherited cirque and slope. Joint orientation deflects the trough. This is a bounded parametric reconstruction of erosion.
-2. [岩盆](../../src/main/java/com/geolab/worldgen/v6/modules/alpine/AlpineCirqueBasin.java)按逐米四邻接最低逃逸高程定水位，仅取湖心连通且严格低于岩槛的区域。必须沿原岩连续平走或下行，至范围边缘至少降低 2 m。岸和出水岩槽不垫高。最多采 12,288 格，湖面上限 4,096 格，路径上限 256 格。The local minimax flood requires a separate nonascending outlet to a lower receiver. A failed proof leaves the hollow dry. No downstream river network is implied.
+2. [岩盆](../../src/main/java/com/geolab/worldgen/v6/modules/alpine/AlpineCirqueBasin.java)按逐米四邻接最低逃逸高程定水位，仅取湖心连通且严格低于岩槛的区域。必须沿原岩连续平走或下行，至范围边缘至少降低 2 m。在可用路径中先最小化各步相对最陡相邻格少降的累计高差，再选较短路径。岸和出水岩槽不垫高。最多采 12,288 格，湖面上限 4,096 格，路径上限 256 格。The local minimax flood requires a separate nonascending outlet to a lower receiver. Routes first minimize cumulative missed descent relative to the steepest available face, then path length. A failed proof leaves the hollow dry. No downstream river network is implied.
 3. 年尺度采用稳态近似。降水和可确认流入湖中的直接岸坡径流为输入，扣除蒸发与渗漏，正余额作为潜在溢流。蒸发为 `0.03 × max(0,T+5)` m/年。将渗透率场解释为 `log10(k / m²)`，以水黏度 0.0015 Pa·s、20 m 岩层及裸岩水头估算达西渗漏。高渗、灰岩、干旱或无法季节解冻的候选不蓄水。The storage test uses an annual steady balance on bare rock. Only unambiguous immediate bank runoff is credited. Silt gets no sealing credit. A positive surplus can leave via the exposed rock sill during high flow. The generated snapshot has a level lake and a dry spillway. Constants are uncalibrated approximations.
 4. 粉砂供给取足迹内实际挖蚀整格体积的 1.6%–6.6%，软岩比例较高。从最低处逐层铺满，剩量不入床。沉积厚度随岩面改变，容积耗尽后允许泥滩出露。The fine fraction varies with rock strength. Complete layers settle from the deepest rock upwards. Surplus sediment remains unplaced. A filled basin may lose all standing water. These are volume budgets without compaction or time evolution.
 
