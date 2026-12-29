@@ -8,6 +8,7 @@ import com.geolab.worldgen.v6.spi.FoundationFieldBus;
 import com.geolab.worldgen.v6.spi.LithologyProvenanceVector;
 import java.lang.ref.WeakReference;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * Global halo-invariant mesoscale ridge and valley geometry with catchment-weighted provenance
@@ -35,7 +36,7 @@ public final class TectonicSkeletonExtractor {
     private static final ThreadLocal<SampleScratch> THREAD_SCRATCH = ThreadLocal.withInitial(SampleScratch::new);
 
     public enum Geometry {
-        ORIGINAL, REVISED, SCULPTED, VALLEY, DIVERSE, STRUCTURAL;
+        ORIGINAL, REVISED, SCULPTED, VALLEY, DIVERSE, STRUCTURAL, CIRQUE_BASINS;
 
         public static Geometry forWorld(V6WorldIdentity id) {
             if (id.usesStructuralCrownErosion()) return STRUCTURAL;
@@ -79,7 +80,12 @@ public final class TectonicSkeletonExtractor {
     }
 
     public record SampledTerrainPoint(
-            SkeletonSample skeleton, double continuousBedrockElevationM, SummitStyle summitStyle) {}
+            SkeletonSample skeleton, double continuousBedrockElevationM, SummitStyle summitStyle,
+            CirqueErosion.Site cirqueSite, double cirqueCutM) {
+        public SampledTerrainPoint(SkeletonSample skeleton, double elevationM, SummitStyle style) {
+            this(skeleton, elevationM, style, null, 0.0);
+        }
+    }
 
     private record Nucleus(
             int cellX,
@@ -124,9 +130,14 @@ public final class TectonicSkeletonExtractor {
             double erosionAsymmetry
     ) {}
 
+    private record Sites(Nucleus nucleus, List<CirqueErosion.Site> forms) {}
+
     private static final class SampleScratch {
         // An 8x8 direct-mapped cache covers the 3x3 stencil and nearby chunk/domain queries.
         private final Nucleus[] nuclei = new Nucleus[64];
+        private final Sites[] sites = new Sites[64];
+        private CirqueErosion.Site currentSite;
+        private double cirqueCutM;
         private final Nucleus[] stencil = new Nucleus[9];
         private final double[] distances = new double[9];
         private final double[] cirqueAffinities = new double[9];
@@ -156,7 +167,18 @@ public final class TectonicSkeletonExtractor {
                 sculptedCrowns = sculpted;
                 diverseAlpineGeometry = diverse;
                 Arrays.fill(nuclei, null);
+                Arrays.fill(sites, null);
             }
+        }
+
+        List<CirqueErosion.Site> sitesAt(FoundationFieldBus bus, Nucleus nucleus) {
+            int slot = ((nucleus.cellX() & 7) << 3) | (nucleus.cellZ() & 7);
+            var existing = sites[slot];
+            if (existing == null || existing.nucleus() != nucleus) {
+                existing = new Sites(nucleus, planCirques(bus, nucleus));
+                sites[slot] = existing;
+            }
+            return existing.forms();
         }
 
         Nucleus nucleusAt(FoundationFieldBus bus, long seed, int cellX, int cellZ) {
@@ -242,10 +264,54 @@ public final class TectonicSkeletonExtractor {
         SampleScratch scratch = acquireScratch();
         try {
             double elevationM = evaluate(bus, worldX, worldZ, true, geometry, scratch);
-            return new SampledTerrainPoint(scratch.skeleton, elevationM, scratch.summitStyle);
+            return new SampledTerrainPoint(scratch.skeleton, elevationM, scratch.summitStyle,
+                    scratch.currentSite, scratch.cirqueCutM);
         } finally {
             releaseScratch(scratch);
         }
+    }
+
+    /** Deterministic inventory for survey and verification, independent of loaded chunks. */
+    public static List<CirqueErosion.Site> cirquesInCell(FoundationFieldBus bus, int cellX, int cellZ) {
+        var scratch = acquireScratch();
+        try {
+            scratch.prepare(bus, true, true, true);
+            return scratch.sitesAt(bus, scratch.nucleusAt(bus, bus.worldSeed(), cellX, cellZ));
+        } finally {
+            releaseScratch(scratch);
+        }
+    }
+
+    private static List<CirqueErosion.Site> planCirques(FoundationFieldBus bus, Nucleus n) {
+        if (n.cirqueCount() == 0) return List.of();
+        double[] openings = new double[n.cirqueCount()];
+        double period = 2.0 * Math.PI / n.cirqueCount();
+        for (int i = 0; i < openings.length; i++) {
+            double bearing = n.cirquePhaseRad() + (i + 0.5) * period;
+            double offset = 0.28 * period * (cirqueSectorNoise(n, bus.worldSeed(), i) - 0.5)
+                    + 0.10 * Math.sin(bearing - n.cirqueAxisRad());
+            openings[i] = bearing + offset - 0.15 * Math.sin((2 * i + 1) * period + n.crownAngularWarp());
+        }
+
+        // A separate scratch buffer reads the inherited terrain. No call below can plan another basin.
+        var base = new SampleScratch();
+        return CirqueErosion.choose(bus, new CirqueErosion.Inherited() {
+            @Override public CirqueErosion.Flank at(int x, int z) {
+                double bed = evaluate(bus, x, z, true, Geometry.CIRQUE_BASINS, base, false);
+                double next = Double.POSITIVE_INFINITY;
+                for (int i = 0; i < base.stencil.length; i++) {
+                    var other = base.stencil[i];
+                    if (other.cellX() != n.cellX() || other.cellZ() != n.cellZ()) {
+                        next = Math.min(next, base.distances[i]);
+                    }
+                }
+                return new CirqueErosion.Flank(base.skeleton, bed, next - base.skeleton.distToSummitM());
+            }
+
+            @Override public double height(int x, int z) {
+                return evaluate(bus, x, z, false, Geometry.CIRQUE_BASINS, base, false);
+            }
+        }, n.x(), n.z(), openings, n.cirqueSnowErosion());
     }
 
     private static SampleScratch acquireScratch() {
@@ -265,12 +331,21 @@ public final class TectonicSkeletonExtractor {
     private static double evaluate(
             FoundationFieldBus bus, int worldX, int worldZ, boolean full, Geometry geometry, SampleScratch scratch
     ) {
+        return evaluate(bus, worldX, worldZ, full, geometry, scratch, true);
+    }
+
+    private static double evaluate(
+            FoundationFieldBus bus, int worldX, int worldZ, boolean full, Geometry geometry, SampleScratch scratch,
+            boolean includeShoulder
+    ) {
         java.util.Objects.requireNonNull(geometry, "terrain geometry");
         boolean revisedGeometry = geometry != Geometry.ORIGINAL;
-        boolean sculptedCrowns = geometry == Geometry.SCULPTED || geometry == Geometry.VALLEY
-                || geometry == Geometry.DIVERSE || geometry == Geometry.STRUCTURAL;
-        boolean diverseAlpineGeometry = geometry == Geometry.DIVERSE || geometry == Geometry.STRUCTURAL;
-        boolean structuralCrownErosion = geometry == Geometry.STRUCTURAL;
+        boolean basins = geometry == Geometry.CIRQUE_BASINS;
+        boolean structuralCrownErosion = basins || geometry == Geometry.STRUCTURAL;
+        boolean diverseAlpineGeometry = structuralCrownErosion || geometry == Geometry.DIVERSE;
+        boolean sculptedCrowns = diverseAlpineGeometry || geometry == Geometry.SCULPTED || geometry == Geometry.VALLEY;
+        scratch.currentSite = null;
+        scratch.cirqueCutM = 0.0;
         scratch.prepare(bus, revisedGeometry, sculptedCrowns, diverseAlpineGeometry);
         long seed = bus.worldSeed();
         var localCrust = bus.crustAt(worldX, worldZ);
@@ -570,7 +645,8 @@ public final class TectonicSkeletonExtractor {
                 }
             }
             if (influenceSum > 1.0e-9) {
-                cirqueBowlAffinity = V6DeterministicHash.clamp(affinitySum / influenceSum, 0.0, 1.0);
+                double weight = basins ? CirqueErosion.supportWeight(influenceSum) : influenceSum;
+                cirqueBowlAffinity = V6DeterministicHash.clamp(affinitySum / weight, 0.0, 1.0);
             }
             if (sillWeightSum > 1.0e-9) {
                 cirqueSpillSillM = sillWeightedSum / sillWeightSum;
@@ -707,15 +783,21 @@ public final class TectonicSkeletonExtractor {
             for (int i = 0; i < 9; i++) {
                 double influence = scratch.cirqueInfluences[i];
                 double affinity = scratch.cirqueAffinities[i];
-                if (influence <= 0.0 || affinity <= 0.0) continue;
-                Nucleus ni = stencil[i];
-                double available = Math.max(0.0, combinedM - valleyFloorBaseM - 18.0);
-                double cut = Math.min(available, scratch.cirqueDepths[i] * affinity * (0.66 + 0.34 * affinity));
+                // In legacy worlds an approaching second opening suddenly doubled the denominator
+                // as soon as its affinity became positive, making metre-scale rock steps up to 72 m.
+                if (influence <= 0.0 || (!basins && affinity <= 0.0)) continue;
+                double demand = scratch.cirqueDepths[i] * affinity * (0.66 + 0.34 * affinity);
+                double available = Math.max(0.0, combinedM - valleyFloorBaseM);
+                double cut = basins
+                        ? CirqueErosion.limitedCut(demand, 0.78 * available * V6DeterministicHash.smoothRamp(0, 40, available))
+                        : Math.min(Math.max(0.0, combinedM - valleyFloorBaseM - 18.0), demand);
                 excavationSum += influence * cut;
                 excavationWeight += influence;
             }
             if (excavationWeight > 1.0e-9) {
-                combinedM -= Math.min(72.0, excavationSum / excavationWeight);
+                combinedM -= basins
+                        ? CirqueErosion.limitedCut(excavationSum / CirqueErosion.supportWeight(excavationWeight), 72.0)
+                        : Math.min(72.0, excavationSum / excavationWeight);
             }
         } else if (cirqueBowlAffinity > (revisedGeometry ? 0.0 : 0.01)) {
             double targetBowlM = n1.tarnSillM() - 14.0 * cirqueBowlAffinity + 3.0;
@@ -761,6 +843,16 @@ public final class TectonicSkeletonExtractor {
             // Glacial scouring cuts the rising flank, not a level bench or a moraine platform.
             double rise = V6DeterministicHash.smoothRamp(14.0, 65.0, wallRiseM);
             continuousBedrockM += exposure * rise * erosion;
+        }
+        if (basins && includeShoulder && d1 >= CirqueErosion.MIN_DISTANCE_M - CirqueErosion.MAX_RADIUS_M - 1.0
+                && d1 <= CirqueErosion.MAX_DISTANCE_M + CirqueErosion.MAX_RADIUS_M + 1.0) {
+            for (var site : scratch.sitesAt(bus, n1)) {
+                if (!site.contains(worldX, worldZ)) continue;
+                scratch.cirqueCutM = site.cutM(worldX, worldZ, continuousBedrockM);
+                continuousBedrockM -= scratch.cirqueCutM;
+                scratch.currentSite = site;
+                break;
+            }
         }
         if (!full) return continuousBedrockM;
 

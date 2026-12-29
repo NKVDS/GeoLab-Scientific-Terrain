@@ -17,7 +17,7 @@ final class V6Model {
             "V6AlpineGeometryRegressionTest", "modules.alpine.V6AlpineMicroformsTest",
             "modules.alpine.V6AlpineDrainageTest", "modules.alpine.V6AlpineBedrockLedgesTest",
             "V6MainCheckerIntegrityTest", "V6PreparedStrataRegressionTest", "V6DistantHorizonsGuardTest",
-            "V6SavedTerrainRegressionTest", "V6ColumnMaterialTest");
+            "V6SavedTerrainRegressionTest", "V6ColumnMaterialTest", "V6CirqueReliefTest");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1 || !args[0].equals("verify")) {

@@ -542,6 +542,7 @@ tasks.named('test') {
     verifyV6PreparedStrata: 'com.geolab.worldgen.v6.V6PreparedStrataRegressionTest',
     verifyV6DistantHorizonsGuard: 'com.geolab.worldgen.v6.V6DistantHorizonsGuardTest',
     verifyV6ColumnMaterial: 'com.geolab.worldgen.v6.V6ColumnMaterialTest',
+    verifyV6CirqueRelief: 'com.geolab.worldgen.v6.V6CirqueReliefTest',
     verifyV6SavedTerrain: 'com.geolab.worldgen.v6.V6SavedTerrainRegressionTest',
     verifyV6M3Compliance: 'com.geolab.worldgen.v6.V6ComplianceAndCarrierGateTest'
 ].each { taskName, entry ->
@@ -578,7 +579,7 @@ tasks.register('verifyV6All') {
             tasks.named('verifyV6DistantHorizonsGuard'), tasks.named('verifyV6NaturalMicroforms'),
             tasks.named('verifyV6NaturalDrainage'), tasks.named('verifyV6NaturalPortals'),
             tasks.named('verifyV6AlpineBedrockLedges'), tasks.named('verifyV6LightPages'),
-            tasks.named('verifyV6SavedTerrain'), tasks.named('verifyV6ColumnMaterial')
+            tasks.named('verifyV6SavedTerrain'), tasks.named('verifyV6ColumnMaterial'), tasks.named('verifyV6CirqueRelief')
 }
 tasks.register('verifyScientificGenerationOptions', JavaExec) {
     dependsOn tasks.named('testClasses')
