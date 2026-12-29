@@ -1,0 +1,363 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+package com.geolab.worldgen.v6.modules.alpine;
+
+import com.geolab.worldgen.geology.ScientificRockType;
+import com.geolab.worldgen.v6.core.V6DeterministicHash;
+import com.geolab.worldgen.v6.core.V6WorldIdentity;
+import com.geolab.worldgen.v6.mainbatch.CirqueErosion.Site;
+import com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor;
+import com.geolab.worldgen.v6.spi.FoundationFieldBus;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.PriorityQueue;
+
+/**
+ * Local, metre-scale water and sediment accounting on the excavated bed. All Y values
+ * are top block coordinates. The graph uses faces, so a diagonal corner cannot leak or
+ * join separate lakes. A failed search never builds a wall at its cut-off.
+ */
+public final class AlpineCirqueBasin {
+    static final int MAX_SAMPLES = 12_288;
+    private static final int MAX_FOOTPRINT = 4096;
+    private static final int MAX_OUTLET = 256;
+    private static final int MAX_DEPTH = 96;
+    private static final int UNSEEN = Integer.MIN_VALUE;
+    private static final byte BASIN = -1, BANK = -2, SPILLWAY = -3;
+
+    public enum State {
+        TARN, INFILLED, OPEN_BED, SMALL_POCKET, UNRESOLVED, ICE_BOUND, PERMEABLE, ARID, WATER_DEFICIT
+    }
+
+    public record Step(int x, int z, int bedrockY) {}
+
+    /** Fluxes are in m3/year at the bare-rock spill stage. Net is potential overflow,
+     * or a deficit. Dry candidates have no simulated standing water or outflow. */
+    public record Budget(double precipitation, double bankRunoff, double evaporation, double seepage,
+                         int contributingBankM2) {
+        static final Budget EMPTY = new Budget(0, 0, 0, 0, 0);
+
+        public double net() {
+            return precipitation + bankRunoff - evaporation - seepage;
+        }
+    }
+
+    public record Report(Site site, State state, int samples, int spillY, int footprintM2, int capacityM3,
+                         int excavatedM3, int fineSupplyM3, int retainedSiltM3, int waterM3, int maxDepthM,
+                         double maxPermeabilityLog10, Budget budget, List<Step> outlet) {
+        public Report {
+            outlet = List.copyOf(outlet);
+        }
+
+        public boolean wet() {
+            return state == State.TARN;
+        }
+
+        public double annualOverflowM3() {
+            return wet() ? budget.net() : 0.0;
+        }
+    }
+
+    private final Report report;
+    private final int side;
+    // Private fresh array transferred from Builder. Positive values encode depth of silt + 1.
+    private final byte[] mask;
+
+    private AlpineCirqueBasin(Report report, int side, byte[] mask) {
+        this.report = report;
+        this.side = side;
+        this.mask = mask;
+    }
+
+    public Report report() {
+        return report;
+    }
+
+    private byte cell(int x, int z) {
+        int i = x - report.site().x() + side / 2;
+        int j = z - report.site().z() + side / 2;
+        return i >= 0 && i < side && j >= 0 && j < side ? mask[j * side + i] : 0;
+    }
+
+    public boolean wetAt(int x, int z) {
+        return report.wet() && cell(x, z) > 0;
+    }
+
+    public int siltAt(int x, int z) {
+        return Math.max(0, cell(x, z) - 1);
+    }
+
+    public boolean spillwayAt(int x, int z) {
+        return cell(x, z) == SPILLWAY;
+    }
+
+    boolean controlsSurfaceAt(int x, int z) {
+        return cell(x, z) != 0;
+    }
+
+    /** The production sampler and synthetic topology tests share this exact solver. */
+    interface Terrain {
+        int bedrockY(int x, int z);
+        Forcing at(int x, int z, int bedY);
+    }
+
+    record Forcing(int cutM, double strengthMpa, double permeabilityLog10, boolean karst,
+                   double precipitationM, double temperatureC, double annualAmplitudeC,
+                   double moistureIndex, double elaY) {}
+
+    public static AlpineCirqueBasin resolve(FoundationFieldBus bus, Site site) {
+        return solve(site, new Terrain() {
+            @Override public int bedrockY(int x, int z) {
+                double bed = TectonicSkeletonExtractor.evaluateBedrockElevationOnly(
+                        bus, x, z, TectonicSkeletonExtractor.Geometry.CIRQUE_BASINS);
+                return V6WorldIdentity.toWorldY(V6DeterministicHash.clamp(bed, -460, 4985));
+            }
+
+            @Override public Forcing at(int x, int z, int bedY) {
+                var point = TectonicSkeletonExtractor.evaluatePoint(
+                        bus, x, z, TectonicSkeletonExtractor.Geometry.CIRQUE_BASINS);
+                double inherited = point.continuousBedrockElevationM() + point.cirqueCutM();
+                int originalY = V6WorldIdentity.toWorldY(V6DeterministicHash.clamp(inherited, -460, 4985));
+                int h = V6WorldIdentity.toTrueElevationMetres(bedY);
+                var rock = bus.lithologyAt(x, h, z);
+                var climate = bus.climateAt(x, z);
+                return new Forcing(originalY - bedY, rock.ucsMpa(), rock.permeabilityLog10(),
+                        rock.rockType() == ScientificRockType.LIMESTONE, climate.annualPrecipMm() / 1000.0,
+                        climate.meanSeaLevelTempC() - h * climate.lapseRateCPerM(), climate.seasonalAmpC(),
+                        climate.moistureIndexIm(), bus.localElaElevationM(x, z) + V6WorldIdentity.SEA_LEVEL_Y);
+            }
+        });
+    }
+
+    static AlpineCirqueBasin solve(Site site, Terrain terrain) {
+        return new Builder(site, terrain).build();
+    }
+
+    private static final class Builder {
+        private final Site site;
+        private final Terrain terrain;
+        private final int radius, side, center;
+        private final int[] offsets;
+        private final int[] bed, queue;
+        private final byte[] mask;
+        private int samples;
+        private int spill = UNSEEN, low, area, capacity, removed, supply, silt;
+        private double maxK = Double.NEGATIVE_INFINITY;
+        private Budget budget = Budget.EMPTY;
+        private List<Step> outlet = List.of();
+
+        Builder(Site site, Terrain terrain) {
+            this.site = site;
+            this.terrain = terrain;
+            // Any D4 step crossing the search radius remains inside the erosion site's
+            // non-overlap guarantee, including the final downstream receiver.
+            radius = (int) Math.floor(site.lengthM()) - 1;
+            if (radius < 4 || radius > 81) throw new IllegalArgumentException("Unsupported cirque radius");
+            side = 2 * radius + 3;
+            offsets = new int[]{-side, -1, 1, side};
+            center = side * side / 2;
+            bed = new int[side * side];
+            Arrays.fill(bed, UNSEEN);
+            queue = new int[bed.length];
+            mask = new byte[bed.length];
+        }
+
+        private int x(int i) { return site.x() + i % side - side / 2; }
+        private int z(int i) { return site.z() + i / side - side / 2; }
+
+        private boolean edge(int i) {
+            int dx = i % side - side / 2, dz = i / side - side / 2;
+            return dx * dx + dz * dz >= radius * radius;
+        }
+
+        private int height(int i) {
+            if (bed[i] == UNSEEN) {
+                if (samples >= MAX_SAMPLES) return Integer.MAX_VALUE;
+                samples++;
+                bed[i] = terrain.bedrockY(x(i), z(i));
+            }
+            return bed[i];
+        }
+
+        private AlpineCirqueBasin build() {
+            spill = escapeHeight();
+            if (samples >= MAX_SAMPLES || spill > 3996) return unresolved();
+            if (spill <= bed[center]) return finish(State.OPEN_BED);
+            if (!delineate() || samples >= MAX_SAMPLES) return unresolved();
+            if (area < 8 || spill - low < 2) return finish(State.SMALL_POCKET);
+            if (spill - low > MAX_DEPTH) return unresolved();
+            outlet = downhillOutlet();
+            if (outlet.isEmpty() || samples >= MAX_SAMPLES) return unresolved();
+            State state = account();
+            if (samples >= MAX_SAMPLES) return unresolved();
+            if (state == State.TARN) {
+                settle();
+                if (silt == capacity) state = State.INFILLED;
+            }
+            return finish(state);
+        }
+
+        /** Expand the connected set over the lowest frontier. Its highest crossing by
+         * the first exit is the minimum over all paths of their maximum bed elevation. */
+        private int escapeHeight() {
+            var frontier = new PriorityQueue<Integer>(Comparator.<Integer>comparingInt(i -> bed[i])
+                    .thenComparingInt(i -> i));
+            int highest = height(center);
+            frontier.add(center);
+            while (!frontier.isEmpty() && samples < MAX_SAMPLES) {
+                int i = frontier.remove();
+                highest = Math.max(highest, bed[i]);
+                if (edge(i)) return highest;
+                for (int d : offsets) {
+                    int n = i + d;
+                    if (bed[n] == UNSEEN && height(n) != Integer.MAX_VALUE) frontier.add(n);
+                }
+            }
+            return Integer.MAX_VALUE;
+        }
+
+        /** Mark exactly the centre-connected component strictly below spill. */
+        private boolean delineate() {
+            queue[area++] = center;
+            mask[center] = BASIN;
+            low = bed[center];
+            for (int cursor = 0; cursor < area; cursor++) {
+                int i = queue[cursor];
+                low = Math.min(low, bed[i]);
+                capacity += spill - bed[i];
+                for (int d : offsets) {
+                    int n = i + d;
+                    if (mask[n] != 0) continue;
+                    if (edge(n)) return false;
+                    if (height(n) < spill) {
+                        if (area == MAX_FOOTPRINT) return false;
+                        mask[n] = BASIN;
+                        queue[area++] = n;
+                    } else {
+                        mask[n] = BANK;
+                    }
+                }
+            }
+            return true;
+        }
+
+        /** Require a real spillway to a lower local receiver. Minimax alone permits
+         * overflow into another closed basin or an uphill re-crossing downstream. */
+        private List<Step> downhillOutlet() {
+            int[] parent = new int[bed.length];
+            int count = 0;
+            for (int i = 0; i < mask.length; i++) {
+                if (mask[i] == BANK && bed[i] == spill) {
+                    parent[i] = -1;
+                    queue[count++] = i;
+                }
+            }
+            for (int cursor = 0; cursor < count && samples < MAX_SAMPLES; cursor++) {
+                int i = queue[cursor];
+                if (edge(i)) {
+                    if (bed[i] > spill - 2) continue;
+                    var path = new ArrayList<Step>();
+                    for (int k = i; k != -1; k = parent[k]) {
+                        if (path.size() == MAX_OUTLET) return List.of();
+                        path.add(new Step(x(k), z(k), bed[k]));
+                        mask[k] = SPILLWAY;
+                    }
+                    return path.reversed();
+                }
+                for (int d : offsets) {
+                    int n = i + d;
+                    if (mask[n] == BASIN || parent[n] != 0 || height(n) > bed[i]) continue;
+                    parent[n] = i;
+                    queue[count++] = n;
+                }
+            }
+            return List.of();
+        }
+
+        private State account() {
+            double rain = 0, runoff = 0, evaporated = 0, seepage = 0, fines = 0;
+            int contributing = 0;
+            boolean arid = false, leaky = false, frozen = false;
+            for (int i = 0; i < mask.length; i++) {
+                if (mask[i] == BANK && suppliesLake(i)) {
+                    var f = terrain.at(x(i), z(i), bed[i]);
+                    double infiltrating = V6DeterministicHash.smoothRamp(-15.0, -10.5, f.permeabilityLog10());
+                    runoff += Math.max(0, f.precipitationM() * (1.0 - infiltrating) - evaporation(f.temperatureC()));
+                    contributing++;
+                }
+                if (mask[i] != BASIN) continue;
+                var f = terrain.at(x(i), z(i), bed[i]);
+                rain += f.precipitationM();
+                evaporated += evaporation(f.temperatureC());
+                // Interpret the field as log10 intrinsic permeability in m2. Darcy
+                // leakage into 20 m of fractured rock under the bare-bed water head.
+                double head = spill - bed[i];
+                seepage += Math.pow(10.0, f.permeabilityLog10()) * (1000 * 9.81 / 0.0015)
+                        * 31_557_600.0 * head / (20.0 + head);
+                maxK = Math.max(maxK, f.permeabilityLog10());
+                leaky |= f.karst() || f.permeabilityLog10() > -12.0;
+                arid |= f.moistureIndex() < -25.0;
+                frozen |= spill >= f.elaY() || f.temperatureC() + f.annualAmplitudeC() <= 0;
+                removed += f.cutM();
+                double weak = 1.0 - V6DeterministicHash.smoothRamp(76.0, 220.0, f.strengthMpa());
+                fines += f.cutM() * (0.016 + 0.050 * weak);
+            }
+            supply = (int) Math.floor(fines);
+            budget = new Budget(rain, runoff, evaporated, seepage, contributing);
+            if (leaky) return State.PERMEABLE;
+            if (arid) return State.ARID;
+            if (frozen) return State.ICE_BOUND;
+            return budget.net() > 0 ? State.TARN : State.WATER_DEFICIT;
+        }
+
+        private static double evaporation(double tempC) {
+            return Math.max(0.0, tempC + 5.0) * 0.030;
+        }
+
+        /** Only count a bank square once and only when its steepest face unambiguously
+         * drains to the stage. Unresolved upslope sources contribute nothing. */
+        private boolean suppliesLake(int i) {
+            if (bed[i] <= spill) return false;
+            for (int d : offsets) {
+                int n = i + d;
+                if (mask[n] != BASIN && height(n) <= spill) return false;
+            }
+            return true;
+        }
+
+        /** Level only complete fine-grained layers supported by the excavated inventory.
+         * Exhausted accommodation leaves a dry sediment flat at spill level. */
+        private void settle() {
+            int[] histogram = new int[spill - low];
+            for (int i = 0; i < mask.length; i++) if (mask[i] == BASIN) histogram[bed[i] - low]++;
+            int flooded = 0, horizon = low;
+            while (horizon < spill) {
+                flooded += histogram[horizon - low];
+                if (silt + flooded > supply) break;
+                silt += flooded;
+                horizon++;
+            }
+            for (int i = 0; i < mask.length; i++) {
+                if (mask[i] == BASIN) mask[i] = (byte) (1 + Math.max(0, horizon - bed[i]));
+            }
+        }
+
+        private AlpineCirqueBasin unresolved() {
+            return new AlpineCirqueBasin(new Report(site, State.UNRESOLVED, samples, UNSEEN, 0, 0, 0, 0, 0,
+                    0, 0, Double.NaN, Budget.EMPTY, List.of()), 0, new byte[0]);
+        }
+
+        private AlpineCirqueBasin finish(State state) {
+            boolean wet = state == State.TARN;
+            int depth = 0;
+            for (int i = 0; i < mask.length; i++) {
+                if (mask[i] > 0) depth = Math.max(depth, spill - bed[i] - (mask[i] - 1));
+                if (!wet && mask[i] < 0 && mask[i] != BASIN) mask[i] = 0;
+            }
+            return new AlpineCirqueBasin(new Report(site, state, samples, spill, area, capacity, removed, supply,
+                    silt, wet ? capacity - silt : 0, depth, Double.isFinite(maxK) ? maxK : Double.NaN,
+                    budget, outlet), side, mask);
+        }
+    }
+}

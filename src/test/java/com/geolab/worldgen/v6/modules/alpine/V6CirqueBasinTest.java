@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+package com.geolab.worldgen.v6.modules.alpine;
+
+import com.geolab.worldgen.v6.core.V6ClimateDraftSpec;
+import com.geolab.worldgen.v6.mainbatch.CirqueErosion.Site;
+import com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor;
+import com.geolab.worldgen.v6.modules.alpine.AlpineCirqueBasin.Forcing;
+import com.geolab.worldgen.v6.modules.alpine.AlpineCirqueBasin.State;
+import com.geolab.worldgen.v6.prebatch.V6GeophysicalFieldSampler;
+import com.geolab.worldgen.v6.spi.V6ModuleRegistry;
+import java.util.EnumMap;
+import java.util.function.IntBinaryOperator;
+
+public final class V6CirqueBasinTest {
+    private static final Site SITE = new Site(0, 0, 1, 0, 10, 8, 5, 5, 65, 0, 0);
+    private static final Forcing WET = new Forcing(12, 60, -16.0, false, 1.2, 5, 8, 20, 45);
+
+    private V6CirqueBasinTest() {}
+
+    public static void main(String[] args) {
+        referenceBasin();
+        dryControls();
+        topologyControls();
+        naturalBasins();
+    }
+
+    private static int reference(int x, int z) {
+        int r = Math.max(Math.abs(x), Math.abs(z));
+        if (r <= 2) return 5 + r;
+        if (z == 0 && x > 2) return Math.min(10, 14 - x);
+        if (x == -3 && z == -3) return 3; // only a diagonal touches the lake
+        return 14;
+    }
+
+    private static AlpineCirqueBasin solve(IntBinaryOperator bed, Forcing forcing) {
+        return solve(SITE, bed, forcing);
+    }
+
+    private static AlpineCirqueBasin solve(Site site, IntBinaryOperator bed, Forcing forcing) {
+        return AlpineCirqueBasin.solve(site, new AlpineCirqueBasin.Terrain() {
+            @Override public int bedrockY(int x, int z) {
+                return bed.applyAsInt(x, z);
+            }
+
+            @Override public Forcing at(int x, int z, int y) {
+                return forcing;
+            }
+        });
+    }
+
+    private static void referenceBasin() {
+        var b = solve(V6CirqueBasinTest::reference, WET);
+        var r = b.report();
+        check(r.wet() && r.spillY() == 10 && r.footprintM2() == 25, "Spill on a two-block plateau");
+        check(r.capacityM3() == 85 && r.waterM3() == 75 && r.maxDepthM() == 3, "Hypsometry");
+        check(r.excavatedM3() == 300 && r.fineSupplyM3() == 19 && r.retainedSiltM3() == 10, "Bounded fine supply");
+        check(b.siltAt(0, 0) == 2 && b.siltAt(1, 0) == 1 && b.siltAt(2, 0) == 0, "Silt horizon on variable rock");
+        check(!b.wetAt(-3, -3) && !b.wetAt(5, 0), "Diagonal pit or downstream reach flooded");
+        check(b.spillwayAt(3, 0) && r.outlet().size() == 7 && r.outlet().getLast().bedrockY() == 5, "Outlet");
+        var budget = r.budget();
+        check(Math.abs(budget.precipitation() - 30.0) < 1e-9 && Math.abs(budget.evaporation() - 7.5) < 1e-9,
+                "P and E use the footprint, in cubic metres");
+        check(Math.abs(budget.bankRunoff() - 0.90 * budget.contributingBankM2()) < 1e-9
+                && budget.contributingBankM2() > 0 && budget.contributingBankM2() < 20, "Bank collection");
+        check(budget.seepage() > 0 && budget.seepage() < 0.2 && r.annualOverflowM3() > 0, "Leakage and surplus");
+        var bare = solve(V6CirqueBasinTest::reference, new Forcing(0, 60, -16, false, 1.2, 5, 8, 20, 45));
+        check(bare.report().waterM3() == 85 && bare.siltAt(0, 0) == 0, "No erosion, no free silt");
+        var full = solve(V6CirqueBasinTest::reference, new Forcing(60, 60, -16, false, 1.2, 5, 8, 20, 45));
+        check(full.report().state() == State.INFILLED && full.report().retainedSiltM3() == 85 && full.siltAt(0, 0) == 5
+                && !full.wetAt(0, 0) && full.report().waterM3() == 0, "No forced residual sheet of water");
+    }
+
+    private static void dryControls() {
+        dry(State.PERMEABLE, new Forcing(12, 60, -11.1, false, 1.2, 5, 8, 20, 45));
+        dry(State.PERMEABLE, new Forcing(12, 60, -16, true, 1.2, 5, 8, 20, 45));
+        dry(State.ARID, new Forcing(12, 60, -16, false, 1.2, 5, 8, -26, 45));
+        dry(State.ICE_BOUND, new Forcing(12, 60, -16, false, 1.2, 5, 8, 20, 10));
+        dry(State.ICE_BOUND, new Forcing(12, 60, -16, false, 1.2, -10, 8, 20, 45));
+        dry(State.WATER_DEFICIT, new Forcing(60, 60, -16, false, 0.15, 20, 8, 20, 45));
+        dry(State.WATER_DEFICIT, new Forcing(60, 60, -12.4, false, 1.2, 5, 8, 20, 45));
+    }
+
+    private static void dry(State expected, Forcing forcing) {
+        var b = solve(V6CirqueBasinTest::reference, forcing);
+        var r = b.report();
+        check(r.state() == expected && r.capacityM3() == 85 && r.retainedSiltM3() == 0 && r.waterM3() == 0
+                && r.annualOverflowM3() == 0 && !b.wetAt(0, 0) && !b.spillwayAt(3, 0),
+                "Unexpected water or dam under " + expected);
+    }
+
+    private static void topologyControls() {
+        check(solve((x, z) -> 5 - x, WET).report().state() == State.OPEN_BED, "Open flank");
+        var belowSeaLevel = solve((x, z) -> reference(x, z) - 1500, WET).report();
+        check(belowSeaLevel.wet() && belowSeaLevel.spillY() == -1490 && belowSeaLevel.waterM3() == 75,
+                "Signed elevations must not change hydraulic connectivity");
+        check(solve((x, z) -> x == 6 && z == 0 ? 10 : reference(x, z), WET).report().state() == State.UNRESOLVED,
+                "Uphill secondary sill should not qualify");
+        check(solve((x, z) -> x * x + z * z < 81 ? 5 : 12, WET).report().state() == State.UNRESOLVED,
+                "Artificial boundary sill");
+        check(solve((x, z) -> x == 0 && z == 0 ? 5 : 10, WET).report().state() == State.SMALL_POCKET,
+                "Pocket at the resolution limit");
+        var plateau = solve(new Site(0, 0, 1, 0, 82, 45, 5, 5, 60, 0, 0),
+                (x, z) -> x * x + z * z < 80 * 80 ? 0 : 1, WET).report();
+        check(plateau.state() == State.UNRESOLVED && plateau.samples() == AlpineCirqueBasin.MAX_SAMPLES,
+                "Budget exhaustion must leave the site dry");
+    }
+
+    private static void naturalBasins() {
+        var module = new GlaciatedAlpineModule();
+        var registry = new V6ModuleRegistry().register(module);
+        var draft = new V6ClimateDraftSpec("DESIGNATED_SYSTEM", module.moduleId(), "Dc", 42.5, "Im-B", "w",
+                "DEEPLY_INCISED_RANGE");
+        var id = draft.resolveIdentity(73L, registry);
+        var fields = new V6GeophysicalFieldSampler(id, module.designatedEnvelopeFor(
+                id.climateThermalCode(), id.moistureClass(), id.mountainSkeleton()), 0);
+        var counts = new EnumMap<State, Integer>(State.class);
+        int water = 0, sediment = 0;
+        for (int cz = -2; cz < 2; cz++) for (int cx = -2; cx < 2; cx++) {
+            for (Site site : TectonicSkeletonExtractor.cirquesInCell(fields, cx, cz)) {
+                var b = AlpineCirqueBasin.resolve(fields, site);
+                var r = b.report();
+                counts.merge(r.state(), 1, Integer::sum);
+                check(r.samples() <= AlpineCirqueBasin.MAX_SAMPLES, "Unbounded flood");
+                if (!r.wet()) continue;
+                check(r.budget().net() > 0 && r.capacityM3() == r.waterM3() + r.retainedSiltM3(), "Stage closure");
+                check(r.excavatedM3() >= r.fineSupplyM3() && r.fineSupplyM3() >= r.retainedSiltM3(), "Silt creation");
+                check(r.outlet().getFirst().bedrockY() == r.spillY() && r.outlet().getLast().bedrockY() < r.spillY(),
+                        "Missing downstream receiver");
+                water += r.waterM3();
+                sediment += r.retainedSiltM3();
+            }
+        }
+        check(counts.getOrDefault(State.TARN, 0) >= 2 && counts.containsKey(State.PERMEABLE)
+                && water > 3000 && sediment > 100, "Missing natural controls " + counts);
+        System.out.println("V6_CIRQUE_BASIN_OK seed=73 sites=" + counts + " water_m3=" + water + " silt_m3=" + sediment);
+    }
+
+    private static void check(boolean result, String message) {
+        if (!result) throw new AssertionError(message);
+    }
+}
