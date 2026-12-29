@@ -2,6 +2,9 @@ package com.geolab.worldgen.v6.carrier;
 
 import com.geolab.GeoLab;
 import com.geolab.worldgen.ScientificPackedStorage;
+import com.geolab.worldgen.geology.ScientificDepositType;
+import com.geolab.worldgen.v6.modules.alpine.AlpineCirqueBasin;
+import com.geolab.worldgen.v6.modules.alpine.GlaciatedAlpineModule;
 import com.geolab.worldgen.v6.core.V6ClimateDraftSpec;
 import com.geolab.worldgen.v6.core.V6PipelineEngine;
 import com.geolab.worldgen.v6.core.V6WorldIdentity;
@@ -78,8 +81,10 @@ public final class V6NativeCarrierRegression {
                 1750, 1364, SurfaceWaterKind.FLOWING, waterKinds);
         verifyWaterFixture(level, generator, 51338L, "Do", 46.5, "Im-A", "f", "ELEVATED_ALPINE_PLATEAU",
                 1098, -1883, SurfaceWaterKind.STANDING, waterKinds);
-        verifyWaterFixture(level, generator, 50001L, "Dc", 43.0, "Im-C", "w", "DEEPLY_INCISED_RANGE",
-                1424, -266, SurfaceWaterKind.STANDING, waterKinds);
+        verifyWaterFixture(level, generator, 73L, "Dc", 42.5, "Im-B", "w", "DEEPLY_INCISED_RANGE",
+                -421, -358, SurfaceWaterKind.STANDING, waterKinds);
+        verifyWaterFixture(level, generator, 73L, "Dc", 42.5, "Im-B", "w", "DEEPLY_INCISED_RANGE",
+                -473, -885, SurfaceWaterKind.NONE, waterKinds);
         verifyPortalFixture(level, generator);
         require(waterKinds[SurfaceWaterKind.NONE.ordinal()] > 0
                         && waterKinds[SurfaceWaterKind.FLOWING.ordinal()] > 0
@@ -87,7 +92,7 @@ public final class V6NativeCarrierRegression {
                 "native fixtures must cover dry, flowing and standing surface water");
         GeoLab.LOGGER.info("GEOLAB_V6_NATIVE_CARRIER_OK chunk={} block_assertions={} fixed_biome_sections={} mixed_basal_cow=true",
                 chunkPos, checkedBlocks, chunk.getSectionsCount());
-        GeoLab.LOGGER.info("GEOLAB_V6_NATIVE_WATER_OK dry_columns={} flowing_columns={} standing_columns={} private_fixture_chunks=3",
+        GeoLab.LOGGER.info("GEOLAB_V6_NATIVE_WATER_OK dry_columns={} flowing_columns={} standing_columns={} private_fixture_chunks=4",
                 waterKinds[SurfaceWaterKind.NONE.ordinal()], waterKinds[SurfaceWaterKind.FLOWING.ordinal()],
                 waterKinds[SurfaceWaterKind.STANDING.ordinal()]);
     }
@@ -101,10 +106,29 @@ public final class V6NativeCarrierRegression {
         var random = level.getChunkSource().randomState();
         generator.createBiomes(random, Blender.empty(), level.structureManager(), chunk).join();
         generator.fillFromNoise(Blender.empty(), random, level.structureManager(), chunk).join();
-        var columns = generator.pipelineEngine().orElseThrow().projectChunkColumns(chunkPos.x(), chunkPos.z());
+        var engine = generator.pipelineEngine().orElseThrow();
+        var columns = engine.projectChunkColumns(chunkPos.x(), chunkPos.z());
         var witness = columns[((z & 15) << 4) | (x & 15)];
-        require(witness.surfaceWaterKind() == expectedKind && witness.hasSurfaceWater(),
+        require(witness.surfaceWaterKind() == expectedKind && witness.hasSurfaceWater() == (expectedKind != SurfaceWaterKind.NONE),
                 "natural " + expectedKind + " fixture disappeared at " + seed + "/" + x + "/" + z);
+        if (latitude == 42.5 && seed == 73L) {
+            var report = GlaciatedAlpineModule.basinAt(engine.situationDomainForBlock(x, z), x, z).orElseThrow().report();
+            if (expectedKind == SurfaceWaterKind.STANDING) {
+                require(report.wet() && witness.waterSurfaceY() == report.spillY()
+                                && witness.depositType() == ScientificDepositType.ALLUVIAL_SILT
+                                && witness.depositThicknessBlocks() > 1,
+                        "natural cirque needs a sediment floor and a verified outlet");
+            } else {
+                require(report.state() == AlpineCirqueBasin.State.PERMEABLE && witness.bedrockTopY() == witness.topY(),
+                        "a permeable rock basin must remain dry");
+            }
+            var fields = engine.fieldBusForBlock(x, z);
+            for (int y = witness.bedrockTopY(); y <= witness.topY() + 1; y++) {
+                checkBlock(chunk, x, y, z, witness.materialAt(y, fields, V6BlockPalette.INSTANCE));
+            }
+            verifyHeightmap(generator, level, chunk, witness, Heightmap.Types.WORLD_SURFACE_WG);
+            verifyHeightmap(generator, level, chunk, witness, Heightmap.Types.OCEAN_FLOOR_WG);
+        }
         int[] found = verifyWaterColumns(chunk, columns);
         for (int i = 0; i < counts.length; i++) counts[i] += found[i];
         GeoLab.LOGGER.info("GEOLAB_V6_NATIVE_WATER_FIXTURE seed={} x={} z={} kind={} floor_y={} water_y={}",

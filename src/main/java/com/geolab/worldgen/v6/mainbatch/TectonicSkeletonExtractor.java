@@ -39,6 +39,7 @@ public final class TectonicSkeletonExtractor {
         ORIGINAL, REVISED, SCULPTED, VALLEY, DIVERSE, STRUCTURAL, CIRQUE_BASINS;
 
         public static Geometry forWorld(V6WorldIdentity id) {
+            if (id.usesCirqueBasins()) return CIRQUE_BASINS;
             if (id.usesStructuralCrownErosion()) return STRUCTURAL;
             if (id.usesDiverseAlpineGeometry()) return DIVERSE;
             if (id.usesValleyFacets()) return VALLEY;

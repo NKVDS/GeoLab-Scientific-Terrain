@@ -37,7 +37,8 @@ public record V6WorldIdentity(
     public static final int VALLEY_FACETS_VERSION = 5;
     public static final int DIVERSE_ALPINE_GEOMETRY_VERSION = 6;
     public static final int STRUCTURAL_CROWN_EROSION_VERSION = 7;
-    public static final int FORMAT_VERSION = STRUCTURAL_CROWN_EROSION_VERSION;
+    public static final int CIRQUE_BASINS_VERSION = 8;
+    public static final int FORMAT_VERSION = CIRQUE_BASINS_VERSION;
     public static final String ARCHITECTURE_MAJOR = "geolab:v6_scientific_materialist";
     public static final String CONTAINER_TAG = "tall-8192-v1";
     public static final int SEA_LEVEL_Y = -1024;
@@ -139,6 +140,10 @@ public record V6WorldIdentity(
 
     public boolean usesStructuralCrownErosion() {
         return formatVersion >= STRUCTURAL_CROWN_EROSION_VERSION;
+    }
+
+    public boolean usesCirqueBasins() {
+        return formatVersion >= CIRQUE_BASINS_VERSION;
     }
 
     public boolean usesSculptedCrowns() {

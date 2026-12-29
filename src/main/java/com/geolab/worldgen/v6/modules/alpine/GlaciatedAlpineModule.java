@@ -4,6 +4,8 @@ import com.geolab.worldgen.geology.ScientificDepositType;
 import com.geolab.worldgen.geology.ScientificRockType;
 import com.geolab.worldgen.v6.core.V6DeterministicHash;
 import com.geolab.worldgen.v6.core.V6WorldIdentity;
+import com.geolab.worldgen.v6.mainbatch.CirqueErosion.Site;
+import com.geolab.worldgen.v6.mainbatch.FrozenSituationDomain;
 import com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor;
 import com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor.SkeletonSample;
 import com.geolab.worldgen.v6.modules.alpine.AlpineMicroforms.PondCandidate;
@@ -432,11 +434,55 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                 && progress >= 0.18 && progress < 0.63;
     }
 
+    /** Read the basin evaluated by a frozen domain, including its dry controls.
+     * A coordinate inside a site's support need not be inside the water footprint. */
+    public static java.util.Optional<AlpineCirqueBasin> basinAt(FrozenSituationDomain domain, int x, int z) {
+        if (domain.synthesizer() instanceof AlpineDomainSynthesizer alpine && alpine.cirqueBasins) {
+            var bus = domain.fieldBus();
+            return java.util.Optional.ofNullable(alpine.basin(bus, alpine.samplePoint(bus, x, z).cirqueSite()));
+        }
+        return java.util.Optional.empty();
+    }
+
     static final class AlpineDomainSynthesizer implements DomainSynthesizer {
         private static final int POND_CACHE_SIZE = 64;
         private final boolean revisedTerrain;
         private final boolean alpineReaches;
+        private static final int BASIN_CACHE_SIZE = 8;
+        // 165^2 byte mask, at most 256 outlet samples, report and site metadata per entry.
+        private static final long BASIN_CACHE_BYTES = BASIN_CACHE_SIZE * 48L * 1024;
         private final boolean sculptedCrowns;
+        private final boolean cirqueBasins;
+        private final BasinEntry[] basinCache;
+        private int nextBasin;
+        private volatile BasinEntry recentBasin;
+
+        private record BasinEntry(FoundationFieldBus fields, Site site, AlpineCirqueBasin basin) {
+            boolean matches(FoundationFieldBus bus, Site target) {
+                return fields == bus && site.equals(target);
+            }
+        }
+
+        private AlpineCirqueBasin basin(FoundationFieldBus bus, Site site) {
+            if (site == null) return null;
+            BasinEntry last = recentBasin;
+            if (last != null && last.matches(bus, site)) return last.basin();
+            synchronized (basinCache) {
+                for (var entry : basinCache) {
+                    if (entry != null && entry.matches(bus, site)) {
+                        recentBasin = entry;
+                        return entry.basin();
+                    }
+                }
+                // Reads only the foundation and the raw bed. Never re-enter column synthesis.
+                var entry = new BasinEntry(bus, site, AlpineCirqueBasin.resolve(bus, site));
+                basinCache[nextBasin] = entry;
+                nextBasin = (nextBasin + 1) % BASIN_CACHE_SIZE;
+                recentBasin = entry;
+                return entry.basin();
+            }
+        }
+
         private final TectonicSkeletonExtractor.Geometry geometry;
         private final AtomicReferenceArray<PondEntry> pondCache;
         private volatile DrainageEntry drainageEntry;
@@ -454,6 +500,8 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
             revisedTerrain = identity.usesRevisedTerrain();
             alpineReaches = identity.usesAlpineReaches();
             sculptedCrowns = identity.usesSculptedCrowns();
+            cirqueBasins = identity.usesCirqueBasins();
+            basinCache = cirqueBasins ? new BasinEntry[BASIN_CACHE_SIZE] : null;
             geometry = TectonicSkeletonExtractor.Geometry.forWorld(identity);
             pondCache = revisedTerrain ? new AtomicReferenceArray<>(POND_CACHE_SIZE) : null;
         }
@@ -504,7 +552,9 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                     worldX, worldZ, crust, stress, magma, geo, summitLitho, exactBedLitho,
                     climate, elaM, skel, rawBedElevM
             );
-            AlpineSituation situation = resolveSituation(ctx, sampledPoint.summitStyle());
+            var basin = basin(bus, sampledPoint.cirqueSite());
+            boolean basinSurface = basin != null && basin.controlsSurfaceAt(worldX, worldZ);
+            AlpineSituation situation = resolveSituation(ctx, sampledPoint.summitStyle(), basin);
 
             // Estimate true local slope from fast analytical finite difference (4m baseline)
             double hEast = sampleBedrock(bus, worldX + 4, worldZ);
@@ -513,7 +563,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
 
             int bedrockTopY = V6WorldIdentity.toWorldY(rawBedElevM);
             ScientificRockType surfaceBedrock = exactBedLitho.rockType();
-            var rockBasin = revisedTerrain && situation == AlpineSituation.OVERDEEPENED_TARN_CIRQUE
+            var rockBasin = revisedTerrain && !cirqueBasins && situation == AlpineSituation.OVERDEEPENED_TARN_CIRQUE
                     ? AlpineMicroforms.pondCandidate(seed, worldX, worldZ) : null;
             if (rockBasin != null) {
                 bedrockTopY -= (int) Math.round(1.6 * rockBasin.depressionAt(worldX, worldZ));
@@ -541,7 +591,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
             var microforms = revisedTerrain ? AlpineMicroforms.sample(situation, ctx, seed, colHash, slopeTan, pond, alpineReaches) : null;
             if ((geometry == TectonicSkeletonExtractor.Geometry.VALLEY
                     || geometry == TectonicSkeletonExtractor.Geometry.DIVERSE
-                    || geometry == TectonicSkeletonExtractor.Geometry.STRUCTURAL)
+                    || geometry == TectonicSkeletonExtractor.Geometry.STRUCTURAL || cirqueBasins)
                     && (situation == AlpineSituation.PARABOLIC_U_TROUGH
                     || situation == AlpineSituation.HANGING_TRIBUTARY_MOUTH
                     || (situation == AlpineSituation.TERMINAL_AND_RECESSIONAL_MORAINE_LOOPS
@@ -550,7 +600,13 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
             }
             boolean exposesIce = false;
 
-            if (microforms != null) {
+            if (basinSurface) {
+                // The actual spillway and immediate banks remain exposed. Neither sediment,
+                // snow, bedrock ledges nor another channel may manufacture the retaining rim.
+                depositBlocks = basin.siltAt(worldX, worldZ);
+                if (depositBlocks > 0) depositType = ScientificDepositType.ALLUVIAL_SILT;
+                if (basin.wetAt(worldX, worldZ)) waterSurfaceY = basin.report().spillY();
+            } else if (microforms != null) {
                 depositType = microforms.deposit();
                 depositBlocks = microforms.depositDepth();
                 clastRock = microforms.clast();
@@ -648,7 +704,12 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                     }
                 }
                 case BREACHED_OR_PERMEABLE_DRY_CIRQUE -> {
-                    if (slopeTan < 0.62) {
+                    if (cirqueBasins) {
+                        if (slopeTan < 0.42 && skel.supraElaIceSupply() > 0.18) {
+                            depositType = ScientificDepositType.GLACIAL_TILL;
+                            depositBlocks = 1;
+                        }
+                    } else if (slopeTan < 0.62) {
                         depositType = ScientificDepositType.TALUS_BRECCIA;
                         depositBlocks = 1 + (int) (rand01 * 2.0);
                     }
@@ -784,7 +845,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                 clastBlocks = 0;
             }
 
-            if (revisedTerrain && iceBlocks == 0 && depositBlocks == 0 && clastBlocks == 0
+            if (revisedTerrain && !basinSurface && iceBlocks == 0 && depositBlocks == 0 && clastBlocks == 0
                     && waterSurfaceY == V6ColumnProfile.NO_WATER && skel.cirqueBowlAffinity() == 0.0
                     && !drainageEligible(situation) && slopeTan >= 0.40) {
                 var ledge = AlpineBedrockLedges.apply(bus, worldX, worldZ, rawBedElevM,
@@ -832,7 +893,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                     : (bedrockTopY + depositBlocks + clastBlocks + iceBlocks);
             double surfaceElevM = V6WorldIdentity.toTrueElevationMetres(solidOrIceTopY);
 
-            if (waterSurfaceY == V6ColumnProfile.NO_WATER
+            if (!basinSurface && waterSurfaceY == V6ColumnProfile.NO_WATER
                     && icePhase != IcePhase.DEBRIS_MANTLED_ICE_CORE
                     && !exposesIce
                     && !geo.hydrothermalAnomaly()) {
@@ -892,7 +953,11 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
         }
 
         private AlpineSituation resolveSituation(AlpinePointContext ctx,
-                TectonicSkeletonExtractor.SummitStyle summitStyle) {
+                TectonicSkeletonExtractor.SummitStyle summitStyle, AlpineCirqueBasin basin) {
+            if (basin != null && basin.controlsSurfaceAt(ctx.worldX(), ctx.worldZ())) {
+                return basin.wetAt(ctx.worldX(), ctx.worldZ()) ? AlpineSituation.OVERDEEPENED_TARN_CIRQUE
+                        : AlpineSituation.BREACHED_OR_PERMEABLE_DRY_CIRQUE;
+            }
             var skel = ctx.skel();
             if (revisedTerrain && skel.distToSummitM() <= 58.0) {
                 return switch (summitStyle) {
@@ -902,6 +967,11 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                     case ASYMMETRIC -> AlpineSituation.ASYMMETRIC_SKEWED_HORN;
                     case SYMMETRIC -> AlpineSituation.SYMMETRIC_PYRAMIDAL_HORN;
                 };
+            }
+            if (cirqueBasins) {
+                var candidate = REVISED_SITUATION_TREE.evaluatePayload(ctx);
+                return candidate == AlpineSituation.OVERDEEPENED_TARN_CIRQUE
+                        ? AlpineSituation.BREACHED_OR_PERMEABLE_DRY_CIRQUE : candidate;
             }
             if (revisedTerrain && skel.cirqueBowlAffinity() > 0.0 && skel.cirqueTarnEligible()
                     && !ctx.isAridRegime() && ctx.bedLitho().rockType() != ScientificRockType.LIMESTONE
@@ -932,7 +1002,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
             var context = new AlpinePointContext(x, z, bus.crustAt(x, z), bus.stressAt(x, z),
                     bus.magmaAt(x, z), bus.geothermalAt(x, z), bus.lithologyAt(x, (int) Math.round(s.summitElevationM()), z),
                     bus.lithologyAt(x, (int) Math.round(h), z), bus.climateAt(x, z), bus.localElaElevationM(x, z), s, h);
-            if (resolveSituation(context, point.summitStyle()) != AlpineSituation.ACTIVE_VALLEY_GLACIER_TRUNK) return null;
+            if (resolveSituation(context, point.summitStyle(), basin(bus, point.cirqueSite())) != AlpineSituation.ACTIVE_VALLEY_GLACIER_TRUNK) return null;
             int depth = activeIceDepth(bus, context);
             if (depth < 8) return null;
             int bed = V6WorldIdentity.toWorldY(h);
@@ -1008,7 +1078,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                                 bus.magmaAt(x, z), bus.geothermalAt(x, z),
                                 bus.lithologyAt(x, (int) Math.round(skeleton.summitElevationM()), z), lithology,
                                 climate, bus.localElaElevationM(x, z), skeleton, point.continuousBedrockElevationM());
-                        AlpineSituation situation = alpineReaches ? resolveSituation(context, point.summitStyle())
+                        AlpineSituation situation = alpineReaches ? resolveSituation(context, point.summitStyle(), basin(bus, point.cirqueSite()))
                                 : REVISED_SITUATION_TREE.evaluatePayload(context);
                         double waterBalance = surfaceWaterBalance(climate, elevation, lithology.permeabilityLog10());
                         boolean alluvial = alpineReaches && skeleton.troughHalfWidthM() >= 45.0
@@ -1095,7 +1165,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                         bus.lithologyAt(worldX, (int) Math.round(skeleton.summitElevationM()), worldZ),
                         bus.lithologyAt(worldX, (int) Math.round(elevation), worldZ), bus.climateAt(worldX, worldZ),
                         bus.localElaElevationM(worldX, worldZ), skeleton, elevation);
-                var situation = resolveSituation(context, point.summitStyle());
+                var situation = resolveSituation(context, point.summitStyle(), basin(bus, point.cirqueSite()));
                 if (alpineReaches && situation == AlpineSituation.ACTIVE_VALLEY_GLACIER_TRUNK
                         && skeleton.troughCrossDistM() <= 4) {
                     var mixed = confluenceCargo(bus, context, activeIceDepth(bus, context));
@@ -1112,7 +1182,8 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
 
         @Override
         public long estimatedRetainedBytes() {
-            return revisedTerrain ? 96L * 1024L + AlpineDrainage.MAX_RETAINED_BYTES : 0L;
+            return revisedTerrain ? 96L * 1024L + AlpineDrainage.MAX_RETAINED_BYTES
+                    + (cirqueBasins ? BASIN_CACHE_BYTES : 0L) : 0L;
         }
 
         @Override

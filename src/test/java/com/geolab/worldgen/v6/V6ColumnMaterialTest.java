@@ -15,7 +15,7 @@ import com.geolab.worldgen.v6.spi.V6ModuleRegistry;
 public final class V6ColumnMaterialTest {
     private V6ColumnMaterialTest() {}
 
-    private static final V6ColumnProfile.Palette<String> NAMES = new V6ColumnProfile.Palette<>() {
+    static final V6ColumnProfile.Palette<String> NAMES = new V6ColumnProfile.Palette<>() {
         public String rock(ScientificRockType rock) { return rock.name(); }
         public String deposit(ScientificDepositType deposit) { return deposit.name(); }
         public String air() { return "air"; }
