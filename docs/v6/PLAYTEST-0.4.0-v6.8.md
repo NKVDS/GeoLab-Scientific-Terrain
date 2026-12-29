@@ -2,6 +2,10 @@
 
 [构建配置 / Build](../../gradle.properties) · [AGPL-3.0-only](../../LICENSE) · Java 25 · Minecraft 26.2 · NeoForge 26.2.0.76
 
+| 冰斗湖 / Tarn | 高渗干盆 / Permeable cirque |
+|---|---|
+| [![实测湖盆剖面](figures/tarn-73.png)](figures/tarn-73.png) | [![同气候下的干盆](figures/dry-cirque-73.png)](figures/dry-cirque-73.png) |
+
 ## 复现条件 / Reproduction
 
 新世界选择 `geolab:v6_scientific_terrain`，指定冰川山地，种子 **73**，**Dc、42.5°、Im-B、w、深切峡谷山系**。湿度必须选 Im-B，默认是 Im-C。用 `/geolab status` 核对末尾 `/terrain-8`。在有权限的旁观模式中可用 `/tp @s -420.5 2150 -357.5 0 90` 俯视湖心，或用 `/tp @s -472.5 2159 -884.5 0 90` 对照高渗干盆。坐标来自模型，尚未在游戏中复拍。
@@ -12,7 +16,23 @@ With JDK 25, run the following at the repository root. 在仓库根目录运行�
 
 ```sh
 java tools/V6Model.java verify
+java tools/V6Model.java survey
+java tools/V6Model.java survey build/plateau 51338 -443 1778 Do 46.5 Im-A f ELEVATED_ALPINE_PLATEAU
 ```
+
+[`survey`](../../src/test/java/com/geolab/worldgen/v6/survey/V6TerrainSurvey.java) 默认在 `build/v6-survey` 输出五处 176 × 176 m 样地，已有输出时另开带序号的目录。自选坐标时参数依次为新目录、种子、X、Z，可再接温度带、纬度、湿度、季节和山系。图中橙线为四邻接地形路径。干盆中的橙线只表示假设蓄满后的可能路径。剖面按测线最近整格回读，纵横比例见图。地形来自模型投影，未使用游戏截图。
+
+The survey writes five 176 × 176 m sheets to a fresh directory. For a custom point, supply an empty output directory, seed, X and Z. Optionally append all five climate and terrain fields as above. The A–B profile follows nearest metre columns. Orange shows a local spillway on rock, hypothetical for dry controls. These images are model projections.
+
+| 文件 / File | 内容 / Contents |
+|---|---|
+| `sheet.png` | 地形晕渲、剖面、年通量估计 / Hillshade, section and annual estimates |
+| `columns.csv` | 逐米坐标、局地侵蚀量、岩性、层顶和水深 / Coordinates, local excavation, rock, heights and water |
+| `section.csv` | 与图中 A–B 对应，测点为零 / Signed distances from the survey point |
+| `spillway.csv` | 从岩槛到下游的逐格岩床与最终表面 / Raw rock path and projected surface |
+| `survey.properties` | 实际气候、候选洼地及收支 / Resolved climate, site and budgets |
+
+`pre_local_cut_m` 指格式 8 施加局部二次冰蚀前的连续岩床海拔。格式 7 的生成规则不同。The pre-cut height is the inherited format 8 surface before local scour. To convert any `*_y` coordinate to metres above sea level, add 1,024.
 
 ## 逐米实测 / Checked metre columns
 

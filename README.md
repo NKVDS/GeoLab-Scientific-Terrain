@@ -52,6 +52,8 @@ git status --short --branch
 .\gradlew.bat --no-daemon verifyV6All jar
 ```
 
+用 JDK 25 运行 [`java tools/V6Model.java survey`](tools/V6Model.java)，直接导出[冰斗湖与高渗干盆对照图、剖面和逐米数据](docs/v6/PLAYTEST-0.4.0-v6.8.md)。
+
 JAR 输出到 `build/libs/`。仅需检查地形模型时，可用 JDK 25 直接运行 [`java tools/V6Model.java verify`](tools/V6Model.java)，无需游戏依赖。离线编译或纯模型门禁不替代完整客户端目视、存档独立进程重开与长距离飞行性能验收。
 
 ### 4. 重要修改协议与许可证
@@ -88,6 +90,8 @@ Core V6 architectural invariants (see [`docs/v6/README.md`](docs/v6/README.md)):
 git status --short --branch
 .\gradlew.bat --no-daemon verifyV6All jar
 ```
+
+Run [`java tools/V6Model.java survey`](tools/V6Model.java) on JDK 25 to export [wet and dry cirque maps, sections and metre columns](docs/v6/PLAYTEST-0.4.0-v6.8.md).
 
 The JAR is written to `build/libs/`. For model checks alone, run [`java tools/V6Model.java verify`](tools/V6Model.java) with JDK 25. This command omits the native carrier and game client. Full documentation navigation and sealed archive boundaries are detailed in [`docs/README.md`](docs/README.md#english).
 

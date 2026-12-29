@@ -21,16 +21,22 @@ final class V6Model {
             "modules.alpine.V6CirqueBasinTest", "V6CirqueProjectionTest");
 
     public static void main(String[] args) throws Exception {
-        if (args.length != 1 || !args[0].equals("verify")) {
-            throw new IllegalArgumentException("Run java tools/V6Model.java verify from the repository root");
+        boolean survey = args.length > 0 && args[0].equals("survey");
+        if (!survey && (args.length != 1 || !args[0].equals("verify"))) {
+            throw new IllegalArgumentException("Run java tools/V6Model.java verify or java tools/V6Model.java survey");
         }
+        var targets = survey ? List.of("survey.V6TerrainSurvey") : TESTS;
         Path output = Files.createDirectories(Path.of("build/v6-model"));
         var files = new ArrayList<String>(List.of("--release", "25", "-encoding", "UTF-8", "-d", output.toString(),
                 "-sourcepath", "src/main/java" + File.pathSeparator + "src/test/java"));
-        for (String test : TESTS) files.add("src/test/java/" + (ROOT + test).replace('.', '/') + ".java");
+        for (String test : targets) files.add("src/test/java/" + (ROOT + test).replace('.', '/') + ".java");
         var javac = ToolProvider.getSystemJavaCompiler();
         if (javac == null || javac.run(null, null, null, files.toArray(String[]::new)) != 0) {
             throw new IllegalStateException("Failed to compile V6 model with JDK 25");
+        }
+        if (survey) {
+            run(output, targets.getFirst(), java.util.Arrays.copyOfRange(args, 1, args.length));
+            return;
         }
         for (String test : TESTS) run(output, test);
         for (String flag : List.of("--natural", "--drainage", "--portals")) {
