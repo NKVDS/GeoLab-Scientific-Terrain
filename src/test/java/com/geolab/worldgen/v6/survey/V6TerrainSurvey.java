@@ -184,6 +184,20 @@ public final class V6TerrainSurvey {
         return Files.newBufferedWriter(path.resolve(filename), StandardOpenOption.CREATE_NEW);
     }
 
+    static int coordinate(String text) {
+        int value = Integer.parseInt(text);
+        if (Math.abs((long) value) > 29_999_000) throw new IllegalArgumentException("Survey centre outside world");
+        return value;
+    }
+
+    static V6PipelineEngine engine(long seed, String[] args, int first) {
+        var spec = args.length == first + 5 ? new V6ClimateDraftSpec(SCOPE, GlaciatedAlpineModule.ID,
+                args[first], Double.parseDouble(args[first + 1]), args[first + 2], args[first + 3], args[first + 4])
+                : CLIMATE;
+        var registry = new V6ModuleRegistry().register(new GlaciatedAlpineModule());
+        return new V6PipelineEngine(spec.resolveIdentity(seed, registry), registry);
+    }
+
     private static Path defaultOutput() {
         Path out = Path.of("build/v6-survey");
         for (int n = 2; Files.exists(out); n++) out = Path.of("build/v6-survey-" + n);
@@ -196,10 +210,7 @@ public final class V6TerrainSurvey {
         }
         Path out = args.length == 0 ? defaultOutput() : Path.of(args[0]);
         long seed = args.length >= 4 ? Long.parseLong(args[1]) : 73L;
-        var spec = args.length == 9 ? new V6ClimateDraftSpec(SCOPE, GlaciatedAlpineModule.ID,
-                args[4], Double.parseDouble(args[5]), args[6], args[7], args[8]) : CLIMATE;
-        var registry = new V6ModuleRegistry().register(new GlaciatedAlpineModule());
-        var engine = new V6PipelineEngine(spec.resolveIdentity(seed, registry), registry);
+        var engine = engine(seed, args, 4);
         if (Files.exists(out)) {
             try (var contents = Files.list(out)) {
                 if (contents.findAny().isPresent()) {
@@ -208,10 +219,7 @@ public final class V6TerrainSurvey {
             }
         }
         if (args.length >= 4) {
-            int x = Integer.parseInt(args[2]), z = Integer.parseInt(args[3]);
-            if (Math.abs((long) x) > 29_999_000 || Math.abs((long) z) > 29_999_000) {
-                throw new IllegalArgumentException("Survey centre outside world");
-            }
+            int x = coordinate(args[2]), z = coordinate(args[3]);
             new V6TerrainSurvey(engine, x, z, SPAN).write(out);
         } else {
             for (int[] p : List.of(new int[]{-421, -358}, new int[]{-473, -885},

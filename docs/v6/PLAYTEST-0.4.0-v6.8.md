@@ -34,6 +34,28 @@ The survey writes five 176 × 176 m sheets to a fresh directory. For a custom po
 
 `pre_local_cut_m` 指格式 8 施加局部二次冰蚀前的连续岩床海拔。格式 7 的生成规则不同。The pre-cut height is the inherited format 8 surface before local scour. To convert any `*_y` coordinate to metres above sea level, add 1,024.
 
+## 独立调查工具 / Standalone survey
+
+[启动器](../../tools/V6Model.java)也能打出独立调查 JAR。它是 Java 25 命令行工具，不要放入 Minecraft 的 `mods` 目录。The standalone Java 25 utility contains its corresponding source and [AGPL-3.0-only license](../../LICENSE) under `source/`. It runs without Gradle or game libraries. Keep it outside the Minecraft instance.
+
+```sh
+java tools/V6Model.java survey-jar build/GeoLabSurvey.jar
+java -jar build/GeoLabSurvey.jar --help
+java -jar build/GeoLabSurvey.jar locate 73 0 0 1024
+java -jar build/GeoLabSurvey.jar explain 73 -421 -358
+java -jar build/GeoLabSurvey.jar survey build/wet 73 -421 -358
+```
+
+在空目录从包内源码复建 / Rebuild in a fresh directory with the survey JAR present.
+
+```sh
+jar xf GeoLabSurvey.jar source
+cd source
+java tools/V6Model.java survey-jar ../rebuilt.jar
+```
+
+用相同 JDK 25.0.2 复建后，JAR 和调查输出逐字节相同。图像字体随系统字体而异，CSV 使用原始数值。The clean rebuild matched byte for byte under the same JDK. CSV values are independent of display fonts. A missing Chinese font selects English sheet labels.
+
 ## 查找和解释 / Locate and explain
 
 有命令权限时，`/geolab locate tarn 1024` 查找最近的可观测湖面，`/geolab tp tarn 1024` 以干燥岩岸为落点。`/geolab explain -421 -358` 查看湖心的水深、岩槛、年通量和粉砂来源，`/geolab explain -473 -885` 查看干盆成因。检索半径针对水面，落点可以在半径外，仍须位于世界边界内。只包含水面、没有可用岩岸的边界不会返回可传送目标。
