@@ -9,6 +9,7 @@ import com.geolab.worldgen.v6.core.V6PipelineEngine;
 import com.geolab.worldgen.v6.core.V6WorldIdentity;
 import com.geolab.worldgen.v6.spi.FoundationFieldBus;
 import com.geolab.worldgen.v6.spi.V6ColumnProfile;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Arrays;
@@ -56,9 +57,21 @@ public final class V6ChunkGenerator extends ChunkGenerator implements V6WorldLif
     public static final int SEA_LEVEL = V6WorldIdentity.SEA_LEVEL_Y;
     private static final String ALPINE_BARE_ROCK_BIOME = "geolab:alpine_bare_rock";
 
+    private static final Codec<V6ClimateDraftSpec> CLIMATE_DRAFT_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.STRING.optionalFieldOf("scope_mode", V6WorldIdentity.ScopeMode.DESIGNATED_SYSTEM.code())
+                    .forGetter(V6ClimateDraftSpec::scopeMode),
+            Codec.STRING.optionalFieldOf("designated_system_id", V6WorldIdentity.GLACIATED_ALPINE_ID)
+                    .forGetter(V6ClimateDraftSpec::designatedSystemId),
+            Codec.STRING.fieldOf("thermal_zone").forGetter(V6ClimateDraftSpec::thermalZone),
+            Codec.DOUBLE.fieldOf("spawn_latitude_deg").forGetter(V6ClimateDraftSpec::spawnLatitudeDeg),
+            Codec.STRING.fieldOf("moisture_class").forGetter(V6ClimateDraftSpec::moistureClass),
+            Codec.STRING.fieldOf("season_code").forGetter(V6ClimateDraftSpec::seasonCode),
+            Codec.STRING.fieldOf("mountain_skeleton").forGetter(V6ClimateDraftSpec::mountainSkeleton)
+    ).apply(instance, V6ClimateDraftSpec::new));
+
     public static final MapCodec<V6ChunkGenerator> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(V6ChunkGenerator::getBiomeSource),
-            V6ClimateDraftSpec.CODEC.optionalFieldOf("climate_draft").forGetter(V6ChunkGenerator::climateDraft)
+            CLIMATE_DRAFT_CODEC.optionalFieldOf("climate_draft").forGetter(V6ChunkGenerator::climateDraft)
     ).apply(i, V6ChunkGenerator::new));
 
     private final V6WorldLifecycle.Binding binding;
@@ -256,7 +269,7 @@ public final class V6ChunkGenerator extends ChunkGenerator implements V6WorldLif
                                 section.setBlockState(x, y & 15, z, basalStates[i], false);
                             }
                             for (int y = Math.max(secBaseY, basalEnd + 1); y <= yMax; y++) {
-                                BlockState state = col.blockStateWithStrata(y, strata[i]);
+                                BlockState state = col.materialWithStrata(y, strata[i], V6BlockPalette.INSTANCE);
                                 if (!state.isAir()) {
                                     section.setBlockState(x, y & 15, z, state, false);
                                 }
@@ -299,7 +312,7 @@ public final class V6ChunkGenerator extends ChunkGenerator implements V6WorldLif
         var strata = fieldBus.lithologyColumnAt(x, z);
         int top = Math.min(col.topY(), level.getMaxY());
         for (int y = top; y >= level.getMinY(); y--) {
-            if (type.isOpaque().test(col.blockStateWithStrata(y, strata))) {
+            if (type.isOpaque().test(col.materialWithStrata(y, strata, V6BlockPalette.INSTANCE))) {
                 return y + 1;
             }
         }
@@ -322,7 +335,7 @@ public final class V6ChunkGenerator extends ChunkGenerator implements V6WorldLif
         if (basalEnd <= topIdx) {
             var strata = fieldBus.lithologyColumnAt(x, z);
             for (int i = basalEnd; i <= topIdx; i++) {
-                states[i] = col.blockStateWithStrata(minY + i, strata);
+                states[i] = col.materialWithStrata(minY + i, strata, V6BlockPalette.INSTANCE);
             }
         }
         int airStart = Math.max(basalEnd, topIdx + 1);

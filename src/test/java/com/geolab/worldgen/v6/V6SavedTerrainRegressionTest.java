@@ -1,0 +1,103 @@
+package com.geolab.worldgen.v6;
+
+import com.geolab.worldgen.geology.ScientificRockType;
+import com.geolab.worldgen.v6.core.V6ClimateDraftSpec;
+import com.geolab.worldgen.v6.core.V6PipelineEngine;
+import com.geolab.worldgen.v6.core.V6WorldIdentity;
+import com.geolab.worldgen.v6.modules.alpine.GlaciatedAlpineModule;
+import com.geolab.worldgen.v6.spi.V6ColumnProfile;
+import com.geolab.worldgen.v6.spi.V6ModuleRegistry;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.security.DigestOutputStream;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+
+/** Saved formats must keep projecting the same terrain into previously untouched chunks. */
+public final class V6SavedTerrainRegressionTest {
+    private static final String RANGE = "DEEPLY_INCISED_RANGE";
+    private static final String PLATEAU = "ELEVATED_ALPINE_PLATEAU";
+    private static final ScientificRockType[] ROCKS = ScientificRockType.values();
+
+    // One digest per format, captured before the basin changes on f09f35f.
+    private static final String[] EXPECTED = {
+            "0a4c7a666228bbb8d378d361cba4ba6fa708b0520a657e67f143923c3ba4e906",
+            "05a60b6751dc5322dc2cc5c30deafc112f31c41ed34f7b9e1db27d6000074f08",
+            "65460393f08b9dc7aa2267039d6ade0dd519990710b22bdfdb36bb243a4f23a0",
+            "b89846bcd0a818dbf3509f5b8a3a3a893b5d31edf2ad4c4bfcd2698805c54a9c",
+            "4c661763756037afd68fc1cc44cc08d43a5ea8474e7cc8bbc8a98a5a353ae024",
+            "e408de37b6f7aa26a3dae30a49b7be805dd6fda11431b04048bc7233900b1d11",
+            "a0f2147078584d69ecd7cd8db5bc9ea5b1ccc345ce1e61c844065eee6e999323"
+    };
+
+    private V6SavedTerrainRegressionTest() {}
+
+    public static void main(String[] args) throws Exception {
+        var registry = new V6ModuleRegistry().register(new GlaciatedAlpineModule());
+        for (int format = 1; format <= 7; format++) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (var out = new DataOutputStream(new DigestOutputStream(OutputStream.nullOutputStream(), digest))) {
+                // Crown, dry rock, channel and satellites on both sides of a domain seam.
+                sample(out, registry, format, 73, "Dc", 42.5, "Im-B", "w", RANGE,
+                        223, -303, 340, -420, -513, 320, -512, 320);
+                sample(out, registry, format, 73, "Dc", 43.0, "Im-C", "w", RANGE,
+                        1750, 1364, 1748, 1308);
+                sample(out, registry, format, 50_001, "Dc", 43.0, "Im-C", "w", RANGE,
+                        1600, -1781, 1424, -266);
+                sample(out, registry, format, 51_338, "Do", 46.5, "Im-A", "f", PLATEAU,
+                        -516, 1031, 1098, -1883);
+                sample(out, registry, format, 52_675, "B", 29.0, "Im-D_E", "w", "FAULT_BLOCK_ESCARPMENT",
+                        -2049, -12, -2048, -12);
+            }
+            String actual = HexFormat.of().formatHex(digest.digest());
+            System.out.println("format=" + format + " columns=3072 sha256=" + actual);
+            if (!actual.equals(EXPECTED[format - 1])) {
+                throw new AssertionError("Saved terrain changed in format " + format);
+            }
+        }
+        System.out.println("V6_SAVED_TERRAIN_REGRESSION_OK");
+    }
+
+    private static void sample(DataOutputStream out, V6ModuleRegistry registry, int format, long seed,
+                               String climate, double lat, String moisture, String season, String skeleton,
+                               int... positions) throws IOException {
+        var draft = new V6ClimateDraftSpec("DESIGNATED_SYSTEM", GlaciatedAlpineModule.ID,
+                climate, lat, moisture, season, skeleton);
+        var id = draft.resolveIdentity(seed, registry);
+        var saved = new V6WorldIdentity(format, id.architectureMajor(), id.scopeMode(), id.designatedSystemId(),
+                seed, id.minY(), id.height(), id.seaLevelY(), id.poleDistanceMetres(), id.spawnLatitudeDeg(),
+                id.equatorZ(), id.planetWaveSeed(), id.climateThermalCode(), id.moistureClass(), id.seasonCode(),
+                id.mountainSkeleton(), id.regionalMinY(), id.regionalMaxY(), id.moduleManifestHash());
+        var engine = new V6PipelineEngine(saved, registry);
+        out.writeUTF(saved.generationIdentity());
+        for (int i = 0; i < positions.length; i += 2) {
+            var columns = engine.projectChunkColumns(positions[i] >> 4, positions[i + 1] >> 4);
+            for (var column : columns) recordColumn(out, column);
+        }
+    }
+
+    private static void recordColumn(DataOutputStream out, V6ColumnProfile c) throws IOException {
+        out.writeInt(c.worldX());
+        out.writeInt(c.worldZ());
+        out.writeUTF(c.situationId());
+        out.writeInt(c.bedrockTopY());
+        out.writeUTF(c.basalBedrock().name());
+        out.writeUTF(c.surfaceBedrock().name());
+        out.writeUTF(c.depositType() == null ? "" : c.depositType().name());
+        out.writeInt(c.depositThicknessBlocks());
+        out.writeUTF(c.erraticClastRock() == null ? "" : c.erraticClastRock().name());
+        out.writeInt(c.erraticClastBlocks());
+        out.writeUTF(c.icePhase().name());
+        out.writeInt(c.iceThicknessBlocks());
+        out.writeInt(c.subglacialCavityBlocks());
+        out.writeInt(c.waterSurfaceY());
+        out.writeUTF(c.surfaceWaterKind().name());
+        out.writeInt(c.snowBlocks());
+        out.writeInt(c.snowLayers());
+        // Ignore sub-nanounit variation between JVM implementations of trigonometry.
+        for (var rock : ROCKS) out.writeLong(Math.round(c.provenance().fraction(rock) * 1e9));
+        out.writeLong(Math.round(c.localSlopeTan() * 1e9));
+        out.writeLong(Math.round(c.geothermalFluxMwM2() * 1e9));
+    }
+}

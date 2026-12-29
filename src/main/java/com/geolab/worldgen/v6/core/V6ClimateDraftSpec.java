@@ -3,8 +3,6 @@ package com.geolab.worldgen.v6.core;
 import com.geolab.worldgen.height.TallWorldSpec;
 import com.geolab.worldgen.v6.spi.CausalDomainEnvelope;
 import com.geolab.worldgen.v6.spi.V6ModuleRegistry;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Locale;
 import java.util.Objects;
 
@@ -30,18 +28,6 @@ public record V6ClimateDraftSpec(
             "w",
             "DEEPLY_INCISED_RANGE"
     );
-
-    public static final Codec<V6ClimateDraftSpec> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.STRING.optionalFieldOf("scope_mode", V6WorldIdentity.ScopeMode.DESIGNATED_SYSTEM.code())
-                    .forGetter(V6ClimateDraftSpec::scopeMode),
-            Codec.STRING.optionalFieldOf("designated_system_id", V6WorldIdentity.GLACIATED_ALPINE_ID)
-                    .forGetter(V6ClimateDraftSpec::designatedSystemId),
-            Codec.STRING.fieldOf("thermal_zone").forGetter(V6ClimateDraftSpec::thermalZone),
-            Codec.DOUBLE.fieldOf("spawn_latitude_deg").forGetter(V6ClimateDraftSpec::spawnLatitudeDeg),
-            Codec.STRING.fieldOf("moisture_class").forGetter(V6ClimateDraftSpec::moistureClass),
-            Codec.STRING.fieldOf("season_code").forGetter(V6ClimateDraftSpec::seasonCode),
-            Codec.STRING.fieldOf("mountain_skeleton").forGetter(V6ClimateDraftSpec::mountainSkeleton)
-    ).apply(instance, V6ClimateDraftSpec::new));
 
     private static final String[] AUTO_ZONES = {"A", "B", "C", "Do", "Dc", "E", "F"};
     private static final double[] AUTO_LATS = {5.0, 30.0, 28.0, 45.0, 42.5, 60.0, 70.0};
@@ -122,7 +108,7 @@ public record V6ClimateDraftSpec(
                 regMaxY,
                 manifestHash
         );
-        V6WorldNbt.validateC1ClimateRules(id);
+        id.validateC1ClimateRules();
         return id;
     }
 }

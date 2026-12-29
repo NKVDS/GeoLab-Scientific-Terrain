@@ -101,6 +101,20 @@ public record V6WorldIdentity(
         }
     }
 
+    public void validateC1ClimateRules() {
+        if ("B".equalsIgnoreCase(climateThermalCode())
+                && ("Im-A".equalsIgnoreCase(moistureClass()) || "Im-B".equalsIgnoreCase(moistureClass()))) {
+            throw new IllegalStateException("V6 C1 violation: Arid zone B forbids Im-A/Im-B moisture");
+        }
+        if ("Do".equalsIgnoreCase(climateThermalCode())
+                && ("Im-D_E".equalsIgnoreCase(moistureClass()) || "Im-D/E".equalsIgnoreCase(moistureClass()))) {
+            throw new IllegalStateException("V6 C1 violation: Oceanic zone Do forbids arid Im-D_E moisture");
+        }
+        if ("A".equalsIgnoreCase(climateThermalCode()) && "s".equalsIgnoreCase(seasonCode())) {
+            throw new IllegalStateException("V6 C1 violation: Tropical zone A forbids summer-dry s seasonality");
+        }
+    }
+
     public String generationIdentity() {
         return "v6/" + scopeMode.code().toLowerCase(Locale.ROOT) + "/" + designatedSystemId.replace(':', '_')
                 + "/" + CONTAINER_TAG + "/" + moduleManifestHash.substring(0, Math.min(12, moduleManifestHash.length()))

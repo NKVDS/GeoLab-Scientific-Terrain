@@ -1,0 +1,38 @@
+package com.geolab.worldgen.v6.carrier;
+
+import com.geolab.GeoLabRockBlocks;
+import com.geolab.worldgen.geology.ScientificDepositType;
+import com.geolab.worldgen.geology.ScientificRockType;
+import com.geolab.worldgen.v6.spi.V6ColumnProfile;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.SnowLayerBlock;
+import net.minecraft.world.level.block.state.BlockState;
+
+/** Minecraft adapter for the same material decisions used in offline geologic sections. */
+public enum V6BlockPalette implements V6ColumnProfile.Palette<BlockState> {
+    INSTANCE;
+
+    @Override public BlockState rock(ScientificRockType rock) {
+        return GeoLabRockBlocks.block(rock).defaultBlockState();
+    }
+
+    @Override public BlockState deposit(ScientificDepositType type) {
+        return GeoLabRockBlocks.depositBlock(type).defaultBlockState();
+    }
+
+    @Override public BlockState air() { return Blocks.AIR.defaultBlockState(); }
+    @Override public BlockState blueIce() { return Blocks.BLUE_ICE.defaultBlockState(); }
+    @Override public BlockState packedIce() { return Blocks.PACKED_ICE.defaultBlockState(); }
+    @Override public BlockState ice() { return Blocks.ICE.defaultBlockState(); }
+
+    @Override public BlockState water(boolean falling) {
+        BlockState water = Blocks.WATER.defaultBlockState();
+        return falling ? water.setValue(LiquidBlock.LEVEL, 8) : water;
+    }
+
+    @Override public BlockState snow(int layers) {
+        return layers == 8 ? Blocks.SNOW_BLOCK.defaultBlockState()
+                : Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, layers);
+    }
+}

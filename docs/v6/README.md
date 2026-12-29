@@ -11,7 +11,8 @@
 | 维度 | 当前权威事实（0.4.0-v6.7 试玩候选） |
 |---|---|
 | **最高总体精神** | 本总纲及 [`01`–`07`](01-SCIENTIFIC-MATERIALISM-AND-JUDGMENT-PARADIGM.md) V6 主干系列规范（独立完整定义，不依赖已封存旧文档作为执行前提） |
-| **活动分支与基线同步** | 重构分支 `codex/v6-scientific-materialism`；基线已合流本地 `0.3.8.8` 与远端 `origin/main`（`AGPL-3.0-only` 许可证与双语顶层说明，提交 `8acc589`），并封存 `docs/v5/`（提交 `3f0e182`） |
+| **开发分支 / Development branch** | 基于 `codex/v6-scientific-materialism` 的 `f09f35f` 独立开发 `codex/v6-alpine-hydrology`。原分支与历史包保持不变。Independent worktree based on V6.7 at `f09f35f`. Original branch and archived packages preserved. |
+| **模型验证 / Model verification** | JDK 25 在仓库根运行 [`java tools/V6Model.java verify`](../../tools/V6Model.java)。15 组模型测试通过，含[格式 1–7 续生成](../../src/test/java/com/geolab/worldgen/v6/V6SavedTerrainRegressionTest.java)各 3,072 柱和[逐米材质](../../src/test/java/com/geolab/worldgen/v6/V6ColumnMaterialTest.java)。15 model runs passed on Java 25, including 3,072 terrain columns per saved format. The native adapter, full Gradle gates and game clients need fresh verification on this branch. 下列 V6.7 原生结论仅适用原包。 |
 | **核心范式** | 双批次四职责、定性判断树与连续单轮构型已实现。V6 规范的完整科学覆盖仍未验收。当前版本只核实到表内列出的局部机制与几何，不能以源码架构宣称全套流程完整 |
 | **世界范围双模式契约** | 已落地 **模式 A：指定地貌系统模式（`DESIGNATED_SYSTEM`，首期默认锚定 `geolab:glaciated_alpine` 合法地球物理与水热成因包络）** 与 **模式 B：行星全域自由耦合模式（`PLANETARY_COUPLED` SPI 已就绪）** |
 | **模块化扩展架构** | 已落地 $O(1)$ 无损模块化 SPI（`FoundationFieldBus` 开放只读总线与纯函数派生通道、`CompiledJudgmentTree`、`BoundaryPortContract` 物理边界端口反拼贴语法、`CheckerRuleRegistry`），实测动态挂载第 2 模块后既有模式 A 世界生成与重开 100% 逐位不变 |

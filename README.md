@@ -52,7 +52,7 @@ git status --short --branch
 .\gradlew.bat --no-daemon verifyV6All jar
 ```
 
-JAR 输出到 `build/libs/`。离线编译或纯模型门禁不替代完整客户端目视、存档独立进程重开与长距离飞行性能验收。
+JAR 输出到 `build/libs/`。仅需检查地形模型时，可用 JDK 25 直接运行 [`java tools/V6Model.java verify`](tools/V6Model.java)，无需游戏依赖。离线编译或纯模型门禁不替代完整客户端目视、存档独立进程重开与长距离飞行性能验收。
 
 ### 4. 重要修改协议与许可证
 
@@ -89,7 +89,7 @@ git status --short --branch
 .\gradlew.bat --no-daemon verifyV6All jar
 ```
 
-The JAR is written to `build/libs/`. Full documentation navigation and sealed archive boundaries are detailed in [`docs/README.md`](docs/README.md#english).
+The JAR is written to `build/libs/`. For model checks alone, run [`java tools/V6Model.java verify`](tools/V6Model.java) with JDK 25. This command omits the native carrier and game client. Full documentation navigation and sealed archive boundaries are detailed in [`docs/README.md`](docs/README.md#english).
 
 ### 3. Protocol for Significant Changes & License
 

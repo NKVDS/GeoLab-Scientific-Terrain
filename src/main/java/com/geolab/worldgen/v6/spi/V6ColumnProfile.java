@@ -1,13 +1,9 @@
 package com.geolab.worldgen.v6.spi;
 
-import com.geolab.GeoLabRockBlocks;
 import com.geolab.worldgen.geology.ScientificDepositType;
 import com.geolab.worldgen.geology.ScientificRockType;
 import com.geolab.worldgen.v6.core.V6WorldIdentity;
 import java.util.Objects;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SnowLayerBlock;
-import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Single-pass 1m column realization contract produced by MainGenerator (MG) and audited by MainChecker (MC).
@@ -149,46 +145,55 @@ public record V6ColumnProfile(
         return withSnow;
     }
 
-    /**
-     * Resolves exact Minecraft {@link BlockState} at world coordinate {@code y} (where elevation H = y + 1024),
-     * using {@link FoundationFieldBus} for 3D dipping strata in the upper 96 m of exposed bedrock.
-     */
-    public BlockState blockStateAt(int y, FoundationFieldBus fieldBus) {
+    /** Stateless mapping into the native block palette or an offline metre-section renderer. */
+    public interface Palette<T> {
+        T rock(ScientificRockType rock);
+        T deposit(ScientificDepositType type);
+        T air();
+        T blueIce();
+        T packedIce();
+        T ice();
+        T water(boolean falling);
+        T snow(int layers); // 1..7 thin snow layers or 8 for a full block.
+    }
+
+    /** Direct 3-D lithology path, independent of the fast prepared strata path. */
+    public <T> T materialAt(int y, FoundationFieldBus fieldBus, Palette<T> palette) {
         if (fieldBus != null && isExposedStratum(y)) {
             var rock = fieldBus.lithologyAt(worldX, V6WorldIdentity.toTrueElevationMetres(y), worldZ).rockType();
-            return GeoLabRockBlocks.block(rock).defaultBlockState();
+            return palette.rock(rock);
         }
-        return blockStateWithStrata(y, null);
+        return materialWithStrata(y, null, palette);
     }
 
     private boolean isExposedStratum(int y) {
         return y < bedrockTopY && y >= bedrockTopY - STRATA_DEPTH_M;
     }
 
-    public BlockState blockStateWithStrata(int y, FoundationFieldBus.LithologyColumn strata) {
+    public <T> T materialWithStrata(int y, FoundationFieldBus.LithologyColumn strata, Palette<T> palette) {
         if (y > topY()) {
-            return Blocks.AIR.defaultBlockState();
+            return palette.air();
         }
         if (y <= bedrockTopY) {
             if (y == bedrockTopY) {
-                return GeoLabRockBlocks.block(surfaceBedrock).defaultBlockState();
+                return palette.rock(surfaceBedrock);
             }
             if (strata != null && isExposedStratum(y)) {
                 ScientificRockType strataRock = strata.rockAt(V6WorldIdentity.toTrueElevationMetres(y));
-                return GeoLabRockBlocks.block(strataRock).defaultBlockState();
+                return palette.rock(strataRock);
             }
-            return GeoLabRockBlocks.block(basalBedrock).defaultBlockState();
+            return palette.rock(basalBedrock);
         }
 
         if (icePhase == IcePhase.DEBRIS_MANTLED_ICE_CORE && iceThicknessBlocks > 0) {
             int iceTop = bedrockTopY + iceThicknessBlocks;
             if (y <= iceTop) {
                 if (subglacialCavityBlocks > 0 && y <= bedrockTopY + subglacialCavityBlocks) {
-                    return y == bedrockTopY + 1 ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState();
+                    return y == bedrockTopY + 1 ? palette.water(false) : palette.air();
                 }
                 return (y <= bedrockTopY + (iceThicknessBlocks * 2) / 3)
-                        ? Blocks.BLUE_ICE.defaultBlockState()
-                        : Blocks.PACKED_ICE.defaultBlockState();
+                        ? palette.blueIce()
+                        : palette.packedIce();
             }
             int mantleTillTop = iceTop + depositThicknessBlocks;
             if (y <= mantleTillTop) {
@@ -196,39 +201,39 @@ public record V6ColumnProfile(
                 ScientificDepositType safeMantle = (depositType != null && !depositType.gravityFalling())
                         ? depositType
                         : ScientificDepositType.GLACIAL_TILL;
-                return GeoLabRockBlocks.depositBlock(safeMantle).defaultBlockState();
+                return palette.deposit(safeMantle);
             }
             int clastTop = mantleTillTop + erraticClastBlocks;
             if (y <= clastTop && erraticClastRock != null) {
-                return GeoLabRockBlocks.block(erraticClastRock).defaultBlockState();
+                return palette.rock(erraticClastRock);
             }
         } else {
             int depTop = bedrockTopY + depositThicknessBlocks;
             if (y <= depTop && depositType != null) {
-                return GeoLabRockBlocks.depositBlock(depositType).defaultBlockState();
+                return palette.deposit(depositType);
             }
             int clastTop = depTop + erraticClastBlocks;
             if (y <= clastTop && erraticClastRock != null) {
-                return GeoLabRockBlocks.block(erraticClastRock).defaultBlockState();
+                return palette.rock(erraticClastRock);
             }
             if (iceThicknessBlocks > 0 && icePhase != IcePhase.NONE) {
                 int iceBase = clastTop;
                 int iceTop = iceBase + iceThicknessBlocks;
                 if (y <= iceTop) {
                     if (subglacialCavityBlocks > 0 && y <= iceBase + subglacialCavityBlocks) {
-                        return y == iceBase + 1 ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState();
+                        return y == iceBase + 1 ? palette.water(false) : palette.air();
                     }
                     return switch (icePhase) {
                         case DENSE_GLACIER_CORE -> (y <= iceTop - 3)
-                                ? Blocks.BLUE_ICE.defaultBlockState()
-                                : Blocks.PACKED_ICE.defaultBlockState();
+                                ? palette.blueIce()
+                                : palette.packedIce();
                         case TEMPERATE_PACKED_ICE -> (y <= iceBase + iceThicknessBlocks / 3)
-                                ? Blocks.BLUE_ICE.defaultBlockState()
-                                : Blocks.PACKED_ICE.defaultBlockState();
+                                ? palette.blueIce()
+                                : palette.packedIce();
                         case ABLATING_SURFACE_ICE -> (y == iceTop && snowBlocks == 0)
-                                ? Blocks.ICE.defaultBlockState()
-                                : Blocks.PACKED_ICE.defaultBlockState();
-                        default -> Blocks.PACKED_ICE.defaultBlockState();
+                                ? palette.ice()
+                                : palette.packedIce();
+                        default -> palette.packedIce();
                     };
                 }
             }
@@ -238,19 +243,19 @@ public record V6ColumnProfile(
         if (hasSurfaceWater()) {
             if (y <= waterSurfaceY) {
                 if (hasFlowingWater() && waterSurfaceY > solidTop + 1 && y > solidTop + 1)
-                    return Blocks.WATER.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 8);
-                return Blocks.WATER.defaultBlockState();
+                    return palette.water(true);
+                return palette.water(false);
             }
-            return Blocks.AIR.defaultBlockState();
+            return palette.air();
         }
 
         int snowBlockTop = solidTop + snowBlocks;
         if (y <= snowBlockTop) {
-            return Blocks.SNOW_BLOCK.defaultBlockState();
+            return palette.snow(8);
         }
         if (snowLayers > 0 && y == snowBlockTop + 1) {
-            return Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, snowLayers);
+            return palette.snow(snowLayers);
         }
-        return Blocks.AIR.defaultBlockState();
+        return palette.air();
     }
 }

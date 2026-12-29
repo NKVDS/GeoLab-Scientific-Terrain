@@ -2,6 +2,7 @@ package com.geolab.qa.v6;
 
 import com.geolab.GeoLab;
 import com.geolab.worldgen.height.TallWorldSpec;
+import com.geolab.worldgen.v6.carrier.V6BlockPalette;
 import com.geolab.worldgen.v6.carrier.V6ChunkGenerator;
 import com.geolab.worldgen.v6.core.V6WorldIdentity;
 import com.geolab.worldgen.v6.core.V6WorldNbt;
@@ -465,7 +466,7 @@ public final class V6NativeWorldQa {
                         "Native surface/floor mismatch at " + x + "," + z + " actual="
                                 + top + "/" + floor + " projected=" + predicted.topY() + "/" + predicted.bedrockTopY());
                 int actual = Block.getId(chunk.getBlockState(new BlockPos(x, top, z)));
-                require(Block.getId(predicted.blockStateAt(top, fieldBus)) == actual,
+                require(Block.getId(predicted.materialAt(top, fieldBus, V6BlockPalette.INSTANCE)) == actual,
                         "Native surface material differs from projection at " + x + "," + z);
                 surfaceBlocks.add(BuiltInRegistries.BLOCK.getKey(chunk.getBlockState(new BlockPos(x, top, z)).getBlock()).toString());
                 situations.add(predicted.situationId());
@@ -475,7 +476,7 @@ public final class V6NativeWorldQa {
                 for (int depth : SAMPLE_DEPTH) {
                     int y = predicted.bedrockTopY() + depth;
                     var state = chunk.getBlockState(new BlockPos(x, y, z));
-                    require(state.equals(predicted.blockStateAt(y, fieldBus)),
+                    require(state.equals(predicted.materialAt(y, fieldBus, V6BlockPalette.INSTANCE)),
                             "Native strata differ from projection at " + x + "," + y + "," + z);
                     updateInt(Block.getId(state));
                     sampleBlocks++;

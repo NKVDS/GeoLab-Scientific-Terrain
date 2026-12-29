@@ -59,7 +59,7 @@ public final class V6NativeCarrierRegression {
             int strataBottom = bedrock - V6ColumnProfile.STRATA_DEPTH_M;
             for (int y : new int[]{minY, minY + 16, strataBottom - 1, strataBottom,
                     bedrock - 1, bedrock, bedrock + 1, top, top + 1, chunk.getMaxY()}) {
-                checkBlock(chunk, x, y, z, column.blockStateAt(y, bus));
+                checkBlock(chunk, x, y, z, column.materialAt(y, bus, V6BlockPalette.INSTANCE));
                 checkedBlocks++;
             }
             if ((i & 63) == 0) {

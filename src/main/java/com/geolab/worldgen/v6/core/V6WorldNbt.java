@@ -19,18 +19,7 @@ public final class V6WorldNbt {
     private V6WorldNbt() {}
 
     public static void validateC1ClimateRules(V6WorldIdentity id) {
-        Objects.requireNonNull(id, "identity");
-        if ("B".equalsIgnoreCase(id.climateThermalCode())
-                && ("Im-A".equalsIgnoreCase(id.moistureClass()) || "Im-B".equalsIgnoreCase(id.moistureClass()))) {
-            throw new IllegalStateException("V6 C1 violation: Arid zone B forbids Im-A/Im-B moisture");
-        }
-        if ("Do".equalsIgnoreCase(id.climateThermalCode())
-                && ("Im-D_E".equalsIgnoreCase(id.moistureClass()) || "Im-D/E".equalsIgnoreCase(id.moistureClass()))) {
-            throw new IllegalStateException("V6 C1 violation: Oceanic zone Do forbids arid Im-D_E moisture");
-        }
-        if ("A".equalsIgnoreCase(id.climateThermalCode()) && "s".equalsIgnoreCase(id.seasonCode())) {
-            throw new IllegalStateException("V6 C1 violation: Tropical zone A forbids summer-dry s seasonality");
-        }
+        Objects.requireNonNull(id, "identity").validateC1ClimateRules();
     }
 
     public static Optional<V6WorldIdentity> read(CompoundTag levelData) {
