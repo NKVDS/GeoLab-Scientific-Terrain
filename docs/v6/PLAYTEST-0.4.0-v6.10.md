@@ -56,6 +56,27 @@ python3 tools/compare_v6_support.py build/support9 build/support10 build/results
 java -Xmx1450m -cp "$jar" tools/V6IceTransects.java 9 10 63013 71717 73 50001 50002 88341
 ```
 
+## 完整冰体与跨种子复测 / Connected bodies and extra seeds
+
+沿[真实冰块的六面连通性](ICE-BODIES.md)追踪，以下 3 处均补查了一圈非成员柱。独立读回 CSV 再算体积，参考曲线与[格式 9 的八个奥地利小冰体](PLAYTEST-0.4.0-v6.9.md)保持一致。按两处 Im-B 的实际面积比较，平均厚度与外部参照值之差略有增加。结果支持局部形态改进，未显示整体冰厚标定精度提高。
+
+| 种子、起点、气候 / start | 面积 m² · 9 → 10 | 净冰体积 m³ · 9 → 10 | 模型均厚减参考值 m · 9 → 10 |
+|---|---:|---:|---:|
+| 73, −655, 171, Dc Im-B | 125,140 → 125,034 | 2,295,754 → 2,298,273 | +3.013 → +3.053 |
+| 51338, 462, −676, Dc Im-B | 115,764 → 113,989 | 2,009,043 → 1,985,822 | +2.463 → +2.616 |
+| 51338, 462, −676, Dc Im-C | 6,424 → 6,386 | 58,464 → 58,520 | 超出参照范围 / outside range |
+
+```sh
+java -jar build/GeoLabSurvey.jar ice build/body73 73 -655 171
+java -jar build/GeoLabSurvey.jar ice build/body51338 51338 462 -676
+java -jar build/GeoLabSurvey.jar ice build/bodyWarm 51338 462 -676 Dc 43 Im-C w DEEPLY_INCISED_RANGE
+python3 tools/compare_v6_ice.py build/body73 build/body51338 build/bodyWarm
+```
+
+[跨种子测线](data/ice-support-transects.csv)在 3 种气候各跑 10 条测线，每版共 437,760 次采样，交点重计。旧 4 种子（73、50001、50002、88341）格式 9 统计和 b3ff815 完全相符。另选 63013、71717，在调整地形后才加入。新两种子的 145,920 次采样中，冰层总高差超过 15 m 的边数从 2/34,034 降到 0/33,715，地表落差超过 15 m 从 21 对降至 9 对。
+
+The [paired transect run](../../tools/V6IceTransects.java) checks matching rock height and type at each sample. Across **all six seeds**, gross and net steps above 15 m each fall from 7/96,722 to 0/95,849. Maximum gross thickness step drops from 23 to 13 m. Surface steps above 15 m fall from 64 to 26 but the largest is still 23 m. Samples containing ice fall from 96,109 to 95,260. Changes to the footprint affect the denominator. These diagnostics do not guarantee a global slope limit.
+
 ### 三维切片 / Matched sections
 
 [固定相机比较](../../tools/compare_v6_sections.py)在 Blender 4.3.2 重新导入两版 GLB，核对 5,814 和 6,948 个有向材质界面。49 × 12 m 剖块的 1,043 段岩床一致。这里特意切过旧版深缺口，局部净冰量从 7,595 增至 14,538 m³。整个地热样地的增幅只有约 2.52%。Open the resulting HTML offline, drag the divider and select X = 731, Z = 545. The two models use an identical camera and world frame.
