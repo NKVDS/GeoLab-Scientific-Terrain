@@ -28,11 +28,30 @@ The survey writes six 176 × 176 m sheets to a fresh directory. For a custom poi
 |---|---|
 | `sheet.png` | 地形晕渲、剖面、年通量估计 / Hillshade, section and annual estimates |
 | `columns.csv` | 逐米坐标、局地侵蚀量、岩性、层顶和水深 / Coordinates, local excavation, rock, heights and water |
+| `strata.csv` | 同材质的连续 Y 区间，起止均包含，保留洞穴空气 / Inclusive material runs, including cavity air |
 | `section.csv` | 与图中 A–B 对应，测点为零 / Signed distances from the survey point |
 | `spillway.csv` | 从岩槛到下游的逐格岩床与最终表面 / Raw rock path and projected surface |
 | `survey.properties` | 实际气候、候选洼地及收支 / Resolved climate, site and budgets |
 
 `pre_local_cut_m` 指格式 8 施加局部二次冰蚀前的连续岩床海拔。格式 7 的生成规则不同。The pre-cut height is the inherited format 8 surface before local scour. To convert any `*_y` coordinate to metres above sea level, add 1,024.
+
+## 三维地层剖块 / 3D cutaways
+
+[![主湖岩床、粉砂与水体](figures/section-73.png)](figures/section-73.png)
+
+蓝色为水，橙色为粉砂，深蓝灰色为片岩、浅灰色为板岩，浅米色为石英岩。剖面通过湖心，前缘向北保留 25 排，共 49 × 25 根地形柱。各轴等比例。隐藏 `water` 可见沉积面，再隐藏 `ALLUVIAL_SILT` 可见岩床起伏。该局部模型含水 **2,020 m³**、粉砂 **1,285 m³**，全湖另见下表。
+
+Blue water and ochre silt overlie dark schist, grey slate and pale quartzite. The centre cut keeps 49 × 25 columns at true scale. Toggle the water and silt meshes to inspect buried relief. The cut contains only part of the lake. Colours are diagrammatic. Partial snow uses eighths of a block. Each water cell is shown at its nominal metre height, independent of client fluid rendering.
+
+```sh
+python3 tools/verify_v6_section.py build/v6-survey/x-421_z-358
+blender --background --factory-startup --python-exit-code 1 --python tools/render_v6_section.py -- build/v6-survey/x-421_z-358 build/lake-section --blend --width 1320 --samples 48
+blender --background --factory-startup --python-exit-code 1 --python tools/verify_v6_section.py -- build/v6-survey/x-421_z-358 build/lake-section
+```
+
+[导出脚本](../../tools/render_v6_section.py)在 Blender 4.3.2 后台输出 GLB、PNG、JSON 和可选的可编辑场景。可加 `--bounds -34 14 -24 0` 指定相对坐标，顺序为 X 最小、X 最大、Z 最小、Z 最大，含两端。需要空输出目录。以 `section.json` 的 `x, datum_y, z` 为原点，GLB 的 X、Z 对准世界方块中心，Y 从方块底面起算。
+
+The [verification script](../../tools/verify_v6_section.py) checks continuity from Y = −2048 to every column top, surface rock, sediment and surface water. Blender additionally reimports the GLB and compares each material volume and every oriented horizontal face against the exported intervals. The six surveys contain 185,856 columns in 746,971 material runs. The example lake and dry control reimported with 4,998 and 4,484 matching interfaces, respectively. Use a fresh output directory for each cut.
 
 ## 独立调查工具 / Standalone survey
 

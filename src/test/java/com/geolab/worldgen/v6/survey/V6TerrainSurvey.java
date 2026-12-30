@@ -55,12 +55,14 @@ public final class V6TerrainSurvey {
     final AlpineCirqueBasin basin;
     final Section section;
     private final Cell[] cells;
+    private final V6PipelineEngine engine;
     int minTop = Integer.MAX_VALUE, maxTop = Integer.MIN_VALUE;
     int chunks;
 
     V6TerrainSurvey(V6PipelineEngine engine, int x, int z, int side) {
         this.x = x;
         this.z = z;
+        this.engine = engine;
         this.id = engine.identity();
         this.side = side;
         minX = x - side / 2;
@@ -144,6 +146,10 @@ public final class V6TerrainSurvey {
             f.write(HEADER + "\n");
             for (var cell : cells) f.write(cell.csv() + "\n");
         }
+        try (var f = writer(out, "strata.csv")) {
+            f.write("x,z,from_y,to_y,material\n");
+            for (var c : cells) writeLayers(f, c.column());
+        }
         try (var f = writer(out, "section.csv")) {
             f.write("signed_distance_m," + HEADER + "\n");
             for (int i = section.first(); i <= section.last(); i++) {
@@ -191,6 +197,24 @@ public final class V6TerrainSurvey {
         }
         System.out.printf(Locale.ROOT, "V6_SURVEY_OK seed=%d x=%d z=%d chunks=%d cells=%d state=%s directory=%s%n",
                 id.worldSeed(), x, z, chunks, cells.length, basin == null ? "NO_SITE" : basin.report().state(), out);
+    }
+
+    /** Inclusive run lengths through the whole occupied height range, including cavity air.
+     * The engine repeats basal rock below the exposed strata band. Skip the constant run. */
+    private void writeLayers(BufferedWriter f, V6ColumnProfile c) throws IOException {
+        int x = c.worldX(), z = c.worldZ();
+        var strata = engine.fieldBusForBlock(x, z).lithologyColumnAt(x, z);
+        int start = id.minY();
+        String material = c.materialWithStrata(start, strata, SurveyPalette.NAMES);
+        String prefix = x + "," + z + ",";
+        for (int y = Math.max(start + 1, c.bedrockTopY() - V6ColumnProfile.STRATA_DEPTH_M); y <= c.topY(); y++) {
+            String next = c.materialWithStrata(y, strata, SurveyPalette.NAMES);
+            if (material.equals(next)) continue;
+            f.write(prefix + start + "," + (y - 1) + "," + material + "\n");
+            start = y;
+            material = next;
+        }
+        f.write(prefix + start + "," + c.topY() + "," + material + "\n");
     }
 
     private static BufferedWriter writer(Path path, String filename) throws IOException {

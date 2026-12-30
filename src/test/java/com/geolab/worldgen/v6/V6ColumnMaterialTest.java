@@ -1,5 +1,7 @@
 package com.geolab.worldgen.v6;
 
+import static com.geolab.worldgen.v6.survey.SurveyPalette.NAMES;
+
 import com.geolab.worldgen.geology.ScientificDepositType;
 import com.geolab.worldgen.geology.ScientificRockType;
 import com.geolab.worldgen.v6.core.V6ClimateDraftSpec;
@@ -14,17 +16,6 @@ import com.geolab.worldgen.v6.spi.V6ModuleRegistry;
 /** Exercise the shared 1 m material path, including solids and falling water below the visible surface. */
 public final class V6ColumnMaterialTest {
     private V6ColumnMaterialTest() {}
-
-    static final V6ColumnProfile.Palette<String> NAMES = new V6ColumnProfile.Palette<>() {
-        public String rock(ScientificRockType rock) { return rock.name(); }
-        public String deposit(ScientificDepositType deposit) { return deposit.name(); }
-        public String air() { return "air"; }
-        public String blueIce() { return "blue"; }
-        public String packedIce() { return "packed"; }
-        public String ice() { return "ice"; }
-        public String water(boolean falling) { return falling ? "falling" : "water"; }
-        public String snow(int layers) { return "snow" + layers; }
-    };
 
     public static void main(String[] args) {
         section(column(IcePhase.NONE, 0, 0, SurfaceWaterKind.STANDING),

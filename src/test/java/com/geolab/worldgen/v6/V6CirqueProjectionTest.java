@@ -11,6 +11,7 @@ import com.geolab.worldgen.v6.modules.alpine.AlpineSituation;
 import com.geolab.worldgen.v6.modules.alpine.GlaciatedAlpineModule;
 import com.geolab.worldgen.v6.spi.V6ColumnProfile;
 import com.geolab.worldgen.v6.spi.V6ModuleRegistry;
+import com.geolab.worldgen.v6.survey.SurveyPalette;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -92,7 +93,7 @@ public final class V6CirqueProjectionTest {
                 buriedRockLevels.add(c.bedrockTopY());
             }
             for (int y = c.bedrockTopY() + 1; y <= stage + 1; y++) {
-                String material = c.materialAt(y, fields, V6ColumnMaterialTest.NAMES);
+                String material = c.materialAt(y, fields, SurveyPalette.NAMES);
                 if (y <= c.solidOrIceTopY()) {
                     check(material.equals("ALLUVIAL_SILT"), "Silt readback");
                     silt++;
