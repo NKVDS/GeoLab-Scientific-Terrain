@@ -44,7 +44,7 @@ final class WaterPlate {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         box(0, 0, W, H, PAPER);
-        label(50, 45, 18, true, FAINT, "GEOLAB    /    V6.8     +     " + tr("季节蒸发试算", "SEASONAL EVAPORATION")
+        label(50, 45, 18, true, FAINT, "GEOLAB    /    V6." + survey.id.formatVersion() + "     +     " + tr("季节蒸发试算", "SEASONAL EVAPORATION")
                 + "      ·      " + tr("种子 ", "Seed ") + survey.id.worldSeed() + "      ·      X " + survey.x + "      Z " + survey.z);
         label(50, 108, 43, true, INK, tr("冰斗湖退水后的蓄水量", "Storage after drawdown"));
         var full = study.full();

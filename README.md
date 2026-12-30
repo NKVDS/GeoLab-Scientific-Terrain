@@ -14,7 +14,7 @@
 
 GeoLab 是一个面向 Minecraft Java 版（`26.2` / NeoForge `26.2.0.76` / Java `25`）的**受地球物理与自然地理成因约束的科学教学世界生成模组**。
 
-**当前源码范围。** [构建配置](gradle.properties)声明版本为 `0.4.0-v6.8`（`AGPL-3.0-only`），使用 Gradle Wrapper `9.2.1`。V6 已接入 `geolab:v6_scientific_terrain`、双批次四职责、8192 高度载体、四页向导和诊断命令。新世界使用[格式 8](src/main/java/com/geolab/worldgen/v6/core/V6WorldIdentity.java)。冰蚀沿山体开口和坡降切出岩盆。最低连通出口、上游坡面汇水、岩性和年水量收支决定是否蓄水，局地挖蚀量限制湖底粉砂。格式 1 至 7 保留各自的生成规则。见[实测剖面数据与复现条件](docs/v6/PLAYTEST-0.4.0-v6.8.md)。本分支已验证模型，游戏端待复验。当前宏观模块仍仅为**冰川山地系统**，24 类情况的判断路由与实际几何证据分别核验。完整全球水系、其他宏观地貌及部分冰川地物仍未完成。请以 [实时状态卡](docs/v6/README.md) 和 [逐项实施审计](docs/v6/08-IMPLEMENTATION-AUDIT-2026-12-13.md) 查询已通过的门禁、确切测试制品和未验证项，不把版本号或枚举覆盖当作完整交付证明。
+**当前源码范围。** [构建配置](gradle.properties)声明版本为 `0.4.0-v6.9`（`AGPL-3.0-only`），使用 Gradle Wrapper `9.2.1`。V6 已接入 `geolab:v6_scientific_terrain`、双批次四职责、8192 高度载体、四页向导和诊断命令。新世界使用[格式 9](src/main/java/com/geolab/worldgen/v6/core/V6WorldIdentity.java)。冰蚀沿山体开口和坡降切出岩盆。最低连通出口、上游坡面汇水、岩性和年水量收支决定是否蓄水，局地挖蚀量限制湖底粉砂。谷冰川按[弧形断面](docs/v6/PLAYTEST-0.4.0-v6.9.md)逐渐向谷缘减薄。格式 1 至 8 保留各自的生成规则。见[湖盆数据与复现条件](docs/v6/PLAYTEST-0.4.0-v6.8.md)。本分支已验证模型，游戏端待复验。当前宏观模块仍仅为**冰川山地系统**，24 类情况的判断路由与实际几何证据分别核验。完整全球水系、其他宏观地貌及部分冰川地物仍未完成。请以 [实时状态卡](docs/v6/README.md) 和 [逐项实施审计](docs/v6/08-IMPLEMENTATION-AUDIT-2026-12-13.md) 查询已通过的门禁、确切测试制品和未验证项，不把版本号或枚举覆盖当作完整交付证明。
 
 V6 体系坚守以下八大核心设计铁律（详见 [`docs/v6/README.md`](docs/v6/README.md)）：
 
@@ -52,7 +52,7 @@ git status --short --branch
 .\gradlew.bat --no-daemon verifyV6All jar
 ```
 
-用 JDK 25 运行 [`java tools/V6Model.java survey`](tools/V6Model.java)，直接导出[冰斗湖与高渗干盆对照图、逐米数据和三维地层剖块](docs/v6/PLAYTEST-0.4.0-v6.8.md)。另可[试算季节蒸发下的退水与分池](docs/v6/SEASONAL-WATER.md)。
+用 JDK 25 运行 [`java tools/V6Model.java survey`](tools/V6Model.java)，直接导出[冰斗湖与高渗干盆对照图、逐米数据和三维地层剖块](docs/v6/PLAYTEST-0.4.0-v6.8.md)。用 `java tools/V6Model.java ice build/ice73 73 -655 171` [逐米追踪冰体](docs/v6/ICE-BODIES.md)。另可[试算季节蒸发下的退水与分池](docs/v6/SEASONAL-WATER.md)。
 
 JAR 输出到 `build/libs/`。仅需检查地形模型时，可用 JDK 25 直接运行 [`java tools/V6Model.java verify`](tools/V6Model.java)，无需游戏依赖。离线编译或纯模型门禁不替代完整客户端目视、存档独立进程重开与长距离飞行性能验收。
 
@@ -74,7 +74,7 @@ JAR 输出到 `build/libs/`。仅需检查地形模型时，可用 JDK 25 直接
 
 GeoLab is a **geophysically and geomorphologically constrained scientific geography teaching world-generation mod** for Minecraft Java Edition (`26.2` / NeoForge `26.2.0.76` / Java `25`).
 
-**Current source scope.** The [build configuration](gradle.properties) declares `0.4.0-v6.8` (`AGPL-3.0-only`) with Gradle Wrapper `9.2.1`. V6 integrates `geolab:v6_scientific_terrain`, the dual-batch four-role pipeline, an 8192-block carrier, the four-page wizard and diagnostic commands. New worlds use [format 8](src/main/java/com/geolab/worldgen/v6/core/V6WorldIdentity.java). Ice cuts into bedrock along the local shoulder. A connected sill, uphill runoff, substrate and annual water balance determine lake formation. Excavated volume limits silt deposition. Formats 1 through 7 retain their original generators. See [measured sections and reproduction steps](docs/v6/PLAYTEST-0.4.0-v6.8.md). Model verification passed. Native checks are pending for this branch. **Glaciated Alpine** remains the only macro module. Its 24 situation routes and actual geometry have separate verification requirements. Global drainage, other macro systems and some glacier features remain incomplete. Consult the [live status card](docs/v6/README.md) and [implementation audit](docs/v6/08-IMPLEMENTATION-AUDIT-2026-12-13.md) for passed gates, exact tested artifacts and outstanding checks.
+**Current source scope.** The [build configuration](gradle.properties) declares `0.4.0-v6.9` (`AGPL-3.0-only`) with Gradle Wrapper `9.2.1`. V6 integrates `geolab:v6_scientific_terrain`, the dual-batch four-role pipeline, an 8192-block carrier, the four-page wizard and diagnostic commands. New worlds use [format 9](src/main/java/com/geolab/worldgen/v6/core/V6WorldIdentity.java). Ice cuts into bedrock along the local shoulder. A connected sill, uphill runoff, substrate and annual water balance determine lake formation. Excavated volume limits silt deposition. Valley ice thins toward the margins along a [parabolic section](docs/v6/PLAYTEST-0.4.0-v6.9.md). Formats 1 through 8 retain their original generators. See [lake sections and reproduction steps](docs/v6/PLAYTEST-0.4.0-v6.8.md). Model verification passed. Native checks are pending for this branch. **Glaciated Alpine** remains the only macro module. Its 24 situation routes and actual geometry have separate verification requirements. Global drainage, other macro systems and some glacier features remain incomplete. Consult the [live status card](docs/v6/README.md) and [implementation audit](docs/v6/08-IMPLEMENTATION-AUDIT-2026-12-13.md) for passed gates, exact tested artifacts and outstanding checks.
 
 Core V6 architectural invariants (see [`docs/v6/README.md`](docs/v6/README.md)):
 
@@ -91,7 +91,7 @@ git status --short --branch
 .\gradlew.bat --no-daemon verifyV6All jar
 ```
 
-Run [`java tools/V6Model.java survey`](tools/V6Model.java) on JDK 25 to export [wet and dry cirque maps, metre columns and 3D cutaway data](docs/v6/PLAYTEST-0.4.0-v6.8.md). Use [the seasonal water experiment](docs/v6/SEASONAL-WATER.md) to compare storage after drawdown.
+Run [`java tools/V6Model.java survey`](tools/V6Model.java) on JDK 25 to export [wet and dry cirque maps, metre columns and 3D cutaway data](docs/v6/PLAYTEST-0.4.0-v6.8.md). Run `java tools/V6Model.java ice build/ice73 73 -655 171` to [trace a connected ice body](docs/v6/ICE-BODIES.md). Use [the seasonal water experiment](docs/v6/SEASONAL-WATER.md) to compare storage after drawdown.
 
 The JAR is written to `build/libs/`. For model checks alone, run [`java tools/V6Model.java verify`](tools/V6Model.java) with JDK 25. This command omits the native carrier and game client. Full documentation navigation and sealed archive boundaries are detailed in [`docs/README.md`](docs/README.md#english).
 

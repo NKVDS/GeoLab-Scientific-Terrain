@@ -11,6 +11,8 @@ java tools/V6Model.java ice build/portal51338 51338 462 -676 Dc 43 Im-C w DEEPLY
 python3 tools/verify_v6_ice.py build/ice73 build/ice51338 build/portal51338
 ```
 
+默认运行[格式 9](PLAYTEST-0.4.0-v6.9.md)。复现下表时请给上述三条 Java 命令分别追加 `--format 8`。The default is format 9. Add `--format 8` to each Java invocation to obtain the baseline below.
+
 ## 格式 8 基线 / Format 8 baseline
 
 | 种子 / Seed | X, Z | 气候 / Climate | 面积 / m² | 净冰量 / m³ | 均厚 / m | 最厚 / m | 冰下空腔 / m³ |

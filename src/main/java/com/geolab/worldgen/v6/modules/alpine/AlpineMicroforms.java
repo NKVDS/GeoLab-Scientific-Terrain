@@ -35,15 +35,15 @@ final class AlpineMicroforms {
 
     static Layers sample(AlpineSituation situation, AlpinePointContext c, long seed, long clastHash,
                          double slopeTan, PondCandidate pond, boolean routedIce) {
-        return sample(situation, c, seed, clastHash, slopeTan, pond, routedIce, false);
+        return sample(situation, c, seed, clastHash, slopeTan, pond, routedIce, AlpineIceContact.Profile.LEGACY);
     }
 
     static Layers sample(AlpineSituation situation, AlpinePointContext c, long seed, long clastHash,
-                         double slopeTan, PondCandidate pond, boolean routedIce, boolean sharedIce) {
+                         double slopeTan, PondCandidate pond, boolean routedIce, AlpineIceContact.Profile profile) {
         return switch (situation) {
             case ACTIVE_VALLEY_GLACIER_TRUNK, CLEAN_RETREATING_ABLATION_TONGUE,
                  DEBRIS_MANTLED_SEMI_ABLATED_GLACIER, GEOTHERMAL_ENHANCED_COLLAPSING_GLACIER ->
-                    glacier(situation, c, seed, clastHash, slopeTan, pond, routedIce, sharedIce);
+                    glacier(situation, c, seed, clastHash, slopeTan, pond, routedIce, profile);
             case TERMINAL_AND_RECESSIONAL_MORAINE_LOOPS -> moraine(c, seed, clastHash, slopeTan);
             case TALUS_CONES_AND_COLLUVIAL_APRONS -> talus(c, seed, clastHash, slopeTan);
             case RELICT_ROCK_GLACIER_TONGUE -> rockGlacier(c, seed, clastHash);
@@ -54,14 +54,15 @@ final class AlpineMicroforms {
 
     private static Layers glacier(AlpineSituation situation, AlpinePointContext c,
                                   long seed, long clastHash, double slopeTan, PondCandidate pond,
-                                  boolean routedIce, boolean sharedIce) {
+                                  boolean routedIce, AlpineIceContact.Profile profile) {
         double cross = c.skel().troughCrossDistM();
         double halfWidth = Math.max(30.0, c.skel().troughHalfWidthM());
         double transverse = cross / halfWidth;
         double progress = c.skel().longitudinalProgress01();
         double supply = c.skel().supraElaIceSupply();
         double warp = gradientNoise2D(seed ^ 0x1CE5_40BFL, c.worldX() / 87.0, c.worldZ() / 87.0);
-        double thicknessM = AlpineIceContact.valleyM(c);
+        boolean sharedIce = profile != AlpineIceContact.Profile.LEGACY;
+        double thicknessM = AlpineIceContact.valleyM(c, profile);
         double runnel = runoffThread(seed, c.worldX(), c.worldZ(), cross, halfWidth);
         double exposure = 1.0;
         if (sharedIce) {
@@ -146,7 +147,7 @@ final class AlpineMicroforms {
                 exposedCut >= 1.25 || pond != null);
     }
 
-    static double linkedFirnM(AlpinePointContext c, double slopeTan, long seed) {
+    static double linkedFirnM(AlpinePointContext c, double slopeTan, long seed, AlpineIceContact.Profile profile) {
         double heat = smoothRamp(90.0, 105.0, c.geothermal().heatFluxMwM2());
         double retention = 1.0;
         if (heat > 0.0) {
@@ -154,7 +155,7 @@ final class AlpineMicroforms {
                     Math.max(30.0, c.skel().troughHalfWidthM()));
             retention = thermalRetention(c, seed, runnel, heat);
         }
-        return AlpineIceContact.thicknessM(c, slopeTan, AlpineIceContact.valleyM(c), retention);
+        return AlpineIceContact.thicknessM(c, slopeTan, AlpineIceContact.valleyM(c, profile), retention);
     }
 
     private static double collapse(AlpinePointContext c, long seed, double runnel) {

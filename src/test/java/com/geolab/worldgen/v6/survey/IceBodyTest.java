@@ -13,7 +13,7 @@ public final class IceBodyTest {
         check(!a.touches(b), "A cavity cannot serve as an ice bridge");
         check(a.touches(c) && c.touches(a), "One touching layer suffices");
         check(!b.touches(c), "A corner is not a face");
-        var engine = V6TerrainSurvey.engine(51338, new String[]{"Dc", "43", "Im-C", "w", "DEEPLY_INCISED_RANGE"}, 0);
+        var engine = V6TerrainSurvey.engine(51338, new String[]{"Dc", "43", "Im-C", "w", "DEEPLY_INCISED_RANGE"}, 0, 8);
         try {
             IceBody.trace(engine, 462, -676, 30);
             throw new AssertionError("Clipped survey accepted");

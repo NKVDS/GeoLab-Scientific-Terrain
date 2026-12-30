@@ -3,6 +3,7 @@ package com.geolab.worldgen.v6.survey;
 
 import com.geolab.worldgen.v6.carrier.V6CommandDiagnostics;
 import com.geolab.worldgen.v6.carrier.V6ObservationSearch;
+import com.geolab.worldgen.v6.core.V6WorldIdentity;
 import java.util.Arrays;
 import java.util.Locale;
 
@@ -22,14 +23,20 @@ public final class SurveyApp {
                     ice follows connected ice blocks and stops without reporting a total if the search limit is hit.
                     water directory seed x z [thermal latitude moisture season skeleton]
                     water is an experimental storage calculation for a standing tarn. It preserves saved terrain.
+                    Append --format 8 to run the previous ice geometry. The default format is 9.
                     Defaults for survey and climate: 73  -421  -358  Dc 42.5 Im-B w DEEPLY_INCISED_RANGE
                     With no directory, survey writes six field sheets in a new build/v6-survey folder.
                     This is an offline model utility. It cannot be installed as a Minecraft mod.
                     """);
             return;
         }
+        int format = V6WorldIdentity.FORMAT_VERSION;
+        if (args.length >= 3 && args[args.length - 2].equals("--format")) {
+            format = Integer.parseInt(args[args.length - 1]);
+            args = Arrays.copyOf(args, args.length - 2);
+        }
         if (args[0].equals("survey")) {
-            V6TerrainSurvey.main(Arrays.copyOfRange(args, 1, args.length));
+            V6TerrainSurvey.survey(Arrays.copyOfRange(args, 1, args.length), format);
             return;
         }
         if (args[0].equals("water") || args[0].equals("ice")) {
@@ -40,7 +47,7 @@ public final class SurveyApp {
                     if (files.findAny().isPresent()) throw new IllegalArgumentException("Choose an empty directory");
                 }
             }
-            var engine = V6TerrainSurvey.engine(Long.parseLong(args[2]), args, 5);
+            var engine = V6TerrainSurvey.engine(Long.parseLong(args[2]), args, 5, format);
             int x = V6TerrainSurvey.coordinate(args[3]), z = V6TerrainSurvey.coordinate(args[4]);
             if (args[0].equals("ice")) IceBody.write(engine, x, z, output);
             else WaterStudy.write(new V6TerrainSurvey(engine, x, z, 176), output);
@@ -53,7 +60,7 @@ public final class SurveyApp {
         }
         long seed = Long.parseLong(args[1]);
         int x = V6TerrainSurvey.coordinate(args[2]), z = V6TerrainSurvey.coordinate(args[3]);
-        var engine = V6TerrainSurvey.engine(seed, args, count);
+        var engine = V6TerrainSurvey.engine(seed, args, count, format);
         if (locate) {
             var bounds = new V6ObservationSearch.Bounds(-29_999_984, -29_999_984, 29_999_983, 29_999_983);
             var result = V6ObservationSearch.searchSituation(engine, "tarn", x + .5, z + .5,

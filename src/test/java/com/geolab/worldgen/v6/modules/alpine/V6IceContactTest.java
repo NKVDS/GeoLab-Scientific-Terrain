@@ -3,10 +3,9 @@ package com.geolab.worldgen.v6.modules.alpine;
 
 import com.geolab.worldgen.v6.carrier.V6CommandDiagnostics;
 import com.geolab.worldgen.v6.carrier.V6IcePortal;
-import com.geolab.worldgen.v6.core.V6ClimateDraftSpec;
+import com.geolab.worldgen.v6.survey.V6TerrainSurvey;
 import com.geolab.worldgen.v6.core.V6PipelineEngine;
 import com.geolab.worldgen.v6.spi.V6ColumnProfile;
-import com.geolab.worldgen.v6.spi.V6ModuleRegistry;
 import com.geolab.worldgen.v6.survey.SurveyPalette;
 
 /** Two whole survey windows through the production chunk path. No height smoothing in the test. */
@@ -15,13 +14,11 @@ public final class V6IceContactTest {
     private final V6ColumnProfile[] columns = new V6ColumnProfile[SIDE * SIDE];
     private final int minX, minZ;
 
-    private V6IceContactTest(int x, int z, String thermal, double latitude, String moisture, String season, String range) {
+    private V6IceContactTest(int x, int z, String thermal, double latitude, String moisture, String season, String range, int format) {
         minX = x - SIDE / 2;
         minZ = z - SIDE / 2;
-        var registry = new V6ModuleRegistry().register(new GlaciatedAlpineModule());
-        var draft = new V6ClimateDraftSpec("DESIGNATED_SYSTEM", GlaciatedAlpineModule.ID,
-                thermal, latitude, moisture, season, range);
-        var engine = new V6PipelineEngine(draft.resolveIdentity(51338L, registry), registry);
+        var engine = V6TerrainSurvey.engine(51338L, new String[]{
+                thermal, Double.toString(latitude), moisture, season, range}, 0, format);
         int chunks = 0;
         for (int cz = minZ >> 4; cz <= (minZ + SIDE - 1) >> 4; cz++) {
             for (int cx = minX >> 4; cx <= (minX + SIDE - 1) >> 4; cx++) {
@@ -46,14 +43,38 @@ public final class V6IceContactTest {
                 maxIce = Math.max(maxIce, Math.abs(c.iceThicknessBlocks() - columns[i - SIDE].iceThicknessBlocks()));
             }
         }
-        System.out.printf("V6_ICE_WINDOW %s centre=%d,%d chunks=%d pairs=%d max_top_step=%d max_ice_step=%d ice_cells=%d water=%d%n",
-                thermal, x, z, chunks, 2 * SIDE * (SIDE - 1), maxTop, maxIce, iceCells, water);
+        System.out.printf("V6_ICE_WINDOW format=%d %s centre=%d,%d chunks=%d pairs=%d max_top_step=%d max_ice_step=%d ice_cells=%d water=%d%n",
+                format, thermal, x, z, chunks, 2 * SIDE * (SIDE - 1), maxTop, maxIce, iceCells, water);
         // Local fixture limits, not universal caps on glacier cliffs.
         require(maxTop <= 15 && maxIce <= 10, "Contact step reappeared nearby");
         require(iceCells > 5000, "Missing glacier");
-        require(water == (thermal.equals("Do") ? 106 : 0), "Pond volume changed");
+        require(water == (thermal.equals("Do") ? (format == 8 ? 106 : 104) : 0), "Pond volume changed");
         require(engine.projectColumn(x, z).equals(at(x, z)), "Chunk and point projections disagree");
-        if (thermal.equals("Dc")) checkPortal(engine);
+        if (thermal.equals("Dc")) {
+            if (format == 8) checkPortal(engine);
+            else checkNewPortal(engine);
+        }
+    }
+
+    private void checkNewPortal(V6PipelineEngine engine) {
+        var open = V6IcePortal.trace(engine, 460, -673);
+        require(open.state() == V6IcePortal.State.OPEN && open.route().size() == 2, "Missing new ice outlet");
+        require(V6IcePortal.trace(engine, 459, -672).state() == V6IcePortal.State.ENCLOSED, "Sealed air chamber");
+        require(V6IcePortal.trace(engine, 462, -676).state() == V6IcePortal.State.NO_AIR, "Former portal has no air");
+        var origin = at(460, -673);
+        int base = origin.mineralGroundTopY();
+        require(origin.materialWithStrata(base + 1, null, SurveyPalette.NAMES).equals("water"), "No basal meltwater");
+        for (int h = 1; h <= 4; h++) {
+            var block = origin.materialWithStrata(base + origin.subglacialCavityBlocks() + h, null, SurveyPalette.NAMES);
+            require(block.equals("blue") || block.equals("packed"), "Missing roof");
+        }
+        for (int i = 0; i < 2; i++) {
+            var q = open.route().get(i);
+            require(q.x() == 460 + i && q.z() == -673 && q.y() == 2423, "Wrong outlet path");
+            require(at(q.x(), q.z()).materialWithStrata(q.y(), null, SurveyPalette.NAMES).equals("air"), "Closed exit");
+        }
+        require(at(461, -673).topY() < 2423, "Exit below surface");
+        System.out.println("V6_PROFILE_PORTAL_OK route=" + open.route());
     }
 
     private void checkPortal(V6PipelineEngine engine) {
@@ -94,16 +115,30 @@ public final class V6IceContactTest {
         require(AlpineIceContact.valleySupport(0.25, -575) > 0 && AlpineIceContact.valleySupport(0.25, -575) < 1,
                 "No marginal regime");
         require(AlpineIceContact.valleySupport(0.60, -100) == 1, "Lost well-fed ice");
-        var lower = new V6IceContactTest(466, -678, "Dc", 43.0, "Im-C", "w", "DEEPLY_INCISED_RANGE");
+        var section = AlpineIceContact.Profile.PARABOLIC;
+        double integral = 0;
+        for (int i = 0; i < 1000; i++) {
+            double r = (i + 0.5) / 1000;
+            double h = section.section(0.84 * r);
+            require(Math.abs(h + r * r - 1.0) < 1e-12, "Cross-section does not follow the wall");
+            integral += h / 1000;
+        }
+        require(Math.abs(integral - 2.0 / 3) < 1e-6, "Wrong integrated cross-section");
+        require(section.section(0) == 1 && section.section(0.84) == 0 && section.section(1) == 0, "Ice limits");
+        for (int format : new int[]{8, 9}) checkWindows(format);
+        System.out.println("V6_ICE_CONTACT_OK");
+    }
+
+    private static void checkWindows(int format) {
+        var lower = new V6IceContactTest(466, -678, "Dc", 43.0, "Im-C", "w", "DEEPLY_INCISED_RANGE", format);
         lower.contact(504, -664, 504, -663, 2283, 2278, 7);
         lower.contact(392, -638, 392, -637, 2484, 2480, 6);
         lower.contact(465, -674, 466, -674, 2411, 2409, 4);
-        var upper = new V6IceContactTest(1098, -1883, "Do", 46.5, "Im-A", "f", "ELEVATED_ALPINE_PLATEAU");
+        var upper = new V6IceContactTest(1098, -1883, "Do", 46.5, "Im-A", "f", "ELEVATED_ALPINE_PLATEAU", format);
         upper.contact(1159, -1866, 1160, -1866, 1384, 1383, 4);
         require(upper.at(1159, -1866).iceThicknessBlocks() >= 20 && upper.at(1160, -1866).iceThicknessBlocks() >= 20,
                 "Artificial gap between active ice and its firn feeder");
         require(upper.at(1098, -1883).hasStandingWater(), "Supraglacial pond lost");
-        System.out.println("V6_ICE_CONTACT_OK");
     }
 
     private void contact(int x, int z, int nx, int nz, int bed, int nextBed, int maxStep) {

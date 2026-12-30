@@ -68,7 +68,7 @@ final class V6SeasonalLake {
 
     static Study evaluate(V6TerrainSurvey survey, double dailyMm) {
         if (survey.basin == null || !survey.basin.report().wet()) {
-            throw new IllegalArgumentException("A format 8 standing tarn with a proven outlet is required");
+            throw new IllegalArgumentException("A standing tarn with a proven outlet is required");
         }
         var r = survey.basin.report();
         var patches = new ArrayList<Patch>();

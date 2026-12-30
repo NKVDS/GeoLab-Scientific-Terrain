@@ -4,6 +4,7 @@ package com.geolab.worldgen.v6.modules.alpine;
 import static com.geolab.worldgen.v6.core.V6DeterministicHash.clamp;
 import static com.geolab.worldgen.v6.core.V6DeterministicHash.smoothRamp;
 
+import com.geolab.worldgen.v6.core.V6WorldIdentity;
 import com.geolab.worldgen.v6.modules.alpine.GlaciatedAlpineModule.AlpinePointContext;
 import com.geolab.worldgen.v6.spi.ContactTransitionOperators;
 
@@ -14,11 +15,27 @@ import com.geolab.worldgen.v6.spi.ContactTransitionOperators;
 final class AlpineIceContact {
     private AlpineIceContact() {}
 
-    /** Unmodified valley geometry, shared with the saved-world route. */
-    static double valleyM(AlpinePointContext c) {
+    enum Profile {
+        LEGACY, LINKED, PARABOLIC;
+
+        static Profile forWorld(V6WorldIdentity identity) {
+            if (identity.usesValleyIceProfile()) return PARABOLIC;
+            return identity.usesCirqueBasins() ? LINKED : LEGACY;
+        }
+
+        double section(double transverse) {
+            if (this != PARABOLIC) return 1.0 - smoothRamp(0.62, 0.84, transverse);
+            // A parabolic trough beneath a level transverse ice surface has
+            // H(x)/H(0) = 1 - (x/R)^2. Keep the inherited margin and centre flux.
+            // The integral over half the section is 2R/3, with no flat inner shelf.
+            return Math.max(0, 1 - transverse * transverse / (0.84 * 0.84));
+        }
+    }
+
+    static double valleyM(AlpinePointContext c, Profile profile) {
         double transverse = c.skel().troughCrossDistM() / Math.max(30.0, c.skel().troughHalfWidthM());
         double iceFront = 0.71 - 0.10 * transverse * transverse;
-        double widthMask = 1.0 - smoothRamp(0.62, 0.84, transverse);
+        double widthMask = profile.section(transverse);
         return ContactTransitionOperators.ablationSnoutIceThicknessM(
                 (14.0 + 26.0 * Math.min(1.25, c.skel().supraElaIceSupply())) * widthMask,
                 (c.skel().longitudinalProgress01() - 0.36) / (iceFront - 0.36));

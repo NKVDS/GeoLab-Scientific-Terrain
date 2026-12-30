@@ -246,11 +246,27 @@ public final class V6TerrainSurvey {
     }
 
     static V6PipelineEngine engine(long seed, String[] args, int first) {
+        return engine(seed, args, first, V6WorldIdentity.FORMAT_VERSION);
+    }
+
+    /** Offline format selection for comparisons, never applied to a loaded world. */
+    public static V6PipelineEngine engine(long seed, String[] args, int first, int format) {
+        if (format < V6WorldIdentity.CIRQUE_BASINS_VERSION || format > V6WorldIdentity.FORMAT_VERSION) {
+            throw new IllegalArgumentException("The basin survey supports formats 8 and 9");
+        }
         var spec = args.length == first + 5 ? new V6ClimateDraftSpec(SCOPE, GlaciatedAlpineModule.ID,
                 args[first], Double.parseDouble(args[first + 1]), args[first + 2], args[first + 3], args[first + 4])
                 : CLIMATE;
         var registry = new V6ModuleRegistry().register(new GlaciatedAlpineModule());
-        return new V6PipelineEngine(spec.resolveIdentity(seed, registry), registry);
+        var id = spec.resolveIdentity(seed, registry);
+        if (format != id.formatVersion()) {
+            id = new V6WorldIdentity(format, id.architectureMajor(), id.scopeMode(), id.designatedSystemId(),
+                    id.worldSeed(), id.minY(), id.height(), id.seaLevelY(), id.poleDistanceMetres(),
+                    id.spawnLatitudeDeg(), id.equatorZ(), id.planetWaveSeed(), id.climateThermalCode(),
+                    id.moistureClass(), id.seasonCode(), id.mountainSkeleton(), id.regionalMinY(),
+                    id.regionalMaxY(), id.moduleManifestHash());
+        }
+        return new V6PipelineEngine(id, registry);
     }
 
     private static Path defaultOutput() {
@@ -260,12 +276,16 @@ public final class V6TerrainSurvey {
     }
 
     public static void main(String[] args) throws IOException {
+        survey(args, V6WorldIdentity.FORMAT_VERSION);
+    }
+
+    static void survey(String[] args, int format) throws IOException {
         if (args.length != 0 && args.length != 1 && args.length != 4 && args.length != 9) {
             throw new IllegalArgumentException("survey [outputDirectory [seed x z [thermal latitude moisture season skeleton]]]");
         }
         Path out = args.length == 0 ? defaultOutput() : Path.of(args[0]);
         long seed = args.length >= 4 ? Long.parseLong(args[1]) : 73L;
-        var engine = engine(seed, args, 4);
+        var engine = engine(seed, args, 4, format);
         if (Files.exists(out)) {
             try (var contents = Files.list(out)) {
                 if (contents.findAny().isPresent()) {

@@ -74,12 +74,18 @@ public final class V6RuntimeSafetyVerificationTest {
                         && com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor.Geometry.forWorld(structural)
                         == com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor.Geometry.STRUCTURAL,
                 "Format 7 adds structural crown erosion while preserving the format-6 route");
-        check(id.generationIdentity().equals(old.generationIdentity() + "/terrain-8")
-                        && id.usesStructuralCrownErosion() && id.usesCirqueBasins()
-                        && com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor.Geometry.forWorld(id)
+        var basin = withVersion(id, V6WorldIdentity.CIRQUE_BASINS_VERSION);
+        check(basin.generationIdentity().equals(old.generationIdentity() + "/terrain-8")
+                        && basin.usesStructuralCrownErosion() && basin.usesCirqueBasins() && !basin.usesValleyIceProfile()
+                        && com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor.Geometry.forWorld(basin)
                         == com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor.Geometry.CIRQUE_BASINS,
                 "Format 8 resolves ice-cut hollows and their spillways");
-        for (var version : new V6WorldIdentity[]{old, revised, reaches, crowns, valley, diverse, structural, id}) {
+        check(id.generationIdentity().equals(old.generationIdentity() + "/terrain-9")
+                        && id.usesValleyIceProfile() && id.usesCirqueBasins()
+                        && com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor.Geometry.forWorld(id)
+                        == com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor.Geometry.forWorld(basin),
+                "Format 9 changes the ice section on the same bed");
+        for (var version : new V6WorldIdentity[]{old, revised, reaches, crowns, valley, diverse, structural, basin, id}) {
             var data = new CompoundTag();
             V6WorldNbt.write(data, version);
             check(V6WorldNbt.read(data).orElseThrow().equals(version), "NBT must preserve the exact terrain version");
@@ -101,7 +107,7 @@ public final class V6RuntimeSafetyVerificationTest {
     }
 
     private static void verifyCompactDomainEvidenceAndInvalidation() {
-        for (int version : new int[]{1, 2, 3, 4, 5, 6, 7, 8}) {
+        for (int version : new int[]{1, 2, 3, 4, 5, 6, 7, 8, 9}) {
             var reg = registry();
             var id = withVersion(V6ClimateDraftSpec.DEFAULT.resolveIdentity(73L, reg), version);
             var engine = new V6PipelineEngine(id, reg);
