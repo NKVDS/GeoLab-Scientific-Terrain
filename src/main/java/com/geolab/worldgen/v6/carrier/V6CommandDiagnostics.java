@@ -156,6 +156,21 @@ public final class V6CommandDiagnostics {
                 col.icePhase().name(), col.iceThicknessBlocks(), col.subglacialCavityBlocks(),
                 col.hasSurfaceWater() ? ((col.hasStandingWater() ? "静水" : "流水") + " Y=" + col.waterSurfaceY()) : "无",
                 col.snowBlocks(), col.snowLayers()));
+        if (col.subglacialCavityBlocks() > 0) {
+            var trace = V6IcePortal.trace(engine, wx, wz);
+            String description = switch (trace.state()) {
+                case NO_AIR -> "只有底融水，没有上方空气格";
+                case ENCLOSED -> "封闭冰腔，空气与室外不连通";
+                case UNRESOLVED -> "局部搜索未能确定是否连通";
+                case OPEN -> {
+                    var exit = trace.route().getLast();
+                    yield String.format(Locale.ROOT, "经 %d 格空气连通室外 (%d,%d,%d)",
+                            trace.route().size(), exit.x(), exit.y(), exit.z());
+                }
+            };
+            lines.add(String.format(Locale.ROOT, "· [冰下通道] 底融水 Y=%d | 冰顶厚度 %d m | %s",
+                    col.mineralGroundTopY() + 1, col.iceThicknessBlocks() - col.subglacialCavityBlocks(), description));
+        }
         GlaciatedAlpineModule.basinAt(domain, wx, wz).ifPresent(basin -> explainBasin(lines, basin, col));
         lines.add("· [上游物源向量守恒] 主导母岩=" + formatTopProvenance(col.provenance()));
         return new ExplainReport(wx, wz, col.topY() + 2, lines);

@@ -11,9 +11,7 @@ import com.geolab.worldgen.v6.core.V6WorldIdentity;
 import com.geolab.worldgen.v6.spi.V6ColumnProfile;
 import com.geolab.worldgen.v6.spi.V6ColumnProfile.SurfaceWaterKind;
 import java.lang.reflect.Field;
-import java.util.ArrayDeque;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -78,13 +76,13 @@ public final class V6NativeCarrierRegression {
         verifyMixedBasalIsolation(chunk);
         int[] waterKinds = verifyWaterColumns(chunk, columns);
         verifyWaterFixture(level, generator, 73L, "Dc", 43.0, "Im-C", "w", "DEEPLY_INCISED_RANGE",
-                1750, 1364, SurfaceWaterKind.FLOWING, waterKinds);
+                1750, 1364, SurfaceWaterKind.FLOWING, null, waterKinds);
         verifyWaterFixture(level, generator, 51338L, "Do", 46.5, "Im-A", "f", "ELEVATED_ALPINE_PLATEAU",
-                1098, -1883, SurfaceWaterKind.STANDING, waterKinds);
+                1098, -1883, SurfaceWaterKind.STANDING, null, waterKinds);
         verifyWaterFixture(level, generator, 73L, "Dc", 42.5, "Im-B", "w", "DEEPLY_INCISED_RANGE",
-                -421, -358, SurfaceWaterKind.STANDING, waterKinds);
+                -421, -358, SurfaceWaterKind.STANDING, AlpineCirqueBasin.State.TARN, waterKinds);
         verifyWaterFixture(level, generator, 73L, "Dc", 42.5, "Im-B", "w", "DEEPLY_INCISED_RANGE",
-                -473, -885, SurfaceWaterKind.NONE, waterKinds);
+                -473, -885, SurfaceWaterKind.NONE, AlpineCirqueBasin.State.PERMEABLE, waterKinds);
         verifyPortalFixture(level, generator);
         require(waterKinds[SurfaceWaterKind.NONE.ordinal()] > 0
                         && waterKinds[SurfaceWaterKind.FLOWING.ordinal()] > 0
@@ -99,7 +97,8 @@ public final class V6NativeCarrierRegression {
 
     private static void verifyWaterFixture(ServerLevel level, V6ChunkGenerator host, long seed,
                                            String thermal, double latitude, String moisture, String season,
-                                           String skeleton, int x, int z, SurfaceWaterKind expectedKind, int[] counts) {
+                                           String skeleton, int x, int z, SurfaceWaterKind expectedKind,
+                                           AlpineCirqueBasin.State expectedBasin, int[] counts) {
         var generator = fixtureGenerator(host, seed, thermal, latitude, moisture, season, skeleton);
         var chunkPos = new ChunkPos(Math.floorDiv(x, 16), Math.floorDiv(z, 16));
         var chunk = new ProtoChunk(chunkPos, UpgradeData.EMPTY, level, level.palettedContainerFactory(), null);
@@ -111,8 +110,9 @@ public final class V6NativeCarrierRegression {
         var witness = columns[((z & 15) << 4) | (x & 15)];
         require(witness.surfaceWaterKind() == expectedKind && witness.hasSurfaceWater() == (expectedKind != SurfaceWaterKind.NONE),
                 "natural " + expectedKind + " fixture disappeared at " + seed + "/" + x + "/" + z);
-        if (latitude == 42.5 && seed == 73L) {
+        if (expectedBasin != null) {
             var report = GlaciatedAlpineModule.basinAt(engine.situationDomainForBlock(x, z), x, z).orElseThrow().report();
+            require(report.state() == expectedBasin, "unexpected cirque state at " + x + "," + z);
             if (expectedKind == SurfaceWaterKind.STANDING) {
                 require(report.wet() && witness.waterSurfaceY() == report.spillY()
                                 && witness.depositType() == ScientificDepositType.ALLUVIAL_SILT
@@ -149,47 +149,20 @@ public final class V6NativeCarrierRegression {
     private static void verifyPortalFixture(ServerLevel level, V6ChunkGenerator host) {
         var generator = fixtureGenerator(host, 51338L, "Dc", 43.0, "Im-C", "w", "DEEPLY_INCISED_RANGE");
         var engine = generator.pipelineEngine().orElseThrow();
-        var column = engine.projectColumn(466, -678);
-        int iceBase = column.bedrockTopY() + column.depositThicknessBlocks() + column.erraticClastBlocks();
+        var column = engine.projectColumn(462, -676);
+        int iceBase = column.mineralGroundTopY();
         require(column.subglacialCavityBlocks() >= 2
                         && column.iceThicknessBlocks() - column.subglacialCavityBlocks() >= 4,
                 "natural portal fixture must retain its four-metre ice roof");
-        var start = new BlockPos(466, iceBase + 2, -678);
-        var columns = new HashMap<Long, V6ColumnProfile>();
-        var seen = new HashSet<BlockPos>();
-        var parents = new HashMap<BlockPos, BlockPos>();
-        var queue = new ArrayDeque<BlockPos>();
-        queue.add(start);
-        BlockPos exit = null;
-        while (!queue.isEmpty() && seen.size() < 20_000) {
-            var point = queue.removeFirst();
-            if (Math.abs(point.getX() - start.getX()) > 20 || Math.abs(point.getZ() - start.getZ()) > 20
-                    || Math.abs(point.getY() - iceBase) > 8 || !seen.add(point)) continue;
-            long key = ((long) point.getX() << 32) ^ (point.getZ() & 0xFFFF_FFFFL);
-            var profile = columns.computeIfAbsent(key,
-                    unused -> engine.projectColumn(point.getX(), point.getZ()));
-            if (point.getY() > profile.topY()) {
-                exit = point;
-                break;
-            }
-            int base = profile.bedrockTopY() + (profile.icePhase() == V6ColumnProfile.IcePhase.DEBRIS_MANTLED_ICE_CORE
-                    ? 0 : profile.depositThicknessBlocks() + profile.erraticClastBlocks());
-            if (point.getY() < base + 2 || point.getY() > base + profile.subglacialCavityBlocks()) continue;
-            for (var direction : net.minecraft.core.Direction.values()) {
-                var next = point.relative(direction);
-                if (!parents.containsKey(next) && !next.equals(start)) {
-                    parents.put(next, point);
-                    queue.addLast(next);
-                }
-            }
-        }
-        require(exit != null, "natural portal must have a bounded air route to the exterior");
+        var trace = V6IcePortal.trace(engine, column.worldX(), column.worldZ());
+        require(trace.state() == V6IcePortal.State.OPEN, "natural portal needs an air route to the exterior");
+        var start = new BlockPos(column.worldX(), iceBase + 2, column.worldZ());
         var nativeChunks = new HashMap<ChunkPos, ProtoChunk>();
-        int pathBlocks = 0;
-        for (var point = exit; point != null; point = parents.get(point)) {
+        int pathBlocks = trace.route().size();
+        for (var cell : trace.route()) {
+            var point = new BlockPos(cell.x(), cell.y(), cell.z());
             require(portalChunk(level, generator, nativeChunks, point).getBlockState(point).isAir(),
                     "native portal route contains a non-air block at " + point);
-            pathBlocks++;
         }
         for (int offset = 1; offset <= 4; offset++) {
             var roof = new BlockPos(start.getX(), iceBase + column.subglacialCavityBlocks() + offset, start.getZ());
@@ -200,8 +173,8 @@ public final class V6NativeCarrierRegression {
         var meltwater = new BlockPos(start.getX(), iceBase + 1, start.getZ());
         require(portalChunk(level, generator, nativeChunks, meltwater).getBlockState(meltwater).is(Blocks.WATER),
                 "native portal must contain the basal meltwater layer");
-        GeoLab.LOGGER.info("GEOLAB_V6_NATIVE_PORTAL_OK seed=51338 x=466 z=-678 air_path_blocks={} roof_blocks=4 basal_water=true private_chunks={} block_assertions={}",
-                pathBlocks, nativeChunks.size(), pathBlocks + 5);
+        GeoLab.LOGGER.info("GEOLAB_V6_NATIVE_PORTAL_OK seed=51338 x={} z={} air_path_blocks={} roof_blocks=4 basal_water=true private_chunks={} block_assertions={}",
+                column.worldX(), column.worldZ(), pathBlocks, nativeChunks.size(), pathBlocks + 5);
         engine.invalidateCaches();
     }
 

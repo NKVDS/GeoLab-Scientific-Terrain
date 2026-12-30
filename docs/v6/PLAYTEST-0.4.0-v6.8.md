@@ -132,6 +132,25 @@ java tools/V6Model.java survey build/feeder 51338 1098 -1883 Do 46.5 Im-A f ELEV
 - [整区块测量](../../src/test/java/com/geolab/worldgen/v6/modules/alpine/V6IceContactTest.java)比较了 123,200 对相邻格。第一处含冰柱从 5,725 格降至 5,516 格，厚度总和从 115,510 降至 77,772 m。第二处仍有 26,465 根含冰柱，冰面水塘总水量保持 106 m³。15 m 仅为这里的统计门槛。其他区域仍会出现更高的冰崖。
 - The comparison covers 123,200 shared edges. Thinning reduces total ice thickness substantially in the first, marginal window. The second retains the 106 m³ of surface water. The 15 m count is a local diagnostic. Larger ice cliffs remain possible elsewhere.
 
+## 冰腔与洞口 / Ice cavities and exits
+
+```sh
+java tools/V6Model.java survey build/portal 51338 462 -676 Dc 43 Im-C w DEEPLY_INCISED_RANGE
+java tools/V6Model.java explain 51338 462 -676 Dc 43 Im-C w DEEPLY_INCISED_RANGE
+java tools/V6Model.java explain 51338 466 -678 Dc 43 Im-C w DEEPLY_INCISED_RANGE
+```
+
+[冰腔连通性](../../src/main/java/com/geolab/worldgen/v6/carrier/V6IcePortal.java)从底融水上一格出发，沿六个面查找高于所在柱顶的空气。中心有冰下空腔时，调查参数中记录 `cavity_air`，证实连通时另写 `portal.csv`。游戏内同坐标可用 `/geolab explain 462 -676`。当前验证覆盖模型与命令共用逻辑，游戏加载尚待检查。
+
+| X, Z | 结果 / State | 地形证据 / Evidence |
+|---|---|---|
+| 462, −676 | OPEN | 水 Y=2427，9 m 冰顶，6 个空气格到达 (464, 2426, −675) / Six air cells to daylight beneath a 9 m roof |
+| 466, −678 | ENCLOSED | 旧测试点有冰腔，空气不通室外 / Enclosed cavity at the previous test point |
+| 466, −677 | UNRESOLVED | 局部检查越界 / Air extends beyond the search |
+| 460, −674 | NO_AIR | 仅底融水 / Basal water only |
+
+The six-face search spans ±20 m horizontally per axis and ±8 m vertically from the base, with a 20,000-visit budget. A one-cell shell distinguishes solid closure from a truncated search. Air continuity alone does not imply a walkable route or a water outlet. The [native fixture](../../src/main/java/com/geolab/worldgen/v6/carrier/V6NativeCarrierRegression.java) now checks the same route in private chunks when the game test runs.
+
 ## 地形与守恒边界 / Model and limits
 
 1. [冰蚀](../../src/main/java/com/geolab/worldgen/v6/mainbatch/CirqueErosion.java)在既有峰体开口内选取坡肩，流向受坡降偏转，岩石强度、节理方向和冰蚀供给控制侵蚀。相邻开口共用连续权重。冰蚀只能减去岩石。The shoulder follows an inherited cirque and slope. Joint orientation deflects the trough. This is a bounded parametric reconstruction of erosion.

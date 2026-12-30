@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.geolab.worldgen.v6.survey;
 
+import com.geolab.worldgen.v6.carrier.V6IcePortal;
 import com.geolab.worldgen.v6.core.V6ClimateDraftSpec;
 import com.geolab.worldgen.v6.core.V6PipelineEngine;
 import com.geolab.worldgen.v6.core.V6WorldIdentity;
@@ -173,6 +174,19 @@ public final class V6TerrainSurvey {
                     + "\nmoisture=" + id.moistureClass() + "\nseason=" + id.seasonCode()
                     + "\nskeleton=" + id.mountainSkeleton() + "\nside_m=" + side + "\nchunks=" + chunks
                     + "\nmin_elevation_m=" + elevation(minTop) + "\nmax_elevation_m=" + elevation(maxTop) + "\n");
+            if (at(x, z).column().subglacialCavityBlocks() > 0) {
+                var trace = V6IcePortal.trace(engine, x, z);
+                f.write("cavity_air=" + trace.state() + "\n");
+                if (!trace.route().isEmpty()) {
+                    try (var path = writer(out, "portal.csv")) {
+                        path.write("step,x,y,z\n");
+                        int i = 0;
+                        for (var p : trace.route()) {
+                            path.write(i++ + "," + p.x() + "," + p.y() + "," + p.z() + "\n");
+                        }
+                    }
+                }
+            }
             if (basin != null) {
                 var r = basin.report();
                 var b = r.budget();
