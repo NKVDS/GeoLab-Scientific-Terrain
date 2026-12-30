@@ -51,7 +51,7 @@ blender --background --factory-startup --python-exit-code 1 --python tools/verif
 
 [导出脚本](../../tools/render_v6_section.py)在 Blender 4.3.2 后台输出 GLB、PNG、JSON 和可选的可编辑场景。可加 `--bounds -34 14 -24 0` 指定相对坐标，顺序为 X 最小、X 最大、Z 最小、Z 最大，含两端。需要空输出目录。以 `section.json` 的 `x, datum_y, z` 为原点，GLB 的 X、Z 对准世界方块中心，Y 从方块底面起算。
 
-The [verification script](../../tools/verify_v6_section.py) checks continuity from Y = −2048 to every column top, surface rock, sediment and surface water. Blender additionally reimports the GLB and compares each material volume and every oriented horizontal face against the exported intervals. The six surveys contain 185,856 columns in 746,971 material runs. The example lake and dry control reimported with 4,998 and 4,484 matching interfaces, respectively. Use a fresh output directory for each cut.
+The [verification script](../../tools/verify_v6_section.py) checks continuity from Y = −2048 to every column top, surface rock, sediment and surface water. Blender additionally reimports the GLB and compares each material volume and every oriented horizontal face against the exported intervals. The six surveys contain 185,856 columns in 744,844 material runs. The example lake and dry control reimported with 4,998 and 4,484 matching interfaces, respectively. Use a fresh output directory for each cut.
 
 ## 独立调查工具 / Standalone survey
 
@@ -109,6 +109,29 @@ At (−1089, 2120), removing the 50 m² upland contribution changes the annual n
 - The pre-cover rock surface determines the steepest D4 route to the reference water stage. All tied steepest receivers must lead to the same footprint. Strict descent excludes flats. A [separate test](../../src/test/java/com/geolab/worldgen/v6/V6CirqueRunoffTest.java) reconstructs the donor set in elevation order from checked rock columns. The survey shows this local bedrock catchment in green. Terrain cover can change the present-day surface path.
 - 六个样地共 185,856 根逐米柱。由导出 CSV 重算的基岩汇水格全部一致。改用覆盖层顶高代替岩床时，主湖和高渗干盆各有 2 格不同。Across six surveys, routing on the final top surface instead of bedrock changes two donors at each of the first wet and permeable sites. The other four sites agree.
 
+## 冰川边界 / Glacier margins
+
+[![冰舌消融边界与粒雪补给区的同坐标剖面](figures/ice-contact-51338.png)](figures/ice-contact-51338.png)
+
+[逐米对照数据](figures/ice-contact-51338.csv)的两组剖面都使用种子 **51338**。橙线是本开发分支的 `da9c540`，蓝线是本次修改后的模型，两次均属尚未发布的格式 8。灰色岩床在两个完整样地的 61,952 根柱上逐一相同。对照图中浅蓝色包括冰雪和表面沉积，各图横纵比例不同。
+
+The two profiles compare the same coordinates before and after the change, both in development format 8. Orange traces the earlier surface, blue the new surface. The rock remained unchanged in both windows. The light blue interval includes snow, ice and cover. Axes differ between panels.
+
+| 样地 / window | 相邻坐标 / neighbouring columns | 该处地表落差 / step | 全样地最高落差 / maximum | 大于 15 m 的边数 / pairs above 15 m |
+|---|---|---:|---:|---:|
+| 消融带 / ablation | X = 504, Z = −664 → −663 | 37 → 6 m | 37 → 13 m | 241 → 0 |
+| 粒雪接触 / firn | Z = −1866, X = 1159 → 1160 | 46 → 3 m | 46 → 14 m | 212 → 0 |
+
+```sh
+java tools/V6Model.java survey build/margin 51338 466 -678 Dc 43 Im-C w DEEPLY_INCISED_RANGE
+java tools/V6Model.java survey build/feeder 51338 1098 -1883 Do 46.5 Im-A f ELEVATED_ALPINE_PLATEAU
+```
+
+- [冰厚支持条件](../../src/main/java/com/geolab/worldgen/v6/modules/alpine/AlpineIceContact.java)把上游供冰与当地平衡线下的消融作为两个独立限制。供冰指数 0.24…0.26、相对平衡线高程 −620…−530 m 采用五次平滑过渡，对乘积开平方。山脊处逐渐减薄。湿冷粒雪冰斗与谷冰在相同地形场上连续交接。地热接近塌陷阈值时先计入消融，再按实际冰厚决定能否保留洞顶。
+- The glacier and its firn feeder share a continuous thickness before metre rounding. Low supply, ablation and crest exposure reduce the ice body. Increasing geothermal flux also weakens the tongue before the collapse boundary. These are parameterized support functions. They do not solve ice flow or conserve glacier volume through time.
+- [整区块测量](../../src/test/java/com/geolab/worldgen/v6/modules/alpine/V6IceContactTest.java)比较了 123,200 对相邻格。第一处含冰柱从 5,725 格降至 5,516 格，厚度总和从 115,510 降至 77,772 m。第二处仍有 26,465 根含冰柱，冰面水塘总水量保持 106 m³。15 m 仅为这里的统计门槛。其他区域仍会出现更高的冰崖。
+- The comparison covers 123,200 shared edges. Thinning reduces total ice thickness substantially in the first, marginal window. The second retains the 106 m³ of surface water. The 15 m count is a local diagnostic. Larger ice cliffs remain possible elsewhere.
+
 ## 地形与守恒边界 / Model and limits
 
 1. [冰蚀](../../src/main/java/com/geolab/worldgen/v6/mainbatch/CirqueErosion.java)在既有峰体开口内选取坡肩，流向受坡降偏转，岩石强度、节理方向和冰蚀供给控制侵蚀。相邻开口共用连续权重。冰蚀只能减去岩石。The shoulder follows an inherited cirque and slope. Joint orientation deflects the trough. This is a bounded parametric reconstruction of erosion.
@@ -120,6 +143,6 @@ At (−1089, 2120), removing the 50 m² upland contribution changes the annual n
 
 ## 验证范围 / Verification boundary
 
-[独立入口](../../tools/V6Model.java)通过 20 组模型检查，含[旧格式回归](../../src/test/java/com/geolab/worldgen/v6/V6SavedTerrainRegressionTest.java) 21,504 根抽样柱。完整游戏构建使用 `./gradlew --no-daemon verifyV6All jar` 或 Windows 的 `.\gradlew.bat --no-daemon verifyV6All jar`。当前环境访问 NeoForm Runtime 2.0.27 时收到 HTTP 403。
+[独立入口](../../tools/V6Model.java)通过 21 组模型检查，含[旧格式回归](../../src/test/java/com/geolab/worldgen/v6/V6SavedTerrainRegressionTest.java) 21,504 根抽样柱。完整游戏构建使用 `./gradlew --no-daemon verifyV6All jar` 或 Windows 的 `.\gradlew.bat --no-daemon verifyV6All jar`。当前环境访问 NeoForm Runtime 2.0.27 时收到 HTTP 403。
 
-The JDK-only run passed 20 model checks. It excludes the native adapter, Minecraft block registration, NBT, actual server reopening, fluid ticks and client rendering. Full build and native validation remain pending. [V6.7 evidence](PLAYTEST-0.4.0-v6.7.md) covers its own product JAR only.
+The JDK-only run passed 21 model checks. It excludes the native adapter, Minecraft block registration, NBT, actual server reopening, fluid ticks and client rendering. Full build and native validation remain pending. [V6.7 evidence](PLAYTEST-0.4.0-v6.7.md) covers its own product JAR only.

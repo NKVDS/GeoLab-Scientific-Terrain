@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+package com.geolab.worldgen.v6.modules.alpine;
+
+import static com.geolab.worldgen.v6.core.V6DeterministicHash.clamp;
+import static com.geolab.worldgen.v6.core.V6DeterministicHash.smoothRamp;
+
+import com.geolab.worldgen.v6.modules.alpine.GlaciatedAlpineModule.AlpinePointContext;
+import com.geolab.worldgen.v6.spi.ContactTransitionOperators;
+
+/** Continuous support of grounded ice at the valley margins and the firn-to-trunk contact.
+ * The masks are dimensionless except for the elevation relative to the local ELA (metres).
+ * They act before voxel rounding, crevasses, debris insulation and water placement.
+ */
+final class AlpineIceContact {
+    private AlpineIceContact() {}
+
+    /** Unmodified valley geometry, shared with the saved-world route. */
+    static double valleyM(AlpinePointContext c) {
+        double transverse = c.skel().troughCrossDistM() / Math.max(30.0, c.skel().troughHalfWidthM());
+        double iceFront = 0.71 - 0.10 * transverse * transverse;
+        double widthMask = 1.0 - smoothRamp(0.62, 0.84, transverse);
+        return ContactTransitionOperators.ablationSnoutIceThicknessM(
+                (14.0 + 26.0 * Math.min(1.25, c.skel().supraElaIceSupply())) * widthMask,
+                (c.skel().longitudinalProgress01() - 0.36) / (iceFront - 0.36));
+    }
+
+    static double firnM(AlpinePointContext c, double slopeTan) {
+        double bowlCapture = smoothRamp(0.34, 0.84, c.skel().cirqueBowlAffinity());
+        double snowlineSupply = smoothRamp(-110.0, 70.0, c.rawBedElevationM() - c.localElaM());
+        double moistureSupply = smoothRamp(-42.0, 36.0, c.climate().moistureIndexIm());
+        double slopeRetention = clamp(1.12 - 0.32 * slopeTan, 0.32, 1.0);
+        double thermalLoss = c.geothermal().hydrothermalAnomaly() ? 0.45 : 1.0;
+        return 27.0 * (bowlCapture * snowlineSupply * moistureSupply * slopeRetention * thermalLoss);
+    }
+
+    static double valleySupport(double supply, double relativeElevationM) {
+        // The lower edges coincide with the two hard eligibility limits in the judgment tree.
+        // In a marginal reach, either inadequate ice flux or ablation can exhaust the tongue.
+        return Math.sqrt(smoothRamp(0.24, 0.26, supply) * smoothRamp(-620.0, -530.0, relativeElevationM));
+    }
+
+    /** Fraction of trough-specific surface features remaining at the cirque boundary. */
+    static double valleyExposure(double affinity) {
+        return 1.0 - smoothRamp(0.23, 0.46, affinity);
+    }
+
+    static double thicknessM(AlpinePointContext c, double slopeTan, double valleyM, double thermalRetention) {
+        var s = c.skel();
+        double relative = c.rawBedElevationM() - c.localElaM();
+        double bowl = s.cirqueBowlAffinity();
+        double support = valleySupport(s.supraElaIceSupply(), relative);
+        // Only a sufficiently wet, cold headwall can feed the trunk through the bowl.
+        double feed = smoothRamp(-45.0, 45.0, relative) * smoothRamp(-25.0, -5.0, c.climate().moistureIndexIm());
+        double link = feed + (1.0 - feed) * valleyExposure(bowl);
+        double trunk = valleyM * support * thermalRetention * link;
+        double firn = firnM(c, slopeTan) * feed;
+        double mix = smoothRamp(0.24, 0.68, bowl);
+        double crest = 1.0 - smoothRamp(0.32, 0.56, s.ridgeCrestAffinity());
+        return crest * ((1.0 - mix) * trunk + mix * firn);
+    }
+}

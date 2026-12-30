@@ -35,10 +35,15 @@ final class AlpineMicroforms {
 
     static Layers sample(AlpineSituation situation, AlpinePointContext c, long seed, long clastHash,
                          double slopeTan, PondCandidate pond, boolean routedIce) {
+        return sample(situation, c, seed, clastHash, slopeTan, pond, routedIce, false);
+    }
+
+    static Layers sample(AlpineSituation situation, AlpinePointContext c, long seed, long clastHash,
+                         double slopeTan, PondCandidate pond, boolean routedIce, boolean sharedIce) {
         return switch (situation) {
             case ACTIVE_VALLEY_GLACIER_TRUNK, CLEAN_RETREATING_ABLATION_TONGUE,
                  DEBRIS_MANTLED_SEMI_ABLATED_GLACIER, GEOTHERMAL_ENHANCED_COLLAPSING_GLACIER ->
-                    glacier(situation, c, seed, clastHash, slopeTan, pond, routedIce);
+                    glacier(situation, c, seed, clastHash, slopeTan, pond, routedIce, sharedIce);
             case TERMINAL_AND_RECESSIONAL_MORAINE_LOOPS -> moraine(c, seed, clastHash, slopeTan);
             case TALUS_CONES_AND_COLLUVIAL_APRONS -> talus(c, seed, clastHash, slopeTan);
             case RELICT_ROCK_GLACIER_TONGUE -> rockGlacier(c, seed, clastHash);
@@ -48,21 +53,25 @@ final class AlpineMicroforms {
     }
 
     private static Layers glacier(AlpineSituation situation, AlpinePointContext c,
-                                  long seed, long clastHash, double slopeTan, PondCandidate pond, boolean routedIce) {
+                                  long seed, long clastHash, double slopeTan, PondCandidate pond,
+                                  boolean routedIce, boolean sharedIce) {
         double cross = c.skel().troughCrossDistM();
         double halfWidth = Math.max(30.0, c.skel().troughHalfWidthM());
         double transverse = cross / halfWidth;
         double progress = c.skel().longitudinalProgress01();
         double supply = c.skel().supraElaIceSupply();
         double warp = gradientNoise2D(seed ^ 0x1CE5_40BFL, c.worldX() / 87.0, c.worldZ() / 87.0);
-        double iceFront = 0.71 - 0.10 * transverse * transverse;
-        double widthMask = 1.0 - smoothRamp(0.62, 0.84, transverse);
-        double thicknessM = ContactTransitionOperators.ablationSnoutIceThicknessM(
-                (14.0 + 26.0 * Math.min(1.25, supply)) * widthMask,
-                (progress - 0.36) / (iceFront - 0.36));
-        double core = smoothRamp(4.0, 13.0, thicknessM);
-        double crevasse = crevasseCutM(seed, progress, cross, warp, slopeTan) * core;
+        double thicknessM = AlpineIceContact.valleyM(c);
         double runnel = runoffThread(seed, c.worldX(), c.worldZ(), cross, halfWidth);
+        double exposure = 1.0;
+        if (sharedIce) {
+            double heat = smoothRamp(90.0, 105.0, c.geothermal().heatFluxMwM2());
+            double retention = heat == 0 ? 1.0 : thermalRetention(c, seed, runnel, heat);
+            thicknessM = AlpineIceContact.thicknessM(c, slopeTan, thicknessM, retention);
+            exposure = AlpineIceContact.valleyExposure(c.skel().cirqueBowlAffinity()) * (1.0 - heat);
+        }
+        double core = smoothRamp(4.0, 13.0, thicknessM) * exposure;
+        double crevasse = crevasseCutM(seed, progress, cross, warp, slopeTan) * core;
         double meltIncision = 3.8 * runnel * core * smoothRamp(0.33, 0.58, progress);
         double activeInfluence = (1.0 - smoothRamp(0.41, 0.57, progress))
                 * smoothRamp(-500.0, -290.0, c.rawBedElevationM() - c.localElaM())
@@ -107,10 +116,8 @@ final class AlpineMicroforms {
                 icePhase = IcePhase.ABLATING_SURFACE_ICE;
             }
             case GEOTHERMAL_ENHANCED_COLLAPSING_GLACIER -> {
-                double thermal = smoothRamp(105.0, 150.0, c.geothermal().heatFluxMwM2());
-                double pitting = gradientNoise2D(seed ^ 0x6E07_4E2AL, c.worldX() / 19.0, c.worldZ() / 19.0);
-                double collapsedRoof = smoothRamp(0.18, 0.64, -pitting + 0.3 * runnel);
-                thicknessM *= (0.66 - 0.24 * thermal) * (1.0 - collapsedRoof);
+                double collapsedRoof = collapse(c, seed, runnel);
+                if (!sharedIce) thicknessM *= thermalFactor(c, collapsedRoof);
                 double collapseMargin = line(collapsedRoof - 0.27, 0.10, 0.27);
                 cavity = (int) Math.round(4.0 * Math.max(runnel, collapseMargin));
                 icePhase = IcePhase.TEMPERATE_PACKED_ICE;
@@ -137,6 +144,32 @@ final class AlpineMicroforms {
         return new Layers(ScientificDepositType.GLACIAL_TILL, Math.max(1, mantle), clast,
                 clast == null ? 0 : 1, icePhase, ice, Math.min(cavity, Math.max(0, ice - 4)),
                 exposedCut >= 1.25 || pond != null);
+    }
+
+    static double linkedFirnM(AlpinePointContext c, double slopeTan, long seed) {
+        double heat = smoothRamp(90.0, 105.0, c.geothermal().heatFluxMwM2());
+        double retention = 1.0;
+        if (heat > 0.0) {
+            double runnel = runoffThread(seed, c.worldX(), c.worldZ(), c.skel().troughCrossDistM(),
+                    Math.max(30.0, c.skel().troughHalfWidthM()));
+            retention = thermalRetention(c, seed, runnel, heat);
+        }
+        return AlpineIceContact.thicknessM(c, slopeTan, AlpineIceContact.valleyM(c), retention);
+    }
+
+    private static double collapse(AlpinePointContext c, long seed, double runnel) {
+        double pitting = gradientNoise2D(seed ^ 0x6E07_4E2AL, c.worldX() / 19.0, c.worldZ() / 19.0);
+        return smoothRamp(0.18, 0.64, -pitting + 0.3 * runnel);
+    }
+
+    private static double thermalFactor(AlpinePointContext c, double collapsedRoof) {
+        double thermal = smoothRamp(105.0, 150.0, c.geothermal().heatFluxMwM2());
+        return (0.66 - 0.24 * thermal) * (1.0 - collapsedRoof);
+    }
+
+    private static double thermalRetention(AlpinePointContext c, long seed, double runnel, double heat) {
+        double remaining = thermalFactor(c, collapse(c, seed, runnel));
+        return 1.0 - heat * (1.0 - remaining);
     }
 
     static Layers valleyDrift(AlpinePointContext c, long seed, long clastHash, double slopeTan) {

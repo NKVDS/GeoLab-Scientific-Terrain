@@ -27,7 +27,7 @@ final class V6Model {
             "V6MainCheckerIntegrityTest", "V6PreparedStrataRegressionTest", "V6DistantHorizonsGuardTest",
             "V6SavedTerrainRegressionTest", "V6ColumnMaterialTest", "V6CirqueReliefTest",
             "modules.alpine.V6CirqueBasinTest", "V6CirqueProjectionTest", "V6CirqueObservationTest",
-            "V6CirqueRunoffTest");
+            "V6CirqueRunoffTest", "modules.alpine.V6IceContactTest");
 
     public static void main(String[] args) throws Exception {
         boolean verify = args.length == 1 && args[0].equals("verify");
