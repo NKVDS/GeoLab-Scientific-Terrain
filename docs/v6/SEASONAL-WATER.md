@@ -4,6 +4,10 @@
 
 The critical basin separates into two pools when the water level falls one metre. At least **85.47%** of the large pool's annual surplus must reach the smaller pool to support its 521 m³ stage. This experiment leaves all world generation and saved formats unchanged.
 
+![同一地形的原湖、各池独立和允许鞍部输水三种水深 / Three depth maps on one bed](figures/water-73.png)
+
+每次运行都生成 `water.png`。橙色为原来被水覆盖的湖底，红圈为输水路径。水深色标与比例尺在三幅图中一致。All maps use the same scale and depth colours. Orange marks exposed bed. A ring identifies the transfer path when present.
+
 ## 复现 / Reproduce
 
 在仓库根目录使用 JDK 25 和 Python 3.10+。使用独立调查工具时将 `java tools/V6Model.java` 换为 `java -jar GeoLabSurvey.jar`。每次指定新目录。Use fresh output paths and the default climate Dc 42.5 Im-B w DEEPLY_INCISED_RANGE.

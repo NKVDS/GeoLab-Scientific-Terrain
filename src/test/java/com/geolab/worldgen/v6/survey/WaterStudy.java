@@ -72,6 +72,11 @@ final class WaterStudy {
                     + "\nrouted_m3=" + study.routed().volume() + "\n");
             if (tr != null) out.write("minimum_delivery_fraction=" + tr.requiredFraction() + "\n");
         }
+        try (var out = Files.newOutputStream(dir.resolve("water.png"), StandardOpenOption.CREATE_NEW)) {
+            if (!javax.imageio.ImageIO.write(new WaterPlate(survey, study).render(), "png", out)) {
+                throw new IOException("PNG writer unavailable");
+            }
+        }
         System.out.printf(Locale.ROOT, "V6_WATER_STUDY x=%d z=%d old_net=%.2f full_net=%.2f original=%d direct=%d routed=%d%n",
                 survey.x, survey.z, r.budget().net(), study.full().net(), r.waterM3(),
                 study.direct().volume(), study.routed().volume());
