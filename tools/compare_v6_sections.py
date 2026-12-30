@@ -62,7 +62,8 @@ def compare(a, b, out):
     v, right, second_camera, two = b
     for field in ("seed", "x", "z", "frame_y", "offset_bounds", "climate", "columns", "metres_per_block"):
         require(u[field] == v[field], f"Different {field}")
-    require((str(u["format"]), str(v["format"])) == ("8", "9"), "Supply formats 8 and 9 in that order")
+    older, newer = int(u["format"]), int(v["format"])
+    require(8 <= older < newer <= 10, "Supply two different supported formats in chronological order")
     require(left == right, "Rock intervals do not match")
     require(first_camera == second_camera, "Cameras do not match")
     require(one["volume"] > 0, "No original ice")
@@ -72,6 +73,10 @@ def compare(a, b, out):
     data = dict(x=u["x"]+x, z=u["z"]+z, seed=u["seed"], frame=u["frame_y"], a=one, b=two,
                 colors={**u["colors"], **v["colors"]})
     template = Path(__file__).with_name("v6_section_pair.html").read_text(encoding="utf-8")
+    xlo, xhi, zlo, zhi = u["offset_bounds"]
+    tall = u["frame_y"][1] - u["frame_y"][0] > 1.6 * (xhi - xlo + zhi - zlo + 2)
+    template = template.replace("__FRAMING__", "tall" if tall else "")
+    template = template.replace("__OLDER__", str(older)).replace("__NEWER__", str(newer))
     with out.open("x", encoding="utf-8") as f:
         f.write(template.replace("__SECTION_DATA__", json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")))
     print("V6_SECTION_PAIR_OK", u["columns"], "columns", len(left), "bedrock intervals",
@@ -80,7 +85,7 @@ def compare(a, b, out):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("survey8", "section8", "survey9", "section9", "out"):
+    for name in ("old_survey", "old_section", "new_survey", "new_section", "out"):
         parser.add_argument(name, type=Path)
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
-    compare(read(args.survey8, args.section8), read(args.survey9, args.section9), args.out)
+    compare(read(args.old_survey, args.old_section), read(args.new_survey, args.new_section), args.out)

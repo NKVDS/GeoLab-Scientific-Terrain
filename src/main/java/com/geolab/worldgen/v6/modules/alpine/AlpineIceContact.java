@@ -16,15 +16,16 @@ final class AlpineIceContact {
     private AlpineIceContact() {}
 
     enum Profile {
-        LEGACY, LINKED, PARABOLIC;
+        LEGACY, LINKED, PARABOLIC, BRIDGED;
 
         static Profile forWorld(V6WorldIdentity identity) {
+            if (identity.usesBasalOpenings()) return BRIDGED;
             if (identity.usesValleyIceProfile()) return PARABOLIC;
             return identity.usesCirqueBasins() ? LINKED : LEGACY;
         }
 
         double section(double transverse) {
-            if (this != PARABOLIC) return 1.0 - smoothRamp(0.62, 0.84, transverse);
+            if (this == LEGACY || this == LINKED) return 1.0 - smoothRamp(0.62, 0.84, transverse);
             // A parabolic trough beneath a level transverse ice surface has
             // H(x)/H(0) = 1 - (x/R)^2. Keep the inherited margin and centre flux.
             // The integral over half the section is 2R/3, with no flat inner shelf.
@@ -42,11 +43,17 @@ final class AlpineIceContact {
     }
 
     static double firnM(AlpinePointContext c, double slopeTan) {
+        return firnM(c, slopeTan, Profile.LEGACY);
+    }
+
+    private static double firnM(AlpinePointContext c, double slopeTan, Profile profile) {
         double bowlCapture = smoothRamp(0.34, 0.84, c.skel().cirqueBowlAffinity());
         double snowlineSupply = smoothRamp(-110.0, 70.0, c.rawBedElevationM() - c.localElaM());
         double moistureSupply = smoothRamp(-42.0, 36.0, c.climate().moistureIndexIm());
         double slopeRetention = clamp(1.12 - 0.32 * slopeTan, 0.32, 1.0);
-        double thermalLoss = c.geothermal().hydrothermalAnomaly() ? 0.45 : 1.0;
+        double thermalLoss = profile == Profile.BRIDGED
+                ? 1.0 - 0.55 * smoothRamp(90.0, 105.0, c.geothermal().heatFluxMwM2())
+                : c.geothermal().hydrothermalAnomaly() ? 0.45 : 1.0;
         return 27.0 * (bowlCapture * snowlineSupply * moistureSupply * slopeRetention * thermalLoss);
     }
 
@@ -61,7 +68,7 @@ final class AlpineIceContact {
         return 1.0 - smoothRamp(0.23, 0.46, affinity);
     }
 
-    static double thicknessM(AlpinePointContext c, double slopeTan, double valleyM, double thermalRetention) {
+    static double thicknessM(AlpinePointContext c, double slopeTan, double valleyM, double thermalRetention, Profile profile) {
         var s = c.skel();
         double relative = c.rawBedElevationM() - c.localElaM();
         double bowl = s.cirqueBowlAffinity();
@@ -70,9 +77,10 @@ final class AlpineIceContact {
         double feed = smoothRamp(-45.0, 45.0, relative) * smoothRamp(-25.0, -5.0, c.climate().moistureIndexIm());
         double link = feed + (1.0 - feed) * valleyExposure(bowl);
         double trunk = valleyM * support * thermalRetention * link;
-        double firn = firnM(c, slopeTan) * feed;
+        double firn = firnM(c, slopeTan, profile) * feed;
         double mix = smoothRamp(0.24, 0.68, bowl);
-        double crest = 1.0 - smoothRamp(0.32, 0.56, s.ridgeCrestAffinity());
+        // Exposed shoulders progressively lose support from the start of the ridge.
+        double crest = 1.0 - smoothRamp(profile == Profile.BRIDGED ? 0.0 : 0.32, 0.56, s.ridgeCrestAffinity());
         return crest * ((1.0 - mix) * trunk + mix * firn);
     }
 }

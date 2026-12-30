@@ -5,6 +5,7 @@ import com.geolab.worldgen.geology.ScientificRockType;
 import com.geolab.worldgen.v6.core.V6PipelineEngine;
 import com.geolab.worldgen.v6.core.V6WorldIdentity;
 import com.geolab.worldgen.v6.mainbatch.FrozenSituationDomain;
+import com.geolab.worldgen.v6.modules.alpine.AlpineBasalMelt;
 import com.geolab.worldgen.v6.modules.alpine.AlpineCirqueBasin;
 import com.geolab.worldgen.v6.modules.alpine.AlpineSituation;
 import com.geolab.worldgen.v6.modules.alpine.GlaciatedAlpineModule;
@@ -156,6 +157,12 @@ public final class V6CommandDiagnostics {
                 col.icePhase().name(), col.iceThicknessBlocks(), col.subglacialCavityBlocks(),
                 col.hasSurfaceWater() ? ((col.hasStandingWater() ? "静水" : "流水") + " Y=" + col.waterSurfaceY()) : "无",
                 col.snowBlocks(), col.snowLayers()));
+        if (col.iceThicknessBlocks() > 0 && geo.hydrothermalAnomaly()) {
+            lines.add(String.format(Locale.ROOT,
+                    "· [冰底能量] 若地热全部用于融冰，最多 %.2f mm 冰/年。净冰 %d m，洞高是空间尺度，不能据此反推年融量。",
+                    AlpineBasalMelt.geothermalIceMmPerYear(geo.heatFluxMwM2()),
+                    col.iceThicknessBlocks() - col.subglacialCavityBlocks()));
+        }
         if (col.subglacialCavityBlocks() > 0) {
             var trace = V6IcePortal.trace(engine, wx, wz);
             String description = switch (trace.state()) {

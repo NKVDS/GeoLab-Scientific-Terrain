@@ -80,12 +80,16 @@ public final class V6RuntimeSafetyVerificationTest {
                         && com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor.Geometry.forWorld(basin)
                         == com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor.Geometry.CIRQUE_BASINS,
                 "Format 8 resolves ice-cut hollows and their spillways");
-        check(id.generationIdentity().equals(old.generationIdentity() + "/terrain-9")
-                        && id.usesValleyIceProfile() && id.usesCirqueBasins()
+        var valleyIce = withVersion(id, V6WorldIdentity.VALLEY_ICE_PROFILE_VERSION);
+        check(valleyIce.generationIdentity().equals(old.generationIdentity() + "/terrain-9")
+                        && valleyIce.usesValleyIceProfile() && !valleyIce.usesBasalOpenings(),
+                "Format 9 preserves the parabolic ice section and its original thermal response");
+        check(id.generationIdentity().equals(old.generationIdentity() + "/terrain-10")
+                        && id.usesBasalOpenings() && id.usesValleyIceProfile() && id.usesCirqueBasins()
                         && com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor.Geometry.forWorld(id)
                         == com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor.Geometry.forWorld(basin),
-                "Format 9 changes the ice section on the same bed");
-        for (var version : new V6WorldIdentity[]{old, revised, reaches, crowns, valley, diverse, structural, basin, id}) {
+                "Format 10 changes ice support and basal openings on the same bed");
+        for (var version : new V6WorldIdentity[]{old, revised, reaches, crowns, valley, diverse, structural, basin, valleyIce, id}) {
             var data = new CompoundTag();
             V6WorldNbt.write(data, version);
             check(V6WorldNbt.read(data).orElseThrow().equals(version), "NBT must preserve the exact terrain version");

@@ -517,6 +517,16 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                     bus, x, z, geometry);
         }
 
+        // Estimate firn retention on the scale of the bowl's ice layer. Keep the
+        // original four-metre local slope for crevasses, ledges, snow and diagnostics.
+        private double firnSlope(FoundationFieldBus bus, AlpinePointContext c, double local) {
+            if (iceProfile != AlpineIceContact.Profile.BRIDGED || c.skel().cirqueBowlAffinity() <= 0.34
+                    || c.rawBedElevationM() - c.localElaM() <= -45 || c.climate().moistureIndexIm() <= -25) return local;
+            int x = c.worldX(), z = c.worldZ(), r = 12;
+            return Math.hypot(sampleBedrock(bus, x + r, z) - sampleBedrock(bus, x - r, z),
+                    sampleBedrock(bus, x, z + r) - sampleBedrock(bus, x, z - r)) / (2.0 * r);
+        }
+
         private SkeletonSample sampleSkeleton(FoundationFieldBus bus, int x, int z) {
             return TectonicSkeletonExtractor.sampleAt(bus, x, z, geometry);
         }
@@ -590,7 +600,14 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
             boolean forceThermalAblation = (mainAttempt > 0 && geo.heatFluxMwM2() >= 105.0);
             var pond = revisedTerrain && situation == AlpineSituation.DEBRIS_MANTLED_SEMI_ABLATED_GLACIER
                     ? AlpineMicroforms.pondCandidate(seed, worldX, worldZ) : null;
-            var microforms = revisedTerrain ? AlpineMicroforms.sample(situation, ctx, seed, colHash, slopeTan, pond, alpineReaches, iceProfile) : null;
+            double retentionSlope = switch (situation) {
+                case ACTIVE_VALLEY_GLACIER_TRUNK, CLEAN_RETREATING_ABLATION_TONGUE, ACCUMULATION_FIRN_CIRQUE,
+                     DEBRIS_MANTLED_SEMI_ABLATED_GLACIER, GEOTHERMAL_ENHANCED_COLLAPSING_GLACIER ->
+                        firnSlope(bus, ctx, slopeTan);
+                default -> slopeTan;
+            };
+            var microforms = revisedTerrain ? AlpineMicroforms.sample(situation, ctx, seed, colHash, slopeTan, pond,
+                    alpineReaches, iceProfile, retentionSlope) : null;
             if ((geometry == TectonicSkeletonExtractor.Geometry.VALLEY
                     || geometry == TectonicSkeletonExtractor.Geometry.DIVERSE
                     || geometry == TectonicSkeletonExtractor.Geometry.STRUCTURAL || cirqueBasins)
@@ -656,7 +673,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                 }
                 case ACCUMULATION_FIRN_CIRQUE -> {
                     iceBlocks = (int) Math.round(cirqueBasins
-                            ? AlpineMicroforms.linkedFirnM(ctx, slopeTan, seed, iceProfile)
+                            ? AlpineMicroforms.linkedFirnM(ctx, retentionSlope, seed, iceProfile)
                             : AlpineIceContact.firnM(ctx, slopeTan));
                     if (iceBlocks > 0) {
                         depositType = ScientificDepositType.GLACIAL_TILL;
@@ -1013,7 +1030,8 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
             double north = sampleBedrock(bus, x, z - 4);
             double slope = Math.hypot(east - c.rawBedElevationM(), north - c.rawBedElevationM()) / 4.0;
             return AlpineMicroforms.sample(AlpineSituation.ACTIVE_VALLEY_GLACIER_TRUNK, c, bus.worldSeed(),
-                    V6DeterministicHash.hashCoords(bus.worldSeed() ^ 0xC010_9911L, x, z), slope, null, true, iceProfile).iceDepth();
+                    V6DeterministicHash.hashCoords(bus.worldSeed() ^ 0xC010_9911L, x, z), slope, null, true, iceProfile,
+                    firnSlope(bus, c, slope)).iceDepth();
         }
 
         private LithologyProvenanceVector confluenceCargo(FoundationFieldBus bus, AlpinePointContext c, int depth) {

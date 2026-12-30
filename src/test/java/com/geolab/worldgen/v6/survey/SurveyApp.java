@@ -23,7 +23,7 @@ public final class SurveyApp {
                     ice follows connected ice blocks and stops without reporting a total if the search limit is hit.
                     water directory seed x z [thermal latitude moisture season skeleton]
                     water is an experimental storage calculation for a standing tarn. It preserves saved terrain.
-                    Append --format 8 to run the previous ice geometry. The default format is 9.
+                    Append --format 8 or --format 9 for earlier ice geometry. The default format is 10.
                     Defaults for survey and climate: 73  -421  -358  Dc 42.5 Im-B w DEEPLY_INCISED_RANGE
                     With no directory, survey writes six field sheets in a new build/v6-survey folder.
                     This is an offline model utility. It cannot be installed as a Minecraft mod.

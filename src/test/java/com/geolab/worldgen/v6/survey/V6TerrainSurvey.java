@@ -252,7 +252,7 @@ public final class V6TerrainSurvey {
     /** Offline format selection for comparisons, never applied to a loaded world. */
     public static V6PipelineEngine engine(long seed, String[] args, int first, int format) {
         if (format < V6WorldIdentity.CIRQUE_BASINS_VERSION || format > V6WorldIdentity.FORMAT_VERSION) {
-            throw new IllegalArgumentException("The basin survey supports formats 8 and 9");
+            throw new IllegalArgumentException("The basin survey supports formats 8 through 10");
         }
         var spec = args.length == first + 5 ? new V6ClimateDraftSpec(SCOPE, GlaciatedAlpineModule.ID,
                 args[first], Double.parseDouble(args[first + 1]), args[first + 2], args[first + 3], args[first + 4])

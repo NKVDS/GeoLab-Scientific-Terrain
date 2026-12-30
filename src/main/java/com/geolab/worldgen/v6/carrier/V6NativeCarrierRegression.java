@@ -149,7 +149,7 @@ public final class V6NativeCarrierRegression {
     private static void verifyPortalFixture(ServerLevel level, V6ChunkGenerator host) {
         var generator = fixtureGenerator(host, 51338L, "Dc", 43.0, "Im-C", "w", "DEEPLY_INCISED_RANGE");
         var engine = generator.pipelineEngine().orElseThrow();
-        var column = engine.projectColumn(460, -673);
+        var column = engine.projectColumn(467, -677);
         int iceBase = column.mineralGroundTopY();
         require(column.subglacialCavityBlocks() >= 2
                         && column.iceThicknessBlocks() - column.subglacialCavityBlocks() >= 4,
