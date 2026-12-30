@@ -27,13 +27,13 @@ final class V6Model {
             "V6MainCheckerIntegrityTest", "V6PreparedStrataRegressionTest", "V6DistantHorizonsGuardTest",
             "V6SavedTerrainRegressionTest", "V6ColumnMaterialTest", "V6CirqueReliefTest",
             "modules.alpine.V6CirqueBasinTest", "V6CirqueProjectionTest", "V6CirqueObservationTest",
-            "V6CirqueRunoffTest", "modules.alpine.V6IceContactTest", "survey.V6SeasonalLakeTest");
+            "V6CirqueRunoffTest", "modules.alpine.V6IceContactTest", "survey.V6SeasonalLakeTest", "survey.IceBodyTest");
 
     public static void main(String[] args) throws Exception {
         boolean verify = args.length == 1 && args[0].equals("verify");
         boolean pack = args.length == 2 && args[0].equals("survey-jar");
-        if (!verify && !pack && (args.length == 0 || !Set.of("water", "survey", "locate", "explain", "--help").contains(args[0]))) {
-            throw new IllegalArgumentException("Use java tools/V6Model.java verify, survey, water, locate, explain or survey-jar output.jar");
+        if (!verify && !pack && (args.length == 0 || !Set.of("ice", "water", "survey", "locate", "explain", "--help").contains(args[0]))) {
+            throw new IllegalArgumentException("Use java tools/V6Model.java verify, survey, water, ice, locate, explain or survey-jar output.jar");
         }
         var targets = verify ? TESTS : List.of(APP);
         Path output = Files.createDirectories(Path.of("build/v6-model"));

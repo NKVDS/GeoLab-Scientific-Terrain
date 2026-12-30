@@ -18,6 +18,8 @@ public final class SurveyApp {
                     survey [directory [seed x z [thermal latitude moisture season skeleton]]]
                     locate seed x z radius [thermal latitude moisture season skeleton]
                     explain seed x z [thermal latitude moisture season skeleton]
+                    ice directory seed x z [thermal latitude moisture season skeleton]
+                    ice follows connected ice blocks and stops without reporting a total if the search limit is hit.
                     water directory seed x z [thermal latitude moisture season skeleton]
                     water is an experimental storage calculation for a standing tarn. It preserves saved terrain.
                     Defaults for survey and climate: 73  -421  -358  Dc 42.5 Im-B w DEEPLY_INCISED_RANGE
@@ -30,8 +32,8 @@ public final class SurveyApp {
             V6TerrainSurvey.main(Arrays.copyOfRange(args, 1, args.length));
             return;
         }
-        if (args[0].equals("water")) {
-            if (args.length != 5 && args.length != 10) throw new IllegalArgumentException("See --help for water");
+        if (args[0].equals("water") || args[0].equals("ice")) {
+            if (args.length != 5 && args.length != 10) throw new IllegalArgumentException("See --help for " + args[0]);
             var output = java.nio.file.Path.of(args[1]);
             if (java.nio.file.Files.exists(output)) {
                 try (var files = java.nio.file.Files.list(output)) {
@@ -39,9 +41,9 @@ public final class SurveyApp {
                 }
             }
             var engine = V6TerrainSurvey.engine(Long.parseLong(args[2]), args, 5);
-            var survey = new V6TerrainSurvey(engine, V6TerrainSurvey.coordinate(args[3]),
-                    V6TerrainSurvey.coordinate(args[4]), 176);
-            WaterStudy.write(survey, output);
+            int x = V6TerrainSurvey.coordinate(args[3]), z = V6TerrainSurvey.coordinate(args[4]);
+            if (args[0].equals("ice")) IceBody.write(engine, x, z, output);
+            else WaterStudy.write(new V6TerrainSurvey(engine, x, z, 176), output);
             return;
         }
         boolean locate = args[0].equals("locate");
