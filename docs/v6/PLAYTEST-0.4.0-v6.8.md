@@ -164,6 +164,6 @@ The six-face search spans ±20 m horizontally per axis and ±8 m vertically from
 
 ## 验证范围 / Verification boundary
 
-[独立入口](../../tools/V6Model.java)通过 22 组模型检查，含[旧格式回归](../../src/test/java/com/geolab/worldgen/v6/V6SavedTerrainRegressionTest.java) 21,504 根抽样柱。完整游戏构建使用 `./gradlew --no-daemon verifyV6All jar` 或 Windows 的 `.\gradlew.bat --no-daemon verifyV6All jar`。当前环境访问 NeoForm Runtime 2.0.27 时收到 HTTP 403。
+[独立入口](../../tools/V6Model.java)通过 22 组模型检查，含[格式 1–8 回归](../../src/test/java/com/geolab/worldgen/v6/V6SavedTerrainRegressionTest.java) 27,136 根抽样柱。格式 8 在 361eb53 的调查工具上独立采样 5,632 柱，覆盖湖、冰洞、粒雪和裸岩。完整游戏构建使用 `./gradlew --no-daemon verifyV6All jar` 或 Windows 的 `.\gradlew.bat --no-daemon verifyV6All jar`。当前环境访问 NeoForm Runtime 2.0.27 时收到 HTTP 403。
 
-The JDK-only run passed 22 model checks. It excludes the native adapter, Minecraft block registration, NBT, actual server reopening, fluid ticks and client rendering. Full build and native validation remain pending. [V6.7 evidence](PLAYTEST-0.4.0-v6.7.md) covers its own product JAR only.
+The JDK-only run passed 22 model checks. Saved-format coverage includes 21,504 columns from formats 1–7 and a further 5,632 from format 8. It excludes the native adapter, Minecraft block registration, NBT, actual server reopening, fluid ticks and client rendering. Full build and native validation remain pending. [V6.7 evidence](PLAYTEST-0.4.0-v6.7.md) covers its own product JAR only.

@@ -20,7 +20,7 @@ public final class V6SavedTerrainRegressionTest {
     private static final String PLATEAU = "ELEVATED_ALPINE_PLATEAU";
     private static final ScientificRockType[] ROCKS = ScientificRockType.values();
 
-    // One digest per format, captured before the basin changes on f09f35f.
+    // Formats 1–7 captured on f09f35f. Format 8 captured from the archived 361eb53 survey JAR.
     private static final String[] EXPECTED = {
             "0a4c7a666228bbb8d378d361cba4ba6fa708b0520a657e67f143923c3ba4e906",
             "05a60b6751dc5322dc2cc5c30deafc112f31c41ed34f7b9e1db27d6000074f08",
@@ -28,14 +28,15 @@ public final class V6SavedTerrainRegressionTest {
             "b89846bcd0a818dbf3509f5b8a3a3a893b5d31edf2ad4c4bfcd2698805c54a9c",
             "4c661763756037afd68fc1cc44cc08d43a5ea8474e7cc8bbc8a98a5a353ae024",
             "e408de37b6f7aa26a3dae30a49b7be805dd6fda11431b04048bc7233900b1d11",
-            "a0f2147078584d69ecd7cd8db5bc9ea5b1ccc345ce1e61c844065eee6e999323"
+            "a0f2147078584d69ecd7cd8db5bc9ea5b1ccc345ce1e61c844065eee6e999323",
+            "4036e00c01a3a9b99d15be8003e7c1ccd2f2dc9388c5e069e8a8393f6a62f87a"
     };
 
     private V6SavedTerrainRegressionTest() {}
 
     public static void main(String[] args) throws Exception {
         var registry = new V6ModuleRegistry().register(new GlaciatedAlpineModule());
-        for (int format = 1; format <= 7; format++) {
+        for (int format = 1; format <= EXPECTED.length; format++) {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             try (var out = new DataOutputStream(new DigestOutputStream(OutputStream.nullOutputStream(), digest))) {
                 // Crown, dry rock, channel and satellites on both sides of a domain seam.
@@ -49,9 +50,21 @@ public final class V6SavedTerrainRegressionTest {
                         -516, 1031, 1098, -1883);
                 sample(out, registry, format, 52_675, "B", 29.0, "Im-D_E", "w", "FAULT_BLOCK_ESCARPMENT",
                         -2049, -12, -2048, -12);
+                if (format == V6WorldIdentity.CIRQUE_BASINS_VERSION) {
+                    // Tarns, dry control, ice portal, feeder, thermal collapse and an active trunk.
+                    sample(out, registry, format, 73, "Dc", 42.5, "Im-B", "w", RANGE,
+                            -1089, 2120, -1081, 2107, -421, -358, -473, -885);
+                    sample(out, registry, format, 51_338, "Dc", 43, "Im-C", "w", RANGE,
+                            462, -676, 466, -678);
+                    sample(out, registry, format, 51_338, "Do", 46.5, "Im-A", "f", PLATEAU,
+                            1159, -1866, 1168, -1866);
+                    sample(out, registry, format, 88_341, "Do", 46.5, "Im-A", "f", PLATEAU, 731, 546);
+                    sample(out, registry, format, 73, "Do", 46.5, "Im-A", "f", PLATEAU, -934, 569);
+                }
             }
             String actual = HexFormat.of().formatHex(digest.digest());
-            System.out.println("format=" + format + " columns=3072 sha256=" + actual);
+            System.out.println("format=" + format + " columns="
+                    + (format == V6WorldIdentity.CIRQUE_BASINS_VERSION ? 5632 : 3072) + " sha256=" + actual);
             if (!actual.equals(EXPECTED[format - 1])) {
                 throw new AssertionError("Saved terrain changed in format " + format);
             }
