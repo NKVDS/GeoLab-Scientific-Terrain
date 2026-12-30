@@ -65,3 +65,17 @@ The transect comparison covers the same sample coordinates in both formats. Its 
 [格式 8 湖盆对照](PLAYTEST-0.4.0-v6.8.md)及[季节退水试算](SEASONAL-WATER.md)均可用本工具重现。生成器没有把外地湖泊的蒸发量设为世界默认值。冰缘宽度、供冰量及地热响应仍需跨气候检验。The old lake checks remain available. The seasonal evaporation experiment stays separate from the generator.
 
 [构建配置 / Build](../../gradle.properties) · [实时状态 / Status](README.md) · [AGPL-3.0-only](../../LICENSE)
+
+## 固定相机三维剖块 / Matched 3D cuts
+
+从项目根目录用 JDK 25 和 Blender 4.3.2 运行以下命令，输出位置须为空。离线打开 `build/compare.html`，拖动上方分隔线可比较同一角度的两次生成。下方选择 Z 方向任一切面，再沿 X 取样。岩床高度使用世界 Y，净冰厚仅计冰、浮冰和蓝冰，不含积雪、碎屑、水和空腔。
+
+```sh
+for v in 8 9; do
+  java tools/V6Model.java survey "build/v$v" 73 -705 159 --format "$v"
+  blender --background --factory-startup --python-exit-code 1 --python tools/render_v6_section.py -- "build/v$v" "build/block$v" --bounds -39 36 -10 0 --frame-y 1986 2071 --width 1280 --samples 24 --blend
+done
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/compare_v6_sections.py -- build/v8 build/block8 build/v9 build/block9 build/compare.html
+```
+
+The [comparison script](../../tools/compare_v6_sections.py) reimports both GLBs, checks their material interfaces against the generated runs and compares the saved cameras and bedrock. Drag the divider in the offline HTML, choose one of 11 slices and probe any column. In the 76 × 11 m cut (X −744…−669, Z 149…159, Y 1986…2071) all 1,474 exposed bedrock intervals matched. Net ice fell from 20,190 to 16,236 m³ (−19.58%). This percentage describes the cut only. The whole connected body has different boundaries and a different volume change.

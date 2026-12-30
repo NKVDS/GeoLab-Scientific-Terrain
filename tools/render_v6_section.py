@@ -42,7 +42,10 @@ def options():
     parser.add_argument("out", type=Path)
     parser.add_argument("--bounds", type=int, nargs=4, default=(-34, 14, -24, 0),
                         metavar=("XMIN", "XMAX", "ZMIN", "ZMAX"), help="Inclusive offsets from survey point")
-    parser.add_argument("--below", type=int, default=18, help="Minimum metres below spill or centre surface")
+    depth = parser.add_mutually_exclusive_group()
+    depth.add_argument("--below", type=int, default=18, help="Minimum metres below spill or centre surface")
+    depth.add_argument("--frame-y", type=int, nargs=2, metavar=("BOTTOM", "TOP"),
+                       help="Inclusive world heights for identical origin and camera across matched surveys")
     parser.add_argument("--width", type=int, default=1500)
     parser.add_argument("--samples", type=int, default=32)
     parser.add_argument("--blend", action="store_true", help="Also retain the editable scene")
@@ -76,6 +79,14 @@ def volume(args):
     tops = [runs[-1][1] for runs in columns.values()]
     datum = int(values.get("sill_y", columns.get((0, 0), [(0, max(tops))])[-1][1])) + 1
     bottom = min(datum - args.below, min(tops) - 2)
+    if args.frame_y is not None:
+        bottom, ceiling = args.frame_y
+        if bottom < -2048 or ceiling > 6143 or bottom >= ceiling or ceiling - bottom > 512:
+            raise ValueError("Choose a world frame spanning 1–512 m")
+        if min(tops) < bottom or max(tops) > ceiling:
+            raise ValueError("Frame must contain all surface elevations")
+        # Z in the GLB and Blend file is relative to this same world base in both runs.
+        datum = bottom
     if sum(y + 1 - bottom for y in tops) > 1_000_000:
         raise ValueError("Choose a smaller window or a shallower cut")
     blocks = {}
@@ -89,6 +100,8 @@ def volume(args):
                     offset_bounds=args.bounds, metres_per_block=1, columns=len(columns),
                     climate={k: values[k] for k in ("thermal", "latitude", "moisture", "season", "skeleton")},
                     block_counts=dict(Counter(blocks.values())), colors={k: COLORS[k] for k in set(blocks.values())})
+    if args.frame_y is not None:
+        metadata["frame_y"] = args.frame_y
     return blocks, metadata
 
 
@@ -182,7 +195,14 @@ def main():
     if "FINISHED" not in result:
         raise RuntimeError("Failed to export the section")
     (args.out / "section.json").write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n")
-    points = [v.co.copy() for obj in parts for v in obj.data.vertices]
+    if args.frame_y is not None:
+        # Orthographic bounds depend on the requested spatial box, never on ice thickness.
+        xmin, xmax, zmin, zmax = args.bounds
+        points = [Vector((x, y, z)) for x in (xmin - .5, xmax + .5)
+                  for y in (-zmax - .5, -zmin + .5)
+                  for z in (0, args.frame_y[1] + 1 - args.frame_y[0])]
+    else:
+        points = [v.co.copy() for obj in parts for v in obj.data.vertices]
     low = Vector(map(min, zip(*points)))
     high = Vector(map(max, zip(*points)))
     camera = render(scene, args, low, high)
