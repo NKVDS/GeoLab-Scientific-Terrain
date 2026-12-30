@@ -102,6 +102,10 @@ public final class V6TerrainSurvey {
         return basin.spillwayAt(x, z) ? "SPILLWAY" : "NONE";
     }
 
+    com.geolab.worldgen.v6.spi.FoundationFieldBus.PlanetaryClimateSample climateAt(int x, int z) {
+        return engine.fieldBusForBlock(x, z).climateAt(x, z);
+    }
+
     static int elevation(int y) {
         return V6WorldIdentity.toTrueElevationMetres(y);
     }

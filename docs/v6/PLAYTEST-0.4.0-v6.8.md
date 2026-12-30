@@ -105,6 +105,8 @@ The test reads the production chunk projection and counts actual material layers
 
 At (−1089, 2120), removing the 50 m² upland contribution changes the annual net from +29.09 to −35.71 m³. Increasing the assumed leakage by 2% also reverses the result. This sensitivity test is conditional on the chosen parameters.
 
+另见[季节蒸发与退水实验](SEASONAL-WATER.md)。The [seasonal calculation](SEASONAL-WATER.md) splits this lake into separate pools and checks the inner saddle.
+
 - 反向追踪从岩槛水位出发，按四邻接最陡坡递推。每个格只计一次。平地、范围外来水、可能分流到外部的并列最低格均不计入。高于冰川平衡线或全年不融的坡面不供水。CSV 的 `local_drainage` 列标明洼地、直接岸坡、上游、出水路径或未计入。
 - The pre-cover rock surface determines the steepest D4 route to the reference water stage. All tied steepest receivers must lead to the same footprint. Strict descent excludes flats. A [separate test](../../src/test/java/com/geolab/worldgen/v6/V6CirqueRunoffTest.java) reconstructs the donor set in elevation order from checked rock columns. The survey shows this local bedrock catchment in green. Terrain cover can change the present-day surface path.
 - 六个样地共 185,856 根逐米柱。由导出 CSV 重算的基岩汇水格全部一致。改用覆盖层顶高代替岩床时，主湖和高渗干盆各有 2 格不同。Across six surveys, routing on the final top surface instead of bedrock changes two donors at each of the first wet and permeable sites. The other four sites agree.
@@ -162,6 +164,6 @@ The six-face search spans ±20 m horizontally per axis and ±8 m vertically from
 
 ## 验证范围 / Verification boundary
 
-[独立入口](../../tools/V6Model.java)通过 21 组模型检查，含[旧格式回归](../../src/test/java/com/geolab/worldgen/v6/V6SavedTerrainRegressionTest.java) 21,504 根抽样柱。完整游戏构建使用 `./gradlew --no-daemon verifyV6All jar` 或 Windows 的 `.\gradlew.bat --no-daemon verifyV6All jar`。当前环境访问 NeoForm Runtime 2.0.27 时收到 HTTP 403。
+[独立入口](../../tools/V6Model.java)通过 22 组模型检查，含[旧格式回归](../../src/test/java/com/geolab/worldgen/v6/V6SavedTerrainRegressionTest.java) 21,504 根抽样柱。完整游戏构建使用 `./gradlew --no-daemon verifyV6All jar` 或 Windows 的 `.\gradlew.bat --no-daemon verifyV6All jar`。当前环境访问 NeoForm Runtime 2.0.27 时收到 HTTP 403。
 
-The JDK-only run passed 21 model checks. It excludes the native adapter, Minecraft block registration, NBT, actual server reopening, fluid ticks and client rendering. Full build and native validation remain pending. [V6.7 evidence](PLAYTEST-0.4.0-v6.7.md) covers its own product JAR only.
+The JDK-only run passed 22 model checks. It excludes the native adapter, Minecraft block registration, NBT, actual server reopening, fluid ticks and client rendering. Full build and native validation remain pending. [V6.7 evidence](PLAYTEST-0.4.0-v6.7.md) covers its own product JAR only.

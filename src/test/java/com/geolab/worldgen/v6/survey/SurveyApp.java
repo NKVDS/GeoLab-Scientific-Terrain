@@ -6,7 +6,7 @@ import com.geolab.worldgen.v6.carrier.V6ObservationSearch;
 import java.util.Arrays;
 import java.util.Locale;
 
-/** Small desktop-free launcher. All three operations use the game model directly. */
+/** Small desktop-free launcher. All operations use the game model directly. */
 public final class SurveyApp {
     private SurveyApp() {}
 
@@ -18,6 +18,8 @@ public final class SurveyApp {
                     survey [directory [seed x z [thermal latitude moisture season skeleton]]]
                     locate seed x z radius [thermal latitude moisture season skeleton]
                     explain seed x z [thermal latitude moisture season skeleton]
+                    water directory seed x z [thermal latitude moisture season skeleton]
+                    water is an experimental storage calculation for a standing tarn. It preserves saved terrain.
                     Defaults for survey and climate: 73  -421  -358  Dc 42.5 Im-B w DEEPLY_INCISED_RANGE
                     With no directory, survey writes six field sheets in a new build/v6-survey folder.
                     This is an offline model utility. It cannot be installed as a Minecraft mod.
@@ -26,6 +28,20 @@ public final class SurveyApp {
         }
         if (args[0].equals("survey")) {
             V6TerrainSurvey.main(Arrays.copyOfRange(args, 1, args.length));
+            return;
+        }
+        if (args[0].equals("water")) {
+            if (args.length != 5 && args.length != 10) throw new IllegalArgumentException("See --help for water");
+            var output = java.nio.file.Path.of(args[1]);
+            if (java.nio.file.Files.exists(output)) {
+                try (var files = java.nio.file.Files.list(output)) {
+                    if (files.findAny().isPresent()) throw new IllegalArgumentException("Choose an empty directory");
+                }
+            }
+            var engine = V6TerrainSurvey.engine(Long.parseLong(args[2]), args, 5);
+            var survey = new V6TerrainSurvey(engine, V6TerrainSurvey.coordinate(args[3]),
+                    V6TerrainSurvey.coordinate(args[4]), 176);
+            WaterStudy.write(survey, output);
             return;
         }
         boolean locate = args[0].equals("locate");
