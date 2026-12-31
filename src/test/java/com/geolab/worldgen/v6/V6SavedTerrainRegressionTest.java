@@ -20,7 +20,7 @@ public final class V6SavedTerrainRegressionTest {
     private static final String PLATEAU = "ELEVATED_ALPINE_PLATEAU";
     private static final ScientificRockType[] ROCKS = ScientificRockType.values();
 
-    // Formats 1–7 captured on f09f35f. Formats 8 and 9 use the 361eb53 and b3ff815 survey JARs.
+    // Formats 1–7 captured on f09f35f. Formats 8–10 use the 361eb53, b3ff815 and 688735c survey JARs.
     private static final String[] EXPECTED = {
             "0a4c7a666228bbb8d378d361cba4ba6fa708b0520a657e67f143923c3ba4e906",
             "05a60b6751dc5322dc2cc5c30deafc112f31c41ed34f7b9e1db27d6000074f08",
@@ -30,7 +30,8 @@ public final class V6SavedTerrainRegressionTest {
             "e408de37b6f7aa26a3dae30a49b7be805dd6fda11431b04048bc7233900b1d11",
             "a0f2147078584d69ecd7cd8db5bc9ea5b1ccc345ce1e61c844065eee6e999323",
             "4036e00c01a3a9b99d15be8003e7c1ccd2f2dc9388c5e069e8a8393f6a62f87a",
-            "bafd7971d4730d4a2bcb100bb5a83ee8fbad4e1806f94165956c27723dc3bb55"
+            "bafd7971d4730d4a2bcb100bb5a83ee8fbad4e1806f94165956c27723dc3bb55",
+            "4df5334b320491f402d14691eb9566b1d88d397b2286c6d186c9b502963afd8b"
     };
 
     private V6SavedTerrainRegressionTest() {}
@@ -71,10 +72,19 @@ public final class V6SavedTerrainRegressionTest {
                     sample(out, registry, format, 88_341, "F", 71, "Im-C", "f", RANGE, 731, 548);
                     sample(out, registry, format, 50_001, "Do", 46.5, "Im-A", "f", PLATEAU, -193, 345);
                 }
+                if (format >= V6WorldIdentity.BASAL_OPENINGS_VERSION) {
+                    // Thin detached columns, intact crest ice, a geothermal exit, and steep firn.
+                    sample(out, registry, format, 73, "Do", 46.5, "Im-A", "f", PLATEAU,
+                            -949, 533, -944, 533, -1020, 517, -1025, 517);
+                    sample(out, registry, format, 51_338, "Dc", 43, "Im-C", "w", RANGE, 467, -677, 522, -697);
+                    sample(out, registry, format, 50_002, "Do", 46.5, "Im-A", "f", PLATEAU, 287, -855);
+                    sample(out, registry, format, 88_341, "F", 71, "Im-C", "f", RANGE, 798, 461);
+                }
             }
             String actual = HexFormat.of().formatHex(digest.digest());
             System.out.println("format=" + format + " columns="
-                    + (format >= V6WorldIdentity.VALLEY_ICE_PROFILE_VERSION ? 7680
+                    + (format >= V6WorldIdentity.BASAL_OPENINGS_VERSION ? 9728
+                    : format >= V6WorldIdentity.VALLEY_ICE_PROFILE_VERSION ? 7680
                     : format == V6WorldIdentity.CIRQUE_BASINS_VERSION ? 5632 : 3072) + " sha256=" + actual);
             if (!actual.equals(EXPECTED[format - 1])) {
                 throw new AssertionError("Saved terrain changed in format " + format);
