@@ -45,4 +45,22 @@ The [grid command](../../src/test/java/com/geolab/worldgen/v6/survey/IceGrid.jav
 
 The [independent reader](../../tools/compare_v6_grid.py) verifies the reported ice volume, joins, external ring, coordinates and measured thickness. It rejects repeated columns, inconsistent probe assignments and a changed original peak. Air and basal water count as voids. The vertical interval ends at the ice surface below any debris cover. The colour scale is shared across the atlas. A disconnected remnant or frozen channel can form a small component, and the presence of connected ice alone does not establish glacier motion.
 
+## 两个补充对照 / Two additional controls
+
+将已有案例 73 和 51338 用同一格网补测，保留上文六组结果。两组增加 578 个采样点、32 个冰柱命中和 16 个完整冰体。[八组数据](data/ice-grid-controls-11.csv)共计 1,720,548 根冰柱、26,534,574 m³ 净冰。种子 51338 的 3 号冰体面积为 206,350 m²，净冰体积为 3,499,403 m³，均厚 16.959 m，参照值 18.496 m，差值 **−1.537 m**。仅取格网最厚点会选到同一世界的 7 号冰体，差值 **+2.616 m**。
+
+八组共 63 个冰体，其中 7 个处于参照面积范围内，分属 5 个种子。按冰体等权，平均差 +2.153 m，中位数 +2.533 m。先按种子取平均再等权，平均差 +2.246 m。仅取峰值的 4 个适用冰体均偏厚，平均差 +3.061 m。选择方法影响偏差方向和大小的判断。两个补充种子来自已有案例，不能充当盲测。保留原有冰厚模型，避免在尚未厘清地形、气候和面积选择影响时统一减薄。
+
+Both controls revisit known sites. In seed 51338, body 3 falls 1.537 m below the central curve while the peak-selected body 7 lies 2.616 m above it. Across eight grids, six of seven in-range bodies have positive residuals, with a mean of +2.153 m. The remaining 56 bodies are excluded from this comparison. The grids miss ice between probes and overrepresent larger bodies. These figures describe the sampled bodies only.
+
+从上文六组格网继续 / Extend the six-grid run above
+
+```sh
+for seed in 73 51338; do
+  java -jar "$out/GeoLabSurvey.jar" ice-grid "$out/$seed" "$seed" 0 0 --format 11
+done
+python3 tools/compare_v6_grid.py "$out/all" "$out/50001" "$out/50002" "$out/88341" "$out/63013" "$out/71717" "$out/52675" "$out/73" "$out/51338" --check-selection docs/v6/data/ice-selection-controls-11.csv --page
+cmp "$out/all/bodies.csv" docs/v6/data/ice-grid-controls-11.csv
+```
+
 [AGPL-3.0-only](../../LICENSE) · [模型与游戏端状态 / Status](README.md)
