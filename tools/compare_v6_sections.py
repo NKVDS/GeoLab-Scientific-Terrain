@@ -63,7 +63,7 @@ def compare(a, b, out):
     for field in ("seed", "x", "z", "frame_y", "offset_bounds", "climate", "columns", "metres_per_block"):
         require(u[field] == v[field], f"Different {field}")
     older, newer = int(u["format"]), int(v["format"])
-    require(8 <= older < newer <= 10, "Supply two different supported formats in chronological order")
+    require(8 <= older < newer <= 11, "Supply two different supported formats in chronological order")
     require(left == right, "Rock intervals do not match")
     require(first_camera == second_camera, "Cameras do not match")
     require(one["volume"] > 0, "No original ice")

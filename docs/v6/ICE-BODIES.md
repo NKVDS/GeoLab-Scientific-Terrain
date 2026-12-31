@@ -11,7 +11,7 @@ java tools/V6Model.java ice build/portal51338 51338 462 -676 Dc 43 Im-C w DEEPLY
 python3 tools/verify_v6_ice.py build/ice73 build/ice51338 build/portal51338
 ```
 
-默认运行[格式 10](PLAYTEST-0.4.0-v6.10.md)。复现下表时请给上述三条 Java 命令分别追加 `--format 8`。The default is format 10. Add `--format 8` to each Java invocation to obtain the baseline below.
+默认运行[格式 11](PLAYTEST-0.4.0-v6.11.md)。复现下表时请给上述三条 Java 命令分别追加 `--format 8`。The default is format 11. Add `--format 8` to each Java invocation to obtain the baseline below.
 
 ## 格式 8 基线 / Format 8 baseline
 

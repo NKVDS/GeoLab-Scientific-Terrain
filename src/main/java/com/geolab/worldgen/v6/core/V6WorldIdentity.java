@@ -40,7 +40,8 @@ public record V6WorldIdentity(
     public static final int CIRQUE_BASINS_VERSION = 8;
     public static final int VALLEY_ICE_PROFILE_VERSION = 9;
     public static final int BASAL_OPENINGS_VERSION = 10;
-    public static final int FORMAT_VERSION = BASAL_OPENINGS_VERSION;
+    public static final int ICE_MARGIN_SUPPORT_VERSION = 11;
+    public static final int FORMAT_VERSION = ICE_MARGIN_SUPPORT_VERSION;
     public static final String ARCHITECTURE_MAJOR = "geolab:v6_scientific_materialist";
     public static final String CONTAINER_TAG = "tall-8192-v1";
     public static final int SEA_LEVEL_Y = -1024;
@@ -150,6 +151,10 @@ public record V6WorldIdentity(
 
     public boolean usesValleyIceProfile() {
         return formatVersion >= VALLEY_ICE_PROFILE_VERSION;
+    }
+
+    public boolean usesIceMarginSupport() {
+        return formatVersion >= ICE_MARGIN_SUPPORT_VERSION;
     }
 
     public boolean usesBasalOpenings() {

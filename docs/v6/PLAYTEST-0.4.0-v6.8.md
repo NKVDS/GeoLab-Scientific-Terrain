@@ -1,6 +1,6 @@
 # GeoLab 0.4.0-v6.8 · 冰蚀岩盆 / Ice-cut basins
 
-本页记录格式 8。当前调查工具的 `survey`、`water`、`locate`、`ice` 和 `explain` 追加 `--format 8` 可复现旧几何。For the current default and updated ice coordinates see [format 10](PLAYTEST-0.4.0-v6.10.md). Append `--format 8` to survey commands to reproduce this page.
+本页记录格式 8。当前调查工具的 `survey`、`water`、`locate`、`ice` 和 `explain` 追加 `--format 8` 可复现旧几何。For the current default and updated ice coordinates see [format 11](PLAYTEST-0.4.0-v6.11.md). Append `--format 8` to survey commands to reproduce this page.
 
 [构建配置 / Build](../../gradle.properties) · [AGPL-3.0-only](../../LICENSE) · Java 25 · Minecraft 26.2 · NeoForge 26.2.0.76
 

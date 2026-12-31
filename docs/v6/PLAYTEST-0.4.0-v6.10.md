@@ -1,5 +1,7 @@
 # GeoLab 0.4.0-v6.10 · 冰下空腔与冰面响应 / Basal openings and ice cover
 
+本页记录格式 10。使用[当前工具](PLAYTEST-0.4.0-v6.11.md)时，给未指定格式的调查命令追加 `--format 10`。Append `--format 10` to reproduce examples that use the former default.
+
 种子 **88341** 的高地热谷冰在 X = 731、Z = 545 → 546 处有两根相邻柱，岩床都在 Y = 1733。旧规则让一格融水沟的信号乘上整层冰厚，前一柱完全失冰，后一柱冰层高 23 m。[格式 10](../../src/main/java/com/geolab/worldgen/v6/core/V6WorldIdentity.java)将区域热响应、局部开腔与顶板下沉分开。现在冰层高 25 和 26 m，减去 1 和 2 m 的底部水或空气，**两柱净冰均为 24 m**。
 
 At the same location, the rendered surface step falls from 23 m to 1 m. All six paired survey windows retain their bedrock heights and surface rock types. No output height filter was applied. The orange series uses format 9 and the blue series uses format 10. These are separate generations with the same input, not observations of change over time.

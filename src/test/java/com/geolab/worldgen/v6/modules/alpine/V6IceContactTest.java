@@ -151,14 +151,45 @@ public final class V6IceContactTest {
         require(Math.abs(integral - 2.0 / 3) < 1e-6, "Wrong integrated cross-section");
         require(section.section(0) == 1 && section.section(0.84) == 0 && section.section(1) == 0, "Ice limits");
         checkBasalMelt();
-        for (int format : new int[]{8, 9, 10}) checkWindows(format);
-        for (int format : new int[]{9, 10}) {
+        checkMargins();
+        for (int format : new int[]{8, 9, 10, 11}) checkWindows(format);
+        for (int format : new int[]{9, 10, 11}) {
             crossSection(format, 88_341, false, 731, 545, 0, 1, 23, 1);
             crossSection(format, 88_341, true, 731, 547, 0, 1, 17, 3);
             crossSection(format, 73, false, -935, 569, 1, 0, 20, 6);
             crossSection(format, 50_002, false, 220, -847, 1, 0, 16, 1);
         }
         System.out.println("V6_ICE_CONTACT_OK");
+    }
+
+    private static void checkMargins() {
+        String[] plateau = {"Do", "46.5", "Im-A", "f", "ELEVATED_ALPINE_PLATEAU"};
+        var old = V6TerrainSurvey.engine(73L, plateau, 0, 10);
+        var current = V6TerrainSurvey.engine(73L, plateau, 0, 11);
+        // A rock step of 18 m between two disconnected 4 m ice columns.
+        for (int x : new int[]{-950, -949}) {
+            var previous = old.projectColumn(x, 533);
+            var exposed = current.projectColumn(x, 533);
+            require(previous.iceThicknessBlocks() == 4 && exposed.iceThicknessBlocks() == 0, "Isolated steep ice");
+            require(exposed.bedrockTopY() == (x == -950 ? 2241 : 2259)
+                    && exposed.bedrockTopY() == previous.bedrockTopY()
+                    && exposed.depositThicknessBlocks() == 1 && exposed.depositType() == previous.depositType(),
+                    "Rock or basal till moved");
+        }
+        var hollow = current.projectColumn(-1018, 490);
+        require(hollow.iceThicknessBlocks() == 1 && hollow.equals(old.projectColumn(-1018, 490)),
+                "Lost sheltered remnant");
+        // Only one face supports this 1 m patch. Its neighbour lies in another chunk.
+        var thin = current.projectColumn(-1016, 495);
+        require(thin.iceThicknessBlocks() == 1 && thin.equals(old.projectColumn(-1016, 495)), "Lost seam contact");
+        require(current.projectColumn(-1016, 496).iceThicknessBlocks() == 2, "Missing adjacent ice");
+        current.invalidateCaches();
+        current.projectChunkColumns(-1016 >> 4, 496 >> 4);
+        var chunk = current.projectChunkColumns(-1016 >> 4, 495 >> 4);
+        require(java.util.Arrays.asList(chunk).contains(thin), "Ice depends on chunk order");
+        require(current.projectColumn(-865, 506).iceThicknessBlocks() == 0
+                && old.projectColumn(-865, 506).iceThicknessBlocks() == 1, "Isolated ice on chunk seam");
+        System.out.println("V6_ICE_MARGIN_OK steep=2 sheltered=1 seam=2");
     }
 
     private static void checkBasalMelt() {
@@ -194,7 +225,7 @@ public final class V6IceContactTest {
         var b = engine.projectColumn(x + dx, z + dz);
         int step = Math.abs(a.iceThicknessBlocks() - b.iceThicknessBlocks());
         require(format == 9 ? step == previous : step <= ceiling, "Ice contact at " + x + "," + z + " step " + step);
-        if (format == 10 && seed == 88_341 && !polar) {
+        if (format >= 10 && seed == 88_341 && !polar) {
             require(a.bedrockTopY() == 1733 && b.bedrockTopY() == 1733, "Moved the rock to fix the ice");
             require(a.iceThicknessBlocks() - a.subglacialCavityBlocks() == 24
                     && b.iceThicknessBlocks() - b.subglacialCavityBlocks() == 24, "Disappearing ice");

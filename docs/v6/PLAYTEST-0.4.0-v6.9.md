@@ -1,6 +1,6 @@
 # GeoLab 0.4.0-v6.9 · 谷冰川横断面 / Valley glacier cross-sections
 
-本页的默认值指 V6.9。使用[当前工具](PLAYTEST-0.4.0-v6.10.md)复现时，为未指定格式的测量命令追加 `--format 9`。With the current survey tool, append `--format 9` wherever these examples omit the format.
+本页的默认值指 V6.9。使用[当前工具](PLAYTEST-0.4.0-v6.11.md)复现时，为未指定格式的测量命令追加 `--format 9`。With the current survey tool, append `--format 9` wherever these examples omit the format.
 
 [格式 9](../../src/main/java/com/geolab/worldgen/v6/core/V6WorldIdentity.java)沿谷壁逐渐减薄冰层。原格式 1 至 8 的未生成区块继续沿用各自规则。种子 73 的冰体中，两版共同覆盖的 **123,887** 根柱下岩床逐柱相同。下图橙线横穿同一位置。在 X = −728，净冰厚从 28 m 降到 12 m。在 X = −688，两版均为 29 m。此处 Z = 171。
 

@@ -453,6 +453,12 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
         private static final long BASIN_CACHE_BYTES = BASIN_CACHE_SIZE * 48L * 1024;
         private final boolean sculptedCrowns;
         private final boolean cirqueBasins;
+        private final boolean iceMarginSupport;
+        private static final double SNOW_SHEDDING_TAN = 1.32;
+
+        // A structural probe may check its own thin ice. A contact probe never
+        // probes further, even across a chunk boundary or inside a pond rim.
+        private enum Projection { FULL, STRUCTURE, ICE_CONTACT }
         private final AlpineIceContact.Profile iceProfile;
         private final BasinEntry[] basinCache;
         private int nextBasin;
@@ -502,6 +508,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
             alpineReaches = identity.usesAlpineReaches();
             sculptedCrowns = identity.usesSculptedCrowns();
             cirqueBasins = identity.usesCirqueBasins();
+            iceMarginSupport = identity.usesIceMarginSupport();
             iceProfile = AlpineIceContact.Profile.forWorld(identity);
             basinCache = cirqueBasins ? new BasinEntry[BASIN_CACHE_SIZE] : null;
             geometry = TectonicSkeletonExtractor.Geometry.forWorld(identity);
@@ -533,12 +540,11 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
 
         @Override
         public V6ColumnProfile synthesizeColumn(FoundationFieldBus bus, int worldX, int worldZ, int mainAttempt) {
-            return synthesizeColumn(bus, worldX, worldZ, mainAttempt, true, true, true);
+            return synthesizeColumn(bus, worldX, worldZ, mainAttempt, Projection.FULL);
         }
 
         private V6ColumnProfile synthesizeColumn(FoundationFieldBus bus, int worldX, int worldZ,
-                                                int mainAttempt, boolean allowPondWater, boolean proveTalusSurface,
-                                                boolean proveTarnWater) {
+                                                int mainAttempt, Projection projection) {
             long seed = bus.worldSeed();
             var crust = bus.crustAt(worldX, worldZ);
             var stress = bus.stressAt(worldX, worldZ);
@@ -634,7 +640,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                 iceBlocks = microforms.iceDepth();
                 cavityBlocks = microforms.cavityDepth();
                 exposesIce = microforms.exposesIce();
-                if (allowPondWater && pond != null && iceBlocks >= 5) {
+                if (projection == Projection.FULL && pond != null && iceBlocks >= 5) {
                     waterSurfaceY = pondLayout(bus, pond, mainAttempt, false).waterYAt(worldX - pond.x(), worldZ - pond.z());
                 }
                 if (alpineReaches && situation == AlpineSituation.ACTIVE_VALLEY_GLACIER_TRUNK && iceBlocks >= 8) {
@@ -708,7 +714,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                         depositBlocks = 1;
                     }
                     int solidTop = bedrockTopY + depositBlocks;
-                    if (solidTop < sillWorldY && proveTarnWater) {
+                    if (solidTop < sillWorldY && projection == Projection.FULL) {
                         waterSurfaceY = revisedTerrain
                                 ? rockBasin == null ? V6ColumnProfile.NO_WATER
                                     : pondLayout(bus, rockBasin, mainAttempt, true)
@@ -850,7 +856,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                 }
             }
 
-            if (revisedTerrain && proveTalusSurface && depositType == ScientificDepositType.TALUS_BRECCIA
+            if (revisedTerrain && projection == Projection.FULL && depositType == ScientificDepositType.TALUS_BRECCIA
                     && !hasStableTalusSurface(bus, worldX, worldZ, mainAttempt, exactBedLitho.frictionAngleDeg())) {
                 depositType = ScientificDepositType.WEATHERED_REGOLITH;
                 depositBlocks = 1;
@@ -894,6 +900,21 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                     provenance = channel.localCargo();
                 }
             }
+            // A one-column remnant below the five-metre pond/roof threshold
+            // needs either a sheltered bed or actual lateral ice contact. Leave
+            // rock, drift and the independent seasonal snow calculation intact.
+            if (iceMarginSupport && projection != Projection.ICE_CONTACT
+                    && iceBlocks > 0 && iceBlocks < 5 && cavityBlocks == 0
+                    && waterSurfaceY == V6ColumnProfile.NO_WATER && isGlacierMargin(situation)
+                    && bedrockTopY + depositBlocks + clastBlocks + iceBlocks + 4 <= 3996) {
+                int base = icePhase == IcePhase.DEBRIS_MANTLED_ICE_CORE
+                        ? bedrockTopY : bedrockTopY + depositBlocks + clastBlocks;
+                if (unsupportedMargin(bus, worldX, worldZ, mainAttempt, bedrockTopY, base, iceBlocks)) {
+                    icePhase = IcePhase.NONE;
+                    iceBlocks = 0;
+                    exposesIce = false;
+                }
+            }
             if (waterSurfaceY != V6ColumnProfile.NO_WATER && waterKind == SurfaceWaterKind.NONE) {
                 waterKind = SurfaceWaterKind.STANDING;
             }
@@ -912,7 +933,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                     && !geo.hydrothermalAnomaly()) {
                 double aboveSnowlineM = surfaceElevM - (elaM - 180.0);
                 // Steep horn rock faces (> 53 deg, tan > 1.33) shed snow avalanches naturally!
-                if (aboveSnowlineM > 0.0 && slopeTan < 1.32 && climate.moistureIndexIm() > -45.0) {
+                if (aboveSnowlineM > 0.0 && slopeTan < SNOW_SHEDDING_TAN && climate.moistureIndexIm() > -45.0) {
                     double snowDepthM = V6DeterministicHash.clamp(
                             (aboveSnowlineM / 380.0) * (1.15 - 0.65 * slopeTan), 0.0, 3.2);
                     if (sculptedCrowns && skel.distToSummitM() < 200.0) {
@@ -963,6 +984,34 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                     geo.heatFluxMwM2(),
                     waterKind
             );
+        }
+
+        private static boolean isGlacierMargin(AlpineSituation situation) {
+            return switch (situation) {
+                case ACTIVE_VALLEY_GLACIER_TRUNK, CLEAN_RETREATING_ABLATION_TONGUE,
+                     DEBRIS_MANTLED_SEMI_ABLATED_GLACIER, GEOTHERMAL_ENHANCED_COLLAPSING_GLACIER,
+                     ACCUMULATION_FIRN_CIRQUE, HANGING_SIDE_CIRQUE -> true;
+                default -> false;
+            };
+        }
+
+        private boolean unsupportedMargin(FoundationFieldBus bus, int x, int z, int attempt,
+                                          int rock, int base, int thickness) {
+            boolean downhill = false;
+            for (int i = 0; i < 4; i++) {
+                int dx = i == 0 ? 1 : i == 1 ? -1 : 0;
+                int dz = i == 2 ? 1 : i == 3 ? -1 : 0;
+                var next = synthesizeColumn(bus, x + dx, z + dz, attempt, Projection.ICE_CONTACT);
+                // A shared face requires a common occupied metre. Exclude basal
+                // water, air and surface debris. Mutual support survives in both
+                // columns, independently of the order in which they are generated.
+                int floor = next.mineralGroundTopY();
+                if (next.iceThicknessBlocks() > 0
+                        && floor + next.subglacialCavityBlocks() < base + thickness
+                        && base < floor + next.iceThicknessBlocks()) return false;
+                downhill |= rock - next.bedrockTopY() > SNOW_SHEDDING_TAN;
+            }
+            return downhill;
         }
 
         private AlpineSituation resolveSituation(AlpinePointContext ctx,
@@ -1133,7 +1182,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                     return cached.layout();
                 }
                 var layout = AlpineMicroforms.provePond(candidate, (x, z) -> {
-                    V6ColumnProfile profile = synthesizeColumn(bus, x, z, attempt, false, false, false);
+                    V6ColumnProfile profile = synthesizeColumn(bus, x, z, attempt, Projection.STRUCTURE);
                     boolean supportsWater = rock
                             ? AlpineSituation.OVERDEEPENED_TARN_CIRQUE.situationId().equals(profile.situationId())
                             : AlpineSituation.DEBRIS_MANTLED_SEMI_ABLATED_GLACIER.situationId()
@@ -1152,10 +1201,10 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
         }
 
         private boolean hasStableTalusSurface(FoundationFieldBus bus, int x, int z, int attempt, double frictionDeg) {
-            V6ColumnProfile east = synthesizeColumn(bus, x + 8, z, attempt, false, false, false);
-            V6ColumnProfile west = synthesizeColumn(bus, x - 8, z, attempt, false, false, false);
-            V6ColumnProfile south = synthesizeColumn(bus, x, z + 8, attempt, false, false, false);
-            V6ColumnProfile north = synthesizeColumn(bus, x, z - 8, attempt, false, false, false);
+            V6ColumnProfile east = synthesizeColumn(bus, x + 8, z, attempt, Projection.STRUCTURE);
+            V6ColumnProfile west = synthesizeColumn(bus, x - 8, z, attempt, Projection.STRUCTURE);
+            V6ColumnProfile south = synthesizeColumn(bus, x, z + 8, attempt, Projection.STRUCTURE);
+            V6ColumnProfile north = synthesizeColumn(bus, x, z - 8, attempt, Projection.STRUCTURE);
             double dx = maximumSurfaceDifference(east, west) / 16.0;
             double dz = maximumSurfaceDifference(south, north) / 16.0;
             return Math.hypot(dx, dz) <= Math.tan(Math.toRadians(V6DeterministicHash.clamp(frictionDeg, 29.0, 38.5)));
