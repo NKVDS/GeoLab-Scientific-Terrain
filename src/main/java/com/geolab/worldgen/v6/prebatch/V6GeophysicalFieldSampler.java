@@ -24,6 +24,7 @@ public final class V6GeophysicalFieldSampler implements FoundationFieldBus {
     private final V6PlanetaryClimateSampler climateSampler;
     private final long seed;
     private final double reliefRelaxation;
+    private final RegionalLandscape landscape;
     private final Object samplerKey = new Object();
     private static final ThreadLocal<ColumnMemo> LAST = ThreadLocal.withInitial(ColumnMemo::new);
 
@@ -62,8 +63,10 @@ public final class V6GeophysicalFieldSampler implements FoundationFieldBus {
         this.seed = identity.worldSeed();
         // Bounded PreChecker adjustment factor: tightens extreme tails on attempt 1..2 if needed
         this.reliefRelaxation = Math.max(0.76, 1.0 - preBatchAttempt * 0.10);
+        this.landscape = identity.usesRegionalLandforms() ? new RegionalLandscape(this, climateSampler.sampleAt(0, 0)) : null;
     }
 
+    public RegionalLandscape landscape() { return landscape; }
     public V6WorldIdentity identity() { return identity; }
     public CausalDomainEnvelope envelope() { return envelope; }
 
@@ -77,6 +80,7 @@ public final class V6GeophysicalFieldSampler implements FoundationFieldBus {
         double belt = V6DeterministicHash.ridgedFbm2D(seed ^ 0x1010_C205L, wx / 3400.0, wz / 3400.0, 3);
         double dome = 0.5 + 0.5 * V6DeterministicHash.fbm2D(seed ^ 0x2020_D03EL, wx / 1550.0, wz / 1550.0, 3, 2.05, 0.5);
         double combined = V6DeterministicHash.clamp(0.62 * belt + 0.38 * dome, 0.0, 1.0);
+        if (landscape != null) combined = landscape.crustFraction(wx, wz, combined);
         // Center-weighted toward rich alpine crustal heterogeneity
         double shaped = 0.5 + (combined - 0.5) * reliefRelaxation;
         return V6DeterministicHash.lerp(envelope.minCrustThicknessKm(), envelope.maxCrustThicknessKm(),
@@ -119,6 +123,11 @@ public final class V6GeophysicalFieldSampler implements FoundationFieldBus {
         double shearField = V6DeterministicHash.ridgedFbm2D(seed ^ 0x5050_99AAL, (worldX + 700.0) / 1450.0, (worldZ - 500.0) / 1450.0, 3);
         double thrustProx = V6DeterministicHash.smoothRamp(0.58, 0.92, thrustField);
         double shearProx = V6DeterministicHash.smoothRamp(0.62, 0.94, shearField);
+        if (landscape != null && landscape.faultBlocks()) {
+            double fault = landscape.damageZone(worldX, worldZ);
+            shearProx = Math.max(shearProx, fault);
+            thrustProx = Math.max(thrustProx, 0.82 * fault);
+        }
 
         double compIntensity = V6DeterministicHash.clamp(0.35 + 0.45 * thrustProx + 0.25 * shearProx, 0.0, 1.0);
         // Conjugate joint set at ~30 deg to principal compressive stress
@@ -177,7 +186,9 @@ public final class V6GeophysicalFieldSampler implements FoundationFieldBus {
     public Lithology3DSample lithologyAt(int worldX, int elevationM, int worldZ) {
         var column = prepareStrataColumn(worldX, worldZ);
         ScientificRockType rock = column.rockAt(elevationM);
-        return new Lithology3DSample(rock, ucsFor(rock), reposeFrictionAngleFor(rock),
+        double fracture = landscape == null ? 0.0 : column.stress().shearProximity();
+        return new Lithology3DSample(rock, ucsFor(rock) * (1.0 - 0.32 * fracture),
+                reposeFrictionAngleFor(rock) - 3.0 * fracture,
                 permeabilityLog10For(rock, column.stress()), column.beddingDipDeg(),
                 column.beddingStrikeRad(), column.inAureole());
     }
@@ -211,7 +222,8 @@ public final class V6GeophysicalFieldSampler implements FoundationFieldBus {
         double nx = Math.cos(stress.principalAzimuthRad()) * Math.sin(Math.toRadians(beddingDipDeg));
         double nz = Math.sin(stress.principalAzimuthRad()) * Math.sin(Math.toRadians(beddingDipDeg));
         double ny = Math.cos(Math.toRadians(beddingDipDeg));
-        memo.strata = new StrataColumn(seed, worldX, worldZ, worldX * nx, worldZ * nz, ny,
+        double offset = landscape == null ? 0.0 : landscape.stratalOffsetM(worldX, worldZ);
+        memo.strata = new StrataColumn(seed, worldX, worldZ, worldX * nx - offset * ny, worldZ * nz, ny,
                 provA, provB, magma.plutonIntensity() > 0.74, crust.isostaticBaseElevationM() + 850.0,
                 magma.volcanicConduitIntensity() > 0.55, magma.nearestContactDistanceM() < 215.0,
                 beddingDipDeg, beddingStrikeRad, stress);
@@ -294,7 +306,8 @@ public final class V6GeophysicalFieldSampler implements FoundationFieldBus {
         // Orographic windward depression / leeward rise of ELA (-160m .. +180m)
         double windDotGrad = climate.windU() * crust.gradientX() + climate.windV() * crust.gradientZ();
         double orographicShiftM = V6DeterministicHash.clamp(-windDotGrad * 95000.0, -165.0, 185.0);
-        return V6DeterministicHash.clamp(climate.baselineElaElevationM() + orographicShiftM, 700.0, 4920.0);
+        return V6DeterministicHash.clamp(climate.baselineElaElevationM() + orographicShiftM, 700.0,
+                landscape == null ? 4920.0 : 6500.0);
     }
 
     public static double ucsFor(ScientificRockType rock) {

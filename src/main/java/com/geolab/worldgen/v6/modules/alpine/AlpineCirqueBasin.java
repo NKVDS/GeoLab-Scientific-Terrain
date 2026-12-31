@@ -157,11 +157,15 @@ public final class AlpineCirqueBasin {
                         climate.meanSeaLevelTempC() - h * climate.lapseRateCPerM(), climate.seasonalAmpC(),
                         climate.moistureIndexIm(), bus.localElaElevationM(x, z) + V6WorldIdentity.SEA_LEVEL_Y);
             }
-        });
+        }, com.geolab.worldgen.v6.prebatch.RegionalLandscape.from(bus) != null);
     }
 
     static AlpineCirqueBasin solve(Site site, Terrain terrain) {
-        return new Builder(site, terrain).build();
+        return solve(site, terrain, false);
+    }
+
+    static AlpineCirqueBasin solve(Site site, Terrain terrain, boolean regional) {
+        return new Builder(site, terrain, regional).build();
     }
 
     private static final class Builder {
@@ -178,7 +182,10 @@ public final class AlpineCirqueBasin {
         private Budget budget = Budget.EMPTY;
         private List<Step> outlet = List.of();
 
-        Builder(Site site, Terrain terrain) {
+        private final boolean regional;
+
+        Builder(Site site, Terrain terrain, boolean regional) {
+            this.regional = regional;
             this.site = site;
             this.terrain = terrain;
             // Any D4 step crossing the search radius remains inside the erosion site's
@@ -334,7 +341,7 @@ public final class AlpineCirqueBasin {
                 if (runoff.get(i)) {
                     var f = terrain.at(x(i), z(i), bed[i]);
                     double infiltrating = V6DeterministicHash.smoothRamp(-15.0, -10.5, f.permeabilityLog10());
-                    double supply = bed[i] >= f.elaY() || f.temperatureC() + f.annualAmplitudeC() <= 0 ? 0.0
+                    double supply = (!regional && bed[i] >= f.elaY()) || f.temperatureC() + f.annualAmplitudeC() <= 0 ? 0.0
                             : Math.max(0, f.precipitationM() * (1.0 - infiltrating) - evaporation(f.temperatureC()));
                     if (mask[i] == BANK) {
                         bank += supply;
@@ -356,13 +363,17 @@ public final class AlpineCirqueBasin {
                 maxK = Math.max(maxK, f.permeabilityLog10());
                 leaky |= f.karst() || f.permeabilityLog10() > -12.0;
                 arid |= f.moistureIndex() < -25.0;
-                frozen |= spill >= f.elaY() || f.temperatureC() + f.annualAmplitudeC() <= 0;
+                frozen |= (!regional && spill >= f.elaY()) || f.temperatureC() + f.annualAmplitudeC() <= 0;
                 removed += f.cutM();
                 double weak = 1.0 - V6DeterministicHash.smoothRamp(76.0, 220.0, f.strengthMpa());
                 fines += f.cutM() * (0.016 + 0.050 * weak);
             }
             supply = (int) Math.floor(fines);
             budget = new Budget(rain, bank, evaporated, seepage, bankArea, upland, uplandArea);
+            if (regional) {
+                if (frozen) return State.ICE_BOUND;
+                if (budget.net() > 0) return State.TARN;
+            }
             if (leaky) return State.PERMEABLE;
             if (arid) return State.ARID;
             if (frozen) return State.ICE_BOUND;

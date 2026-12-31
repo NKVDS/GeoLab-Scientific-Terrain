@@ -50,17 +50,49 @@ final class V6NativeFluidProbe {
                 candidates.addAll(domain.synthesizer().auditConnections(domain.fieldBus(), x, z, x + 1024, z + 1024, 0));
             }
         }
-        candidates.sort(Comparator.<com.geolab.worldgen.v6.spi.MacroLandformModule.BoundaryConnection>comparingInt(
-                edge -> edge.sourceX() == 1750 && edge.sourceZ() == 1364 ? 0 : 1)
-                .thenComparingLong(edge -> (long) edge.sourceX() * edge.sourceX() + (long) edge.sourceZ() * edge.sourceZ()));
+        candidates.sort(Comparator.comparingLong(edge ->
+                (long) edge.sourceX() * edge.sourceX() + (long) edge.sourceZ() * edge.sourceZ()));
         for (var edge : candidates) {
             if (Math.abs(edge.sourceX() - edge.targetX()) > 128 || Math.abs(edge.sourceZ() - edge.targetZ()) > 128) continue;
             if (!engine.projectColumn(edge.sourceX(), edge.sourceZ()).hasFlowingWater()
                     || !engine.projectColumn(edge.targetX(), edge.targetZ()).hasFlowingWater()) continue;
-            int minChunkX = Math.floorDiv(Math.min(edge.sourceX(), edge.targetX()), 16) - 1;
-            int maxChunkX = Math.floorDiv(Math.max(edge.sourceX(), edge.targetX()), 16) + 1;
-            int minChunkZ = Math.floorDiv(Math.min(edge.sourceZ(), edge.targetZ()), 16) - 1;
-            int maxChunkZ = Math.floorDiv(Math.max(edge.sourceZ(), edge.targetZ()), 16) + 1;
+            var section = new Section(edge.sourceX(), edge.sourceZ(), edge.targetX(), edge.targetZ());
+            int runs = 0;
+            boolean previous = false;
+            for (int d = -9; d <= 9; d++) {
+                boolean wet = engine.projectColumn(section.x(d), section.z(d)).hasFlowingWater();
+                if (wet && !previous) runs++;
+                previous = wet;
+            }
+            if (runs != 2) continue;
+            // The receiving channel may extend past either end of this reach.
+            // Put the collar around the entire connected surface, including tributaries.
+            var queue = new ArrayDeque<BlockPos>();
+            var visited = new HashSet<Long>();
+            queue.add(new BlockPos(edge.sourceX(), 0, edge.sourceZ()));
+            int minChunkX = edge.sourceX() >> 4, maxChunkX = minChunkX;
+            int minChunkZ = edge.sourceZ() >> 4, maxChunkZ = minChunkZ;
+            while (!queue.isEmpty() && visited.size() <= 4096) {
+                var p = queue.removeFirst();
+                int x = p.getX(), z = p.getZ();
+                if (!visited.add(columnKey(x, z)) || !engine.projectColumn(x, z).hasFlowingWater()) continue;
+                minChunkX = Math.min(minChunkX, (x >> 4) - 1);
+                maxChunkX = Math.max(maxChunkX, (x >> 4) + 1);
+                minChunkZ = Math.min(minChunkZ, (z >> 4) - 1);
+                maxChunkZ = Math.max(maxChunkZ, (z >> 4) + 1);
+                queue.add(p.north());
+                queue.add(p.south());
+                queue.add(p.west());
+                queue.add(p.east());
+            }
+            require(queue.isEmpty(), "Channel exceeds the independent survey budget");
+            // Keep the original overflow footprint even if an unsafe inlet is later rejected.
+            if (edge.sourceX() == 1378 && edge.sourceZ() == 1122) {
+                minChunkX = Math.min(minChunkX, 1296 >> 4);
+                maxChunkX = Math.max(maxChunkX, 1407 >> 4);
+                minChunkZ = Math.min(minChunkZ, 1040 >> 4);
+                maxChunkZ = Math.max(maxChunkZ, 1151 >> 4);
+            }
             Set<ChunkPos> route = new LinkedHashSet<>();
             for (int z = minChunkZ + 1; z <= maxChunkZ + 1; z += 3) {
                 for (int x = minChunkX + 1; x <= maxChunkX + 1; x += 3) {
@@ -70,7 +102,7 @@ final class V6NativeFluidProbe {
             return new Fixture(edge.sourceX(), edge.sourceZ(), edge.targetX(), edge.targetZ(),
                     minChunkX * 16, maxChunkX * 16 + 15, minChunkZ * 16, maxChunkZ * 16 + 15, List.copyOf(route));
         }
-        throw new IllegalStateException("No native FLOWING proof fixture in bounded [-1024,2048) search");
+        throw new IllegalStateException("No native bifurcating FLOWING proof fixture in bounded [-1024,2048) search");
     }
 
     void begin() {
@@ -164,35 +196,42 @@ final class V6NativeFluidProbe {
         return result;
     }
 
+    private record Section(int sourceX, int sourceZ, int targetX, int targetZ) {
+        boolean acrossX() { return Math.abs(sourceZ - targetZ) > Math.abs(sourceX - targetX); }
+        int x(int d) { return Math.floorDiv(sourceX + targetX, 2) + (acrossX() ? d : 0); }
+        int z(int d) { return Math.floorDiv(sourceZ + targetZ, 2) + (acrossX() ? 0 : d); }
+        int downstream() { return Integer.signum(acrossX() ? targetZ - sourceZ : targetX - sourceX); }
+    }
+
     private int verifySplit(Map<BlockPos, Integer> water) {
-        int middleZ = Math.floorDiv(fixture.sourceZ() + fixture.targetZ(), 2);
-        require(fixture.sourceX() == 1750 && fixture.targetX() == 1748 && middleZ == 1336,
-                "Expected the known seed 73 bifurcation");
+        var section = new Section(fixture.sourceX(), fixture.sourceZ(), fixture.targetX(), fixture.targetZ());
         var wet = new HashSet<Long>();
         for (BlockPos pos : water.keySet()) wet.add(columnKey(pos.getX(), pos.getZ()));
-        int left = -1, right = -1;
-        for (int x = 1740; x <= 1758; x++) {
-            if (!wet.contains(columnKey(x, middleZ))) continue;
-            if (left < 0 || x == left + 1) left = x;
-            else if (right < 0) right = x;
+        int left = -10, right = -10;
+        for (int d = -9; d <= 9; d++) {
+            if (!wet.contains(columnKey(section.x(d), section.z(d)))) continue;
+            if (left == -10 || d == left + 1) left = d;
+            else if (right == -10) right = d;
         }
-        require(right > left + 1 && left >= 1740, "Two branches must straddle dry land");
-        for (int x = left + 1; x < right; x++) {
-            var column = engine.projectColumn(x, middleZ);
-            var state = level.getBlockState(new BlockPos(x, column.mineralGroundTopY(), middleZ));
+        require(left >= -9 && right > left + 1, "Two branches must straddle dry land");
+        for (int d = left + 1; d < right; d++) {
+            int x = section.x(d), z = section.z(d);
+            var column = engine.projectColumn(x, z);
+            var state = level.getBlockState(new BlockPos(x, column.mineralGroundTopY(), z));
             require(state.is(com.geolab.GeoLabRockBlocks.depositBlock(
                     com.geolab.worldgen.geology.ScientificDepositType.ALLUVIAL_GRAVEL)),
                     "A dry island must have native alluvial gravel");
         }
-        for (int x : new int[]{left, right}) {
-            require(reaches(wet, x, middleZ, fixture.sourceX(), fixture.sourceZ(), 1)
-                            && reaches(wet, x, middleZ, fixture.targetX(), fixture.targetZ(), -1),
+        for (int d : new int[]{left, right}) {
+            int x = section.x(d), z = section.z(d);
+            require(reaches(wet, x, z, fixture.sourceX(), fixture.sourceZ(), section.acrossX(), -section.downstream())
+                            && reaches(wet, x, z, fixture.targetX(), fixture.targetZ(), section.acrossX(), section.downstream()),
                     "Each arm must connect to both its source and its downstream reunion");
         }
         return right - left - 1;
     }
 
-    private static boolean reaches(Set<Long> wet, int x, int z, int tx, int tz, int direction) {
+    private static boolean reaches(Set<Long> wet, int x, int z, int tx, int tz, boolean acrossX, int direction) {
         var todo = new ArrayDeque<BlockPos>();
         var visited = new HashSet<Long>();
         todo.add(new BlockPos(x, 0, z));
@@ -201,9 +240,9 @@ final class V6NativeFluidProbe {
             long key = columnKey(p.getX(), p.getZ());
             if (!wet.contains(key) || !visited.add(key)) continue;
             if (p.getX() == tx && p.getZ() == tz) return true;
-            todo.add(p.east());
-            todo.add(p.west());
-            todo.add(p.offset(0, 0, direction));
+            todo.add(acrossX ? p.east() : p.south());
+            todo.add(acrossX ? p.west() : p.north());
+            todo.add(acrossX ? p.offset(0, 0, direction) : p.offset(direction, 0, 0));
         }
         return false;
     }

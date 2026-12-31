@@ -12,8 +12,8 @@ allprojects { project ->
         def heap = props.gradleProperty('v6ClientHeapMiB').getOrElse('3072')
         def seed = props.gradleProperty('v6ClientSeed').getOrElse('73')
         def valleySurvey = props.gradleProperty('v6ClientValleySurvey').getOrElse('false') == 'true'
-        def format = props.gradleProperty('v6ClientFormat').getOrElse('7')
-        if (!(format in ['3', '4', '5', '6', '7'])) throw new GradleException('Expected client terrain format 3 through 7')
+        def format = props.gradleProperty('v6ClientFormat').getOrElse('12')
+        if (!(format in (3..12).collect { it.toString() })) throw new GradleException('Expected client terrain format 3 through 12')
         def flight = props.gradleProperty('v6ClientFlightSeconds').getOrElse('30')
         def distance = props.gradleProperty('v6ClientRenderDistance').getOrElse('12')
         def simulation = props.gradleProperty('v6ClientSimulationDistance').getOrElse('5')

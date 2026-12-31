@@ -45,6 +45,11 @@ public record V6ClimateDraftSpec(
     }
 
     public V6WorldIdentity resolveIdentity(long seed, V6ModuleRegistry registry) {
+        return resolveIdentity(seed, registry, V6WorldIdentity.FORMAT_VERSION);
+    }
+
+    /** For archived terrain controls. New-world callers always use the two-argument method. */
+    public V6WorldIdentity resolveIdentity(long seed, V6ModuleRegistry registry, int format) {
         V6WorldIdentity.ScopeMode mode = V6WorldIdentity.ScopeMode.fromCode(scopeMode.trim());
         String resolvedZone = thermalZone.trim();
         double effectiveLat = spawnLatitudeDeg;
@@ -88,7 +93,7 @@ public record V6ClimateDraftSpec(
                 mode == V6WorldIdentity.ScopeMode.DESIGNATED_SYSTEM, designatedSystemId);
 
         V6WorldIdentity id = new V6WorldIdentity(
-                V6WorldIdentity.FORMAT_VERSION,
+                format,
                 V6WorldIdentity.ARCHITECTURE_MAJOR,
                 mode,
                 designatedSystemId,

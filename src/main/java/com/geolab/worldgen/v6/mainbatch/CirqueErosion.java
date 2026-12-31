@@ -98,8 +98,10 @@ public final class CirqueErosion {
                     var s = sample.skeleton();
                     if (s.primarySummitX() != summitX || s.primarySummitZ() != summitZ
                             || s.cirqueBowlAffinity() < 0.51 || s.ridgeCrestAffinity() > 0.48
-                            || sample.summitMarginM() < 96.0 || sample.bedM() < s.valleyFloorBaseM() + 48.0
-                            || sample.bedM() >= bus.localElaElevationM(x, z) - 45.0) continue;
+                            || sample.summitMarginM() < 96.0 || sample.bedM() < s.valleyFloorBaseM() + 48.0) continue;
+                    // An inherited hollow may now lie above or below the modern snowline.
+                    if (s.region() != null ? snowErosion < 0.10
+                            : sample.bedM() >= bus.localElaElevationM(x, z) - 45.0) continue;
                     var candidate = shoulder(bus, inherited, x, z, dx, dz, sample, snowErosion);
                     if (candidate != null && (best == null || candidate.score() > best.score())) best = candidate;
                 }

@@ -18,7 +18,8 @@ public final class V6SeasonalLakeTest {
         near(V6SeasonalLake.DAILY_MM * 30 - V6SeasonalLake.SEPTEMBER_MM, -12.193548387096776);
         topology();
 
-        var engine = V6TerrainSurvey.engine(73, new String[0], 0);
+        // The storage experiment is explicitly tied to the unmodified format 8 lake bed.
+        var engine = V6TerrainSurvey.engine(73, new String[0], 0, 8);
         var survey = new V6TerrainSurvey(engine, -1089, 2120, 176);
         var study = V6SeasonalLake.evaluate(survey, V6SeasonalLake.DAILY_MM);
         check(study.layers().size() == 6 && study.full().volume() == 5423, "Full stage changed");

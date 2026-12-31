@@ -75,6 +75,12 @@ public final class V6PreChecker {
             List<Violation> sink
     ) {
         FoundationFieldBus bus = tile.fieldBus();
+        // A cold mountain above the regional tree line can lie entirely below today's ELA.
+        // A negative modern ice budget is a valid climatic end member in format 12.
+        if (RegionalLandscape.from(bus) != null) {
+            RegionalLandscape.verifyTile(tile, sink);
+            return;
+        }
         for (int gz = 0; gz < FrozenPreBatchTile.GRID_DIM; gz += 2) {
             int wz = tile.cellCenterZ(gz);
             for (int gx = 0; gx < FrozenPreBatchTile.GRID_DIM; gx += 2) {

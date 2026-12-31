@@ -22,7 +22,7 @@ public final class V6CirqueRunoffTest {
         var registry = new V6ModuleRegistry().register(new GlaciatedAlpineModule());
         var spec = new V6ClimateDraftSpec("DESIGNATED_SYSTEM", GlaciatedAlpineModule.ID,
                 "Dc", 42.5, "Im-B", "w", "DEEPLY_INCISED_RANGE");
-        var engine = new V6PipelineEngine(spec.resolveIdentity(73, registry), registry);
+        var engine = new V6PipelineEngine(spec.resolveIdentity(73, registry, 11), registry);
         checkSite(engine, -421, -358, false);
         checkSite(engine, -1089, 2120, true);
         checkSite(engine, 1238, 310, false);

@@ -70,12 +70,12 @@ public final class V6ModuleRegistry {
         String canonical;
         if (designatedMode) {
             MacroLandformModule m = require(designatedModuleId);
-            canonical = "modeA|" + m.moduleId() + "|situations=" + m.declaredSituationIds().size();
+            canonical = "modeA|" + m.moduleId() + "|situations=" + m.manifestRootCount();
         } else {
             if (cachedManifestHash != null) return cachedManifestHash;
             StringBuilder sb = new StringBuilder("modeB");
             for (MacroLandformModule m : allSorted()) {
-                sb.append('|').append(m.moduleId()).append(':').append(m.declaredSituationIds().size());
+                sb.append('|').append(m.moduleId()).append(':').append(m.manifestRootCount());
             }
             canonical = sb.toString();
         }

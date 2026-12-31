@@ -88,12 +88,15 @@ public final class V6RuntimeSafetyVerificationTest {
         check(basal.generationIdentity().equals(old.generationIdentity() + "/terrain-10")
                         && basal.usesBasalOpenings() && !basal.usesIceMarginSupport(),
                 "Format 10 keeps its original ice margins");
-        check(id.generationIdentity().equals(old.generationIdentity() + "/terrain-11")
-                        && id.usesIceMarginSupport() && id.usesBasalOpenings() && id.usesValleyIceProfile() && id.usesCirqueBasins()
-                        && com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor.Geometry.forWorld(id)
-                        == com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor.Geometry.forWorld(basin),
-                "Format 11 tests ice support on the same bed");
-        for (var version : new V6WorldIdentity[]{old, revised, reaches, crowns, valley, diverse, structural, basin, valleyIce, basal, id}) {
+        var margins = withVersion(id, V6WorldIdentity.ICE_MARGIN_SUPPORT_VERSION);
+        check(margins.generationIdentity().equals(old.generationIdentity() + "/terrain-11")
+                        && margins.usesIceMarginSupport() && !margins.usesRegionalLandforms(),
+                "Format 11 preserves the standalone glacier margin rule");
+        check(id.generationIdentity().equals(old.generationIdentity() + "/terrain-12")
+                        && id.usesRegionalLandforms() && id.usesIceMarginSupport() && id.usesBasalOpenings()
+                        && id.usesValleyIceProfile() && id.usesCirqueBasins(),
+                "Format 12 includes regional landforms");
+        for (var version : new V6WorldIdentity[]{old, revised, reaches, crowns, valley, diverse, structural, basin, valleyIce, basal, margins, id}) {
             var data = new CompoundTag();
             V6WorldNbt.write(data, version);
             check(V6WorldNbt.read(data).orElseThrow().equals(version), "NBT must preserve the exact terrain version");
@@ -115,7 +118,7 @@ public final class V6RuntimeSafetyVerificationTest {
     }
 
     private static void verifyCompactDomainEvidenceAndInvalidation() {
-        for (int version : new int[]{1, 2, 3, 4, 5, 6, 7, 8, 9}) {
+        for (int version = 1; version <= V6WorldIdentity.FORMAT_VERSION; version++) {
             var reg = registry();
             var id = withVersion(V6ClimateDraftSpec.DEFAULT.resolveIdentity(73L, reg), version);
             var engine = new V6PipelineEngine(id, reg);
@@ -129,7 +132,8 @@ public final class V6RuntimeSafetyVerificationTest {
                 var observation = frozen.observationAtNode(i);
                 check(observation.topY() == original.topY()
                                 && observation.situationId().equals(original.situationId())
-                                && observation.hasStandingWater() == original.hasStandingWater(),
+                                && observation.hasStandingWater() == original.hasStandingWater()
+                                && observation.netIceM() == original.iceThicknessBlocks() - original.subglacialCavityBlocks(),
                         "Observation search must consume the audited compact witness");
             }
             var metrics = engine.mainDomainCacheMetrics();

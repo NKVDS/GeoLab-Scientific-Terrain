@@ -157,7 +157,9 @@ public final class V6PreGenerator {
                 // so overlapping halos of neighboring 2048m tiles produce bitwise-identical drainage edges!
                 double microTieBreak = 0.05 * V6DeterministicHash.unitDouble(
                         V6DeterministicHash.hashCoords(identity.worldSeed() ^ 0xDA60_71E3L, wx, wz));
-                potentials[idx] = crust.isostaticBaseElevationM() + stress.thrustProximity() * 140.0 + microTieBreak;
+                potentials[idx] = bus.landscape() == null
+                        ? crust.isostaticBaseElevationM() + stress.thrustProximity() * 140.0 + microTieBreak
+                        : bus.landscape().potential(wx, wz);
             }
         }
 

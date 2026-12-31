@@ -10,6 +10,9 @@ import com.geolab.worldgen.v6.modules.alpine.AlpineCirqueBasin;
 import com.geolab.worldgen.v6.modules.alpine.AlpineSituation;
 import com.geolab.worldgen.v6.modules.alpine.GlaciatedAlpineModule;
 import com.geolab.worldgen.v6.prebatch.FrozenPreBatchTile;
+import com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor;
+import com.geolab.worldgen.v6.prebatch.RegionalLandscape;
+import com.geolab.worldgen.v6.prebatch.ValleyNetwork;
 import com.geolab.worldgen.v6.spi.FoundationFieldBus;
 import com.geolab.worldgen.v6.spi.LithologyProvenanceVector;
 import com.geolab.worldgen.v6.spi.V6ColumnProfile;
@@ -157,6 +160,55 @@ public final class V6CommandDiagnostics {
                 col.icePhase().name(), col.iceThicknessBlocks(), col.subglacialCavityBlocks(),
                 col.hasSurfaceWater() ? ((col.hasStandingWater() ? "静水" : "流水") + " Y=" + col.waterSurfaceY()) : "无",
                 col.snowBlocks(), col.snowLayers()));
+        var region = RegionalLandscape.from(bus);
+        if (region != null) {
+            var structure = TectonicSkeletonExtractor.sampleAt(bus, wx, wz,
+                    TectonicSkeletonExtractor.Geometry.forWorld(engine.identity()));
+            var history = structure.region().history();
+            var season = RegionalLandscape.normal(bus.climateAt(wx, wz), V6WorldIdentity.toTrueElevationMetres(col.topY()),
+                    RegionalLandscape.referenceMonth(bus.climateAt(wx, wz)));
+            String regime = switch (history.regime()) {
+                case NON_GLACIAL -> "无显著冰蚀";
+                case INHERITED -> "古冰蚀遗存";
+                case MODERN_SUPPLY -> "现代供冰候选";
+            };
+            int net = col.iceThicknessBlocks() - col.subglacialCavityBlocks();
+            lines.add(String.format(Locale.ROOT,
+                    "· [峰区历史] %s | 古平衡线估计 %.0f m，现代 %.0f m | 峰心独立凹壁 %s | 本柱净冰 %d m（运动、进退未定）",
+                    regime, history.formerElaM(), bus.localElaElevationM((int) Math.round(structure.primarySummitX()),
+                    (int) Math.round(structure.primarySummitZ())),
+                    structure.distToSummitM() <= 58 ? Integer.toString(structure.region().erodedSides()) : "仅峰区统计", net));
+            lines.add(String.format(Locale.ROOT,
+                    "· [晚夏参考月] %d 月 | 均温 %.1f°C，典型昼夜 %.1f 至 %.1f°C | 降雪比例估计 %.0f%%",
+                    season.month(), season.meanC(), season.freezingNightC(), season.daytimeC(), 100 * season.snowFraction()));
+            int step = FrozenPreBatchTile.CELL_STEP_M;
+            ValleyNetwork network = region.network();
+            var reach = network.reach(Math.floorDiv(wx, step), Math.floorDiv(wz, step));
+            var trace = TectonicSkeletonExtractor.traceBed(bus, reach.node(), 64);
+            String endpoint = switch (trace.status()) {
+                case REGIONAL_MINIMUM -> "势能洼地";
+                case OBSTRUCTED -> "基岩阻隔，出流未决";
+                case LIMIT -> "调查范围外，出流未决";
+            };
+            var old = region.formerFlow(reach.node());
+            String phase = switch (region.exposure(history, V6WorldIdentity.toTrueElevationMetres(col.bedrockTopY()), net)) {
+                case NO_EVIDENCE -> "缺古冰蚀证据";
+                case OUTER_LIMIT -> "外缘先出露候选";
+                case INNER_LIMIT -> "内缘后出露候选";
+                case MODERN_ICE -> "现有冰层";
+                case UNRESOLVED -> "出露先后未决";
+            };
+            lines.add(String.format(Locale.ROOT,
+                    "· [相对阶段] %s | 峰心 (%d,%d) | 古冰流情景 %s",
+                    phase, Math.round(structure.primarySummitX()), Math.round(structure.primarySummitZ()),
+                    old.routed() ? String.format(Locale.ROOT, "冰面 %.0f m，向 (%d,%d)%s", old.surfaceM(),
+                            old.nextX() * step + step / 2, old.nextZ() * step + step / 2,
+                            old.crossesDivide() ? "，跨现分水岭候选" : "") : "方向未决"));
+            lines.add(String.format(Locale.ROOT,
+                    "· [区域谷网] 格点 (%d,%d) | 支路 %d，局部汇水 %d 格 | %s (%d,%d)，沿程 %.0f m（非实测河道）",
+                    reach.node().worldX(), reach.node().worldZ(), reach.inletCount(), reach.localAreaCells(),
+                    endpoint, trace.end().worldX(), trace.end().worldZ(), trace.lengthM()));
+        }
         if (col.iceThicknessBlocks() > 0 && geo.hydrothermalAnomaly()) {
             lines.add(String.format(Locale.ROOT,
                     "· [冰底能量] 若地热全部用于融冰，最多 %.2f mm 冰/年。净冰 %d m，洞高是空间尺度，不能据此反推年融量。",
@@ -191,7 +243,7 @@ public final class V6CommandDiagnostics {
             case ARID -> "干旱区，保留干地";
             case WATER_DEFICIT -> "蓄满所需水量不足";
             case PERMEABLE -> "高渗或岩溶基底，无法确认保水";
-            case ICE_BOUND -> "高于平衡线或缺少季节融化";
+            case ICE_BOUND -> "冻结条件候选，未证实有液态湖水";
             case OPEN_BED -> "岩床敞开";
             case SMALL_POCKET -> "洼地过小或过浅";
             case UNRESOLVED -> "局部未证实封闭性和下泄路径";

@@ -3,6 +3,8 @@ package com.geolab.worldgen.v6.mainbatch;
 import com.geolab.worldgen.geology.ScientificRockType;
 import com.geolab.worldgen.v6.core.V6DeterministicHash;
 import com.geolab.worldgen.v6.core.V6WorldIdentity;
+import com.geolab.worldgen.v6.prebatch.RegionalLandscape;
+import com.geolab.worldgen.v6.prebatch.ValleyNetwork;
 import com.geolab.worldgen.v6.spi.ContactTransitionOperators;
 import com.geolab.worldgen.v6.spi.FoundationFieldBus;
 import com.geolab.worldgen.v6.spi.LithologyProvenanceVector;
@@ -27,7 +29,7 @@ import java.util.List;
  * (zero {@code Math.tanh}).</p>
  */
 public final class TectonicSkeletonExtractor {
-    public static final int NUCLEUS_GRID_M = 600;
+    public static final int NUCLEUS_GRID_M = RegionalLandscape.MASSIF_SPACING;
 
     private static final double PEDESTAL_RADIUS_M = 540.0;
     private static final double CHORD_HALF_WIDTH_M = 152.0;
@@ -73,8 +75,34 @@ public final class TectonicSkeletonExtractor {
             int multiCirqueFacetCount,
             double primarySummitX,
             double primarySummitZ,
-            LithologyProvenanceVector upstreamProvenance
+            LithologyProvenanceVector upstreamProvenance,
+            RegionalEvidence region
     ) {}
+
+    public record RegionalEvidence(RegionalLandscape.History history, int erodedSides,
+                                   boolean opposedHeadwalls, double inheritedScour, ValleyNetwork.Profile valley) {}
+
+    public enum BedEnd { REGIONAL_MINIMUM, OBSTRUCTED, LIMIT }
+    public record BedTrace(ValleyNetwork.Node end, double lengthM, BedEnd status) {}
+
+    /** Verify the regional candidate against the inherited bed at each node.
+     * This read-only survey does not carve water through an intervening sill. */
+    public static BedTrace traceBed(FoundationFieldBus bus, ValleyNetwork.Node start, int limit) {
+        if (limit < 1 || limit > 512) throw new IllegalArgumentException("Trace length outside 1..512");
+        var network = RegionalLandscape.from(bus).network();
+        var node = start;
+        double length = 0;
+        double bed = evaluateBedrockElevationOnly(bus, node.worldX(), node.worldZ(), Geometry.CIRQUE_BASINS);
+        for (int i = 0; i < limit && !node.sink(); i++) {
+            var next = network.node(node.nextX(), node.nextZ());
+            double downstream = evaluateBedrockElevationOnly(bus, next.worldX(), next.worldZ(), Geometry.CIRQUE_BASINS);
+            if (downstream >= bed) return new BedTrace(node, length, BedEnd.OBSTRUCTED);
+            length += node.lengthM();
+            node = next;
+            bed = downstream;
+        }
+        return new BedTrace(node, length, node.sink() ? BedEnd.REGIONAL_MINIMUM : BedEnd.LIMIT);
+    }
 
     public enum SummitStyle {
         BROAD_CAP, NARROW_MONOLITH, STOCKY_POLYHEDRAL, ASYMMETRIC, SYMMETRIC
@@ -97,6 +125,8 @@ public final class TectonicSkeletonExtractor {
             double valleyBaseM,
             double effectiveReliefM,
             double localElaM,
+            RegionalLandscape.History history,
+            RegionalLandscape.Massif massif,
             int facetCount,
             int cirqueCount,
             double spokePhaseRad,
@@ -137,6 +167,7 @@ public final class TectonicSkeletonExtractor {
         // An 8x8 direct-mapped cache covers the 3x3 stencil and nearby chunk/domain queries.
         private final Nucleus[] nuclei = new Nucleus[64];
         private final Sites[] sites = new Sites[64];
+        private final int[] erodedSides = new int[64];
         private CirqueErosion.Site currentSite;
         private double cirqueCutM;
         private final Nucleus[] stencil = new Nucleus[9];
@@ -189,8 +220,49 @@ public final class TectonicSkeletonExtractor {
                 cached = resolveNucleus(bus, seed, cellX, cellZ, revisedGeometry, sculptedCrowns,
                         diverseAlpineGeometry);
                 nuclei[slot] = cached;
+                erodedSides[slot] = -1;
             }
             return cached;
+        }
+
+        int headwalls(Nucleus n, long seed) {
+            if (n.cirqueCount() == 0) return 0;
+            int slot = ((n.cellX() & 7) << 3) | (n.cellZ() & 7);
+            if (erodedSides[slot] >= 0) return erodedSides[slot];
+            // Count separated lobes of the actual erosion kernel on a ring, not crown facets.
+            int count = 0;
+            boolean last = false;
+            for (int i = 0; i <= 48; i++) {
+                double a = (i % 48) * Math.PI / 24;
+                double affinity = cirqueAffinity(n, seed, 176 * Math.cos(a), 176 * Math.sin(a), this);
+                double cut = currentCirqueDepthM * affinity * (0.66 + 0.34 * affinity);
+                boolean wall = affinity >= 0.46 && cut >= 18;
+                if (i > 0 && wall && !last) count++;
+                last = wall;
+            }
+            return erodedSides[slot] = Math.min(count, n.cirqueCount());
+        }
+
+        boolean opposedHeadwalls(Nucleus n, long seed, double bearing) {
+            if (headwalls(n, seed) < 2) return false;
+            // Both sides of this particular spur must face excavated sectors.
+            // Reject a ray down a hollow even if the massif has several bowls.
+            double centre = cutOnRing(n, seed, bearing);
+            if (centre >= 18) return false;
+            for (int side = -1; side <= 1; side += 2) {
+                double flank = 0;
+                for (int step = 2; step <= 10; step++) {
+                    flank = Math.max(flank, cutOnRing(n, seed, bearing + side * step * Math.PI / 24));
+                    if (flank >= centre + 18) break;
+                }
+                if (flank < centre + 18) return false;
+            }
+            return true;
+        }
+
+        private double cutOnRing(Nucleus n, long seed, double angle) {
+            double a = cirqueAffinity(n, seed, 176 * Math.cos(angle), 176 * Math.sin(angle), this);
+            return currentCirqueDepthM * a * (0.66 + 0.34 * a);
         }
     }
 
@@ -385,26 +457,37 @@ public final class TectonicSkeletonExtractor {
             }
         }
 
-        // 1. Globally C2 longitudinal valley progress [0.0, 0.98] & regional valley floor base
-        double outletField = V6DeterministicHash.fbm2D(
-                seed ^ 0x8812_34AAL, worldX / 820.0, worldZ / 820.0, 2, 2.0, 0.5);
-        double rawOutlet01 = V6DeterministicHash.smoothRamp(-0.34, 0.34, outletField);
-        double headwaterPull = 1.0 - V6DeterministicHash.smoothRamp(55.0, 235.0, d1);
-        double longitudinalProgress01 = V6DeterministicHash.clamp(
-                rawOutlet01 * (1.0 - 0.65 * headwaterPull), 0.0, 0.98);
+        RegionalLandscape region = RegionalLandscape.from(bus);
+        var valley = region == null ? null : region.network().profile(worldX, worldZ);
+        double longitudinalProgress01, longitudinalSlope, valleyFloorBaseM;
+        if (valley != null) {
+            longitudinalProgress01 = valley.progress();
+            longitudinalSlope = Math.min(1.5, valley.grade());
+            valleyFloorBaseM = localCrust.isostaticBaseElevationM() + 50.0 - valley.incision()
+                    - 98 * longitudinalProgress01;
+        } else {
+            // 1. Globally C2 longitudinal valley progress [0.0, 0.98] & regional valley floor base
+            double outletField = V6DeterministicHash.fbm2D(
+                    seed ^ 0x8812_34AAL, worldX / 820.0, worldZ / 820.0, 2, 2.0, 0.5);
+            double rawOutlet01 = V6DeterministicHash.smoothRamp(-0.34, 0.34, outletField);
+            double headwaterPull = 1.0 - V6DeterministicHash.smoothRamp(55.0, 235.0, d1);
+            longitudinalProgress01 = V6DeterministicHash.clamp(
+                    rawOutlet01 * (1.0 - 0.65 * headwaterPull), 0.0, 0.98);
 
-        double valleyWaveM = 40.0 * V6DeterministicHash.fbm2D(
-                seed ^ 0x4A11_E701L, worldX / 960.0, worldZ / 960.0, 2, 2.0, 0.5);
-        double valleyFloorBaseM = localCrust.isostaticBaseElevationM()
-                + 110.0 - 180.0 * longitudinalProgress01 + valleyWaveM;
-        double longitudinalSlope = V6DeterministicHash.clamp(
-                0.22 * (1.0 - longitudinalProgress01) + 0.016, 0.012, 0.30);
+            double valleyWaveM = 40.0 * V6DeterministicHash.fbm2D(
+                    seed ^ 0x4A11_E701L, worldX / 960.0, worldZ / 960.0, 2, 2.0, 0.5);
+            valleyFloorBaseM = localCrust.isostaticBaseElevationM()
+                    + 110.0 - 180.0 * longitudinalProgress01 + valleyWaveM;
+            longitudinalSlope = V6DeterministicHash.clamp(
+                    0.22 * (1.0 - longitudinalProgress01) + 0.016, 0.012, 0.30);
+        }
 
         // 2. Smooth compactly-supported catchment weighting across all 9 stencil nuclei
         double weightSum = 0.0;
         double weightedSupraElaM = 0.0;
         double headwaterSupplySecondMoment = 0.0;
         double weightedRockStrength = 0.0;
+        double weightedScour = 0;
         double weightedJointDip = 0.0;
         double[] rawProvWeights = scratch.provenanceWeights;
         if (full) Arrays.fill(rawProvWeights, 0.0);
@@ -417,6 +500,10 @@ public final class TectonicSkeletonExtractor {
             Nucleus ni = stencil[i];
             weightSum += w2;
             double localSupply = w2 * Math.max(0.0, ni.peakElevationM() - ni.localElaM());
+            if (region != null) {
+                localSupply *= ni.history().supply();
+                weightedScour += w2 * ni.history().scour();
+            }
             weightedSupraElaM += localSupply;
             if (revisedGeometry) headwaterSupplySecondMoment += localSupply * localSupply;
             if (revisedGeometry) {
@@ -431,16 +518,28 @@ public final class TectonicSkeletonExtractor {
 
         double meanSupraElaM = weightSum > 1e-9 ? (weightedSupraElaM / weightSum) : 0.0;
         double supraElaSupply = V6DeterministicHash.clamp(meanSupraElaM / 820.0, 0.0, 1.6);
+        double inheritedScour = region == null ? 1 : weightedScour / Math.max(weightSum, 1e-9);
 
         // 3. Multi-nucleus radial arête spokes + compactly-supported connecting structural divide chords
         double maxSpokeRidge = 0.0;
+        double innerSupport = 1e6, outerSupport = 1e6;
+        double east = region == null ? 0 : region.warpX(worldX, worldZ);
+        double south = region == null ? 0 : region.warpZ(worldX, worldZ);
         double sumLiftP6 = 0.0;
         double strikeAzimuth = localStress.principalAzimuthRad();
 
         for (int i = 0; i < 9; i++) {
             double r = dists[i];
-            if (r >= PEDESTAL_RADIUS_M) continue;
             Nucleus ni = stencil[i];
+            if (region != null) {
+                double distance = ni.massif().radius(worldX - ni.x(), worldZ - ni.z(), east, south);
+                // A weak shoulder should occupy less of the divide than a high, resistant summit.
+                double margin = distance - 0.095 * Math.min(1350, ni.effectiveReliefM());
+                outerSupport = Math.min(outerSupport, Math.max(margin, innerSupport));
+                innerSupport = Math.min(innerSupport, margin);
+                r = distance;
+            }
+            if (r >= PEDESTAL_RADIUS_M) continue;
             double theta = Math.atan2(worldZ - ni.z(), worldX - ni.x());
 
             double totalLift = Math.max(0.0, ni.peakElevationM() - valleyFloorBaseM);
@@ -483,8 +582,8 @@ public final class TectonicSkeletonExtractor {
                                 + (structuralCrownErosion ? 0.10 : 0.045)
                                     * Math.sin(2.0 * theta + ni.cirquePhaseRad())
                         : 0.0;
-                double spokeRelief = structuralCrownErosion ? 0.20 : 0.12;
-                double thrustRelief = structuralCrownErosion ? 0.15 : 0.08;
+                double spokeRelief = region != null ? 0.135 : structuralCrownErosion ? 0.20 : 0.12;
+                double thrustRelief = region != null ? 0.105 : structuralCrownErosion ? 0.15 : 0.08;
                 double azimuthMod = 1.0 + apexFade * (spokeRelief * spokeCos
                         + thrustRelief * ni.thrustProximity() * Math.cos(theta - flankAzimuth) + irregularAspect);
                 if (ni.gradeExcess() > 0.0) {
@@ -498,7 +597,8 @@ public final class TectonicSkeletonExtractor {
                 if (sculptedCrowns && r < 154.0) {
                     double fade = V6DeterministicHash.smoothRamp(2.0, 22.0, r)
                             * (1.0 - V6DeterministicHash.smoothRamp(75.0, 154.0, r));
-                    if (ni.tarnImpermeable() && ni.tarnSillM() < ni.localElaM() - 45.0) {
+                    double erosionLine = region == null ? ni.localElaM() : ni.history().formerElaM();
+                    if (ni.tarnImpermeable() && ni.tarnSillM() < erosionLine - 45.0) {
                         fade *= V6DeterministicHash.smoothRamp(-0.2, 0.6, spokeCos);
                     }
                     towerLift += fade * fractureRelief(ni, seed, worldX - ni.x(), worldZ - ni.z(), spokeCos);
@@ -672,6 +772,11 @@ public final class TectonicSkeletonExtractor {
 
         // 5. Continuous U-trough cross-valley distance & hanging tributary steps (zero n2/n3 flip jumps)
         double voronoiMargin12 = Math.max(0.0, d2 - d1);
+        if (region != null) {
+            double support = Math.max(0, outerSupport - innerSupport);
+            double bend = V6DeterministicHash.gradientNoise2D(seed ^ 0xBE707L, worldX / 223.0, worldZ / 223.0);
+            voronoiMargin12 = support * (0.82 + 0.25 * bend);
+        }
         double voronoiMargin23 = Math.max(0.0, d3 - d2);
         double troughHalfWidthM = V6DeterministicHash.clamp(48.0 + 48.0 * supraElaSupply, 42.0, 120.0);
         double troughCrossDistM = 0.78 * voronoiMargin12 + 125.0 * maxChordEnvelope;
@@ -685,8 +790,15 @@ public final class TectonicSkeletonExtractor {
             gorgeBlend = outletMaturity * V6DeterministicHash.smoothRamp(0.62, 0.81, gorgePotential)
                     * (1.0 - maxChordEnvelope);
             double glacialWidthM = 70.0 + 43.0 * supraElaSupply - 28.0 * hardRock;
-            troughHalfWidthM = V6DeterministicHash.clamp(glacialWidthM * (1.0 - 0.28 * gorgeBlend), 46.0, 125.0);
+            if (valley != null) {
+                double iceWidth = 56 + 43 * inheritedScour + 24 * valley.strength() - 23 * hardRock;
+                glacialWidthM = V6DeterministicHash.lerp(46 + 16 * valley.strength(), iceWidth, inheritedScour);
+                gorgeBlend = Math.max(gorgeBlend, 1 - V6DeterministicHash.smoothRamp(0.08, 0.62, inheritedScour));
+            }
+            troughHalfWidthM = V6DeterministicHash.clamp(glacialWidthM * (1.0 - 0.28 * gorgeBlend),
+                    region == null ? 46.0 : 73.0, 125.0);
         }
+
 
         double tripleProx = (1.0 - V6DeterministicHash.smoothRamp(0.0, 68.0, voronoiMargin23))
                 * (1.0 - maxChordEnvelope);
@@ -706,6 +818,11 @@ public final class TectonicSkeletonExtractor {
                     * (1.0 - Math.sqrt(tributaryShare));
         }
 
+        if (valley != null) {
+            hangingAffinity = V6DeterministicHash.smoothRamp(0.06, 0.50, valley.junction()) * inheritedScour;
+            hangingDropM = 94 * hangingAffinity * valley.junction();
+        }
+
         // 6. Parabolic U-shaped valley floor & aureole riegel step integrated smoothly with massif L^6 envelope
         double normD = troughCrossDistM / Math.max(36.0, troughHalfWidthM);
         double wallRiseM;
@@ -714,7 +831,7 @@ public final class TectonicSkeletonExtractor {
         if (revisedGeometry) {
             double steepJointWeight = V6DeterministicHash.smoothRamp(56.0, 78.0, jointDipDeg);
             double exponentB = 1.65 + 0.48 * hardRock + 0.10 * steepJointWeight
-                    + 0.12 * V6DeterministicHash.clamp(supraElaSupply, 0.0, 1.0);
+                    + 0.12 * V6DeterministicHash.clamp(region == null ? supraElaSupply : inheritedScour, 0.0, 1.0);
             double x = Math.min(1.0, normD / 2.2);
             double glacialWall = Math.pow(x, exponentB);
             double gorgeWall = x * (1.35 - 0.35 * x);
@@ -722,6 +839,7 @@ public final class TectonicSkeletonExtractor {
             double outerShoulder = V6DeterministicHash.smoothRamp(0.74, 1.0, x);
             double wall = V6DeterministicHash.lerp(glacialWall, gorgeWall, gorgeBlend);
             wallRiseM = (173.0 + 76.0 * hardRock) * V6DeterministicHash.lerp(wall, 1.0, outerShoulder);
+            if (region != null) wallRiseM *= 0.46 + 0.33 * valley.strength();
 
             double valleyCenter = 1.0 - V6DeterministicHash.smoothRamp(0.26, 1.46, normD);
             double outsideCirque = 1.0 - V6DeterministicHash.smoothRamp(
@@ -762,6 +880,11 @@ public final class TectonicSkeletonExtractor {
 
         double combinedM = valleyFloorBaseM + (sumLiftP6 > 0.0 ? Math.pow(sumLiftP6, 1.0 / 6.0) : 0.0);
         if (revisedGeometry) {
+            if (region != null) {
+                // Temper coincident basin-wall, shoulder and ridge cuts on steep inherited flanks.
+                riegelStepM *= inheritedScour;
+                channelIncisionM *= 0.55;
+            }
             combinedM += riegelStepM - channelIncisionM;
             double excavation = (1.0 - V6DeterministicHash.smoothRamp(0.30, 2.10, normD))
                     * V6DeterministicHash.smoothRamp(170.0, 350.0, d1)
@@ -771,7 +894,9 @@ public final class TectonicSkeletonExtractor {
                             diverseAlpineGeometry ? 0.78 : 0.38,
                             cirqueBowlAffinity));
             double troughBedM = valleyFloorBaseM + wallRiseM + hangingDropM + riegelStepM - channelIncisionM;
-            double maximumExcavationM = 90.0 + 410.0 * V6DeterministicHash.smoothRamp(310.0, 510.0, d1);
+            double maximumExcavationM = region == null
+                    ? 90.0 + 410.0 * V6DeterministicHash.smoothRamp(310.0, 510.0, d1)
+                    : 55.0 + 275.0 * V6DeterministicHash.smoothRamp(290, 540, d1);
             combinedM = V6DeterministicHash.lerp(
                     combinedM, Math.max(combinedM - maximumExcavationM, Math.min(combinedM, troughBedM)), excavation);
         }
@@ -788,6 +913,7 @@ public final class TectonicSkeletonExtractor {
                 // as soon as its affinity became positive, making metre-scale rock steps up to 72 m.
                 if (influence <= 0.0 || (!basins && affinity <= 0.0)) continue;
                 double demand = scratch.cirqueDepths[i] * affinity * (0.66 + 0.34 * affinity);
+                if (region != null) demand *= 0.80;
                 double available = Math.max(0.0, combinedM - valleyFloorBaseM);
                 double cut = basins
                         ? CirqueErosion.limitedCut(demand, 0.78 * available * V6DeterministicHash.smoothRamp(0, 40, available))
@@ -820,6 +946,16 @@ public final class TectonicSkeletonExtractor {
         double microAtten = 1.0 - V6DeterministicHash.quinticSmoothstep(cirqueBowlAffinity);
         double microRock = 3.0 * microAtten * V6DeterministicHash.fbm2D(
                 seed ^ 0x7E77_3311L, worldX / 30.0, worldZ / 30.0, 2, 2.05, 0.45);
+        if (valley != null && valley.control() > 0) {
+            // Use the same head as PG on established receiving reaches. Bedrock
+            // thresholds, overdeepening and local water checks remain independent.
+            double reach = valley.control() * V6DeterministicHash.smoothRamp(85, 265, d1);
+            double residual = combinedM - valley.floorReferenceM();
+            // Leave room for the independently surveyed cirque headwall. Stacking
+            // two full cuts on the same flank can exceed the bedrock grade budget.
+            double limit = (90.0 + 68.0 * valley.strength()) * (1.0 - 0.6 * cirqueBowlAffinity);
+            combinedM -= reach * Math.clamp(residual, -limit, limit);
+        }
         double continuousBedrockM = combinedM + microRock;
         if ((geometry == Geometry.VALLEY || diverseAlpineGeometry)
                 && d1 > 160.0 && normD > 0.26 && normD < 3.6) {
@@ -859,6 +995,10 @@ public final class TectonicSkeletonExtractor {
 
         var approxFloorLitho = bus.lithologyAt(worldX, (int) Math.round(valleyFloorBaseM + 120.0), worldZ);
         rawProvWeights[approxFloorLitho.rockType().ordinal()] += 0.12 * Math.max(0.05, weightSum);
+        RegionalEvidence evidence = region == null ? null : new RegionalEvidence(n1.history(),
+                d1 <= 58 ? scratch.headwalls(n1, seed) : 0,
+                d1 > 58 && ridgeCrestAffinity >= 0.48 && inheritedScour >= 0.40
+                        && scratch.opposedHeadwalls(n1, seed, aspectRad), inheritedScour, valley);
         LithologyProvenanceVector provenance = LithologyProvenanceVector.fromRawWeights(rawProvWeights);
         scratch.summitStyle = n1.summitStyle();
         scratch.skeleton = new SkeletonSample(
@@ -886,7 +1026,7 @@ public final class TectonicSkeletonExtractor {
                 n1.facetCount(),
                 n1.x(),
                 n1.z(),
-                provenance
+                provenance, evidence
         );
         return continuousBedrockM;
     }
@@ -946,8 +1086,10 @@ public final class TectonicSkeletonExtractor {
         // Keep jitter within [0.26, 0.74] so adjacent nuclei are always >= 312m apart (Voronoi half-dist >= 156m)
         double jx = 0.26 + 0.48 * V6DeterministicHash.unitDouble(h);
         double jz = 0.26 + 0.48 * V6DeterministicHash.unitDouble(h2);
-        double nx = (cellX + jx) * NUCLEUS_GRID_M;
-        double nz = (cellZ + jz) * NUCLEUS_GRID_M;
+        var region = RegionalLandscape.from(bus);
+        var massif = region == null ? null : region.massif(cellX, cellZ);
+        double nx = massif == null ? (cellX + jx) * NUCLEUS_GRID_M : massif.x();
+        double nz = massif == null ? (cellZ + jz) * NUCLEUS_GRID_M : massif.z();
         int ix = (int) Math.round(nx);
         int iz = (int) Math.round(nz);
 
@@ -957,9 +1099,12 @@ public final class TectonicSkeletonExtractor {
 
         double peakVar = V6DeterministicHash.unitDouble(V6DeterministicHash.mix64(h2 ^ 0x7711_2299L));
         double rawReliefM = 720.0 + 560.0 * peakVar + 170.0 * stress.thrustProximity();
+
         double valleyBaseM = crust.isostaticBaseElevationM() - 100.0;
         // Hard physical ceiling inside 8192 tall-world natural envelope (H <= 4930m -> Y <= 3906, zero tanh flattening!)
-        double peakElevationM = Math.min(4930.0, crust.isostaticBaseElevationM() + rawReliefM);
+        double peakElevationM = massif == null ? Math.min(4930.0, crust.isostaticBaseElevationM() + rawReliefM)
+                : massif.summitM();
+        var history = region == null ? null : region.history(ix, iz, peakElevationM);
 
         int summitElevInt = (int) Math.round(peakElevationM);
         var summitLitho = bus.lithologyAt(ix, summitElevInt, iz);
@@ -998,6 +1143,7 @@ public final class TectonicSkeletonExtractor {
             double wetSnow = V6DeterministicHash.smoothRamp(-33.0, 34.0, climate.moistureIndexIm());
             double icing = V6DeterministicHash.smoothRamp(-320.0, 300.0, peakElevationM - ela);
             double snowErosion = icing * wetSnow;
+            if (history != null) snowErosion = history.scour();
             double exposure = Math.hypot(climate.windU(), climate.windV());
             cirqueSnowErosion = snowErosion;
             cirqueHardness = hardness;
@@ -1122,6 +1268,7 @@ public final class TectonicSkeletonExtractor {
         return new Nucleus(
                 cellX, cellZ, nx, nz,
                 peakElevationM, valleyBaseM, effectiveReliefM, ela,
+                history, massif,
                 facetCount, cirqueCount, spokePhaseRad, cirquePhaseRad, cirqueAxisRad,
                 cirqueOuterReachM, cirqueElongation, cirqueDepthM, cirqueSnowErosion, cirqueHardness,
                 cirqueWindAzimuthRad, cirqueWindStrength, crownAngularWarp, crownToeFactor,

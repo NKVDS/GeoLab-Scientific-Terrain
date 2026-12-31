@@ -6,7 +6,7 @@ import com.geolab.worldgen.v6.spi.BoundaryPortContract.GrainClass;
 import com.geolab.worldgen.v6.spi.BoundaryPortContract.HydroCryoPhase;
 
 /**
- * Complete 24 situations and edge-case variants across the 6 subsystems of Phase-1
+ * The 24 original roots and subsequent regional refinements of the 6 alpine subsystems.
  * Glaciated Alpine System ({@code geolab:glaciated_alpine}), as specified in {@code docs/v6/06}.
  */
 public enum AlpineSituation {
@@ -65,7 +65,7 @@ public enum AlpineSituation {
             BoundaryPortContract.maskOf(GrainClass.DIAMICTON_TILL, GrainClass.FINE_SUSPENDED_SILT_CLAY)),
     BREACHED_OR_PERMEABLE_DRY_CIRQUE(
             "CIRQUE_HEADWATERS", "breached_or_permeable_dry_cirque",
-            "灰岩渗漏/切穿干涸冰斗盆", BaseLevelRegime.OROGENIC_HIGH_RELIEF,
+            "冰斗盆地（未见稳定水面）", BaseLevelRegime.OROGENIC_HIGH_RELIEF,
             BoundaryPortContract.maskOf(HydroCryoPhase.DRY_EPHEMERAL, HydroCryoPhase.COLD_CHANNEL_RUNOFF),
             BoundaryPortContract.maskOf(GrainClass.ANGULAR_BOULDER_TALUS, GrainClass.DIAMICTON_TILL)),
     HANGING_SIDE_CIRQUE(
@@ -77,29 +77,29 @@ public enum AlpineSituation {
     // --- Subsystem 3: Active & Semi-Ablated Glaciers (4) ---
     ACTIVE_VALLEY_GLACIER_TRUNK(
             "GLACIER_AND_SEMI_ABLATED", "active_valley_glacier_trunk",
-            "主干活动山岳冰川与中碛垄", BaseLevelRegime.GLACIAL_VALLEY_FLOOR,
+            "谷冰川主干区（运动待判）", BaseLevelRegime.GLACIAL_VALLEY_FLOOR,
             BoundaryPortContract.maskOf(HydroCryoPhase.SOLID_ACTIVE_ICE),
             BoundaryPortContract.maskOf(GrainClass.DIAMICTON_TILL, GrainClass.ANGULAR_BOULDER_TALUS)),
     CLEAN_RETREATING_ABLATION_TONGUE(
             "GLACIER_AND_SEMI_ABLATED", "clean_retreating_ablation_tongue",
-            "洁净退缩消融冰舌", BaseLevelRegime.GLACIAL_VALLEY_FLOOR,
+            "洁净消融冰舌区", BaseLevelRegime.GLACIAL_VALLEY_FLOOR,
             BoundaryPortContract.maskOf(HydroCryoPhase.ABLATING_ICE_MELTWATER_MIX),
             BoundaryPortContract.maskOf(GrainClass.DIAMICTON_TILL, GrainClass.COARSE_BRAIDED_GRAVEL)),
     DEBRIS_MANTLED_SEMI_ABLATED_GLACIER(
             "GLACIER_AND_SEMI_ABLATED", "debris_mantled_semi_ablated_glacier",
-            "表碛覆盖半消融冰川", BaseLevelRegime.GLACIAL_VALLEY_FLOOR,
+            "表碛覆盖消融冰舌区", BaseLevelRegime.GLACIAL_VALLEY_FLOOR,
             BoundaryPortContract.maskOf(HydroCryoPhase.ABLATING_ICE_MELTWATER_MIX),
             BoundaryPortContract.maskOf(GrainClass.DIAMICTON_TILL, GrainClass.ANGULAR_BOULDER_TALUS)),
     GEOTHERMAL_ENHANCED_COLLAPSING_GLACIER(
             "GLACIER_AND_SEMI_ABLATED", "geothermal_enhanced_collapsing_glacier",
-            "高地热加速底融塌陷半消融冰川", BaseLevelRegime.GLACIAL_VALLEY_FLOOR,
+            "地热异常冰川区", BaseLevelRegime.GLACIAL_VALLEY_FLOOR,
             BoundaryPortContract.maskOf(HydroCryoPhase.ABLATING_ICE_MELTWATER_MIX, HydroCryoPhase.COLD_CHANNEL_RUNOFF),
             BoundaryPortContract.maskOf(GrainClass.DIAMICTON_TILL, GrainClass.COARSE_BRAIDED_GRAVEL)),
 
     // --- Subsystem 4: Glacial Troughs & Steps (3) ---
     PARABOLIC_U_TROUGH(
             "GLACIAL_TROUGH_AND_STEPS", "parabolic_u_trough",
-            "抛物线型 U 形冰川槽谷与削断山嘴", BaseLevelRegime.GLACIAL_VALLEY_FLOOR,
+            "冰蚀槽谷", BaseLevelRegime.GLACIAL_VALLEY_FLOOR,
             BoundaryPortContract.maskOf(HydroCryoPhase.COLD_CHANNEL_RUNOFF, HydroCryoPhase.ABLATING_ICE_MELTWATER_MIX),
             BoundaryPortContract.maskOf(GrainClass.DIAMICTON_TILL, GrainClass.COARSE_BRAIDED_GRAVEL)),
     STEPPED_RIEGEL_AND_PATERNOSTER_BASINS(
@@ -109,14 +109,14 @@ public enum AlpineSituation {
             BoundaryPortContract.maskOf(GrainClass.BEDROCK_MONOLITH, GrainClass.DIAMICTON_TILL)),
     HANGING_TRIBUTARY_MOUTH(
             "GLACIAL_TROUGH_AND_STEPS", "hanging_tributary_mouth",
-            "支谷悬谷跌水口", BaseLevelRegime.GLACIAL_VALLEY_FLOOR,
+            "支谷悬口", BaseLevelRegime.GLACIAL_VALLEY_FLOOR,
             BoundaryPortContract.maskOf(HydroCryoPhase.COLD_CHANNEL_RUNOFF, HydroCryoPhase.ABLATING_ICE_MELTWATER_MIX),
             BoundaryPortContract.maskOf(GrainClass.ANGULAR_BOULDER_TALUS, GrainClass.DIAMICTON_TILL)),
 
     // --- Subsystem 5: Moraine & Periglacial Debris (3) ---
     TERMINAL_AND_RECESSIONAL_MORAINE_LOOPS(
             "MORAINE_AND_PERIGLACIAL_DEBRIS", "terminal_and_recessional_moraine_loops",
-            "物源守恒终碛/退缩碛弧垄", BaseLevelRegime.PIEDMONT_TRANSITION_BREAK,
+            "冰缘碛垄候选", BaseLevelRegime.PIEDMONT_TRANSITION_BREAK,
             BoundaryPortContract.maskOf(HydroCryoPhase.COLD_CHANNEL_RUNOFF, HydroCryoPhase.ABLATING_ICE_MELTWATER_MIX),
             BoundaryPortContract.maskOf(GrainClass.DIAMICTON_TILL, GrainClass.COARSE_BRAIDED_GRAVEL)),
     TALUS_CONES_AND_COLLUVIAL_APRONS(
@@ -126,7 +126,7 @@ public enum AlpineSituation {
             BoundaryPortContract.maskOf(GrainClass.ANGULAR_BOULDER_TALUS)),
     RELICT_ROCK_GLACIER_TONGUE(
             "MORAINE_AND_PERIGLACIAL_DEBRIS", "relict_rock_glacier_tongue",
-            "寒旱冰缘石冰川舌", BaseLevelRegime.GLACIAL_VALLEY_FLOOR,
+            "石冰川舌候选（活动性待判）", BaseLevelRegime.GLACIAL_VALLEY_FLOOR,
             BoundaryPortContract.maskOf(HydroCryoPhase.DRY_EPHEMERAL, HydroCryoPhase.ABLATING_ICE_MELTWATER_MIX),
             BoundaryPortContract.maskOf(GrainClass.ANGULAR_BOULDER_TALUS, GrainClass.DIAMICTON_TILL)),
 
@@ -138,9 +138,28 @@ public enum AlpineSituation {
             BoundaryPortContract.maskOf(GrainClass.COARSE_BRAIDED_GRAVEL, GrainClass.MEDIUM_ALLUVIAL_SAND)),
     ALPINE_ANTECEDENT_GORGE_OUTLET(
             "PROGLACIAL_OUTLET_MARGIN", "alpine_antecedent_gorge_outlet",
-            "断层先成深切峡谷出口", BaseLevelRegime.PIEDMONT_TRANSITION_BREAK,
+            "深切峡谷出口", BaseLevelRegime.PIEDMONT_TRANSITION_BREAK,
             BoundaryPortContract.maskOf(HydroCryoPhase.COLD_CHANNEL_RUNOFF),
-            BoundaryPortContract.maskOf(GrainClass.COARSE_BRAIDED_GRAVEL, GrainClass.BEDROCK_MONOLITH));
+            BoundaryPortContract.maskOf(GrainClass.COARSE_BRAIDED_GRAVEL, GrainClass.BEDROCK_MONOLITH)),
+
+    // The geometry alone does not warrant a genetic label.
+    STRUCTURAL_SUMMIT("SUMMIT_AND_CREST", "structural_summit", "构造多面峰", BaseLevelRegime.OROGENIC_HIGH_RELIEF),
+    STRUCTURAL_COL("SUMMIT_AND_CREST", "structural_col", "山脊鞍部", BaseLevelRegime.OROGENIC_HIGH_RELIEF),
+    BEDROCK_SPUR("SUMMIT_AND_CREST", "bedrock_spur", "基岩山脊", BaseLevelRegime.OROGENIC_HIGH_RELIEF),
+    FLUVIAL_VALLEY("GLACIAL_TROUGH_AND_STEPS", "fluvial_valley", "流水切割谷", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
+    CIRQUE_MARGIN("CIRQUE_HEADWATERS", "cirque_margin", "冰斗岸缘或溢口", BaseLevelRegime.OROGENIC_HIGH_RELIEF),
+    UNRESOLVED_BASIN("CIRQUE_HEADWATERS", "unresolved_basin", "湖盆状态未决", BaseLevelRegime.OROGENIC_HIGH_RELIEF),
+    FROZEN_BASIN("CIRQUE_HEADWATERS", "frozen_basin", "冻结条件冰斗盆地", BaseLevelRegime.OROGENIC_HIGH_RELIEF),
+    INFILLED_BASIN("CIRQUE_HEADWATERS", "infilled_basin", "沉积填满的旧湖盆", BaseLevelRegime.OROGENIC_HIGH_RELIEF),
+    SEASONAL_BASIN("CIRQUE_HEADWATERS", "seasonal_basin", "季节湿底候选", BaseLevelRegime.OROGENIC_HIGH_RELIEF);
+
+    public static final int ROOT_COUNT = ALPINE_ANTECEDENT_GORGE_OUTLET.ordinal() + 1;
+
+    AlpineSituation(String subsystem, String id, String label, BaseLevelRegime level) {
+        this(subsystem, id, label, level,
+                BoundaryPortContract.maskOf(HydroCryoPhase.DRY_EPHEMERAL, HydroCryoPhase.COLD_CHANNEL_RUNOFF),
+                BoundaryPortContract.maskOf(GrainClass.BEDROCK_MONOLITH, GrainClass.COARSE_BRAIDED_GRAVEL));
+    }
 
     private final String subsystemId;
     private final String situationId;

@@ -61,8 +61,9 @@ public final class V6AlpineMainBatchVerificationTest {
     }
 
     private static void verifyAll24JudgmentTreeLeavesReachable(GlaciatedAlpineModule alpine) {
-        check(AlpineSituation.values().length == 24, "Expected 24 AlpineSituation enum values");
-        check(alpine.declaredSituationIds().size() == 24, "GlaciatedAlpineModule must declare 24 situations");
+        check(AlpineSituation.ROOT_COUNT == 24, "Expected 24 original AlpineSituation roots");
+        check(alpine.declaredSituationIds().size() == AlpineSituation.values().length,
+                "The module must declare every root and every regional refinement");
         var tree = GlaciatedAlpineModule.situationTree();
         check(tree.leafRuleIds().size() == 24,
                 "Alpine Situation Judgment Tree must contain 24 distinct leaf rule IDs, got=" + tree.leafRuleIds().size());
@@ -417,7 +418,7 @@ public final class V6AlpineMainBatchVerificationTest {
                 3250.0, rock != ScientificRockType.LIMESTONE, 3, 1.2, 250.0, 1.4, 60.0,
                 normCrossTrough * 120.0, 120.0,
                 longProgress, 0.06, supraElaSupply, hangingAffinity, hangingAffinity * 90.0,
-                0.5, facetCount, 0.0, 0.0, LithologyProvenanceVector.single(rock)
+                0.5, facetCount, 0.0, 0.0, LithologyProvenanceVector.single(rock), null
         );
         return new AlpinePointContext(0, 0, crust, stress, magma, geo, litho, litho, climate, localElaM, skel, rawBedElevM);
     }

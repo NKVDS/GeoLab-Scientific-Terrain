@@ -119,6 +119,6 @@ public final class FrozenPreBatchTile {
     }
 
     public long estimatedBytes() {
-        return 64L * 1024L; // ~64 KiB per 2048m tile including arrays and object headers
+        return 64L * 1024L + (RegionalLandscape.from(fieldBus) == null ? 0 : RegionalLandscape.CACHE_BYTES);
     }
 }

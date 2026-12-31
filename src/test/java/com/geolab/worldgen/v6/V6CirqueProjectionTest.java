@@ -31,7 +31,7 @@ public final class V6CirqueProjectionTest {
         var reg = new V6ModuleRegistry().register(new GlaciatedAlpineModule());
         var spec = new V6ClimateDraftSpec("DESIGNATED_SYSTEM", GlaciatedAlpineModule.ID,
                 "Dc", 42.5, "Im-B", "w", "DEEPLY_INCISED_RANGE");
-        engine = new V6PipelineEngine(spec.resolveIdentity(73L, reg), reg);
+        engine = new V6PipelineEngine(spec.resolveIdentity(73L, reg, 11), reg);
         check(engine.identity().generationIdentity().endsWith("/terrain-11"), "Fresh-world route");
     }
 

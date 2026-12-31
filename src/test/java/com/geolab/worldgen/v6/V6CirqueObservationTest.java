@@ -20,7 +20,7 @@ public final class V6CirqueObservationTest {
         var registry = new V6ModuleRegistry().register(new GlaciatedAlpineModule());
         var spec = new V6ClimateDraftSpec("DESIGNATED_SYSTEM", GlaciatedAlpineModule.ID,
                 "Dc", 42.5, "Im-B", "w", "DEEPLY_INCISED_RANGE");
-        var engine = new V6PipelineEngine(spec.resolveIdentity(73, registry), registry);
+        var engine = new V6PipelineEngine(spec.resolveIdentity(73, registry, 11), registry);
         var found = V6ObservationSearch.searchSituation(engine, "tarn", .5, .5, 1024, WORLD, () -> false);
         check(found.status() == Status.FOUND && found.visitedDomains() < 24, "Nearby tarn search");
         var match = found.match().orElseThrow();

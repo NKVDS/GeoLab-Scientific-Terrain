@@ -36,7 +36,7 @@
   "geolab.command.natural_directory": "GeoLab TEST 检测目录（不代表地貌认证）：",
   "geolab.command.natural_unavailable": "自然 TEST 地貌定位暂不可用：尚未绑定独立观测的检测目录。",
   "geolab.title": "GeoLab",
-  "generator.geolab.v6_scientific_terrain": "科学地形生成系统（V6 科学唯物主义 · 冰川山地）",
+  "generator.geolab.v6_scientific_terrain": "科学地形生成系统（V6 科学唯物主义 · 高山高寒）",
   "generator.geolab.s2_seeded_alpine": "高山高寒科学地形（S2 种子主线）",
   "generator.geolab.scientific_region_terrain": "科学的区域地形",
   "generator.geolab.scientific_region_terrain_playable": "科学区域地形（V5 S1 可玩原型）",

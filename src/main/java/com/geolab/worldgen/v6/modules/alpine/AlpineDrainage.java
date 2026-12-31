@@ -113,10 +113,16 @@ public final class AlpineDrainage {
     private final TerrainSampler terrain;
     private final Map<WindowKey, Window> windows = new LinkedHashMap<>(MAX_CACHED_WINDOWS, 0.75f, true);
     private long builtWindows;
+    private final boolean regional;
 
     public AlpineDrainage(long seed, TerrainSampler terrain) {
+        this(seed, terrain, false);
+    }
+
+    AlpineDrainage(long seed, TerrainSampler terrain, boolean regional) {
         this.seed = seed;
         this.terrain = Objects.requireNonNull(terrain, "terrain");
+        this.regional = regional;
     }
 
     public ChannelSample sampleAt(int worldX, int worldZ) {
@@ -149,6 +155,9 @@ public final class AlpineDrainage {
                 double vz = edge.targetZ() - edge.sourceZ();
                 double t = Math.clamp(((worldX - edge.sourceX()) * vx + (worldZ - edge.sourceZ()) * vz)
                         / (edge.lengthM() * edge.lengthM()), 0.0, 1.0);
+                // Squaring hypot may make a terminal projection just below 1.0.
+                // Ceil would then place a descending final step one block too high.
+                if (regional && worldX == edge.targetX() && worldZ == edge.targetZ()) t = 1;
                 double dx = worldX - edge.sourceX() - t * vx;
                 double dz = worldZ - edge.sourceZ() - t * vz;
                 double distanceSq = dx * dx + dz * dz;
@@ -182,6 +191,11 @@ public final class AlpineDrainage {
                 int floor = edge.floorAt(t);
                 var cargo = t >= 1.0 - 1.0e-10 && edge.receiver() >= 0
                         ? window.cargo[edge.receiver()] : window.cargo[index];
+                // At a shared node the receiving window owns the local mixture even if
+                // the nearest terminal arm approached from a different window.
+                if (regional && worldX == edge.targetX() && worldZ == edge.targetZ()) {
+                    cargo = windowForNode(cellX, cellZ).cargo[localIndex(cellX, cellZ)];
+                }
                 nearest = new ChannelSample(edge.id(), floor, floor + 1,
                         vx / edge.lengthM(), vz / edge.lengthM(),
                         (edge.sourceFloorY() - edge.targetFloorY()) / edge.lengthM(),
@@ -350,16 +364,32 @@ public final class AlpineDrainage {
                 TerrainPoint point = sample(x, z, samples);
                 if (!wetEligible(point) || point.bedrockY() < floor + 1
                         || point.bedrockY() - floor > MAX_INCISION_M) return false;
+                int bankHead = regional ? bankHead(edge, null, x, z, floor) : floor + 1;
                 for (int neighbor = 0; neighbor < 4; neighbor++) {
                     int nx = x + NEIGHBOR_X[neighbor];
                     int nz = z + NEIGHBOR_Z[neighbor];
                     double nt = projection(edge, nx, nz);
                     if (distanceSq(edge, nx, nz, nt) <= CHANNEL_RADIUS_M * CHANNEL_RADIUS_M) continue;
-                    if (sample(nx, nz, samples).bedrockY() < floor + 1) return false;
+                    if (sample(nx, nz, samples).bedrockY() < bankHead) return false;
                 }
             }
         }
         return true;
+    }
+
+    // Native water can spill around the corner of a descending step. A bank
+    // must support the higher incoming head, even where the local bed is lower.
+    private static int bankHead(Edge edge, Braid branch, int x, int z, int floor) {
+        int head = floor + 1;
+        for (int i = 0; i < 4; i++) {
+            int nx = x + NEIGHBOR_X[i], nz = z + NEIGHBOR_Z[i];
+            double t = projection(edge, nx, nz);
+            if (distanceSq(edge, nx, nz, t) <= CHANNEL_RADIUS_M * CHANNEL_RADIUS_M
+                    || (branch != null && insideBranch(edge, branch, nx, nz, t))) {
+                head = Math.max(head, edge.floorAt(t) + 1);
+            }
+        }
+        return head;
     }
 
     private TerrainPoint sample(int x, int z, int[] count) {
@@ -410,12 +440,13 @@ public final class AlpineDrainage {
                 if (!wetEligible(point) || !point.alluvial() || point.bedrockY() < floor + 1
                         || point.bedrockY() - floor > MAX_INCISION_M) return false;
                 if (Math.abs(branch.lateral(t)) > CHANNEL_RADIUS_M + branch.radius() + 1) separateCells++;
+            int bankHead = regional ? bankHead(edge, branch, x, z, floor) : floor + 1;
                 for (int i = 0; i < 4; i++) {
                     int nx = x + NEIGHBOR_X[i], nz = z + NEIGHBOR_Z[i];
                     double nt = projection(edge, nx, nz);
                     if (distanceSq(edge, nx, nz, nt) <= CHANNEL_RADIUS_M * CHANNEL_RADIUS_M
                             || insideBranch(edge, branch, nx, nz, nt)) continue;
-                    if (sample(nx, nz, samples).bedrockY() < floor + 1) return false;
+                    if (sample(nx, nz, samples).bedrockY() < bankHead) return false;
                 }
             }
         }

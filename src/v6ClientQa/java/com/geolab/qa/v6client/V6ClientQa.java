@@ -235,7 +235,7 @@ public final class V6ClientQa {
         check(level.getHeight() == 8192 && level.getMinY() == -2048, "Wrong native world container");
         var selected = V6ScenicSpawn.findAerial(engine, 0, 0, () -> false).orElseThrow();
         // Revisit the original monolith regardless of how the player-facing search ranks it.
-        station = seed == 73L ? new V6ScenicSpawn.AerialView(303, 2968, -303,
+        station = seed == 73L && !engine.identity().usesRegionalLandforms() ? new V6ScenicSpawn.AerialView(303, 2968, -303,
                 engine.projectColumn(223, -303)) : selected;
         int px = station.summit().worldX();
         int pz = station.summit().worldZ();

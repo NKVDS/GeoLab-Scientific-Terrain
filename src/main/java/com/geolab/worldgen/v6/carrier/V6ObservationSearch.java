@@ -46,8 +46,8 @@ public final class V6ObservationSearch {
         labels.put("horn", "角峰全族 (对称/偏斜/窄岩塔/宽基多面角峰)");
         labels.put("broad_summit_cap", "低冰蚀缓倾硬岩宽钝峰帽");
         labels.put("tarn", "退冰过深无造墙冰斗湖");
-        labels.put("semi_ablated_glacier", "半消融冰川全族 (洁净退缩/表碛覆盖/高地热塌陷)");
-        labels.put("geothermal_glacier", "高地热加速底融塌陷半消融冰川");
+        labels.put("semi_ablated_glacier", "消融冰舌区（洁净、覆碛、地热异常）");
+        labels.put("geothermal_glacier", "地热异常冰川区");
         labels.put("u_trough", "抛物线型 U 形冰川槽谷与岩槛阶地");
         labels.put("moraine", "物源守恒终碛/退缩碛弧垄");
         SITUATION_LABELS = Collections.unmodifiableMap(labels);
@@ -273,6 +273,11 @@ public final class V6ObservationSearch {
 
     private static boolean matchesSituationKey(String key, NodeWitness col) {
         String sitId = col.situationId();
+        if (col.netIceM() <= 0 && (sitId.endsWith("active_valley_glacier_trunk")
+                || sitId.endsWith("clean_retreating_ablation_tongue")
+                || sitId.endsWith("debris_mantled_semi_ablated_glacier")
+                || sitId.endsWith("geothermal_enhanced_collapsing_glacier")
+                || sitId.endsWith("accumulation_firn_cirque"))) return false;
         if (sitId.equals("geolab:alpine/" + key)) return true;
         return switch (key) {
             case "horn" -> sitId.endsWith("_horn");

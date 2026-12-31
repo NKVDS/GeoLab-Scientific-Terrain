@@ -81,6 +81,19 @@ public final class V6PlanetaryClimateSampler {
             case "F" -> 18.0;
             default -> 14.0;
         } + 0.12 * effectiveAbsLat;
+        if (identity.usesRegionalLandforms()) {
+            // Reference lowlands, before the elevation adjustment. Preserve a
+            // short subarctic summer and a polar warmest month below 10 C.
+            switch (identity.climateThermalCode()) {
+                case "F" -> seasonalAmpC = 10.5;
+                case "E" -> {
+                    meanSeaLevelTempC -= 9.0;
+                    seasonalAmpC = 20.0;
+                }
+                case "Do" -> seasonalAmpC = 10.0;
+                case "Dc" -> seasonalAmpC = 17.5;
+            }
+        }
 
         double baseIm = switch (identity.moistureClass()) {
             case "Im-A" -> 125.0;
@@ -98,16 +111,7 @@ public final class V6PlanetaryClimateSampler {
         double lapseRate = 0.00555 + dryness01 * 0.00145;
 
         // Scientific Equilibrium Line Altitude (ELA_0) consistent with V6 Spec 06 §1
-        double zoneBaseElaM = switch (identity.climateThermalCode()) {
-            case "A" -> 4620.0;
-            case "B" -> 4550.0;
-            case "C" -> 4180.0;
-            case "Do" -> 2720.0;
-            case "Dc" -> 3520.0;
-            case "E" -> 2050.0;
-            case "F" -> 1080.0;
-            default -> 3500.0;
-        };
+        double zoneBaseElaM = climateBeltElaM(identity.climateThermalCode());
         double moistureElaShiftM = switch (identity.moistureClass()) {
             case "Im-A" -> -280.0;
             case "Im-B" -> -60.0;
@@ -124,7 +128,7 @@ public final class V6PlanetaryClimateSampler {
         double baselineElaM = V6DeterministicHash.clamp(
                 zoneBaseElaM + moistureElaShiftM + seasonElaShiftM - latDeltaDeg * 48.0
                         + 75.0 * V6DeterministicHash.gradientNoise2D(waveSeed ^ 0x66FCL, worldX / 7500.0, worldZ / 7500.0),
-                750.0, 4880.0);
+                750.0, identity.usesRegionalLandforms() ? 6400.0 : 4880.0);
 
         return new FoundationFieldBus.PlanetaryClimateSample(
                 latDeg,
@@ -140,5 +144,18 @@ public final class V6PlanetaryClimateSampler {
                 identity.moistureClass(),
                 identity.seasonCode()
         );
+    }
+
+    static double climateBeltElaM(String belt) {
+        return switch (belt) {
+            case "A" -> 4620.0;
+            case "B" -> 4550.0;
+            case "C" -> 4180.0;
+            case "Do" -> 2720.0;
+            case "Dc" -> 3520.0;
+            case "E" -> 2050.0;
+            case "F" -> 1080.0;
+            default -> 3500.0;
+        };
     }
 }

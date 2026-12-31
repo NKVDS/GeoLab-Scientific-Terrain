@@ -565,7 +565,7 @@ public final class ScientificTerrainPresetScreen extends Screen {
                     .tooltip(Tooltip.create(Component.literal(canCommit
                             ? (isLegacyS2Mode()
                                 ? "四项科学自洽门禁全检通过，将世界主生成器替换为 S2 种子驱动高山管线"
-                                : "四项科学自洽门禁全检通过，将世界主生成器锁定为 V6 科学唯物主义冰川山地管线")
+                                : "四项科学自洽门禁全检通过，将世界主生成器锁定为 V6 科学唯物主义高山高寒管线")
                             : "科学自洽检验未通过，请检查前置配置")))
                     .build();
             commitBtn.active = canCommit;

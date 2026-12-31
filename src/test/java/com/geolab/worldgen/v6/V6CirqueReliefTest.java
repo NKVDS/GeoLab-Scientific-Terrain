@@ -19,7 +19,8 @@ public final class V6CirqueReliefTest {
         var registry = new V6ModuleRegistry().register(module);
         var draft = new V6ClimateDraftSpec("DESIGNATED_SYSTEM", module.moduleId(), "Dc", 42.5, "Im-B", "w",
                 "DEEPLY_INCISED_RANGE");
-        var id = draft.resolveIdentity(73L, registry);
+        // The documented 7 -> 8 steps belong to the archived field family.
+        var id = draft.resolveIdentity(73L, registry, 11);
         var fields = new V6GeophysicalFieldSampler(id, module.designatedEnvelopeFor(
                 id.climateThermalCode(), id.moistureClass(), id.mountainSkeleton()), 0);
 

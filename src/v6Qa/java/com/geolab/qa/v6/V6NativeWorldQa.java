@@ -222,9 +222,9 @@ public final class V6NativeWorldQa {
                 Class.forName("com.geolab.worldgen.v6.carrier.V6NativeCarrierRegression")
                         .getMethod("run", ServerLevel.class, V6ChunkGenerator.class)
                         .invoke(null, level, generator);
-                verifyReach(73L, "Dc", 43.0, "Im-C", "w", "DEEPLY_INCISED_RANGE", -7709, -3758, "icefall");
-                verifyReach(74L, "A", 8.0, "Im-A", "f", "DEEPLY_INCISED_RANGE", -7135, 7163, "cascade");
-                verifyReach(51338L, "Do", 46.5, "Im-A", "f", "ELEVATED_ALPINE_PLATEAU", 71, -1858, "medial");
+                verifyReach(54012L, "F", 71.0, "Im-C", "f", "DEEPLY_INCISED_RANGE", -2423, -4257, "icefall");
+                verifyReach(74L, "A", 8.0, "Im-A", "f", "DEEPLY_INCISED_RANGE", 547, 70, "cascade");
+                verifyReach(51338L, "Do", 46.5, "Im-A", "f", "ELEVATED_ALPINE_PLATEAU", -715, 565, "medial");
             }
             put("spawn", spawn.getX() + "," + spawn.getY() + "," + spawn.getZ());
             put("nearest_summit", summit.getX() + "," + summit.getY() + "," + summit.getZ());

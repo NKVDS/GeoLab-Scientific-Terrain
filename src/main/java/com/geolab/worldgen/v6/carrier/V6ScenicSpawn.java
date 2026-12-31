@@ -39,6 +39,7 @@ public final class V6ScenicSpawn {
     private static final int[] BENCH_OFFSETS = {0, -8, 8, -14, 14};
     private static final double EYE_OFFSET = 2.62;
     private static final Set<String> SUMMIT_SITUATIONS = Set.of(
+            AlpineSituation.STRUCTURAL_SUMMIT.situationId(),
             AlpineSituation.SYMMETRIC_PYRAMIDAL_HORN.situationId(),
             AlpineSituation.ASYMMETRIC_SKEWED_HORN.situationId(),
             AlpineSituation.TALL_NARROW_MONOLITH_HORN.situationId(),

@@ -57,7 +57,7 @@ public final class V6AlpineMicroformsTest {
         int thickGeothermalIce = 0;
         int maximumCavity = 0;
         for (long seed : new long[] {73L, 50_001L, 51_338L, 54_012L}) {
-            var id = draft.resolveIdentity(seed, registry);
+            var id = draft.resolveIdentity(seed, registry, 11);
             var bus = new V6GeophysicalFieldSampler(id,
                     module.designatedEnvelopeFor(id.climateThermalCode(), id.moistureClass(), id.mountainSkeleton()), 0);
             var synthesizer = module.createSynthesizer(id);
@@ -151,7 +151,7 @@ public final class V6AlpineMicroformsTest {
         for (long seed : new long[] {73L, 50_001L, 51_338L, 74L, 50_002L}) {
             if (seed == 74L) draft = new V6ClimateDraftSpec("DESIGNATED_SYSTEM", GlaciatedAlpineModule.ID,
                     "A", 8.0, "Im-A", "f", "DEEPLY_INCISED_RANGE");
-            var id = draft.resolveIdentity(seed, registry);
+            var id = draft.resolveIdentity(seed, registry, 11);
             var bus = new V6GeophysicalFieldSampler(id,
                     module.designatedEnvelopeFor(id.climateThermalCode(), id.moistureClass(), id.mountainSkeleton()), 0);
             var synthesizer = module.createSynthesizer(id);
@@ -258,7 +258,7 @@ public final class V6AlpineMicroformsTest {
         String firstPond = null;
         for (int scenario = 0; scenario < drafts.length; scenario++) {
             long seed = 50_001L + scenario * 1337L;
-            var id = drafts[scenario].resolveIdentity(seed, registry);
+            var id = drafts[scenario].resolveIdentity(seed, registry, 11);
             var bus = new V6GeophysicalFieldSampler(id,
                     module.designatedEnvelopeFor(id.climateThermalCode(), id.moistureClass(), id.mountainSkeleton()), 0);
             var synthesizer = module.createSynthesizer(id);
@@ -391,9 +391,9 @@ public final class V6AlpineMicroformsTest {
         check(minFirnIce < maxFirnIce && exposedFirnBedrock > 0,
                 "Accumulation cirques must vary from firn/ice pockets to exposed bedrock around their margins");
         check(openTarnShorelines == 0, "Natural tarn water must meet an equally wet neighbor or a solid bedrock shoreline");
-        check(situations.size() == AlpineSituation.values().length,
-                "Every declared alpine situation must occur in real seeded terrain; missing="
-                        + java.util.Arrays.stream(AlpineSituation.values()).map(AlpineSituation::situationId)
+        check(situations.size() == AlpineSituation.ROOT_COUNT,
+                "All 24 historical roots must occur in archived format 11; missing="
+                        + java.util.Arrays.stream(AlpineSituation.values()).limit(AlpineSituation.ROOT_COUNT).map(AlpineSituation::situationId)
                                 .filter(id -> !situations.containsKey(id)).toList());
         check(boulderSurfaces > 0 && crevassesOrRunnels > 0,
                 "Natural witnesses include provenance-conserved boulders and exposed glacier ice");
@@ -551,7 +551,7 @@ public final class V6AlpineMicroformsTest {
         var skeleton = new SkeletonSample(3900.0, 2600.0, 180.0, 0.14, 0.1, 0.1,
                 3100.0, true, 3, 2.1, 260.0, 1.55, 64.0,
                 cross, 100.0, progress, 0.08, 0.76, 0.16, 5.0,
-                0.5, 4, 0.0, 0.0, LithologyProvenanceVector.single(ScientificRockType.GNEISS));
+                0.5, 4, 0.0, 0.0, LithologyProvenanceVector.single(ScientificRockType.GNEISS), null);
         return new AlpinePointContext(x, z, crust, stress, magma, geothermal, lithology, lithology,
                 climate, 3100.0, skeleton, 3000.0);
     }

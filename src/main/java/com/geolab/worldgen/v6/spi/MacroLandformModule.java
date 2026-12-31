@@ -95,6 +95,9 @@ public interface MacroLandformModule {
     /** Exhaustive list of concrete situation &amp; edge-case leaf IDs declared by this module. */
     List<String> declaredSituationIds();
 
+    /** Stable manifest arity. Additional format-specific refinements use the terrain version. */
+    default int manifestRootCount() { return declaredSituationIds().size(); }
+
     /** Creates a thread-safe stateless or immutable-config domain synthesizer for the bound world. */
     DomainSynthesizer createSynthesizer(V6WorldIdentity worldIdentity);
 

@@ -76,13 +76,13 @@ public final class V6NativeCarrierRegression {
         verifyMixedBasalIsolation(chunk);
         int[] waterKinds = verifyWaterColumns(chunk, columns);
         verifyWaterFixture(level, generator, 73L, "Dc", 43.0, "Im-C", "w", "DEEPLY_INCISED_RANGE",
-                1750, 1364, SurfaceWaterKind.FLOWING, null, waterKinds);
+                1378, 1122, SurfaceWaterKind.FLOWING, null, waterKinds);
         verifyWaterFixture(level, generator, 51338L, "Do", 46.5, "Im-A", "f", "ELEVATED_ALPINE_PLATEAU",
-                1098, -1883, SurfaceWaterKind.STANDING, null, waterKinds);
+                1705, -117, SurfaceWaterKind.STANDING, null, waterKinds);
         verifyWaterFixture(level, generator, 73L, "Dc", 42.5, "Im-B", "w", "DEEPLY_INCISED_RANGE",
-                -421, -358, SurfaceWaterKind.STANDING, AlpineCirqueBasin.State.TARN, waterKinds);
+                -195, 82, SurfaceWaterKind.STANDING, AlpineCirqueBasin.State.TARN, waterKinds);
         verifyWaterFixture(level, generator, 73L, "Dc", 42.5, "Im-B", "w", "DEEPLY_INCISED_RANGE",
-                -473, -885, SurfaceWaterKind.NONE, AlpineCirqueBasin.State.PERMEABLE, waterKinds);
+                -840, -720, SurfaceWaterKind.NONE, AlpineCirqueBasin.State.PERMEABLE, waterKinds);
         verifyPortalFixture(level, generator);
         require(waterKinds[SurfaceWaterKind.NONE.ordinal()] > 0
                         && waterKinds[SurfaceWaterKind.FLOWING.ordinal()] > 0
@@ -147,9 +147,9 @@ public final class V6NativeCarrierRegression {
     }
 
     private static void verifyPortalFixture(ServerLevel level, V6ChunkGenerator host) {
-        var generator = fixtureGenerator(host, 51338L, "Dc", 43.0, "Im-C", "w", "DEEPLY_INCISED_RANGE");
+        var generator = fixtureGenerator(host, 73L, "Do", 46.5, "Im-A", "f", "ELEVATED_ALPINE_PLATEAU");
         var engine = generator.pipelineEngine().orElseThrow();
-        var column = engine.projectColumn(467, -677);
+        var column = engine.projectColumn(-3559, 3359);
         int iceBase = column.mineralGroundTopY();
         require(column.subglacialCavityBlocks() >= 2
                         && column.iceThicknessBlocks() - column.subglacialCavityBlocks() >= 4,
@@ -173,7 +173,7 @@ public final class V6NativeCarrierRegression {
         var meltwater = new BlockPos(start.getX(), iceBase + 1, start.getZ());
         require(portalChunk(level, generator, nativeChunks, meltwater).getBlockState(meltwater).is(Blocks.WATER),
                 "native portal must contain the basal meltwater layer");
-        GeoLab.LOGGER.info("GEOLAB_V6_NATIVE_PORTAL_OK seed=51338 x={} z={} air_path_blocks={} roof_blocks=4 basal_water=true private_chunks={} block_assertions={}",
+        GeoLab.LOGGER.info("GEOLAB_V6_NATIVE_PORTAL_OK seed=73 x={} z={} air_path_blocks={} roof_blocks=4 basal_water=true private_chunks={} block_assertions={}",
                 column.worldX(), column.worldZ(), pathBlocks, nativeChunks.size(), pathBlocks + 5);
         engine.invalidateCaches();
     }

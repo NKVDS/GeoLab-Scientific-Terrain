@@ -69,14 +69,14 @@ public final class V6AlpineGeometryRegressionTest {
         var draft = new com.geolab.worldgen.v6.core.V6ClimateDraftSpec("DESIGNATED_SYSTEM",
                 com.geolab.worldgen.v6.core.V6WorldIdentity.GLACIATED_ALPINE_ID,
                 "Dc", 42.5, "Im-B", "w", "DEEPLY_INCISED_RANGE");
-        var identity = draft.resolveIdentity(73L, registry);
+        var identity = draft.resolveIdentity(73L, registry, 11);
         var field = new V6GeophysicalFieldSampler(identity,
                 module.designatedEnvelopeFor(identity.climateThermalCode(), identity.moistureClass(),
                         identity.mountainSkeleton()), 0);
         var synthesizer = module.createSynthesizer(identity);
         var basinFields = new V6GeophysicalFieldSampler(new com.geolab.worldgen.v6.core.V6ClimateDraftSpec(
                 "DESIGNATED_SYSTEM", module.moduleId(), "Dc", 43.0, "Im-C", "w", "DEEPLY_INCISED_RANGE")
-                .resolveIdentity(50001L, registry), module.designatedEnvelopeFor("Dc", "Im-C", "DEEPLY_INCISED_RANGE"), 0);
+                .resolveIdentity(50001L, registry, 11), module.designatedEnvelopeFor("Dc", "Im-C", "DEEPLY_INCISED_RANGE"), 0);
         var basin = TectonicSkeletonExtractor.evaluatePoint(basinFields, 1424, -266, Geometry.VALLEY);
         check(basin.continuousBedrockElevationM() < basin.skeleton().cirqueSpillSillM(),
                 "The relict cirque must not be filled by the revised summit");

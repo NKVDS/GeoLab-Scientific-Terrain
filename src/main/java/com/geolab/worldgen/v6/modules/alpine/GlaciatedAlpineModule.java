@@ -8,6 +8,7 @@ import com.geolab.worldgen.v6.mainbatch.CirqueErosion.Site;
 import com.geolab.worldgen.v6.mainbatch.FrozenSituationDomain;
 import com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor;
 import com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor.SkeletonSample;
+import com.geolab.worldgen.v6.prebatch.RegionalLandscape;
 import com.geolab.worldgen.v6.modules.alpine.AlpineMicroforms.PondCandidate;
 import com.geolab.worldgen.v6.modules.alpine.AlpineMicroforms.PondLayout;
 import com.geolab.worldgen.v6.modules.alpine.AlpineMicroforms.PondSurface;
@@ -95,12 +96,12 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
 
     @Override
     public String displayNameZh() {
-        return "冰川山地自然地理系统 (V6 科学唯物主义第一期)";
+        return "高山高寒综合区域";
     }
 
     @Override
     public String displayNameEn() {
-        return "Glaciated Alpine Geomorphic System (V6 Phase 1)";
+        return "High mountain and cold alpine landscapes";
     }
 
     @Override
@@ -143,9 +144,11 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
 
     @Override
     public PortAcceptanceSpec systemEntryAcceptance() {
+        // A local witness can be a flat basin floor. Directed water connections
+        // are checked separately for a strictly descending hydraulic grade.
         return new PortAcceptanceSpec(
                 ID,
-                0.01,
+                0.0,
                 1.80,
                 450.0,
                 BoundaryPortContract.maskOf(
@@ -165,6 +168,9 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                         BaseLevelRegime.PIEDMONT_TRANSITION_BREAK)
         );
     }
+
+    @Override
+    public int manifestRootCount() { return AlpineSituation.ROOT_COUNT; }
 
     @Override
     public List<String> declaredSituationIds() {
@@ -827,6 +833,18 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                     clastRock = skel.upstreamProvenance().sampleClast(colHash ^ 0x88DDL);
                     clastBlocks = 1;
                 }
+                case FLUVIAL_VALLEY -> {
+                    if (slopeTan < 0.5 && skel.troughCrossDistM() < skel.troughHalfWidthM() * 0.45) {
+                        depositType = ScientificDepositType.ALLUVIAL_GRAVEL;
+                        depositBlocks = 1;
+                    }
+                }
+                case STRUCTURAL_SUMMIT, STRUCTURAL_COL, BEDROCK_SPUR -> {
+                    if (slopeTan < 0.38 && rand01 < 0.42) {
+                        depositType = ScientificDepositType.WEATHERED_REGOLITH;
+                        depositBlocks = 1;
+                    }
+                }
                 case PARABOLIC_U_TROUGH, STEPPED_RIEGEL_AND_PATERNOSTER_BASINS, HANGING_TRIBUTARY_MOUTH -> {
                     if (situation == AlpineSituation.STEPPED_RIEGEL_AND_PATERNOSTER_BASINS && exactBedLitho.ucsMpa() >= 195.0) {
                         // Striated bare rock riegel bar
@@ -936,6 +954,10 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                 if (aboveSnowlineM > 0.0 && slopeTan < SNOW_SHEDDING_TAN && climate.moistureIndexIm() > -45.0) {
                     double snowDepthM = V6DeterministicHash.clamp(
                             (aboveSnowlineM / 380.0) * (1.15 - 0.65 * slopeTan), 0.0, 3.2);
+                    if (skel.region() != null) {
+                        var snapshot = RegionalLandscape.normal(climate, surfaceElevM, RegionalLandscape.referenceMonth(climate));
+                        snowDepthM *= 0.20 + 0.80 * snapshot.snowFraction();
+                    }
                     if (sculptedCrowns && skel.distToSummitM() < 200.0) {
                         double wind = Math.hypot(climate.windU(), climate.windV());
                         double lee = -((hEast - rawBedElevM) * climate.windU()
@@ -1016,12 +1038,31 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
 
         private AlpineSituation resolveSituation(AlpinePointContext ctx,
                 TectonicSkeletonExtractor.SummitStyle summitStyle, AlpineCirqueBasin basin) {
+            if (ctx.skel().region() != null && basin != null) {
+                int x = ctx.worldX(), z = ctx.worldZ();
+                if (basin.wetAt(x, z)) return AlpineSituation.OVERDEEPENED_TARN_CIRQUE;
+                if (basin.shoreAt(x, z) || basin.spillwayAt(x, z)) return AlpineSituation.CIRQUE_MARGIN;
+                if (basin.controlsSurfaceAt(x, z) || (x == basin.report().site().x() && z == basin.report().site().z())) {
+                    return switch (basin.report().state()) {
+                        case UNRESOLVED -> AlpineSituation.UNRESOLVED_BASIN;
+                        case ICE_BOUND -> AlpineSituation.FROZEN_BASIN;
+                        case INFILLED -> AlpineSituation.INFILLED_BASIN;
+                        case WATER_DEFICIT -> basin.report().budget().net() > -0.20 * basin.report().footprintM2()
+                                ? AlpineSituation.SEASONAL_BASIN : AlpineSituation.BREACHED_OR_PERMEABLE_DRY_CIRQUE;
+                        default -> AlpineSituation.BREACHED_OR_PERMEABLE_DRY_CIRQUE;
+                    };
+                }
+            }
             if (basin != null && basin.controlsSurfaceAt(ctx.worldX(), ctx.worldZ())) {
                 return basin.wetAt(ctx.worldX(), ctx.worldZ()) ? AlpineSituation.OVERDEEPENED_TARN_CIRQUE
                         : AlpineSituation.BREACHED_OR_PERMEABLE_DRY_CIRQUE;
             }
             var skel = ctx.skel();
             if (revisedTerrain && skel.distToSummitM() <= 58.0) {
+                if (skel.region() != null && summitStyle != TectonicSkeletonExtractor.SummitStyle.BROAD_CAP
+                        && (skel.region().erodedSides() < 3 || skel.cirqueOpeningCount() < 3)) {
+                    return AlpineSituation.STRUCTURAL_SUMMIT;
+                }
                 return switch (summitStyle) {
                     case BROAD_CAP -> AlpineSituation.LOW_GLACIATION_BROAD_SUMMIT_CAP;
                     case NARROW_MONOLITH -> AlpineSituation.TALL_NARROW_MONOLITH_HORN;
@@ -1032,6 +1073,32 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
             }
             if (cirqueBasins) {
                 var candidate = REVISED_SITUATION_TREE.evaluatePayload(ctx);
+                if (skel.region() != null) {
+                    var evidence = skel.region();
+                    boolean glacial = evidence.inheritedScour() >= 0.10;
+                    if (candidate == AlpineSituation.KNIFE_EDGED_ARETE && !evidence.opposedHeadwalls()) {
+                        return AlpineSituation.BEDROCK_SPUR;
+                    }
+                    if (candidate == AlpineSituation.GLACIAL_COL_SADDLE && !evidence.opposedHeadwalls()) {
+                        return AlpineSituation.STRUCTURAL_COL;
+                    }
+                    if (candidate == AlpineSituation.OVERDEEPENED_TARN_CIRQUE) return AlpineSituation.UNRESOLVED_BASIN;
+                    if (candidate == AlpineSituation.HANGING_TRIBUTARY_MOUTH && skel.hangingDropM() < 6) {
+                        candidate = AlpineSituation.PARABOLIC_U_TROUGH;
+                    }
+                    if (!glacial) {
+                        return switch (candidate) {
+                            case TALUS_CONES_AND_COLLUVIAL_APRONS, RELICT_ROCK_GLACIER_TONGUE,
+                                    ASYMMETRIC_STRUCTURAL_RIDGE, BEDROCK_SPUR, STRUCTURAL_COL -> candidate;
+                            default -> AlpineSituation.FLUVIAL_VALLEY;
+                        };
+                    }
+                    if (evidence.history().supply() < 0.10 && skel.supraElaIceSupply() < 0.10
+                            && (candidate == AlpineSituation.ACCUMULATION_FIRN_CIRQUE
+                            || candidate == AlpineSituation.HANGING_SIDE_CIRQUE)) {
+                        return AlpineSituation.BREACHED_OR_PERMEABLE_DRY_CIRQUE;
+                    }
+                }
                 return candidate == AlpineSituation.OVERDEEPENED_TARN_CIRQUE
                         ? AlpineSituation.BREACHED_OR_PERMEABLE_DRY_CIRQUE : candidate;
             }
@@ -1046,7 +1113,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
 
         private static boolean drainageEligible(AlpineSituation situation) {
             return switch (situation) {
-                case PARABOLIC_U_TROUGH, STEPPED_RIEGEL_AND_PATERNOSTER_BASINS,
+                case FLUVIAL_VALLEY, PARABOLIC_U_TROUGH, STEPPED_RIEGEL_AND_PATERNOSTER_BASINS,
                      HANGING_TRIBUTARY_MOUTH, PROGLACIAL_BRAIDED_OUTWASH_HEAD,
                      ALPINE_ANTECEDENT_GORGE_OUTLET -> true;
                 default -> false;
@@ -1152,8 +1219,10 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                                 waterBalance, drainageEligible(situation), lithology.rockType(), alluvial,
                                 alpineReaches && situation == AlpineSituation.HANGING_TRIBUTARY_MOUTH
                                         ? skeleton.hangingDropM() : 0.0,
-                                climate.meanSeaLevelTempC() - climate.lapseRateCPerM() * elevation <= -3.0);
-                    });
+                                context.skel().region() != null
+                                        ? RegionalLandscape.normal(climate, elevation, RegionalLandscape.referenceMonth(climate)).meanC() <= -3
+                                        : climate.meanSeaLevelTempC() - climate.lapseRateCPerM() * elevation <= -3.0);
+                    }, RegionalLandscape.from(bus) != null);
                     current = new DrainageEntry(bus, network);
                     drainageEntry = current;
                 }
