@@ -113,7 +113,7 @@ final class IceBody {
         }
     }
 
-    static void write(V6PipelineEngine engine, int x, int z, Path dir) throws IOException {
+    static Result write(V6PipelineEngine engine, int x, int z, Path dir) throws IOException {
         Result result = trace(engine, x, z, MAX_AREA);
         Files.createDirectories(dir);
         columns(dir.resolve("ice.csv"), result.ice);
@@ -130,6 +130,7 @@ final class IceBody {
         System.out.printf(Locale.ROOT, "V6_ICE_BODY_OK seed=%d x=%d z=%d format=%d area=%d volume=%d mean=%.3f max=%d cavity=%d chunks=%d%n",
                 id.worldSeed(), x, z, id.formatVersion(), result.ice.size(), result.volume(), result.mean(),
                 result.maximum(), result.cavities(), result.chunks);
+        return result;
     }
 
     private static void columns(Path path, List<Stack> stacks) throws IOException {

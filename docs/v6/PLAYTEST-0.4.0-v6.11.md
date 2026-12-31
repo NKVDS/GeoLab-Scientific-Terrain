@@ -70,6 +70,6 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
   build/margins10/firn build/block10 build/margins11/firn build/block11 build/compare.html
 ```
 
-历史格式 1–10 共 44,544 根柱回放一致。页面脚本用 Node 模拟切片与分界线输入，未验证实际浏览器。NeoForm Runtime 2.0.27 官方仓库在本环境返回 HTTP 403，完整 NeoForge 构建、NBT、实际运行、重开、流体行为与飞行性能仍待验证。Native checks and in-game validation remain pending.
+历史格式 1–10 共 44,544 根柱回放一致。三维对照页在离线 Chromium 156 中回读 72 根柱，测试了 1366 与 390 像素宽度、分界线两端和 (285, −853) 处的 3 → 0 m 变化。NeoForm Runtime 2.0.27 官方仓库在本环境返回 HTTP 403，完整 NeoForge 构建、NBT、实际运行、重开、流体行为与飞行性能仍待验证。Native checks and in-game validation remain pending.
 
 [构建 / Build](../../gradle.properties) · [状态 / Status](README.md) · [AGPL-3.0-only](../../LICENSE)

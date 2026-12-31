@@ -32,8 +32,8 @@ final class V6Model {
     public static void main(String[] args) throws Exception {
         boolean verify = args.length == 1 && args[0].equals("verify");
         boolean pack = args.length == 2 && args[0].equals("survey-jar");
-        if (!verify && !pack && (args.length == 0 || !Set.of("ice", "water", "survey", "locate", "explain", "--help").contains(args[0]))) {
-            throw new IllegalArgumentException("Use java tools/V6Model.java verify, survey, water, ice, locate, explain or survey-jar output.jar");
+        if (!verify && !pack && (args.length == 0 || !Set.of("ice", "ice-grid", "water", "survey", "locate", "explain", "--help").contains(args[0]))) {
+            throw new IllegalArgumentException("Use java tools/V6Model.java verify, survey, water, ice, ice-grid, locate, explain or survey-jar output.jar");
         }
         var targets = verify ? TESTS : List.of(APP);
         Path output = Files.createDirectories(Path.of("build/v6-model"));

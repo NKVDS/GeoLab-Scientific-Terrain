@@ -1,0 +1,230 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeoLab · 冰体测量图集</title>
+<style>
+:root{color-scheme:light;--paper:#f7f6f0;--dark:#16383c;--teal:#056c74;--orange:#b34d25;--rule:#ccd6cf;--dim:#526a69}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--dark);font:15px/1.6 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1280px;margin:auto;padding:30px 4vw}
+header,footer,.flex{display:flex;align-items:center;justify-content:space-between;gap:.8em;flex-wrap:wrap}
+header{border-bottom:1px solid var(--dark);padding-bottom:1em;letter-spacing:.07em;font-size:.84rem;color:var(--teal);font-weight:650}
+h1,h2,p{margin:0} h1{font-size:clamp(1.8rem,3.4vw,3rem);line-height:1.25;letter-spacing:-.025em;margin:.65em 0 .28em}
+h2{font-size:1.2rem} p,small,footer{color:var(--dim)} small{font-size:.83rem}
+section{margin:1.5rem 0;display:grid;grid-template-columns:minmax(0,1.75fr) minmax(282px,1fr);gap:2rem;align-items:start}
+article,aside{min-width:0}
+select,button{font:inherit;color:var(--dark);cursor:pointer;background:transparent;border:1px solid #91aaa5;border-radius:5px;padding:.4em .65em;max-width:100%}
+button:hover,button:focus-visible{color:#fff;background:var(--teal)}
+button:disabled{opacity:.4;cursor:default}
+.controls{display:flex;gap:.7em;align-items:center;flex-wrap:wrap;padding:1em 0}
+label{display:flex;gap:.5em;align-items:center;font-size:.95rem}
+canvas{display:block;width:100%;height:auto;cursor:crosshair;touch-action:manipulation}
+#map{border:1px solid var(--rule);background:#eaece4}
+#section{margin:.55em 0;border:1px solid var(--rule);background:#fff}
+#focus{letter-spacing:.03em;font-size:.82em;font-weight:600;color:var(--dark)}
+.legend{display:flex;gap:.6em;align-items:center;font-size:.8em;color:var(--dim);padding:.5em 0}
+.scale{height:9px;flex:1;background:linear-gradient(to right,#95d9d1,#198c9b,#173966);border-radius:2px}
+.dot{color:var(--orange)}
+aside{border-top:2px solid var(--dark);padding-top:.75em}
+#flag{font-size:.8rem;color:var(--orange);font-weight:600}
+dl{margin:.6em 0 1em;display:grid;grid-template-columns:1fr 1fr;gap:.55em}
+dt{font-size:.82em;color:var(--dim)}dd{margin:0;font-weight:650;font-size:clamp(1.05rem,1.5vw,1.35rem)}
+#probe{padding:.55em 0 .45em;border-top:1px solid var(--rule);font-weight:600}
+#ref{background:#e4eeea;border-left:3px solid var(--teal);padding:.8em .9em;color:var(--dark);margin:.6em 0 1em}
+.co{padding:.4em 0} .co span{font-weight:600;min-width:6.7em}
+input[type=range]{min-width:20px;flex:1;accent-color:var(--teal)}
+#summary{margin-top:1.3rem;color:var(--teal);font-weight:600}
+.box{overflow:auto;max-height:370px;margin:.8em 0}
+table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right}
+td,th{padding:.38em .8em;border-bottom:1px solid var(--rule)}
+th{position:sticky;top:0;font-size:.85rem;background:#e4eeea}
+td:first-child,th:first-child{text-align:left}
+td button{font-size:.93rem;border-color:transparent;padding:.17em .25em;color:var(--teal)}
+tr[aria-current=true]{background:#dceae5}
+details{border-top:1px solid var(--rule);padding:.8em 0}
+summary{cursor:pointer;font-weight:600}
+details p{margin:.8em 0;max-width:92ch}
+footer{padding-top:.9em;border-top:1px solid var(--dark);font-size:.8rem}
+@media(max-width:820px){main{padding:20px 4vw}section{grid-template-columns:1fr;gap:1.2rem}.controls{gap:.45em}td,th{padding:.35em .55em}}
+</style>
+<main>
+<header><span>GEOLAB　/　冰川山地</span><span id="scope"></span></header>
+<h1>最厚的测点在哪个冰体上？</h1>
+<p>选择种子与冰体，点按平面图查看逐米剖面。蓝色越深，净冰越厚。圆点代表有冰的格网测点。</p>
+<div class="controls">
+<label>种子<select id="seed"></select></label>
+<label>冰体<select id="body"></select></label>
+<button id="largest">最大面积</button><button id="peak">最厚测点</button>
+</div>
+<section>
+<article>
+<canvas id="map" width="1050" height="650" aria-label="冰体净冰厚俯视图"></canvas>
+<div class="legend"><span>1 m</span><i class="scale"></i><span id="max"></span><span class="dot">● 格网最厚测点</span></div>
+<small id="focus"></small>
+</article>
+<aside>
+<div class="flex"><h2 id="name"></h2><span id="flag"></span></div>
+<dl>
+<div><dt>投影面积</dt><dd id="area"></dd></div><div><dt>净冰体积</dt><dd id="volume"></dd></div>
+<div><dt>平均净冰厚</dt><dd id="mean"></dd></div><div><dt>冰体内最大净冰厚</dt><dd id="thick"></dd></div>
+</dl>
+<p id="ref"></p>
+<div id="probe" aria-live="polite"></div>
+<canvas id="section" width="720" height="244" aria-label="选定 Z 的冰层纵剖面"></canvas>
+<label class="co"><span id="zlabel"></span><input aria-label="剖面 Z" type="range" id="z"></label>
+<label class="co"><span id="xlabel"></span><input aria-label="冰柱 X" type="range" id="x"></label>
+<small>蓝色为净冰，褐色为岩床和冰下沉积。空白处没有该冰体的数据。纵横比例不同。</small>
+</aside>
+</section>
+<div class="flex">
+<h2>全部测量</h2>
+<label>显示<select id="mode"><option value="all">所有命中冰体</option><option value="peak">各格网最厚测点所属冰体</option><option value="range">参照面积内的冰体</option></select></label>
+</div>
+<p id="summary"></p>
+<div class="box">
+<table><thead><tr><th>种子 / 编号</th><th>命中点</th><th>面积 m²</th><th>净冰 m³</th><th>均厚 m</th><th>参照 m</th><th>差值 m</th></tr></thead><tbody id="table"></tbody></table>
+</div>
+<details open>
+<summary>如何解读</summary>
+<p>每个格网先测净冰厚，再追踪所有命中点的冰体。侧面冰块至少共用一米高度才相连。橙点只代表格网上测到的最厚位置，冰体内还可能有更厚的地方。格网外仍继续追踪，测点间的小冰体可能漏掉。这里的连通冰块也可能是残冰或季节性冰体。</p>
+<p>参照值采用 Fischer 与 Kuhn 2013 年表 3 的八条奥地利小冰川。只在 69,000 至 480,000 平方米内计算。均厚差值等于模型减去参照值。端点范围同时改变面积与均厚的输入误差，没有指定概率。格网更容易命中大冰体，表中的平均差按每个适用冰体一次计算。</p>
+</details>
+<footer><span>GeoLab · AGPL-3.0-only · 离线模型投影</span><span>1 格 = 1 m　/　海平面 Y = −1024</span></footer>
+</main>
+<script>
+"use strict";
+const grids=__GRIDS__;
+const el=id=>document.getElementById(id), txt=(id,v)=>el(id).textContent=v, num=n=>n.toLocaleString("en-US");
+const opt=(v,t)=>{const o=document.createElement("option");o.value=v;o.textContent=t;return o};
+const map=el("map"), cut=el("section"), cx=map.getContext("2d"), sx=cut.getContext("2d");
+const buffer=document.createElement("canvas");buffer.width=map.width;buffer.height=map.height;
+const green="#056c74", ink="#16383c", accent="#c05024";
+const maxH=Math.max(1,...grids.flatMap(g=>g.bodies.map(b=>b.maximum)));
+const colour=h=>{
+ const v=(h-1)/Math.max(1,maxH-1)*2, stops=[[149,217,209],[25,140,155],[23,57,102]];
+ const i=v<1?0:1;
+ return "rgb("+stops[i].map((a,j)=>Math.round(a+(stops[i+1][j]-a)*(v-i))).join(",")+")";
+};
+const palette=Array.from({length:maxH+1},(_,i)=>colour(Math.max(i,1)));
+let site,body,active,layout,rows,lowX,highX,lowZ,highZ,readout;
+const label=b=>"冰体 "+String(b.id).padStart(2,"0");
+const selectable=grids.filter(g=>g.bodies.length);
+const bySize=g=>g.bodies.slice().sort((a,b)=>b.area-a.area||a.id-b.id);
+const scope=grids.reduce((s,g)=>s+(+g.meta.side)**2,0);
+txt("scope",grids.length+" 组格网　/　"+num(scope)+" 个测点");
+txt("max",maxH+" m");
+function grid(i,id){
+ site=grids[i];active=i;el("seed").value=i;
+ el("body").replaceChildren(...bySize(site).map(b=>opt(b.id,label(b)+" · "+num(b.area)+" m²")));
+ choose(id || bySize(site)[0].id);
+}
+function choose(id){
+ body=site.bodies.find(b=>b.id===id);el("body").value=id;
+ txt("name",label(body));txt("flag",body.id===site.selected?"含格网最厚测点":body.probes.length+" 个命中点");
+ txt("area",num(body.area)+" m²");txt("volume",num(body.volume)+" m³");txt("mean",body.mean+" m");txt("thick",body.maximum+" m");
+ txt("ref",body.reference?"参照均厚 "+body.reference+" m，差值 "+body.delta+" m。输入端点范围 "+body.low+" 至 "+body.high+" m。":"面积超出八条实测冰川的覆盖范围，未外推均厚。");
+ const m=site.meta;
+ txt("focus",[m.thermal,m.latitude+"°",m.moisture,m.season,m.skeleton,"格式 "+m.format].join(" · ")+"　/　格距 "+m.spacing_m+" m");
+ const bytes=Uint8Array.from(atob(body.data),c=>c.charCodeAt(0)), view=new DataView(bytes.buffer);
+ rows=new Map();let offset=0;
+ lowX=lowZ=Infinity;highX=highZ=-Infinity;
+ for(const [left,z,n] of body.runs){
+   if(!rows.has(z))rows.set(z,[]);
+   const line=rows.get(z);
+   for(let x=left;x<left+n;x++,offset+=8){
+     const rock=view.getInt16(offset,true),base=view.getInt16(offset+2,true),h=view.getUint16(offset+4,true),voidH=view.getUint16(offset+6,true);
+     line.push({x,z,rock,base,h,voidH,top:base+h+voidH});
+   }
+   lowX=Math.min(lowX,left);highX=Math.max(highX,left+n-1);lowZ=Math.min(lowZ,z);highZ=Math.max(highZ,z);
+ }
+ if(offset!==view.byteLength||offset!==body.area*8)throw Error("Invalid map length");
+ const scale=Math.min((map.width-126)/(highX-lowX+1),(map.height-116)/(highZ-lowZ+1));
+ const X=x=>map.width/2+(x-(lowX+highX)/2)*scale,Z=z=>map.height/2+(z-(lowZ+highZ)/2)*scale;
+ layout={scale,X,Z};
+ const ctx=buffer.getContext("2d");ctx.fillStyle="#eaece4";ctx.fillRect(0,0,map.width,map.height);
+ ctx.font="19px system-ui";ctx.fillStyle="#536361";ctx.fillText("X  "+lowX+" … "+highX+"    /    Z  "+lowZ+" … "+highZ,26,34);
+ ctx.textAlign="right";ctx.fillText("+X →     +Z ↓",map.width-26,34);ctx.textAlign="left";
+ const bar=10**Math.floor(Math.log10(Math.max(1,180/scale)));
+ const width=bar*scale;
+ ctx.fillStyle=ink;ctx.fillRect(27,map.height-30,width,4);ctx.fillText(bar+" m",38+width,map.height-21);
+ for(const line of rows.values())for(const c of line){
+   ctx.fillStyle=palette[c.h];ctx.fillRect(Math.floor(X(c.x)-scale/2),Math.floor(Z(c.z)-scale/2),Math.ceil(scale),Math.ceil(scale));
+ }
+ el("z").min=lowZ;el("z").max=highZ;
+ const start=body.id===site.selected?site.peak:body.probes[0];
+ focusCell(start[0],start[1]);table();
+}
+function circle(ctx,x,y,r,color){
+ ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle="white";ctx.lineWidth=3;ctx.stroke();
+}
+function focusCell(x,z){
+ const line=rows.get(z);if(!line)return;
+ const c=line.reduce((a,b)=>Math.abs(b.x-x)<Math.abs(a.x-x)?b:a);
+ readout=c;
+ el("x").min=0;el("x").max=line.length-1;el("x").value=line.indexOf(c);
+ el("z").value=c.z;
+ txt("xlabel","X  "+c.x);txt("zlabel","Z  "+c.z);
+ txt("probe","净冰 "+c.h+" m　·　基岩顶 Y "+c.rock+"　·　冰顶 Y "+c.top+"　·　空腔 "+c.voidH+" m");
+ const {X,Z}=layout;
+ cx.drawImage(buffer,0,0);cx.strokeStyle=ink;cx.lineWidth=1.8;cx.setLineDash([7,6]);
+ cx.beginPath();cx.moveTo(14,Z(c.z));cx.lineTo(map.width-14,Z(c.z));cx.stroke();cx.setLineDash([]);
+ for(const [a,b] of body.probes)circle(cx,X(a),Z(b),8,a===site.peak[0]&&b===site.peak[1]?accent:ink);
+ cx.strokeStyle=accent;cx.lineWidth=3;cx.beginPath();cx.arc(X(c.x),Z(c.z),14,0,Math.PI*2);cx.stroke();
+ const low=Math.min(...line.map(o=>o.rock))-3, high=Math.max(...line.map(o=>o.top))+1;
+ const a=line[0].x, b=line[line.length-1].x;
+ const w=(cut.width-100)/(b-a+1),Y=h=>22+(high-h)*(cut.height-68)/(high-low);
+ sx.fillStyle="#fdfcf8";sx.fillRect(0,0,cut.width,cut.height);sx.font="19px system-ui";sx.fillStyle=ink;
+ sx.fillText("Y "+high,6,Y(high)+5);sx.fillText("Y "+low,6,Y(low)+5);
+ for(const k of line){
+   const xx=84+(k.x-a)*w;
+   sx.fillStyle="#cebc9e";sx.fillRect(xx,Y(k.base),w+.3,Y(low)-Y(k.base));
+   sx.fillStyle=green;sx.fillRect(xx,Y(k.top),w+.3,Math.max(1,Y(k.base+k.voidH)-Y(k.top)));
+ }
+ sx.fillStyle=accent;sx.fillRect(84+(c.x-a+.5)*w-1.5,14,3,cut.height-50);
+ sx.fillStyle=ink;sx.fillText("X "+a,84,cut.height-11);sx.textAlign="right";sx.fillText("X "+b,cut.width-16,cut.height-11);sx.textAlign="left";
+}
+function table(){
+ let rows=[],sum=0,n=0;
+ grids.forEach((g,i)=>bySize(g).forEach(b=>{
+   if((el("mode").value==="peak"&&b.id!==g.selected)||(el("mode").value==="range"&&!b.reference))return;
+   const row=document.createElement("tr"),td=document.createElement("td"),btn=document.createElement("button");
+   row.setAttribute("aria-current",String(i===active&&b===body));
+   btn.textContent=g.meta.seed+" / "+String(b.id).padStart(2,"0")+(g.selected===b.id?" ●":"");
+   btn.onclick=()=>{grid(i,b.id);map.scrollIntoView({block:"nearest"})};
+   td.append(btn);row.append(td);
+   for(const v of [b.probes.length,num(b.area),num(b.volume),b.mean,b.reference||"—",b.delta||"—"]){
+      const t=document.createElement("td");t.textContent=v;row.append(t);
+   }
+   if(b.reference){sum+=Number(b.delta);n++}rows.push(row);
+ }));
+ el("table").replaceChildren(...rows);
+ txt("summary","共 "+rows.length+" 个冰体，"+n+" 个在参照面积内"+(n?"，平均差 "+(sum>0?"+":"")+(sum/n).toFixed(2)+" m":"")+"。● 表示含该格网的最厚测点。");
+}
+el("seed").onchange=e=>grid(Number(e.target.value));
+el("body").onchange=e=>choose(Number(e.target.value));
+el("largest").onclick=()=>choose(bySize(site)[0].id);
+el("peak").onclick=()=>choose(site.selected);
+el("mode").onchange=table;
+el("z").oninput=e=>focusCell(readout.x,Number(e.target.value));
+el("x").oninput=e=>focusCell(rows.get(readout.z)[Number(e.target.value)].x,readout.z);
+map.onclick=e=>{
+ const r=map.getBoundingClientRect(),x=(e.clientX-r.left)*map.width/r.width,z=(e.clientY-r.top)*map.height/r.height;
+ let best=Infinity,cell;
+ for(const line of rows.values())for(const c of line){
+   const d=(layout.X(c.x)-x)**2+(layout.Z(c.z)-z)**2;
+   if(d<best){best=d;cell=c}
+ }
+ focusCell(cell.x,cell.z);
+};
+cut.onclick=e=>{
+ const line=rows.get(readout.z),r=cut.getBoundingClientRect(),u=((e.clientX-r.left)*cut.width/r.width-84)/(cut.width-100);
+ focusCell(line[0].x+u*(line[line.length-1].x-line[0].x+1)-.5,readout.z);
+};
+el("seed").replaceChildren(...selectable.map(g=>opt(grids.indexOf(g),g.meta.seed+" · "+g.meta.hits+" 点")));
+if(selectable.length)grid(grids.indexOf(selectable[0]));
+else{document.querySelector("section").hidden=true;document.querySelector(".controls").hidden=true;txt("summary","格网没有命中冰体。")}
+</script>
+</html>

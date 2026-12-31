@@ -20,6 +20,8 @@ public final class SurveyApp {
                     locate seed x z radius [thermal latitude moisture season skeleton]
                     explain seed x z [thermal latitude moisture season skeleton]
                     ice directory seed x z [thermal latitude moisture season skeleton]
+                    ice-grid directory seed x z [thermal latitude moisture season skeleton]
+                    ice-grid traces every distinct body hit on a 17 x 17 grid with 128 m spacing.
                     ice follows connected ice blocks and stops without reporting a total if the search limit is hit.
                     water directory seed x z [thermal latitude moisture season skeleton]
                     water is an experimental storage calculation for a standing tarn. It preserves saved terrain.
@@ -39,7 +41,7 @@ public final class SurveyApp {
             V6TerrainSurvey.survey(Arrays.copyOfRange(args, 1, args.length), format);
             return;
         }
-        if (args[0].equals("water") || args[0].equals("ice")) {
+        if (args[0].equals("water") || args[0].equals("ice") || args[0].equals("ice-grid")) {
             if (args.length != 5 && args.length != 10) throw new IllegalArgumentException("See --help for " + args[0]);
             var output = java.nio.file.Path.of(args[1]);
             if (java.nio.file.Files.exists(output)) {
@@ -50,6 +52,7 @@ public final class SurveyApp {
             var engine = V6TerrainSurvey.engine(Long.parseLong(args[2]), args, 5, format);
             int x = V6TerrainSurvey.coordinate(args[3]), z = V6TerrainSurvey.coordinate(args[4]);
             if (args[0].equals("ice")) IceBody.write(engine, x, z, output);
+            else if (args[0].equals("ice-grid")) IceGrid.write(engine, x, z, output, 8, 128);
             else WaterStudy.write(new V6TerrainSurvey(engine, x, z, 176), output);
             return;
         }

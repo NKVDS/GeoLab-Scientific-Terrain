@@ -42,6 +42,8 @@ In this study GPR measurements from 1995–2010 were interpolated and adjusted t
 
 ## 格式 11 的采样与误差 / Sampling and uncertainty
 
+[同一格网的所有命中冰体与交互剖面 / All grid hits and cross-sections](ICE-GRID.md)
+
 [六个新种子](data/ice-selection-11.csv)使用相同 Dc、42.5°、Im-B、w 和深切山地。每个种子在 X、Z 各 −1024 至 1024 m、间隔 128 m 的 289 个格点选出净冰最厚的第一个点，按 Z 和 X 递增。选点先于追踪，冰体范围不受采样格网限制。较大片、局地厚冰更可能入选。六次追踪都闭合。与原来三处合并见[净冰与参考值](data/ice-envelope-11.csv)。
 
 The eight [Austrian observations](PLAYTEST-0.4.0-v6.9.md) give a central mean-thickness coefficient of 33.4269 for area in km² raised to 0.375. Taking the reported mean thickness minus its uncertainty and area plus its uncertainty for each glacier gives the lowest possible median coefficient, 25.0958. Reversing both signs gives 48.8304. Checking all 65,536 combinations of the sixteen input endpoints yields the same extrema. This is a sensitivity envelope with no assigned coverage probability. The observations describe other glaciers.
