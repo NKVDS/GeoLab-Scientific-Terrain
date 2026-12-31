@@ -39,3 +39,31 @@ Fischer 与 Kuhn 在奥地利测量 64 条冰川。按 [原文表 3，第 186 �
 In this study GPR measurements from 1995–2010 were interpolated and adjusted to the glacier inventory for mean thickness. The published maximum remained at the survey epoch. Inventory divides and the six-face criterion above differ. These are independent scale references with considerable uncertainty. The two game seeds do not replicate an Austrian glacier, and the data do not establish an optimal transverse profile.
 
 [实时状态 / Status](README.md) · [AGPL-3.0-only](../../LICENSE)
+
+## 格式 11 的采样与误差 / Sampling and uncertainty
+
+[六个新种子](data/ice-selection-11.csv)使用相同 Dc、42.5°、Im-B、w 和深切山地。每个种子在 X、Z 各 −1024 至 1024 m、间隔 128 m 的 289 个格点选出净冰最厚的第一个点，按 Z 和 X 递增。选点先于追踪，冰体范围不受采样格网限制。较大片、局地厚冰更可能入选。六次追踪都闭合。与原来三处合并见[净冰与参考值](data/ice-envelope-11.csv)。
+
+The eight [Austrian observations](PLAYTEST-0.4.0-v6.9.md) give a central mean-thickness coefficient of 33.4269 for area in km² raised to 0.375. Taking the reported mean thickness minus its uncertainty and area plus its uncertainty for each glacier gives the lowest possible median coefficient, 25.0958. Reversing both signs gives 48.8304. Checking all 65,536 combinations of the sixteen input endpoints yields the same extrema. This is a sensitivity envelope with no assigned coverage probability. The observations describe other glaciers.
+
+九处中只有四处在 0.069–0.480 km² 的观测面积范围内。种子 50002、51338、73、52675 的均厚分别比中心曲线高 1.801、2.616、3.053、4.774 m，仍在输入误差端点形成的包络内。参考数据本身的留一绝对误差中位数为 6.401 m。其余五处拒绝外推。样本偏向厚冰，这些结果不足以支持把所有生成冰厚统一调低。
+
+在新目录复现，使用 JDK 25 和 Python 3.10+。Run at the project root. If a survey fails, keep the incomplete result separate and inspect the reported limit.
+
+```sh
+set -e
+out=build/ice11
+mkdir -p "$out"
+java tools/V6Model.java survey-jar "$out/model.jar"
+java -cp "$out/model.jar" tools/V6IceSample.java 50001 50002 88341 63013 71717 52675 > "$out/selection.csv"
+cmp "$out/selection.csv" docs/v6/data/ice-selection-11.csv
+while IFS=, read -r seed fmt samples hits x z depth; do
+  if test "$seed" = seed || test "$depth" = 0; then continue; fi
+  java -jar "$out/model.jar" ice "$out/new-$seed" "$seed" "$x" "$z" --format "$fmt"
+done < "$out/selection.csv"
+java -jar "$out/model.jar" ice "$out/base-1" 51338 462 -676 --format 11
+java -jar "$out/model.jar" ice "$out/base-2" 51338 462 -676 Dc 43 Im-C w DEEPLY_INCISED_RANGE --format 11
+java -jar "$out/model.jar" ice "$out/base-3" 73 -655 171 --format 11
+python3 tools/assess_v6_ice.py "$out/assessment.csv" "$out"/base-* "$out"/new-*
+cmp "$out/assessment.csv" docs/v6/data/ice-envelope-11.csv
+```
