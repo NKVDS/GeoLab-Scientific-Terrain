@@ -20,7 +20,7 @@ public final class V6SavedTerrainRegressionTest {
     private static final String PLATEAU = "ELEVATED_ALPINE_PLATEAU";
     private static final ScientificRockType[] ROCKS = ScientificRockType.values();
 
-    // Formats 1–7 captured on f09f35f. Formats 8–10 use the 361eb53, b3ff815 and 688735c survey JARs.
+    // Formats 1–7 captured on f09f35f. Formats 8–11 use the 361eb53, b3ff815, 688735c and cde0846 survey JARs.
     private static final String[] EXPECTED = {
             "0a4c7a666228bbb8d378d361cba4ba6fa708b0520a657e67f143923c3ba4e906",
             "05a60b6751dc5322dc2cc5c30deafc112f31c41ed34f7b9e1db27d6000074f08",
@@ -31,7 +31,8 @@ public final class V6SavedTerrainRegressionTest {
             "a0f2147078584d69ecd7cd8db5bc9ea5b1ccc345ce1e61c844065eee6e999323",
             "4036e00c01a3a9b99d15be8003e7c1ccd2f2dc9388c5e069e8a8393f6a62f87a",
             "bafd7971d4730d4a2bcb100bb5a83ee8fbad4e1806f94165956c27723dc3bb55",
-            "4df5334b320491f402d14691eb9566b1d88d397b2286c6d186c9b502963afd8b"
+            "4df5334b320491f402d14691eb9566b1d88d397b2286c6d186c9b502963afd8b",
+            "7ffb7a1eb41db9ae544c3999a668207f813470eb4aaf060ba0f1245022e00a54"
     };
 
     private V6SavedTerrainRegressionTest() {}
@@ -80,10 +81,20 @@ public final class V6SavedTerrainRegressionTest {
                     sample(out, registry, format, 50_002, "Do", 46.5, "Im-A", "f", PLATEAU, 287, -855);
                     sample(out, registry, format, 88_341, "F", 71, "Im-C", "f", RANGE, 798, 461);
                 }
+                if (format >= V6WorldIdentity.ICE_MARGIN_SUPPORT_VERSION) {
+                    // Disconnected ice on a face, the protected seam, and contrasting firn and rock outcrops.
+                    sample(out, registry, format, 73, "Do", 46.5, "Im-A", "f", PLATEAU,
+                            -1018, 490, -1016, 496, -865, 506, -951, 520);
+                    sample(out, registry, format, 50_002, "Do", 46.5, "Im-A", "f", PLATEAU,
+                            271, -848, 296, -864);
+                    sample(out, registry, format, 51_338, "Dc", 43, "Im-C", "w", RANGE,
+                            503, -695, 529, -703);
+                }
             }
             String actual = HexFormat.of().formatHex(digest.digest());
             System.out.println("format=" + format + " columns="
-                    + (format >= V6WorldIdentity.BASAL_OPENINGS_VERSION ? 9728
+                    + (format >= V6WorldIdentity.ICE_MARGIN_SUPPORT_VERSION ? 11776
+                    : format >= V6WorldIdentity.BASAL_OPENINGS_VERSION ? 9728
                     : format >= V6WorldIdentity.VALLEY_ICE_PROFILE_VERSION ? 7680
                     : format == V6WorldIdentity.CIRQUE_BASINS_VERSION ? 5632 : 3072) + " sha256=" + actual);
             if (!actual.equals(EXPECTED[format - 1])) {
