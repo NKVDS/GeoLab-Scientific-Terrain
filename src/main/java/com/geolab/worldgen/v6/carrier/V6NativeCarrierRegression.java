@@ -89,11 +89,22 @@ public final class V6NativeCarrierRegression {
         verifyWaterFixture(level,generator,oceanic,"Do",45,"Im-A","f","DEEPLY_INCISED_RANGE",
                 -91,48,SurfaceWaterKind.FLOWING,null,waterKinds);
         verifyWaterFixture(level,generator,oceanic,"Do",45,"Im-A","f","DEEPLY_INCISED_RANGE",
-                64,-832,SurfaceWaterKind.FLOWING,null,waterKinds);
+                -726,-588,SurfaceWaterKind.FLOWING,null,waterKinds);
         verifyWaterFixture(level,generator,oceanic,"Do",45,"Im-A","f","DEEPLY_INCISED_RANGE",
                 316,-884,SurfaceWaterKind.NONE,null,waterKinds);
         verifyWaterFixture(level,generator,73,"Dc",43,"Im-C","w","DEEPLY_INCISED_RANGE",
-                64,456,SurfaceWaterKind.STANDING,null,waterKinds);
+                -592,809,SurfaceWaterKind.STANDING,null,waterKinds);
+        verifyWaterFixture(level,generator,oceanic,"Do",45,"Im-A","f","DEEPLY_INCISED_RANGE",
+                -348,302,SurfaceWaterKind.NONE,null,waterKinds);
+        verifyWaterFixture(level,generator,oceanic,"Do",45,"Im-A","f","DEEPLY_INCISED_RANGE",
+                668,-805,SurfaceWaterKind.NONE,null,waterKinds);
+        long monsoon=4293595612900914243L;
+        verifyWaterFixture(level,generator,monsoon,"C",28,"Im-A","w","ELEVATED_ALPINE_PLATEAU",
+                335,-814,SurfaceWaterKind.NONE,null,waterKinds);
+        verifyWaterFixture(level,generator,monsoon,"C",28,"Im-A","w","ELEVATED_ALPINE_PLATEAU",
+                -40,-1869,SurfaceWaterKind.FLOWING,null,waterKinds);
+        verifyWaterFixture(level,generator,monsoon,"C",28,"Im-A","w","ELEVATED_ALPINE_PLATEAU",
+                69,-670,SurfaceWaterKind.FLOWING,null,waterKinds);
         verifyPortalFixture(level, generator);
         require(waterKinds[SurfaceWaterKind.NONE.ordinal()] > 0
                         && waterKinds[SurfaceWaterKind.FLOWING.ordinal()] > 0
@@ -101,7 +112,7 @@ public final class V6NativeCarrierRegression {
                 "native fixtures must cover dry, flowing and standing surface water");
         GeoLab.LOGGER.info("GEOLAB_V6_NATIVE_CARRIER_OK chunk={} block_assertions={} fixed_biome_sections={} mixed_basal_cow=true",
                 chunkPos, checkedBlocks, chunk.getSectionsCount());
-        GeoLab.LOGGER.info("GEOLAB_V6_NATIVE_WATER_OK dry_columns={} flowing_columns={} standing_columns={} private_fixture_chunks=9",
+        GeoLab.LOGGER.info("GEOLAB_V6_NATIVE_WATER_OK dry_columns={} flowing_columns={} standing_columns={} private_fixture_chunks=14",
                 waterKinds[SurfaceWaterKind.NONE.ordinal()], waterKinds[SurfaceWaterKind.FLOWING.ordinal()],
                 waterKinds[SurfaceWaterKind.STANDING.ordinal()]);
     }
@@ -125,9 +136,29 @@ public final class V6NativeCarrierRegression {
             int y=witness.solidOrIceTopY();
             checkBlock(chunk,x,y,z,witness.materialAt(y,engine.fieldBusForBlock(x,z),V6BlockPalette.INSTANCE));
         }
-        if (seed==-3788939384591287680L && x==316 && z==-884)
+        if (seed==-3788939384591287680L && x==-348 && z==302)
             require(chunk.getBlockState(new BlockPos(x,witness.solidOrIceTopY(),z)).is(Blocks.GRASS_BLOCK),
                     "Stable oceanic meadow did not project");
+        if (x==335 && z==-814 || x==316 && z==-884) {
+            require(witness.situationId().endsWith("/knife_edged_arete")
+                    && witness.groundCover()==V6ColumnProfile.Cover.NONE, "Soil on a sharp crest");
+            require(!chunk.getBlockState(new BlockPos(x,witness.solidOrIceTopY(),z)).is(Blocks.GRASS_BLOCK),
+                    "Native grass block on an exposed crest");
+        }
+        if (x==668 && z==-805) {
+            int y=witness.groundwaterY();
+            require(y!=V6ColumnProfile.NO_WATER && witness.situationId().endsWith("/underflow"),
+                    "Missing surveyed subsurface return path");
+            var water=new BlockPos(x,y,z);
+            require(chunk.getBlockState(water).is(Blocks.WATER)
+                    && chunk.getBlockState(water.above()).blocksMotion()
+                    && chunk.getBlockState(water.below()).blocksMotion(),"Unconfined fracture water");
+        }
+        if (x==-40 && z==-1869)
+            require(witness.situationId().endsWith("/step_pool")
+                    && witness.waterSurfaceY()-witness.solidOrIceTopY()==2,"Missing scour pool");
+        if (x==-726 && z==-588) require(witness.situationId().endsWith("/spring"),"Missing spring lip");
+        if (x==-592 && z==809) require(witness.situationId().endsWith("/moraine_lake"),"Missing till dam");
         if (expectedBasin != null) {
             var report = GlaciatedAlpineModule.basinAt(engine.situationDomainForBlock(x, z), x, z).orElseThrow().report();
             require(report.state() == expectedBasin, "unexpected cirque state at " + x + "," + z);
@@ -217,15 +248,23 @@ public final class V6NativeCarrierRegression {
             int z = column.worldZ();
             if (column.hasSurfaceWater()) {
                 int waterY = column.waterSurfaceY();
-                require(chunk.getBlockState(new BlockPos(x, waterY, z)).is(Blocks.WATER),
-                        "native surface water must be a water block");
+                require(chunk.getBlockState(new BlockPos(x, waterY, z)).is(
+                                column.surfaceWaterKind()==SurfaceWaterKind.ICE_COVERED ? Blocks.ICE : Blocks.WATER),
+                        "wrong native surface phase");
                 require(chunk.getBlockState(new BlockPos(x, column.solidOrIceTopY(), z)).blocksMotion(),
                         "native surface water must have a solid floor");
                 require(chunk.getBlockState(new BlockPos(x, waterY + 1, z)).isAir(),
                         "native surface water must have open air above");
                 if (column.hasFlowingWater()) {
-                    require(!column.hasStandingWater() && waterY == column.solidOrIceTopY() + 1,
-                            "flowing channels must preserve their proved one-metre water depth");
+                    require(!column.hasStandingWater() && waterY>column.solidOrIceTopY(), "Dry flowing water column");
+                    for (int y=column.solidOrIceTopY()+1;y<=waterY;y++) {
+                        var state=chunk.getBlockState(new BlockPos(x,y,z));
+                        require(state.is(Blocks.WATER), "Gap inside a flowing water column");
+                        int expected=y==waterY && column.flowLevel()>0 ? column.flowLevel()
+                                : y>column.solidOrIceTopY()+1 && !column.situationId().endsWith("/step_pool") ? 8 : 0;
+                        require(state.getValue(net.minecraft.world.level.block.LiquidBlock.LEVEL)==expected,
+                                "Wrong native channel fluid level");
+                    }
                 } else {
                     require(column.hasStandingWater(), "wet column must carry an explicit water kind");
                     if ((i & 15) < 15) verifyStandingWaterPair(column, columns[i + 1]);

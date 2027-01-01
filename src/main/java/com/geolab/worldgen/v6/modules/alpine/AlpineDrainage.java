@@ -134,6 +134,7 @@ public final class AlpineDrainage {
     private long builtWindows;
     private final boolean regional;
     private final boolean mobileBed;
+    private final boolean hydrography;
 
     public AlpineDrainage(long seed, TerrainSampler terrain) {
         this(seed, terrain, false);
@@ -144,6 +145,11 @@ public final class AlpineDrainage {
     }
 
     AlpineDrainage(long seed, TerrainSampler terrain, boolean regional, boolean mobileBed) {
+        this(seed,terrain,regional,mobileBed,false);
+    }
+
+    AlpineDrainage(long seed, TerrainSampler terrain, boolean regional, boolean mobileBed, boolean hydrography) {
+        this.hydrography=hydrography;
         this.mobileBed=mobileBed;
         this.seed = seed;
         this.terrain = Objects.requireNonNull(terrain, "terrain");
@@ -232,6 +238,20 @@ public final class AlpineDrainage {
             }
         }
         return nearest == null ? bar : nearest;
+    }
+
+    // Keep ponded reaches full and drive downhill steps with the head of
+    // the connected upstream arm. A vertical cascade uses the falling state.
+    int flowLevel(ChannelSample c, int x, int z) {
+        if (c.frozen() || c.dischargeShare()==0 || c.waterY()>c.floorY()+1) return 0;
+        int feeds=0;
+        for (int d=0;d<4;d++) {
+            var n=sampleAt(x+NEIGHBOR_X[d],z+NEIGHBOR_Z[d]);
+            if (n==null || n.frozen()) continue;
+            if (n.waterY()>c.waterY()) return 1;
+            if (n.waterY()==c.waterY()) feeds++;
+        }
+        return feeds==1 ? 1 : 0;
     }
 
     public WindowEvidence evidenceAt(int worldX, int worldZ) {
@@ -417,9 +437,12 @@ public final class AlpineDrainage {
                 Edge e=edges[i];
                 if (e==null || e.cascade!=null) continue;
                 boolean junction=e.receiver>=0 && inlets[e.receiver]>=2;
-                if (e.receiver!=-2 && !junction && e.braid==null) continue;
-                if (terrain.at(e.targetX,e.targetZ).alluvial())
-                    window.flood[i]=spread(e,junction);
+                if (!hydrography && e.receiver!=-2 && !junction && e.braid==null) continue;
+                var toe=terrain.at(e.targetX,e.targetZ);
+                if (toe.alluvial() || hydrography && toe.corridorEligible()) {
+                    double discharge = Math.max(0,toe.waterBalanceMm())*areas[i]/1000.0;
+                    window.flood[i]=spread(e,junction,discharge);
+                }
             }
         }
         return window;
@@ -456,7 +479,9 @@ public final class AlpineDrainage {
         return best;
     }
 
-    private Floodplain spread(Edge e,boolean junction) {
+    private Floodplain spread(Edge e,boolean junction,double annual) {
+        double grade = (e.sourceFloorY-e.targetFloorY)/e.lengthM;
+        double widthScale = Math.clamp(0.86+0.24*Math.log1p(annual/4000.0)-0.65*grade,0.68,1.45);
         int x0=Math.min(e.sourceX,e.targetX)-18, z0=Math.min(e.sourceZ,e.targetZ)-18;
         int width=Math.abs(e.targetX-e.sourceX)+37, height=Math.abs(e.targetZ-e.sourceZ)+37;
         var wet=new java.util.BitSet(width*height);
@@ -488,10 +513,12 @@ public final class AlpineDrainage {
                 double bars=V6DeterministicHash.gradientNoise2D(seed^0x51E11L,px/13.0,pz/13.0);
                 double strand=V6DeterministicHash.gradientNoise2D(seed^0xABC62L,px/5.5,pz/5.5);
                 double widthM=2.2+2.0*Math.sin(Math.PI*t)+4.8*bars+1.5*strand;
+                if (hydrography) widthM*=widthScale;
                 if (dist>Math.max(1.6,widthM) && (!junction || toe>10+8*bars+3*strand)) continue;
                 var point=terrain.at(px,pz);
                 int head=e.floorAt(t)+1;
-                if (!point.alluvial() || !wetEligible(point) || point.bedrockY()<head
+                // Bedrock confines the wetted section more strongly than loose drift.
+                if (!point.alluvial() && (!hydrography || dist>2.45+bars) || !wetEligible(point) || point.bedrockY()<head
                         || point.bedrockY()-head>1 || point.frozen()) continue;
                 for (int b=0;b<4;b++) {
                     int nx=px+NEIGHBOR_X[b], nz=pz+NEIGHBOR_Z[b];

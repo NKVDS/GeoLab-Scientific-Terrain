@@ -468,15 +468,25 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
         int size = FrozenSituationDomain.CORE_SIZE_M;
         if (key.equals("braided_channel") || key.equals("gravel_bar")) {
             a.drainage(domain.fieldBus()).collectBranches(x,z,size,key.equals("gravel_bar"),result);
-        } else if (key.equals("lake_outlet")) {
+        } else if (key.equals("lake_outlet") || key.equals("ephemeral_bed") || key.equals("ice_covered_lake")) {
+            if (key.equals("ephemeral_bed"))
+                a.waterways(domain.fieldBus()).collect(x,z,size,"geolab:alpine/"+key,result);
             int step=TectonicSkeletonExtractor.NUCLEUS_GRID_M;
             for (int j=Math.floorDiv(z,step)-1;j<=Math.floorDiv(z+size-1,step)+1;j++)
                 for (int i=Math.floorDiv(x,step)-1;i<=Math.floorDiv(x+size-1,step)+1;i++)
                     for (var site : TectonicSkeletonExtractor.cirquesInCell(domain.fieldBus(),i,j)) {
                         if (site.x()+82<x || site.x()-82>=x+size || site.z()+82<z || site.z()-82>=z+size) continue;
                         var basin=a.basin(domain.fieldBus(),site);
+                        if (key.equals("ice_covered_lake")) {
+                            if (!basin.report().iceCovered()) continue;
+                            for (int px=Math.max(x,site.x()-82);px<Math.min(x+size,site.x()+83);px++)
+                                for (int pz=Math.max(z,site.z()-82);pz<Math.min(z+size,site.z()+83);pz++)
+                                    if (basin.wetAt(px,pz)) result.add(AlpineWaterways.key(px,pz));
+                            continue;
+                        }
                         for (var p:basin.report().outlet()) if (p.x()>=x && p.z()>=z && p.x()<x+size && p.z()<z+size
-                                && basin.outflowAt(p.x(),p.z())) result.add(((long)p.x()<<32)|(p.z()&0xffffffffL));
+                                && (key.equals("lake_outlet") ? basin.outflowAt(p.x(),p.z()) : basin.washAt(p.x(),p.z())))
+                            result.add(AlpineWaterways.key(p.x(),p.z()));
                     }
         } else {
             a.waterways(domain.fieldBus()).collect(x,z,size,"geolab:alpine/"+key,result);
@@ -507,11 +517,12 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
         private final boolean coupledSurface;
         private final boolean routedSurface;
         private final boolean watersheds;
+        private final boolean hydrography;
         private static final double SNOW_SHEDDING_TAN = 1.32;
 
         // A structural probe may check its own thin ice. A contact probe never
         // probes further, even across a chunk boundary or inside a pond rim.
-        private enum Projection { FULL, STRUCTURE, ICE_CONTACT, BEFORE_ROCKFALL }
+        private enum Projection { FULL, STRUCTURE, ICE_CONTACT, BEFORE_ROCKFALL, BEFORE_RUNOFF }
         private final AlpineIceContact.Profile iceProfile;
         private final BasinEntry[] basinCache;
         private int nextBasin;
@@ -554,9 +565,10 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
         private AlpineWaterways waterways(FoundationFieldBus bus) {
             var current = hydroEntry;
             if (current != null && current.bus == bus) return current.network;
-            AlpineWatershed.Surface base = (x,z) -> synthesizeColumn(bus,x,z,0,Projection.BEFORE_ROCKFALL);
+            var stage = hydrography ? Projection.BEFORE_RUNOFF : Projection.BEFORE_ROCKFALL;
+            AlpineWatershed.Surface base = (x,z) -> synthesizeColumn(bus,x,z,0,stage);
             var budget = new AlpineWatershed(bus,transfers(bus),base,site -> basin(bus,site));
-            var network = new AlpineWaterways(bus,base,budget);
+            var network = new AlpineWaterways(bus,base,budget,hydrography);
             hydroEntry = new HydroEntry(bus,network);
             return network;
         }
@@ -587,6 +599,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
             coupledSurface = identity.usesAlpineSurface();
             routedSurface = identity.usesAlpineTransfers();
             watersheds = identity.usesAlpineWatersheds();
+            hydrography = identity.usesHydrography();
             iceProfile = AlpineIceContact.Profile.forWorld(identity);
             basinCache = cirqueBasins ? new BasinEntry[BASIN_CACHE_SIZE] : null;
             geometry = TectonicSkeletonExtractor.Geometry.forWorld(identity);
@@ -650,7 +663,9 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
             );
             var basin = basin(bus, sampledPoint.cirqueSite());
             boolean basinSurface = basin != null && (coupledSurface
-                    ? basin.wetAt(worldX, worldZ) || basin.outflowAt(worldX,worldZ) || basin.report().state() == AlpineCirqueBasin.State.INFILLED
+                    ? basin.wetAt(worldX, worldZ) || basin.outflowAt(worldX,worldZ)
+                        || hydrography && (basin.washAt(worldX,worldZ) || basin.report().belowSill() && basin.footprintAt(worldX,worldZ))
+                        || basin.report().state() == AlpineCirqueBasin.State.INFILLED
                         && basin.footprintAt(worldX, worldZ)
                     : basin.controlsSurfaceAt(worldX, worldZ));
             AlpineSituation situation = resolveSituation(ctx, sampledPoint.summitStyle(), basin);
@@ -679,11 +694,17 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
             int iceBlocks = 0;
             int cavityBlocks = 0;
             int waterSurfaceY = V6ColumnProfile.NO_WATER;
+            int groundwaterY = V6ColumnProfile.NO_WATER;
+            int level = 0;
+            int bankSnow = Integer.MAX_VALUE;
             SurfaceWaterKind waterKind = SurfaceWaterKind.NONE;
             LithologyProvenanceVector provenance = skel.upstreamProvenance();
 
             long colHash = V6DeterministicHash.hashCoords(seed ^ 0xC010_9911L, worldX, worldZ);
             double rand01 = V6DeterministicHash.unitDouble(colHash);
+            // A weathering mantle follows a bench, not independent one-block pits.
+            double mantle = hydrography ? 0.5 + 0.55*V6DeterministicHash.gradientNoise2D(
+                    seed^0x54b677L,worldX/14.0,worldZ/14.0) : rand01;
             boolean forceThermalAblation = (mainAttempt > 0 && geo.heatFluxMwM2() >= 105.0);
             var pond = revisedTerrain && (situation == AlpineSituation.DEBRIS_MANTLED_SEMI_ABLATED_GLACIER
                     || watersheds && situation == AlpineSituation.CLEAN_RETREATING_ABLATION_TONGUE)
@@ -711,9 +732,14 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                 // In format 13 an outlet trace is evidence only. Cover belongs to the local surface.
                 depositBlocks = basin.siltAt(worldX, worldZ);
                 if (depositBlocks > 0) depositType = ScientificDepositType.ALLUVIAL_SILT;
-                if (basin.wetAt(worldX, worldZ)) waterSurfaceY = basin.report().waterY();
+                if (basin.wetAt(worldX, worldZ)) {
+                    waterSurfaceY=basin.report().waterY();
+                    if (basin.report().iceCovered()) waterKind=SurfaceWaterKind.ICE_COVERED;
+                }
                 else if (basin.outflowAt(worldX,worldZ)) {
-                    waterSurfaceY = bedrockTopY--;
+                    waterSurfaceY = bedrockTopY - basin.outletDrop(worldX,worldZ);
+                    bedrockTopY = waterSurfaceY - 1;
+                    if (hydrography && waterSurfaceY<basin.report().waterY()) level=1;
                     waterKind = SurfaceWaterKind.FLOWING;
                     surfaceBedrock = bus.lithologyAt(worldX,V6WorldIdentity.toTrueElevationMetres(bedrockTopY),worldZ).rockType();
                 }
@@ -745,14 +771,15 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                 case LOW_GLACIATION_BROAD_SUMMIT_CAP -> {
                     if (slopeTan < 0.42) {
                         depositType = ScientificDepositType.WEATHERED_REGOLITH;
-                        depositBlocks = 1 + (rand01 < 0.45 ? 1 : 0);
+                        depositBlocks = 1 + (mantle < 0.45 ? 1 : 0);
                     }
                 }
                 case SYMMETRIC_PYRAMIDAL_HORN, ASYMMETRIC_SKEWED_HORN,
                      TALL_NARROW_MONOLITH_HORN, LOW_STOCKY_POLYHEDRAL_HORN,
                      KNIFE_EDGED_ARETE, ASYMMETRIC_STRUCTURAL_RIDGE -> {
                     // Steep frost-shattered bare rock faces; thin regolith only on low-angle ledges
-                    if (slopeTan < 0.35 && rand01 < 0.30) {
+                    if (slopeTan < 0.35 && mantle < 0.30
+                            && (!hydrography || !AlpineHabitat.sharpCrest(situation))) {
                         depositType = ScientificDepositType.WEATHERED_REGOLITH;
                         depositBlocks = 1;
                     }
@@ -920,7 +947,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                     }
                 }
                 case STRUCTURAL_SUMMIT, STRUCTURAL_COL, BEDROCK_SPUR -> {
-                    if (slopeTan < 0.38 && rand01 < 0.42) {
+                    if (slopeTan < 0.38 && mantle < 0.42) {
                         depositType = ScientificDepositType.WEATHERED_REGOLITH;
                         depositBlocks = 1;
                     }
@@ -956,6 +983,14 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
 
             var transfer = coupledSurface ? transfers(bus) : null;
             var cover = transfer == null ? null : transfer.cover(worldX, worldZ);
+            if (hydrography && situation==AlpineSituation.ACCUMULATION_FIRN_CIRQUE && iceBlocks>0) {
+                // ELA provides a regional limit. Locally exposed firn also responds
+                // to the supply and melt demand of the actual slope.
+                double exposed = V6DeterministicHash.smoothRamp(0.15,0.95,retentionSlope);
+                double deficit = V6DeterministicHash.smoothRamp(0,4000,cover.iceDemandMm()-cover.persistedMm());
+                iceBlocks = (int)Math.round(iceBlocks*(1-deficit*(0.19+0.28*exposed)));
+                if (iceBlocks==0) icePhase=IcePhase.NONE;
+            }
             if (coupledSurface && situation == AlpineSituation.RELICT_ROCK_GLACIER_TONGUE && iceBlocks > 0) {
                 var soil = transfer.cell(Math.floorDiv(worldX, AlpineSlopeTransfers.STEP),
                         Math.floorDiv(worldZ, AlpineSlopeTransfers.STEP)).soil();
@@ -1043,6 +1078,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                         exposesIce = true;
                     } else {
                         waterSurfaceY = channel.waterY();
+                        if (hydrography) level=drainage(bus).flowLevel(channel,worldX,worldZ);
                         if (watersheds && channel.dischargeShare() < 1) situation = AlpineSituation.BRAIDED_CHANNEL;
                         waterKind = SurfaceWaterKind.FLOWING;
                     }
@@ -1077,7 +1113,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                         icePhase = IcePhase.COLD_BASED_ICE;
                 }
             }
-            if (routedSurface && projection == Projection.FULL) {
+            if (routedSurface && (projection == Projection.FULL || projection == Projection.BEFORE_RUNOFF)) {
                 var parcel = rockfall(bus,worldX,worldZ);
                 if (parcel != null) {
                     if (parcel.startsAt(worldX,worldZ)) {
@@ -1093,12 +1129,28 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                     }
                 }
             }
-            if (watersheds && projection==Projection.FULL && iceBlocks==0 && waterSurfaceY==V6ColumnProfile.NO_WATER
-                    && clastBlocks==0 && slopeTan<0.95 && !basinSurface) {
+            if (watersheds && projection==Projection.FULL && iceBlocks==0
+                    && waterSurfaceY==V6ColumnProfile.NO_WATER && !basinSurface
+                    && (hydrography || clastBlocks==0 && slopeTan<0.95)) {
                 var segment = waterways(bus).at(worldX,worldZ);
-                if (segment!=null) {
-                    int floor = segment.still() ? bedrockTopY+depositBlocks : segment.y()-1;
-                    if (segment.y()>floor && Math.abs(floor-bedrockTopY-depositBlocks)<=2) {
+                if (segment!=null && !segment.wet()) {
+                    bankSnow = segment.snowLimit();
+                    if (segment.type()!=AlpineSituation.STREAM_BANK && clastBlocks==0) {
+                        situation=segment.type();
+                        if (situation==AlpineSituation.EPHEMERAL_BED && depositBlocks>0) {
+                            // Flood reworking is restricted to the unconsolidated layer.
+                            depositType=ScientificDepositType.ALLUVIAL_GRAVEL;
+                        }
+                        if (segment.aquifer()!=V6ColumnProfile.NO_WATER && segment.aquifer()<=bedrockTopY-2)
+                            groundwaterY=segment.aquifer();
+                    } else if (bankSnow == 1 && situation!=AlpineSituation.GRAVEL_BAR
+                            && depositType==ScientificDepositType.ALLUVIAL_GRAVEL) {
+                        situation=AlpineSituation.STREAM_BANK;
+                    }
+                } else if (segment!=null && clastBlocks==0) {
+                    int floor = segment.still() ? bedrockTopY+depositBlocks : segment.floor();
+                    if (segment.y()>floor && floor <= bedrockTopY+depositBlocks
+                            && bedrockTopY+depositBlocks-floor<=(hydrography ? 3 : 2)) {
                         if (floor<bedrockTopY) {
                             bedrockTopY=floor;
                             surfaceBedrock=bus.lithologyAt(worldX,V6WorldIdentity.toTrueElevationMetres(floor),worldZ).rockType();
@@ -1108,6 +1160,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                         waterSurfaceY=segment.y();
                         waterKind=segment.still()?SurfaceWaterKind.STANDING:SurfaceWaterKind.FLOWING;
                         situation=segment.type();
+                        level=segment.level();
                     }
                 }
             }
@@ -1175,6 +1228,14 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                 }
             }
 
+            if (hydrography && (snowBlocks>0 || snowLayers>0)) {
+                if (basin!=null && basin.shoreAt(worldX,worldZ)) bankSnow=Math.min(bankSnow,4);
+                if (basin!=null && basin.besideOutlet(worldX,worldZ)) bankSnow=Math.min(bankSnow,1);
+                int eighths = Math.min(bankSnow, snowBlocks*8 + snowLayers);
+                snowBlocks=eighths/8;
+                snowLayers=eighths%8;
+            }
+
             // Final guard ensuring total column height never exceeds TallWorldSpec.NATURAL_MAX_Y (4000)
             int projectedTop = (waterSurfaceY != V6ColumnProfile.NO_WATER && waterSurfaceY > solidOrIceTopY)
                     ? waterSurfaceY
@@ -1194,6 +1255,15 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                             ? AlpineSituation.DEBRIS_MANTLED_SEMI_ABLATED_GLACIER
                             : AlpineSituation.CLEAN_RETREATING_ABLATION_TONGUE;
                 }
+                if (hydrography && situation == AlpineSituation.ACCUMULATION_FIRN_CIRQUE && iceBlocks > cavityBlocks) {
+                    // A local ELA is a regional predictor. An ice remnant can survive a negative year.
+                    var thermal = AlpineSurface.basal(climate.meanSeaLevelTempC()
+                            - surfaceElevM * climate.lapseRateCPerM(), geo.heatFluxMwM2(), iceBlocks - cavityBlocks);
+                    if (cover.persistedMm() <= cover.iceDemandMm() + 0.91 * thermal.meltLimitMm()) {
+                        situation = AlpineSituation.ABLATING_CIRQUE;
+                        icePhase = IcePhase.ABLATING_SURFACE_ICE;
+                    }
+                }
                 if (iceBlocks <= cavityBlocks && isGlacierMargin(situation))
                     situation = skel.cirqueBowlAffinity() > 0.46 ? AlpineSituation.CIRQUE_SLOPE : AlpineSituation.EXPOSED_GLACIAL_BED;
                 if (situation == AlpineSituation.TALUS_CONES_AND_COLLUVIAL_APRONS && depositBlocks == 0)
@@ -1202,11 +1272,18 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
             var skin = V6ColumnProfile.Cover.NONE;
             if (watersheds && iceBlocks==0 && clastBlocks==0 && depositBlocks>0 && !depositType.gravityFalling()
                     && waterSurfaceY==V6ColumnProfile.NO_WATER && slopeTan<0.74 && snowBlocks==0) {
-                boolean near = basin!=null && basin.footprintAt(worldX,worldZ);
+                boolean near = basin!=null && basin.footprintAt(worldX,worldZ)
+                        || hydrography && (bankSnow<=1 || situation==AlpineSituation.SEEP);
                 if (!near && slopeTan<0.14 && projection==Projection.FULL)
                     near = !awayFromWater(bus,worldX,worldZ) || waterways(bus).adjacent(worldX,worldZ);
-                skin = AlpineHabitat.choose(situation,depositType,slopeTan,transfer.at(worldX,worldZ),cover,
-                        snowLayers,skel.region().inheritedScour(),skel.region().history().retreat(),near);
+                if (!hydrography || AlpineHabitat.retainsSoil(situation,depositBlocks,slopeTan,
+                        skel.ridgeCrestAffinity(),skel.distToSummitM(),cover.windLossMm(),cover.snowfallMm())) {
+                    skin = AlpineHabitat.choose(situation,depositType,slopeTan,cover,
+                            snowLayers,skel.region().inheritedScour(),skel.region().history().retreat(),near);
+                    if (hydrography && situation==AlpineSituation.SEEP && slopeTan<0.28
+                            && snowLayers==0 && cover.soilIce()<0.25)
+                        skin=V6ColumnProfile.Cover.WET_SOIL;
+                }
             }
             return new V6ColumnProfile(
                     worldX,
@@ -1230,7 +1307,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                     provenance,
                     slopeTan,
                     geo.heatFluxMwM2(),
-                    waterKind, skin
+                    waterKind, skin, level, groundwaterY
             );
         }
 
@@ -1277,9 +1354,11 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                             && ctx.skel().ridgeCrestAffinity() < 0.48) return AlpineSituation.ACCUMULATION_FIRN_CIRQUE;
                     basin = null;
                 }
-                if (basin != null && basin.wetAt(x, z)) return AlpineSituation.OVERDEEPENED_TARN_CIRQUE;
+                if (basin != null && basin.wetAt(x,z))
+                    return basin.report().iceCovered() ? AlpineSituation.ICE_COVERED_LAKE : AlpineSituation.OVERDEEPENED_TARN_CIRQUE;
                 if (watersheds && basin != null) {
                     if (basin.outflowAt(x,z)) return AlpineSituation.LAKE_OUTLET;
+                    if (basin.washAt(x,z)) return AlpineSituation.EPHEMERAL_BED;
                     if (basin.shoreAt(x,z)) return AlpineSituation.CIRQUE_MARGIN;
                     if (basin.footprintAt(x,z) && basin.report().belowSill()) return AlpineSituation.EXPOSED_SHORE;
                     if (basin.footprintAt(x,z) && basin.report().stage() != null
@@ -1469,7 +1548,7 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
                                 context.skel().region() != null
                                         ? RegionalLandscape.normal(climate, elevation, RegionalLandscape.referenceMonth(climate)).meanC() <= -3
                                         : climate.meanSeaLevelTempC() - climate.lapseRateCPerM() * elevation <= -3.0);
-                    }, RegionalLandscape.from(bus) != null, watersheds);
+                    }, RegionalLandscape.from(bus) != null, watersheds, hydrography);
                     current = new DrainageEntry(bus, network);
                     drainageEntry = current;
                 }
@@ -1649,6 +1728,36 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
             return emittedOutletPort(bus, worldX, worldZ, mainAttempt, col);
         }
 
+        /** Mean volume rate per metre of wetted width at a sampled water port. */
+        private double specificDischarge(FoundationFieldBus bus, V6ColumnProfile c, int attempt,
+                                          AlpineDrainage.ChannelSample channel) {
+            if (!c.hasFlowingWater()) return 0;
+            int x=c.worldX(), z=c.worldZ();
+            double annual;
+            if (c.situationId().equals(AlpineSituation.LAKE_OUTLET.situationId())) {
+                var lake=basin(bus,samplePoint(bus,x,z).cirqueSite());
+                annual=lake==null ? 0 : lake.report().annualOverflowM3();
+            } else if (channel!=null) {
+                double balance=surfaceWaterBalance(bus.climateAt(x,z),
+                        V6WorldIdentity.toTrueElevationMetres(c.solidOrIceTopY()),
+                        bus.lithologyAt(x,V6WorldIdentity.toTrueElevationMetres(c.bedrockTopY()),z).permeabilityLog10());
+                annual=channel.dischargeShare()*channel.localContributingAreaM2()*Math.max(0,balance)/1000;
+            } else annual=waterways(bus).supplyingReach(x,z).outgoing();
+            int width=Integer.MAX_VALUE;
+            for (int axis=0;axis<2;axis++) {
+                int span=1;
+                for (int sign=-1;sign<=1;sign+=2) for (int i=1;i<=16;i++) {
+                    int dx=axis==0 ? i*sign : 0;
+                    int dz=axis==0 ? 0 : i*sign;
+                    var other=synthesizeColumn(bus,x+dx,z+dz,attempt,Projection.FULL);
+                    if (!other.hasFlowingWater()) break;
+                    span++;
+                }
+                width=Math.min(width,span);
+            }
+            return annual/(31_557_600.0*width);
+        }
+
         @Override
         public PortState emittedOutletPort(FoundationFieldBus bus, int worldX, int worldZ, int mainAttempt,
                                            V6ColumnProfile col) {
@@ -1664,13 +1773,20 @@ public final class GlaciatedAlpineModule implements MacroLandformModule {
             double qSpec = Math.max(0.15, skel.supraElaIceSupply() * 2.4);
             var channel = revisedTerrain && col.surfaceWaterKind() == SurfaceWaterKind.FLOWING
                     ? drainage(bus).sampleAt(worldX, worldZ) : null;
+            int phase=col.hasFlowingWater() ? BoundaryPortContract.maskOf(HydroCryoPhase.COLD_CHANNEL_RUNOFF)
+                    : matched.emittedPhaseMask();
+            if (hydrography) {
+                qSpec=specificDischarge(bus,col,mainAttempt,channel);
+                if (col.hasStandingWater()) phase=BoundaryPortContract.maskOf(HydroCryoPhase.STANDING_WATER_BODY);
+                else if (!col.hasFlowingWater() && col.iceThicknessBlocks()==0)
+                    phase=BoundaryPortContract.maskOf(HydroCryoPhase.DRY_EPHEMERAL);
+            }
             return new PortState(
                     matched.situationId(),
                     new ElevationGradePort(!col.hasFlowingWater() ? elevM : V6WorldIdentity.toTrueElevationMetres(col.waterSurfaceY()),
                             channel == null ? skel.longitudinalSlope() : channel.grade(), skel.troughHalfWidthM() * 2.0),
-                    new HydroCryoPhasePort(!col.hasFlowingWater() ? matched.emittedPhaseMask()
-                            : BoundaryPortContract.maskOf(HydroCryoPhase.COLD_CHANNEL_RUNOFF),
-                            channel == null ? qSpec : channel.dischargeShare()
+                    new HydroCryoPhasePort(phase,
+                            hydrography || channel == null ? qSpec : channel.dischargeShare()
                                     * Math.max(0.15, channel.localContributingAreaM2() / 4096.0)),
                     new SedimentCargoPort(matched.emittedGrainMask(), col.provenance()),
                     matched.baseLevelRegime()

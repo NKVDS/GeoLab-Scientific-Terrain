@@ -71,7 +71,9 @@ allprojects { project ->
         def qaJar = project.tasks.register('v6NativeQaJar', Jar) {
             from qaSources.output
             if (profile == 'fluid') {
-                from('src/v6Qa/resources/data/geolab_v6_native_qa/worldgen/world_preset/fluid.json') {
+                def preset = seed == '4293595612900914243' ? 'monsoon' :
+                        seed == '-3788939384591287680' ? 'oceanic' : 'fluid'
+                from("src/v6Qa/resources/data/geolab_v6_native_qa/worldgen/world_preset/${preset}.json") {
                     into 'data/geolab/worldgen/world_preset'
                     rename { 'v6_scientific_terrain.json' }
                 }
@@ -111,7 +113,7 @@ pause-when-empty-seconds=0
 max-tick-time=120000
 ''' + 'level-seed=' + seed + '\n')
                 if (profile == 'fluid') {
-                    if (seed != '73') throw new GradleException('The explicit fluid fixture requires seed 73')
+                    if (!(seed in ['73','4293595612900914243','-3788939384591287680'])) throw new GradleException('Unknown fluid fixture seed')
                 }
             }
         }
@@ -131,6 +133,8 @@ max-tick-time=120000
                 systemProperty 'geolab.v6NativeProfile', profile
                 systemProperty 'geolab.v6NativePhase', phase
                 systemProperty 'geolab.v6NativeSeed', seed
+                systemProperty 'geolab.v6FluidOutlet', props.gradleProperty('v6FluidOutlet').getOrElse('false')
+                systemProperty 'geolab.v6FluidTributary', props.gradleProperty('v6FluidTributary').getOrElse('false')
                 systemProperty 'geolab.v6NativeCarrierProbe', carrierProbe
                 if (phase == 'fresh') taskBefore stageFresh
             }

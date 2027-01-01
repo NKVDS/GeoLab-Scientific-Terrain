@@ -37,7 +37,9 @@ public final class V6SavedTerrainRegressionTest {
             // V6.13 playtest JAR 59d4a355, before closing the slope budgets.
             "3db4f01a36a7f8e0247960934c277f58c76ee86aa1985c202670e87b274027f3",
             // V6.14 archived product 98da2e05.
-            "6ba75b28b1316fcaa94eedcddac722e150a30e08fdd4c950c5b19b643b774909"
+            "6ba75b28b1316fcaa94eedcddac722e150a30e08fdd4c950c5b19b643b774909",
+            // V6.15 product d655d315, including cover and the two field surveys.
+            "3c4aca883245843bdd3c9db6900ff21ae1bec4aab63dcc4b97b121f53627b5be"
     };
 
     private V6SavedTerrainRegressionTest() {}
@@ -103,10 +105,17 @@ public final class V6SavedTerrainRegressionTest {
                             -195, 82, -840, -720, -275, -219, -144, 48);
                     sample(out, registry, format, 73, "Dc", 43, "Im-C", "w", RANGE, 1378, 1122, 1319, 1123);
                 }
+                if (format >= V6WorldIdentity.ALPINE_WATERSHED_VERSION) {
+                    sample(out, registry, format, 4293595612900914243L, "C", 28, "Im-A", "w", PLATEAU,
+                            335, -814, 64, -703, -140, 195, 120, -99, 64, -576, 3552, -2720);
+                    sample(out, registry, format, -3788939384591287680L, "Do", 45, "Im-A", "f", RANGE,
+                            -91, 48, -89, 52, 64, -832, 700, -960, 2116, 3893, 316, -884);
+                }
             }
             String actual = HexFormat.of().formatHex(digest.digest());
             System.out.println("format=" + format + " columns="
-                    + (format >= V6WorldIdentity.REGIONAL_LANDFORMS_VERSION ? 14848
+                    + (format >= V6WorldIdentity.ALPINE_WATERSHED_VERSION ? 17920
+                            : format >= V6WorldIdentity.REGIONAL_LANDFORMS_VERSION ? 14848
                             : format >= V6WorldIdentity.ICE_MARGIN_SUPPORT_VERSION ? 11776
                     : format >= V6WorldIdentity.BASAL_OPENINGS_VERSION ? 9728
                     : format >= V6WorldIdentity.VALLEY_ICE_PROFILE_VERSION ? 7680
@@ -132,11 +141,11 @@ public final class V6SavedTerrainRegressionTest {
         out.writeUTF(saved.generationIdentity());
         for (int i = 0; i < positions.length; i += 2) {
             var columns = engine.projectChunkColumns(positions[i] >> 4, positions[i + 1] >> 4);
-            for (var column : columns) recordColumn(out, column);
+            for (var column : columns) recordColumn(out, column, format);
         }
     }
 
-    private static void recordColumn(DataOutputStream out, V6ColumnProfile c) throws IOException {
+    private static void recordColumn(DataOutputStream out, V6ColumnProfile c, int format) throws IOException {
         out.writeInt(c.worldX());
         out.writeInt(c.worldZ());
         out.writeUTF(c.situationId());
@@ -152,6 +161,7 @@ public final class V6SavedTerrainRegressionTest {
         out.writeInt(c.subglacialCavityBlocks());
         out.writeInt(c.waterSurfaceY());
         out.writeUTF(c.surfaceWaterKind().name());
+        if (format >= V6WorldIdentity.ALPINE_WATERSHED_VERSION) out.writeUTF(c.groundCover().name());
         out.writeInt(c.snowBlocks());
         out.writeInt(c.snowLayers());
         // Ignore sub-nanounit variation between JVM implementations of trigonometry.

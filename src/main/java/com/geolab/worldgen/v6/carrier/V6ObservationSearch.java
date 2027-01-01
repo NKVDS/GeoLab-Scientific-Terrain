@@ -114,7 +114,8 @@ public final class V6ObservationSearch {
         }
         if (engine.identity().usesAlpineWatersheds() && switch (key) {
             case "braided_channel","gravel_bar","spring","mountain_stream","valley_pool","moraine_lake",
-                    "rockfall_lake","lake_outlet" -> true;
+                    "ice_covered_lake","rockfall_lake","lake_outlet","underflow","seep","step_pool",
+                    "ephemeral_bed","losing_stream","stream_bank" -> true;
             default -> false;
         }) {
             return scanDomains(originX,originZ,radius,bounds,cancelled,(i,j,best) -> {
@@ -128,7 +129,11 @@ public final class V6ObservationSearch {
                     if (dist>radius || best!=null && dist>=best.distanceMetres()) continue;
                     var column=domain.synthesizeColumnAt(x,z);
                     if (!column.situationId().equals("geolab:alpine/"+key)) continue;
-                    if (key.equals("gravel_bar") ? column.hasSurfaceWater() : !column.hasSurfaceWater()) continue;
+                    boolean exposed = switch (key) {
+                        case "gravel_bar", "underflow", "seep", "ephemeral_bed", "stream_bank" -> true;
+                        default -> false;
+                    };
+                    if (exposed == column.hasSurfaceWater()) continue;
                     best=buildMatch(key,SITUATION_LABELS.get(key),originX,originZ,domain,x,z,NodeWitness.from(column));
                 }
                 return best;

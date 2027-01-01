@@ -206,9 +206,16 @@ public final class V6NativeWorldQa {
             generator = (V6ChunkGenerator) level.getChunkSource().getGenerator();
             identity = generator.boundIdentity().orElseThrow();
             require(identity.worldSeed() == expectedSeed, "Generator and world seeds differ");
-            if (fluid) require(expectedSeed == 73 && identity.spawnLatitudeDeg() == 43.0
-                    && "Dc".equals(identity.climateThermalCode()) && "Im-C".equals(identity.moistureClass()),
-                    "The fluid fixture requires the explicit Dc43 Im-C seed73 production climate");
+            if (fluid) {
+                boolean monsoon=expectedSeed==4293595612900914243L;
+                boolean oceanic=expectedSeed==-3788939384591287680L;
+                require(identity.spawnLatitudeDeg()==(monsoon ? 28.0 : oceanic ? 45.0 : 43.0)
+                                && (monsoon ? "C" : oceanic ? "Do" : "Dc").equals(identity.climateThermalCode())
+                                && (monsoon || oceanic ? "Im-A" : "Im-C").equals(identity.moistureClass())
+                                && (oceanic ? "f" : "w").equals(identity.seasonCode())
+                        && (monsoon ? "ELEVATED_ALPINE_PLATEAU" : "DEEPLY_INCISED_RANGE").equals(identity.mountainSkeleton()),
+                        "Incorrect production climate for the fluid fixture");
+            }
             if (reopenedIdentity != null) require(identity.equals(reopenedIdentity),
                     "Runtime rewrote the exact saved V6 identity during reopen");
             BlockPos spawn = level.getRespawnData().pos();
@@ -225,6 +232,10 @@ public final class V6NativeWorldQa {
                 verifyReach(54012L, "F", 71.0, "Im-C", "f", "DEEPLY_INCISED_RANGE", -2423, -4257, "icefall");
                 verifyReach(74L, "A", 8.0, "Im-A", "f", "DEEPLY_INCISED_RANGE", 547, 70, "cascade");
                 verifyReach(51338L, "Do", 46.5, "Im-A", "f", "ELEVATED_ALPINE_PLATEAU", -715, 565, "medial");
+                if (identity.formatVersion()>=16) {
+                    verifyReach(73L, "F", 70.0, "Im-C", "f", "DEEPLY_INCISED_RANGE", -1352, -2260, "frozen_lake");
+                    verifyReach(73L, "B", 29.0, "Im-D_E", "w", "FAULT_BLOCK_ESCARPMENT", -472, -163, "dry_bed");
+                }
             }
             put("spawn", spawn.getX() + "," + spawn.getY() + "," + spawn.getZ());
             put("nearest_summit", summit.getX() + "," + summit.getY() + "," + summit.getZ());
@@ -366,7 +377,22 @@ public final class V6NativeWorldQa {
         var column = engine.projectColumn(x, z);
         var top = new BlockPos(x, column.topY(), z);
         var state = chunk.getBlockState(top);
-        if (feature.equals("medial")) {
+        if (feature.equals("frozen_lake")) {
+            require(column.situationId().endsWith("/ice_covered_lake") && column.hasStandingWater()
+                            && column.waterSurfaceY()-column.solidOrIceTopY()==5
+                            && state.is(net.minecraft.world.level.block.Blocks.ICE),
+                    "Wrong natural lake depth or surface ice phase");
+            for (int dy=1;dy<5;dy++) {
+                var water=chunk.getBlockState(top.below(dy));
+                require(water.is(net.minecraft.world.level.block.Blocks.WATER) && water.getFluidState().isSource(),
+                        "Missing still water below the ice at depth "+dy);
+            }
+            require(chunk.getBlockState(top.below(5)).blocksMotion(),"Missing lake floor beneath the ice");
+        } else if (feature.equals("dry_bed")) {
+            require(column.situationId().endsWith("/ephemeral_bed") && !column.hasSurfaceWater()
+                            && state.getFluidState().isEmpty() && chunk.getBlockState(top.above()).getFluidState().isEmpty(),
+                    "An ephemeral bed acquired a permanent surface flow");
+        } else if (feature.equals("medial")) {
             require(column.erraticClastBlocks() == 1 && column.iceThicknessBlocks() >= 8
                     && state.is(com.geolab.GeoLabRockBlocks.block(column.erraticClastRock()))
                     && chunk.getBlockState(top.below()).is(com.geolab.GeoLabRockBlocks.depositBlock(

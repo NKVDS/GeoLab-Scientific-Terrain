@@ -79,6 +79,7 @@ public final class V6ClientQa {
     private int tick;
     private final boolean valleySurvey = Boolean.getBoolean("geolab.v6ClientValleySurvey");
     private final boolean oceanic = Boolean.getBoolean("geolab.v6ClientOceanic");
+    private final boolean monsoon = Boolean.getBoolean("geolab.v6ClientMonsoon");
     private final String xaeroSha = System.getProperty("geolab.v6ClientXaeroSha", "absent");
     private int mapDeadline;
     private int surveyIndex;
@@ -148,7 +149,12 @@ public final class V6ClientQa {
                         .filter(entry -> entry.preset().is(GeoLabClientEvents.V6_SCIENTIFIC_TERRAIN)).findFirst().orElseThrow());
                 var wizard = (ScientificTerrainPresetScreen) state.getPresetEditor().createEditScreen(create, state.getSettings());
                 var draft = wizard.getDraft();
-                if (oceanic) {
+                if (monsoon) {
+                    draft.applyThermalZoneWithFallback(ClimateTerrainDecisionDraft.ThermalZone.C);
+                    draft.setSpawnLatitudeDeg(28.0);
+                    draft.setMoisture(ClimateTerrainDecisionDraft.ThornthwaiteMoisture.Im_A);
+                    draft.setSeasonality(ClimateTerrainDecisionDraft.PrecipitationSeasonality.w);
+                } else if (oceanic) {
                     draft.applyThermalZoneWithFallback(ClimateTerrainDecisionDraft.ThermalZone.Do);
                     draft.setSpawnLatitudeDeg(45.0);
                     draft.setMoisture(ClimateTerrainDecisionDraft.ThornthwaiteMoisture.Im_A);
@@ -157,7 +163,8 @@ public final class V6ClientQa {
                     draft.applyThermalZoneWithFallback(ClimateTerrainDecisionDraft.ThermalZone.Dc);
                     draft.setSpawnLatitudeDeg(42.5);
                 }
-                draft.setMountainSkeleton(ClimateTerrainDecisionDraft.MountainSkeleton.DEEPLY_INCISED_RANGE);
+                draft.setMountainSkeleton(monsoon ? ClimateTerrainDecisionDraft.MountainSkeleton.ELEVATED_ALPINE_PLATEAU
+                        : ClimateTerrainDecisionDraft.MountainSkeleton.DEEPLY_INCISED_RANGE);
                 stage = 2;
                 mc.setScreenAndShow(wizard);
                 nextButtonTick = tick + 3;
@@ -246,7 +253,7 @@ public final class V6ClientQa {
             } else if (stage == 10 && flightToStation != null && flightToStation.isDone()) {
                 station = flightToStation.join();
                 flightToStation = null;
-                surveyReadyAt = System.nanoTime() + (oceanic && surveyIndex>=5 ? 8_000_000_000L : 2_500_000_000L);
+                surveyReadyAt = System.nanoTime() + ((oceanic || monsoon) && surveyIndex>=5 ? 8_000_000_000L : 2_500_000_000L);
                 result.setProperty("survey_camera_" + surveyIndex, station.cameraX() + "," + station.cameraY() + "," + station.cameraZ());
             } else if (stage == 10 && tick >= nextButtonTick && screenshotComplete && crownFrames >= 20) {
                 check(Math.abs(mc.player.getY() - view.cameraY()) < 4.0, "Camera fell before observation");
@@ -319,6 +326,11 @@ public final class V6ClientQa {
         // Revisit the original monolith regardless of how the player-facing search ranks it.
         station = seed == 73L && !engine.identity().usesRegionalLandforms() ? new V6ScenicSpawn.AerialView(303, 2968, -303,
                 engine.projectColumn(223, -303)) : selected;
+        if (monsoon) {
+            var crest=engine.projectColumn(335,-814);
+            int cameraY=Math.max(crest.topY()+32,engine.projectColumn(260,-770).topY()+16);
+            station=new V6ScenicSpawn.AerialView(260,cameraY,-770,crest);
+        }
         int px = station.summit().worldX();
         int pz = station.summit().worldZ();
         int peakY = station.summit().topY();
@@ -381,19 +393,24 @@ public final class V6ClientQa {
         var target = index == 4 || index == 7 ? new V6ScenicSpawn.AerialView((int) Math.floor(view.cameraX()), (int) view.cameraY(),
                 (int) Math.floor(view.cameraZ()), summit) : new V6ScenicSpawn.AerialView(x, y, z, summit);
         if (index == 5 || index == 6) {
-            check(seed == (oceanic ? -3788939384591287680L : 73L), "Unexpected survey seed");
+            check(seed == (monsoon ? 4293595612900914243L : oceanic ? -3788939384591287680L : 73L),
+                    "Unexpected survey seed");
             String landform = index == 5 ? "/parabolic_u_trough" : "/terminal_and_recessional_moraine_loops";
             int[] nominal = index == 5 ? new int[] {575, -303} : new int[] {-49, -31};
-            var located = oceanic ? (index==5 ? engine.projectColumn(-91,48) : engine.projectColumn(2116,3893))
+            var located = monsoon ? (index==5 ? engine.projectColumn(69,-670) : engine.projectColumn(335,-814))
+                    : oceanic ? (index==5 ? engine.projectColumn(-91,48) : engine.projectColumn(2116,3893))
                     : findSurveyLandform(engine, nominal[0], nominal[1], landform);
             if (oceanic) check(index==5 ? located.situationId().endsWith("/braided_channel")
                     && located.hasFlowingWater() : located.hasStandingWater(), "Surveyed water lost");
+            if (monsoon) check(index==5 ? located.hasFlowingWater()
+                    : located.situationId().endsWith("knife_edged_arete") && located.groundCover()==V6ColumnProfile.Cover.NONE,
+                    "Lost creek or exposed ridge");
             int tx = located.worldX();
             int tz = located.worldZ();
             var ground = located;
-            int cx = tx + (index == 5 ? -12 : -32);
-            int cz = tz + (index == 5 ? 48 : 32);
-            int cy = Math.max(engine.projectColumn(cx, cz).topY() + 14, ground.topY() + (oceanic ? 65 : 32));
+            int cx = tx + (monsoon ? 9 : index == 5 ? -12 : -32);
+            int cz = tz + (monsoon ? (index==5 ? 31 : 37) : index == 5 ? 48 : 32);
+            int cy = Math.max(engine.projectColumn(cx, cz).topY() + 14, ground.topY() + (oceanic ? 65 : monsoon ? 43 : 32));
             var chunk = server.overworld().getChunk(tx >> 4, tz >> 4);
             check(chunk.getHeight(Heightmap.Types.WORLD_SURFACE, tx & 15, tz & 15) == ground.topY(),
                     "Native valley floor mismatch");
@@ -481,7 +498,7 @@ public final class V6ClientQa {
 
     private void capture(Minecraft mc) {
         if (capturePending) return;
-        if (oceanic && (surveyIndex==5 || surveyIndex==6)) {
+        if ((oceanic || monsoon) && (surveyIndex==5 || surveyIndex==6)) {
             var column = station.summit();
             for (int dx=-2;dx<=2;dx++) for (int dz=-2;dz<=2;dz++)
                 if (!mc.level.hasChunk((column.worldX()>>4)+dx,(column.worldZ()>>4)+dz)) return;

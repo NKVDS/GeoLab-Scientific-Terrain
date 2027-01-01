@@ -158,7 +158,8 @@ public final class V6CommandDiagnostics {
                 depositDisplayNameZh(col.depositType()), col.depositThicknessBlocks(),
                 rockDisplayNameZh(col.erraticClastRock()), col.erraticClastBlocks(),
                 col.icePhase().name(), col.iceThicknessBlocks(), col.subglacialCavityBlocks(),
-                col.hasSurfaceWater() ? ((col.hasStandingWater() ? "静水" : "流水") + " Y=" + col.waterSurfaceY()) : "无",
+                col.hasSurfaceWater() ? ((col.surfaceWaterKind()==V6ColumnProfile.SurfaceWaterKind.ICE_COVERED
+                        ? "湖冰" : col.hasStandingWater() ? "静水" : "流水") + " Y=" + col.waterSurfaceY()) : "无",
                 col.snowBlocks(), col.snowLayers()));
         var region = RegionalLandscape.from(bus);
         if (region != null) {
@@ -244,27 +245,40 @@ public final class V6CommandDiagnostics {
             case ARID -> "干旱区，保留干地";
             case WATER_DEFICIT -> "蓄满所需水量不足";
             case PERMEABLE -> "高渗岩床";
-            case ICE_BOUND -> "冻结盆底";
+            case ICE_BOUND -> r.iceCovered() ? "湖面冻结" : "冻结盆底";
             case GLACIER_FILLED -> "现代供冰覆盖区";
             case OPEN_BED -> "岩床敞开";
             case SMALL_POCKET -> "洼地过小或过浅";
             case UNRESOLVED -> "旧版地形调查止于岩床";
             case INFILLED -> "粉砂已填至岩槛";
         };
-        if (!basin.footprintAt(x,z) && !basin.shoreAt(x,z) && (r.site().x()!=x || r.site().z()!=z)) return;
+        if (!basin.footprintAt(x,z) && !basin.shoreAt(x,z) && !basin.outflowAt(x,z)
+                && !basin.washAt(x,z) && (r.site().x()!=x || r.site().z()!=z)) return;
         String point = basin.wetAt(x,z) ? "本柱水深 " + (column.waterSurfaceY()-column.solidOrIceTopY()) + " m"
+                : basin.outflowAt(x,z) ? "溢口明流" : basin.washAt(x,z) ? "间歇泄水床"
                 : basin.shoreAt(x,z) ? "湖岸" : "本柱无湖水";
         lines.add(String.format(Locale.ROOT, "· [冰蚀岩盆] 中心 (%d,%d) | %s | %s",
                 r.site().x(), r.site().z(), state, point));
         if (r.wet()) lines.add(String.format(Locale.ROOT,
                 "· [实际湖面] 水位 Y=%d，水面 %d m²，岩槛 Y=%d，满溢余量 %.1f m³/年",
                 r.waterY(), r.wetAreaM2(), r.spillY(), r.annualOverflowM3()));
-        if (r.outlet().isEmpty()) return;
-        var sill = r.outlet().getFirst();
-        var end = r.outlet().getLast();
-        lines.add(String.format(Locale.ROOT,
-                "· [地形出口] 岩槛 (%d,%d) Y=%d → 局部低点 (%d,%d) Y=%d | %d 格非上坡路径",
-                sill.x(), sill.z(), r.spillY(), end.x(), end.z(), end.bedrockY(), r.outlet().size()));
+        if (r.wet() && r.stage()!=null) {
+            var f=r.stage().flux();
+            lines.add(String.format(Locale.ROOT,
+                    "· [现水位，m³/年] 湖面降水 %.1f · 径流 %.1f · 蒸发 %.1f · 渗漏 %.1f",
+                    f.precipitation(),f.runoff(),f.evaporation(),f.seepage()));
+            if (r.belowSill()) lines.add("· 湖面低于岩槛，无地表溢流");
+            else if (r.annualOverflowM3()>0) lines.add(basin.surfaceOutlet()
+                    ? "· 岩槛处有连续地表出流" : "· 湖盆有盈余，未形成整格明流");
+        }
+        if (!r.outlet().isEmpty()) {
+            var sill=r.outlet().getFirst();
+            var end=r.outlet().getLast();
+            long flowing=r.outlet().stream().filter(p->basin.outflowAt(p.x(),p.z())).count();
+            lines.add(String.format(Locale.ROOT,
+                    "· [岩床剖面] 岩槛 (%d,%d) Y=%d → 低点 (%d,%d) Y=%d · 明流 %d/%d 格",
+                    sill.x(),sill.z(),r.spillY(),end.x(),end.z(),end.bedrockY(),flowing,r.outlet().size()));
+        }
         lines.add(String.format(Locale.ROOT,
                 "· [容量] 面积 %d m² | 岩槛下 %d m³ | 粉砂 %d m³ | 水 %d m³ | 最深 %d m",
                 r.footprintM2(), r.capacityM3(), r.retainedSiltM3(), r.waterM3(), r.maxDepthM()));

@@ -25,7 +25,8 @@ public final class AlpineCirqueBasin {
     private static final int MAX_OUTLET = 256;
     private static final int MAX_DEPTH = 96;
     private static final int UNSEEN = Integer.MIN_VALUE;
-    private static final byte BASIN = -1, BANK = -2, SPILLWAY = -3, STREAM = -4;
+    private static final byte BASIN = -1, BANK = -2, SPILLWAY = -3, STREAM = -4,
+            LOWER_OUTLET = -5, WASH = -6, EXPOSED_SILT = -8;
 
     public enum State {
         TARN, INFILLED, OPEN_BED, SMALL_POCKET, UNRESOLVED, ICE_BOUND, PERMEABLE, ARID, WATER_DEFICIT, GLACIER_FILLED
@@ -60,7 +61,11 @@ public final class AlpineCirqueBasin {
         }
 
         public boolean wet() {
-            return state == State.TARN;
+            return state==State.TARN || iceCovered();
+        }
+
+        public boolean iceCovered() {
+            return state==State.ICE_BOUND && stage!=null && stage.waterVolume()>0;
         }
 
         public int waterY() { return stage == null ? spillY : stage.waterY(); }
@@ -104,7 +109,7 @@ public final class AlpineCirqueBasin {
 
     public boolean footprintAt(int x, int z) {
         byte mark = cell(x, z);
-        return mark == BASIN || mark > 0;
+        return mark == BASIN || mark > 0 || mark <= EXPOSED_SILT;
     }
 
     public boolean wetAt(int x, int z) {
@@ -112,7 +117,8 @@ public final class AlpineCirqueBasin {
     }
 
     public int siltAt(int x, int z) {
-        return Math.max(0, cell(x, z) - 1);
+        byte m = cell(x,z);
+        return m <= EXPOSED_SILT ? EXPOSED_SILT-m : Math.max(0,m-1);
     }
 
     public boolean shoreAt(int x, int z) {
@@ -128,7 +134,24 @@ public final class AlpineCirqueBasin {
         return sill.x() == x && sill.z() == z;
     }
 
-    public boolean outflowAt(int x, int z) { return cell(x,z) == STREAM; }
+    public boolean outflowAt(int x, int z) {
+        byte m=cell(x,z);
+        return m==STREAM || m==LOWER_OUTLET;
+    }
+
+    public boolean washAt(int x,int z) { return cell(x,z)==WASH; }
+
+    public int outletDrop(int x,int z) { return cell(x,z)==LOWER_OUTLET ? 1 : 0; }
+
+    public boolean surfaceOutlet() {
+        if (report.outlet().isEmpty()) return false;
+        var first=report.outlet().getFirst();
+        return outflowAt(first.x(),first.z());
+    }
+
+    public boolean besideOutlet(int x,int z) {
+        return outflowAt(x-1,z) || outflowAt(x+1,z) || outflowAt(x,z-1) || outflowAt(x,z+1);
+    }
 
     public boolean spillwayAt(int x, int z) {
         return cell(x, z) == SPILLWAY;
@@ -191,7 +214,9 @@ public final class AlpineCirqueBasin {
             }
         }, com.geolab.worldgen.v6.prebatch.RegionalLandscape.from(bus) != null,
                 bus instanceof com.geolab.worldgen.v6.prebatch.V6GeophysicalFieldSampler sampler
-                        && sampler.identity().usesAlpineWatersheds());
+                        && sampler.identity().usesAlpineWatersheds(),
+                bus instanceof com.geolab.worldgen.v6.prebatch.V6GeophysicalFieldSampler f
+                        && f.identity().usesHydrography());
     }
 
     static AlpineCirqueBasin solve(Site site, Terrain terrain) {
@@ -203,7 +228,11 @@ public final class AlpineCirqueBasin {
     }
 
     static AlpineCirqueBasin solve(Site site, Terrain terrain, boolean regional, boolean staged) {
-        return new Builder(site, terrain, regional, staged).build();
+        return solve(site,terrain,regional,staged,false);
+    }
+
+    static AlpineCirqueBasin solve(Site site, Terrain terrain, boolean regional, boolean staged, boolean hydrography) {
+        return new Builder(site,terrain,regional,staged,hydrography).build();
     }
 
     private static final class Builder {
@@ -223,10 +252,12 @@ public final class AlpineCirqueBasin {
         private final boolean regional;
 
         private final boolean staged;
+        private final boolean hydrography;
         private final int sampleLimit, areaLimit;
         private AlpineLakeTree.Stage stage;
 
-        Builder(Site site, Terrain terrain, boolean regional, boolean staged) {
+        Builder(Site site, Terrain terrain, boolean regional, boolean staged, boolean hydrography) {
+            this.hydrography = hydrography;
             this.staged = staged;
             this.regional = regional;
             this.site = site;
@@ -276,7 +307,8 @@ public final class AlpineCirqueBasin {
             if (samples >= sampleLimit) return unresolved();
             State state = account();
             if (samples >= sampleLimit) return unresolved();
-            if (staged && state != State.ICE_BOUND) return selectStage(state);
+            if (staged && (state != State.ICE_BOUND || hydrography && budget.precipitation()>0))
+                return selectStage(state);
             if (state == State.TARN) {
                 settle();
                 if (silt == capacity) state = State.INFILLED;
@@ -379,6 +411,19 @@ public final class AlpineCirqueBasin {
             return List.of();
         }
 
+        // For a cold basin only melt that is available during daytime thaws
+        // can recharge a liquid reservoir. No water is inferred from ELA alone.
+        private Forcing liquid(Forcing f) {
+            if (!hydrography || f.temperatureC()+f.annualAmplitudeC()>0) return f;
+            double daylight=3+4.5*(1-V6DeterministicHash.smoothRamp(-45,90,f.moistureIndex()));
+            double thaw=0;
+            for (int month=0;month<12;month++)
+                thaw+=Math.max(0,f.temperatureC()+f.annualAmplitudeC()*Math.cos(month*Math.PI/6)+daylight);
+            double melt=Math.min(f.precipitationM(),thaw*(365.25/48)*1.55/1000);
+            return new Forcing(f.cutM(),f.strengthMpa(),f.permeabilityLog10(),f.karst(),melt,
+                    f.temperatureC(),f.annualAmplitudeC(),f.moistureIndex(),f.elaY());
+        }
+
         private State account() {
             double rain = 0, bank = 0, upland = 0, evaporated = 0, seepage = 0, fines = 0;
             int bankArea = 0, uplandArea = 0;
@@ -398,7 +443,7 @@ public final class AlpineCirqueBasin {
                     }
                 }
                 if (mask[i] != BASIN) continue;
-                var f = terrain.at(x(i), z(i), bed[i]);
+                var f = liquid(terrain.at(x(i), z(i), bed[i]));
                 rain += f.precipitationM();
                 evaporated += evaporation(f.temperatureC());
                 // Interpret the field as log10 intrinsic permeability in m2. Darcy
@@ -472,7 +517,7 @@ public final class AlpineCirqueBasin {
                 if (mask[i] <= 0) continue;
                 int floor = bed[i] + mask[i] - 1;
                 bottom = Math.min(bottom, floor);
-                var f = terrain.at(x(i), z(i), bed[i]);
+                var f = liquid(terrain.at(x(i), z(i), bed[i]));
                 double infiltration = V6DeterministicHash.smoothRamp(-15, -10.5, f.permeabilityLog10());
                 double evaporated = evaporation(f.temperatureC());
                 patches[j++] = new AlpineLakeTree.Patch(floor, f, evaporated,
@@ -486,14 +531,80 @@ public final class AlpineCirqueBasin {
                 return finish(full == State.TARN ? State.WATER_DEFICIT : full);
             }
             for (int i=0; i<mask.length; i++) {
-                if (mask[i]>0 && bed[i] + mask[i] - 1 >= stage.waterY()) mask[i]=BASIN;
+                if (mask[i]>0 && bed[i] + mask[i] - 1 >= stage.waterY())
+                    mask[i] = hydrography ? (byte)(EXPOSED_SILT - (mask[i]-1)) : BASIN;
             }
-            routeOverflow();
+            if (full==State.ICE_BOUND) return finish(State.ICE_BOUND);
+            if (hydrography) fitOverflow();
+            else routeOverflow();
             return finish(State.TARN);
         }
 
         // Render only a connected, bank-supported part of a real surplus. A
         // downhill search trace by itself never strips a layer off the terrain.
+        private void fitOverflow() {
+            if (stage.overflow()<=0 || outlet.isEmpty()) return;
+            // Faint, intermittent spill at the sill is not a metre of open water.
+            int length=0;
+            for (Step p:outlet) {
+                int col=center+p.x()-site.x()+(p.z()-site.z())*side;
+                if (edge(col) || length>=3) break;
+                mask[col]=WASH;
+                length++;
+            }
+            if (stage.overflow()<1200 || outlet.size()<4) return;
+            // Choose the longest prefix whose last receiving cell can contain the
+            // preceding stage on every side. A search radius is not a dam.
+            int size=outlet.size();
+            int[] path=new int[size], sides=new int[size], levels=new int[size];
+            for (int i=0;i<size;i++) {
+                Step p=outlet.get(i);
+                path[i]=center+p.x()-site.x()+(p.z()-site.z())*side;
+            }
+            for (int i=0;i<size-1;i++) {
+                int col=path[i];
+                sides[i]=Integer.MAX_VALUE;
+                for (int d:offsets) {
+                    int bank=col+d;
+                    if (i>0 && bank==path[i-1] || bank==path[i+1] || mask[bank]>0) continue;
+                    sides[i]=Math.min(sides[i],height(bank));
+                }
+            }
+            sides[size-1]=bed[path[size-1]];
+            int previous=spill, supported=0;
+            for (int i=0;i<size-1;i++) {
+                int col=path[i];
+                int head=Math.min(Math.min(previous,bed[col]),Math.min(sides[i],sides[i+1]));
+                if (head<bed[col]-1 || previous>sides[i] || previous-head>1
+                        || head<spill && maskIsBank(col)) break;
+                levels[i]=head;
+                if (previous<=bed[path[i+1]]) supported=i+1;
+                previous=head;
+            }
+            if (supported<3) return;
+            for (int i=0;i<supported;i++) {
+                int col=path[i];
+                mask[col]=levels[i]==bed[col] ? STREAM : LOWER_OUTLET;
+            }
+            if (stage.overflow()<2100) return;
+            for (Step p:outlet) {
+                int col=center+p.x()-site.x()+(p.z()-site.z())*side;
+                if (mask[col]!=STREAM) continue;
+                for (int d:offsets) {
+                    int n=col+d;
+                    if (edge(n) || mask[n]!=0 || height(n)!=bed[col]) continue;
+                    boolean safe=true;
+                    for (int other:offsets) if (height(n+other)<bed[col] && mask[n+other]<=0) safe=false;
+                    if (safe) mask[n]=STREAM;
+                }
+            }
+        }
+
+        private boolean maskIsBank(int col) {
+            for (int d:offsets) if (mask[col+d]>0) return true;
+            return false;
+        }
+
         private void routeOverflow() {
             if (stage.overflow()<1200 || outlet.size()<4) return;
             int accepted=0;
@@ -550,7 +661,7 @@ public final class AlpineCirqueBasin {
         }
 
         private AlpineCirqueBasin finish(State state) {
-            boolean wet = state == State.TARN;
+            boolean wet = state==State.TARN || state==State.ICE_BOUND && stage!=null && stage.waterVolume()>0;
             int depth = 0;
             for (int i = 0; i < mask.length; i++) {
                 if (mask[i] > 0) depth = Math.max(depth, spill - bed[i] - (mask[i] - 1));

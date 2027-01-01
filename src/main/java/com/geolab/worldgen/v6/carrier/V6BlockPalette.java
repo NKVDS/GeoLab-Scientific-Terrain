@@ -37,6 +37,10 @@ public enum V6BlockPalette implements V6ColumnProfile.Palette<BlockState> {
     @Override public BlockState packedIce() { return Blocks.PACKED_ICE.defaultBlockState(); }
     @Override public BlockState ice() { return Blocks.ICE.defaultBlockState(); }
 
+    @Override public BlockState movingWater(int level) {
+        return Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, level);
+    }
+
     @Override public BlockState water(boolean falling) {
         BlockState water = Blocks.WATER.defaultBlockState();
         return falling ? water.setValue(LiquidBlock.LEVEL, 8) : water;

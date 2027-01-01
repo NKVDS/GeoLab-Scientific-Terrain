@@ -108,19 +108,34 @@ public final class V6AlpineSurfaceTest {
                 for (int k = 1; k < route.size(); k++)
                     check(route.get(k-1).elevation() > route.get(k).elevation(),"uphill intermediate step");
                 var sink = graph.cell(end.i(),end.j());
-                check(sink.rockInput() >= s.rockDepth() && sink.slideInput() >= s.slideSnow(),"lost material");
+                check(sink.rockInput() >= s.rockDepth(), "lost rock");
+                double distributed = 0;
+                for (int u=-1;u<=1;u++) for (int v=-1;v<=1;v++) {
+                    int x=end.i()+u, z=end.j()+v;
+                    double share = graph.fanShare(end,x,z);
+                    check(share>=0 && share<=1, "invalid avalanche share");
+                    if (share>0 && s.slideSnow()>0) {
+                        var receiving=graph.cell(x,z);
+                        check(receiving.slideInput()>=s.slideSnow()*share, "missing fan material");
+                        check(receiving.source().elevation()<s.elevation(), "fan climbed above source");
+                    }
+                    distributed += share;
+                }
+                close(distributed,1,"slide fan does not conserve mass");
                 donors++;
             }
             deposited += c.rockInput();
         }
-        int extent = 10 + graph.maximumSteps();
+        int extent = 10 + graph.snowRadius();
         for (int j=extent; j>=-extent; j--) for (int i=extent; i>=-extent; i--) {
             var s = reversed.source(i,j);
             var sink = reversed.receiver(s);
             if (Math.abs(s.windI())<=10 && Math.abs(s.windJ())<=10) windFromHalo += s.windSnow();
-            if (Math.abs(sink.i())<=10 && Math.abs(sink.j())<=10) {
-                source += s.rockDepth();
-                slidesFromHalo += s.slideSnow();
+            if (Math.abs(sink.i())<=10 && Math.abs(sink.j())<=10) source += s.rockDepth();
+            for (int u=-1;u<=1;u++) for (int v=-1;v<=1;v++) {
+                int x=sink.i()+u,z=sink.j()+v;
+                if (Math.abs(x)<=10 && Math.abs(z)<=10)
+                    slidesFromHalo += s.slideSnow()*reversed.fanShare(sink,x,z);
             }
             if (Math.abs(i)<=10 && Math.abs(j)<=10)
                 check(reversed.cell(i,j).equals(graph.cell(i,j)),"load order changed material");

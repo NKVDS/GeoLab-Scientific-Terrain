@@ -57,7 +57,7 @@ allprojects { project ->
         def reopenControl = readProperties(control.resolve('reopen.properties'))
         if (freshControl.getProperty('run_id') != controlId || freshControl.getProperty('phase') != 'fresh'
                 || freshControl.getProperty('profile') != 'quick'
-                || !(freshControl.getProperty('generation_format') in (1..14).collect { it.toString() })
+                || !(freshControl.getProperty('generation_format') in (1..15).collect { it.toString() })
                 || reopenControl.getProperty('generation_format') != freshControl.getProperty('generation_format')
                 || reopenControl.getProperty('product_sha256') != freshControl.getProperty('product_sha256')
                 || freshControl.getProperty('semantic_sha256') != witness
@@ -65,7 +65,7 @@ allprojects { project ->
                 || reopenControl.getProperty('independent_reopen_verified') != 'true'
                 || freshControl.getProperty('generation_identity') != reopenControl.getProperty('generation_identity')
                 || freshControl.getProperty('product_sha256') != digest(baseline))
-            throw new GradleException('The legacy source must have exact verified format-1 through format-14 fresh/reopen evidence')
+            throw new GradleException('The legacy source must have exact verified format-1 through format-15 fresh/reopen evidence')
 
         def productTask = project.tasks.named('jar', Jar)
         Path patchedProduct = patchedJar.isEmpty() ? null : workspace.resolve(patchedJar).normalize()

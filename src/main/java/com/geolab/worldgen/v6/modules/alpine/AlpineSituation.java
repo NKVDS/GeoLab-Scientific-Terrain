@@ -150,6 +150,9 @@ public enum AlpineSituation {
     CIRQUE_MARGIN("CIRQUE_HEADWATERS", "cirque_margin", "冰斗岸缘或溢口", BaseLevelRegime.OROGENIC_HIGH_RELIEF),
     UNRESOLVED_BASIN("CIRQUE_HEADWATERS", "unresolved_basin", "冰斗坡面", BaseLevelRegime.OROGENIC_HIGH_RELIEF),
     FROZEN_BASIN("CIRQUE_HEADWATERS", "frozen_basin", "冻结条件冰斗盆地", BaseLevelRegime.OROGENIC_HIGH_RELIEF),
+    ICE_COVERED_LAKE("CIRQUE_HEADWATERS", "ice_covered_lake", "冰封冰斗湖", BaseLevelRegime.OROGENIC_HIGH_RELIEF,
+            BoundaryPortContract.maskOf(HydroCryoPhase.STANDING_WATER_BODY),
+            BoundaryPortContract.maskOf(GrainClass.BEDROCK_MONOLITH, GrainClass.MEDIUM_ALLUVIAL_SAND)),
     INFILLED_BASIN("CIRQUE_HEADWATERS", "infilled_basin", "沉积填满的旧湖盆", BaseLevelRegime.OROGENIC_HIGH_RELIEF),
     SEASONAL_BASIN("CIRQUE_HEADWATERS", "seasonal_basin", "冰斗湿底", BaseLevelRegime.OROGENIC_HIGH_RELIEF),
     CIRQUE_SLOPE("CIRQUE_HEADWATERS", "cirque_slope", "冰斗坡面", BaseLevelRegime.OROGENIC_HIGH_RELIEF),
@@ -164,6 +167,15 @@ public enum AlpineSituation {
     MORAINE_LAKE("MORAINE_AND_PERIGLACIAL_DEBRIS", "moraine_lake", "冰碛坝湖", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
     ROCKFALL_LAKE("MORAINE_AND_PERIGLACIAL_DEBRIS", "rockfall_lake", "崩积堰塞湖", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
     LAKE_OUTLET("CIRQUE_HEADWATERS", "lake_outlet", "出湖溪流", BaseLevelRegime.OROGENIC_HIGH_RELIEF),
+    ABLATING_CIRQUE("CIRQUE_HEADWATERS", "ablating_cirque", "消融冰斗冰体", BaseLevelRegime.OROGENIC_HIGH_RELIEF,
+            BoundaryPortContract.maskOf(HydroCryoPhase.ABLATING_ICE_MELTWATER_MIX),
+            BoundaryPortContract.maskOf(GrainClass.DIAMICTON_TILL, GrainClass.BEDROCK_MONOLITH)),
+    SEEP("GLACIAL_TROUGH_AND_STEPS", "seep", "渗水湿地", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
+    LOSING_STREAM("GLACIAL_TROUGH_AND_STEPS", "losing_stream", "下渗河段", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
+    UNDERFLOW("GLACIAL_TROUGH_AND_STEPS", "underflow", "潜流砾床", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
+    EPHEMERAL_BED("GLACIAL_TROUGH_AND_STEPS", "ephemeral_bed", "季节性冲沟床", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
+    STREAM_BANK("GLACIAL_TROUGH_AND_STEPS", "stream_bank", "溪岸冲积带", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
+    STEP_POOL("GLACIAL_TROUGH_AND_STEPS", "step_pool", "阶梯深潭", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
     OUTWASH_PLAIN("PROGLACIAL_OUTLET_MARGIN", "outwash_plain", "冰水冲积地", BaseLevelRegime.PIEDMONT_TRANSITION_BREAK);
 
     public static final int ROOT_COUNT = ALPINE_ANTECEDENT_GORGE_OUTLET.ordinal() + 1;

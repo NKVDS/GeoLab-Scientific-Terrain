@@ -21,6 +21,7 @@ public final class AlpineSlopeTransfers {
     private final int windSign;
     private final int steps;
     private final boolean routed;
+    private final boolean fans;
     private record End(int i, int j, Source receiver) {}
     private final AtomicReferenceArray<End> ends = new AtomicReferenceArray<>(1024);
 
@@ -33,7 +34,8 @@ public final class AlpineSlopeTransfers {
                        Source largestSource, AlpineSurface.Water water, AlpineSurface.Soil soil) {}
     public record Cover(double snowM, double scarpM, double debrisM, Source source,
                         double avalancheMm, double persistedMm, double meltMm, double iceDemandMm,
-                        double windMm, double sublimatedMm, double rainMm) {}
+                        double windMm, double sublimatedMm, double rainMm, double heat, double soilIce,
+                        double windLossMm, double snowfallMm) {}
 
     public AlpineSlopeTransfers(FoundationFieldBus bus) { this(bus, 1); }
 
@@ -43,10 +45,12 @@ public final class AlpineSlopeTransfers {
         this.bus = bus;
         this.windSign = windSign;
         routed = bus instanceof V6GeophysicalFieldSampler f && f.identity().usesAlpineTransfers();
+        fans = bus instanceof V6GeophysicalFieldSampler f && f.identity().usesHydrography();
         steps = routed ? 4 : 2;
     }
 
     public int maximumSteps() { return steps; }
+    public int snowRadius() { return fans ? steps + 1 : steps; }
     public Cell at(int x, int z) { return cell(Math.floorDiv(x,STEP),Math.floorDiv(z,STEP)); }
 
     private static int slot(int i, int j) { return (i & 31) + 32 * (j & 31); }
@@ -129,6 +133,23 @@ public final class AlpineSlopeTransfers {
         return java.util.List.copyOf(path);
     }
 
+    // Reserve up to 12% for each neighbouring part of a low-gradient runout.
+    // Weights are computed at the donor, so neighbouring tiles cannot duplicate a slide.
+    private double flank(Source end, int i, int j) {
+        var receiver = source(i,j);
+        double drop = end.elevation - receiver.elevation;
+        return drop >= -1 && drop <= 12 && receiver.grade < 0.52
+                ? 0.12 * (1 - smoothRamp(0.18, 0.52, receiver.grade)) : 0;
+    }
+
+    double fanShare(Source end, int i, int j) {
+        int distance = Math.abs(i - end.i) + Math.abs(j - end.j);
+        if (!fans || end.grade > 0.44) return distance == 0 ? 1 : 0;
+        if (distance == 1) return flank(end,i,j);
+        if (distance != 0) return 0;
+        return 1 - flank(end,i-1,j) - flank(end,i+1,j) - flank(end,i,j-1) - flank(end,i,j+1);
+    }
+
     public Cell cell(int i, int j) {
         int slot = slot(i,j);
         var cached = cells.get(slot);
@@ -136,14 +157,15 @@ public final class AlpineSlopeTransfers {
         var here = source(i,j);
         double wind = 0, avalanche = 0, debris = 0;
         Source largest = null;
-        for (int dz = -steps; dz <= steps; dz++) for (int dx = -steps; dx <= steps; dx++) {
+        int radius = snowRadius();
+        for (int dz = -radius; dz <= radius; dz++) for (int dx = -radius; dx <= radius; dx++) {
             if (dx == 0 && dz == 0) continue;
             var donor = source(i+dx, j+dz);
             if (donor.windI == i && donor.windJ == j) wind += donor.windSnow;
             if (donor.slideSnow == 0 && donor.rockDepth == 0) continue;
             var end = receiver(donor);
+            if (donor.slideSnow > 0) avalanche += donor.slideSnow * fanShare(end,i,j);
             if (end.i != i || end.j != j) continue;
-            avalanche += donor.slideSnow;
             debris += donor.rockDepth;
             if (donor.rockDepth > 0 && (largest == null || donor.rockDepth > largest.rockDepth)) largest = donor;
         }
@@ -159,15 +181,28 @@ public final class AlpineSlopeTransfers {
         return result;
     }
 
-    /** Linear weights over cell centres preserve each source's integrated area. */
+    // A compact radial footprint avoids square melt edges around a lone snowy station.
+    // Normalizing the four translates preserves both a uniform field and the
+    // integrated area of each source over the metre lattice.
+    private static double kernel(double u, double v) {
+        double t=Math.max(0,1-u*u-v*v);
+        return t*t;
+    }
+
+    static double weight(int a, int b, double u, double v) {
+        double sum=kernel(u,v)+kernel(1-u,v)+kernel(u,1-v)+kernel(1-u,1-v);
+        return kernel(u-a,v-b)/sum;
+    }
+
     public Cover cover(int x, int z) {
         int i = Math.floorDiv(x - STEP/2, STEP), j = Math.floorDiv(z - STEP/2, STEP);
         double u = (x - center(i)) / (double) STEP, v = (z - center(j)) / (double) STEP;
         double residual = 0, scar = 0, sediment = 0, biggest = 0, slides = 0;
+        double heat=0, soilIce=0, windLoss=0, snowfall=0;
         double melt = 0, demand = 0, wind = 0, sublimation = 0, rain = 0;
         Source donor = null;
         for (int b = 0; b < 2; b++) for (int a = 0; a < 2; a++) {
-            double w = (a == 0 ? 1-u : u) * (b == 0 ? 1-v : v);
+            double w = fans ? weight(a,b,u,v) : (a == 0 ? 1-u : u) * (b == 0 ? 1-v : v);
             if (w == 0) continue;
             var c = cell(i+a,j+b);
             residual += w * c.water.residual();
@@ -179,11 +214,25 @@ public final class AlpineSlopeTransfers {
             wind += w * c.windInput;
             sublimation += w * c.water.sublimation();
             rain += w * c.source.season.rain();
+            if (fans) {
+                heat+=w*c.source.season.thawIndex();
+                soilIce+=w*c.soil.iceFraction();
+                windLoss+=w*c.source.windSnow;
+                snowfall+=w*c.source.season.snow();
+            }
             if (c.largestSource != null && w * c.largestSource.rockDepth > biggest) {
                 donor = c.largestSource;
                 biggest = w * donor.rockDepth;
             }
         }
-        return new Cover(residual / 450.0,scar,sediment,donor,slides,residual,melt,demand,wind,sublimation,rain);
+        if (!fans) {
+            var patch=at(x,z);
+            heat=patch.source.season.thawIndex();
+            soilIce=patch.soil.iceFraction();
+            windLoss=patch.source.windSnow;
+            snowfall=patch.source.season.snow();
+        }
+        return new Cover(residual / 450.0,scar,sediment,donor,slides,residual,melt,demand,wind,sublimation,rain,
+                heat,soilIce,windLoss,snowfall);
     }
 }

@@ -42,11 +42,13 @@ public final class V6CatchmentAudit {
         var modules = new V6ModuleRegistry().register(new GlaciatedAlpineModule());
         var spec = new V6ClimateDraftSpec("DESIGNATED_SYSTEM", GlaciatedAlpineModule.ID,
                 "Do", 45, "Im-A", "f", "DEEPLY_INCISED_RANGE");
-        var engine = new V6PipelineEngine(spec.resolveIdentity(-3788939384591287680L, modules, 15), modules);
+        int format = args.length>1 ? Integer.parseInt(args[1]) : 16;
+        if (format!=15 && format!=16) throw new IllegalArgumentException("Expected format 15 or 16");
+        var engine = new V6PipelineEngine(spec.resolveIdentity(-3788939384591287680L, modules, format), modules);
         var net = RegionalLandscape.from(engine.fieldBusForBlock(0, 0)).network();
         int audited = 0, crossing = 0, truncated = 0;
         try (var writer = Files.newBufferedWriter(out.resolve("catchments.csv"))) {
-            writer.write("sink_x,sink_z,steps,x,z,to_x,to_z,regional_m,top_y,cover,rain,melt,ice_loss,lake_overflow,evaporation,recharge,surface_in,surface_out,ground_in,ground_out,spring,retained,mobile,sediment_in,through,deposited\n");
+            writer.write("sink_x,sink_z,steps,x,z,to_x,to_z,regional_m,top_y,cover,rain,melt,ice_loss,lake_overflow,evaporation,recharge,surface_in,surface_out,ground_in,ground_out,spring,retained,mobile,sediment_in,through,deposited,lake_recharge,diffuse_overflow,channel_loss,aquifer_storage,cutoffs\n");
             for (int i = -8; i <= 8; i++) for (int j = -8; j <= 8; j++) {
                 var sink = net.node(i, j);
                 if (!sink.sink()) continue;
@@ -64,7 +66,9 @@ public final class V6CatchmentAudit {
                     var b = r.local();
                     if (!b.node().equals(n) || n.sink() && r.sources() != cells.size())
                         throw new AssertionError("different contributing area");
-                    supply += b.rain() + b.melt() + b.iceLoss() + b.lakeOverflow() - b.evaporation();
+                    if (r.upstreamCutoffs()!=0 || !(Math.abs(r.groundwaterError())<1e-6))
+                        throw new AssertionError("not a closed water budget");
+                    supply += b.rain() + b.melt() + b.iceLoss() + b.lakeOverflow() + b.lakeRecharge() - b.evaporation();
                     ice += b.iceLoss();
                     mobile += b.mobileDebris();
                     stored += r.retained();
@@ -75,7 +79,8 @@ public final class V6CatchmentAudit {
                             +b.rain()+","+b.melt()+","+b.iceLoss()+","+b.lakeOverflow()+","+b.evaporation()+","
                             +b.recharge()+","+r.incoming()+","+r.outgoing()+","+r.groundwaterIn()+","+r.groundwaterOut()+","
                             +r.spring()+","+r.retained()+","+b.mobileDebris()+","+r.sedimentIn()+","+r.throughSediment()+","
-                            +r.deposited()+"\n");
+                            +r.deposited()+","+b.lakeRecharge()+","+b.diffuseOverflow()+","+r.channelLoss()+","
+                            +r.aquiferStorage()+","+r.upstreamCutoffs()+"\n");
                 }
                 if (!(Math.abs(supply - stored) < 1e-6 && Math.abs(mobile - deposited) < 1e-6))
                     throw new AssertionError("basin imbalance at " + sink);

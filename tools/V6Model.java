@@ -24,6 +24,7 @@ final class V6Model {
             "V6ModularSpiAndJudgmentTreeTest", "V6PreBatchVerificationTest", "V6AlpineMainBatchVerificationTest",
             "V6RegionalLandscapeTest", "modules.alpine.V6AlpineSurfaceTest",
             "modules.alpine.V6WatershedTest",
+            "modules.alpine.V6HydrographyTest",
             "V6AlpineGeometryRegressionTest", "modules.alpine.V6AlpineMicroformsTest",
             "modules.alpine.V6AlpineDrainageTest", "modules.alpine.V6AlpineBedrockLedgesTest",
             "V6MainCheckerIntegrityTest", "V6PreparedStrataRegressionTest", "V6DistantHorizonsGuardTest",

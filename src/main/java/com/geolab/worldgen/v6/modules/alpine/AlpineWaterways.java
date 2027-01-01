@@ -25,32 +25,164 @@ final class AlpineWaterways {
     final AlpineWatershed drainage;
     private final AtomicReferenceArray<Plan> plans = new AtomicReferenceArray<>(64);
 
-    record Cut(int y, AlpineSituation type, boolean still) {}
-    private record Plan(int i, int j, Map<Long,Cut> cells) {}
-    private static long key(int x, int z) { return ((long)x << 32) | (z & 0xffffffffL); }
+    private final boolean hydrography;
 
-    AlpineWaterways(FoundationFieldBus bus, AlpineWatershed.Surface base, AlpineWatershed drainage) {
+    record Cut(int y, AlpineSituation type, boolean still, int floor, int level, int snowLimit, int aquifer) {
+        Cut(int y, AlpineSituation type, boolean still) {
+            this(y,type,still,still ? V6ColumnProfile.NO_WATER : y - 1,0,0,V6ColumnProfile.NO_WATER);
+        }
+        boolean wet() { return y != V6ColumnProfile.NO_WATER; }
+        int priority() {
+            if (still) return 5;
+            if (wet()) return 4;
+            return type == STREAM_BANK ? 1 : type == EPHEMERAL_BED ? 2 : 3;
+        }
+    }
+    // Keep only an immutable, spatially bounded index in each frozen domain.
+    // A normal column is far outside most surrounding plans.
+    private static final class Plan {
+        final int i,j;
+        final long[] points;
+        final Cut[] data;
+        final int x0,x1,z0,z1;
+
+        Plan(int i, int j, Map<Long,Cut> cells) {
+            this.i=i;
+            this.j=j;
+            points=new long[cells.size()];
+            data=new Cut[points.length];
+            int left=Integer.MAX_VALUE, right=Integer.MIN_VALUE;
+            int back=Integer.MAX_VALUE, front=Integer.MIN_VALUE;
+            int n=0;
+            for (long key:cells.keySet()) {
+                int x=(int)(key>>32), z=(int)key;
+                left=Math.min(left,x);
+                right=Math.max(right,x);
+                back=Math.min(back,z);
+                front=Math.max(front,z);
+                points[n++]=key;
+            }
+            x0=left; x1=right; z0=back; z1=front;
+            java.util.Arrays.sort(points);
+            for (int k=0;k<points.length;k++) data[k]=cells.get(points[k]);
+        }
+
+        Cut get(int x,int z) {
+            if (x<x0 || x>x1 || z<z0 || z>z1) return null;
+            int index=java.util.Arrays.binarySearch(points,key(x,z));
+            return index>=0 ? data[index] : null;
+        }
+    }
+    static long key(int x, int z) { return ((long)x << 32) | (z & 0xffffffffL); }
+
+    AlpineWaterways(FoundationFieldBus bus, AlpineWatershed.Surface base, AlpineWatershed drainage, boolean hydrography) {
+        this.hydrography = hydrography;
         this.bus = bus;
         this.base = base;
         this.drainage = drainage;
     }
 
     boolean adjacent(int x,int z) {
-        for (int d=0;d<4;d++) if (at(x+DX[d],z+DZ[d])!=null) return true;
+        for (int d=0;d<4;d++) {
+            var c = at(x+DX[d],z+DZ[d]);
+            if (c != null && c.wet()) return true;
+        }
         return false;
     }
 
+    private static final Cut INTACT_BANK = new Cut(V6ColumnProfile.NO_WATER,STREAM_BANK,false,
+            V6ColumnProfile.NO_WATER,0,1,V6ColumnProfile.NO_WATER);
+
     Cut at(int x, int z) {
+        var cut=rawAt(x,z);
+        if (!hydrography || cut==null || cut.still()) return cut;
+        cut=fitContact(x,z,cut);
+        if (!cut.wet()) return cut;
+        boolean connected=false, fed=false;
+        for (int d=0;d<4;d++) {
+            int nx=x+DX[d], nz=z+DZ[d];
+            var n=rawAt(nx,nz);
+            if (n==null || !n.wet()) continue;
+            n=fitContact(nx,nz,n);
+            if (!n.wet()) continue;
+            connected=true;
+            if (n.y()>cut.y() || n.y()==cut.y() && n.level()==0) fed=true;
+        }
+        if (!connected) {
+            for (int d=0;d<4;d++)
+                if (base.at(x+DX[d],z+DZ[d]).hasSurfaceWater()) return cut;
+            return INTACT_BANK;
+        }
+        // Two equal, thin headwater cells must not depend on one another for supply.
+        if (cut.level()!=0 && !fed)
+            return new Cut(cut.y(),cut.type(),false,cut.floor(),0,cut.snowLimit(),cut.aquifer());
+        return cut;
+    }
+
+    // Plans are independent. Resolve contacts against raw plans only, so this
+    // check never depends on projection order or on a neighbouring chunk.
+    private Cut fitContact(int x,int z,Cut cut) {
+        if (cut.still() || !cut.wet() && cut.type()!=EPHEMERAL_BED) return cut;
+        int backwater=cut.y();
+        for (int d=0;d<4;d++) {
+            var n=rawAt(x+DX[d],z+DZ[d]);
+            if (n==null || !n.wet()) continue;
+            if (!cut.wet()) return INTACT_BANK;
+            if (n.still()) backwater=Math.max(backwater,n.y());
+        }
+        if (backwater==cut.y()) return cut;
+        if (backwater>cut.y()+1 || !holds(x,z,backwater)) return INTACT_BANK;
+        for (int d=0;d<4;d++) {
+            int nx=x+DX[d], nz=z+DZ[d];
+            var n=rawAt(nx,nz);
+            if (n!=null && n.wet() && n.y()<backwater && !holds(nx,nz,backwater)) return INTACT_BANK;
+        }
+        int floor=backwater-(cut.type()==STEP_POOL ? 2 : 1);
+        return new Cut(backwater,cut.type(),false,floor,0,0,V6ColumnProfile.NO_WATER);
+    }
+
+    private boolean holds(int x,int z,int head) {
+        for (int d=0;d<4;d++) {
+            int nx=x+DX[d], nz=z+DZ[d];
+            var n=rawAt(nx,nz);
+            if (n!=null && n.wet()) continue;
+            var bank=base.at(nx,nz);
+            if (!bank.hasSurfaceWater() && bank.solidOrIceTopY()<head) return false;
+        }
+        return true;
+    }
+
+    private Cut rawAt(int x,int z) {
+        var plan=owner(x,z);
+        return plan==null ? null : plan.get(x,z);
+    }
+
+    AlpineWatershed.Reach supplyingReach(int x,int z) {
+        var plan=owner(x,z);
+        if (plan==null || !plan.get(x,z).wet()) return drainage.at(x,z);
+        return drainage.at(plan.i*CELL_STEP_M+CELL_STEP_M/2,plan.j*CELL_STEP_M+CELL_STEP_M/2);
+    }
+
+    private Plan owner(int x,int z) {
         int i = Math.floorDiv(x,CELL_STEP_M), j = Math.floorDiv(z,CELL_STEP_M);
         Cut found = null;
+        Plan owner = null;
         for (int b=j-1;b<=j+1;b++) for (int a=i-1;a<=i+1;a++) {
             int dx = a*CELL_STEP_M+CELL_STEP_M/2-x;
             int dz = b*CELL_STEP_M+CELL_STEP_M/2-z;
-            if (Math.max(Math.abs(dx),Math.abs(dz)) > LIMIT+24) continue;
-            var value = plan(a,b).cells.get(key(x,z));
-            if (value!=null && (found==null || value.still && !found.still)) found=value;
+            if (Math.max(Math.abs(dx),Math.abs(dz)) > (hydrography ? AlpineStreamSurvey.RADIUS : LIMIT+24)) continue;
+            var candidate = plan(a,b);
+            var value = candidate.get(x,z);
+            if (value == null) continue;
+            if (found == null || value.priority() > found.priority()
+                    || hydrography && value.priority() == found.priority()
+                    && ((value.still() ? value.y > found.y : value.y < found.y)
+                    || value.y == found.y && value.snowLimit < found.snowLimit)) {
+                found=value;
+                owner=candidate;
+            }
         }
-        return found;
+        return owner;
     }
 
     private Plan plan(int a, int b) {
@@ -65,12 +197,15 @@ final class AlpineWaterways {
 
     void collect(int x, int z, int size, String id, java.util.Set<Long> points) {
         for (int j=Math.floorDiv(z,CELL_STEP_M)-1; j<=Math.floorDiv(z+size-1,CELL_STEP_M)+1; j++)
-            for (int i=Math.floorDiv(x,CELL_STEP_M)-1; i<=Math.floorDiv(x+size-1,CELL_STEP_M)+1; i++)
-                plan(i,j).cells.forEach((key,value) -> {
-                    int px=(int)(key>>32), pz=key.intValue();
-                    if (value.type.situationId().equals(id) && px>=x && pz>=z && px<x+size && pz<z+size)
+            for (int i=Math.floorDiv(x,CELL_STEP_M)-1; i<=Math.floorDiv(x+size-1,CELL_STEP_M)+1; i++) {
+                var p = plan(i,j);
+                for (int k=0;k<p.points.length;k++) {
+                    long key=p.points[k];
+                    int px=(int)(key>>32), pz=(int)key;
+                    if (p.data[k].type.situationId().equals(id) && px>=x && pz>=z && px<x+size && pz<z+size)
                         points.add(key);
-                });
+                }
+            }
     }
 
     private Plan survey(int i, int j) {
@@ -79,7 +214,11 @@ final class AlpineWaterways {
         var empty = new Plan(i,j,Map.of());
         if (!n.sink() && network.reach(i,j).localAreaCells()<2) return empty;
         var climate = bus.climateAt(n.worldX(),n.worldZ());
-        if (climate.moistureIndexIm() < -25) return empty;
+        if (!hydrography && climate.moistureIndexIm() < -25) return empty;
+        if (hydrography) {
+            var survey = new AlpineStreamSurvey(bus,base,this,n,climate);
+            return new Plan(i,j,survey.map());
+        }
         var start = base.at(n.worldX(),n.worldZ());
         if (start.hasSurfaceWater() || start.iceThicknessBlocks()>0 || start.localSlopeTan()>0.78) return empty;
         if (RegionalLandscape.normal(climate,V6WorldIdentity.toTrueElevationMetres(start.topY()),
@@ -134,7 +273,7 @@ final class AlpineWaterways {
                 cells.putIfAbsent(key(p.worldX(),p.worldZ()),new Cut(p.solidOrIceTopY()-1,type,false));
             }
         }
-        return new Plan(i,j,Map.copyOf(cells));
+        return new Plan(i,j,cells);
     }
 
     private static boolean open(V6ColumnProfile c) {
@@ -146,7 +285,7 @@ final class AlpineWaterways {
 
     // Inventory the unmodified floor and the entire closed bank. Reject a survey
     // touching its spatial bound. A genuine sediment barrier must block a lower bedrock passage.
-    private boolean pond(V6ColumnProfile low, int cx, int cz, Map<Long,Cut> cells, double flow) {
+    boolean pond(V6ColumnProfile low, int cx, int cz, Map<Long,Cut> cells, double flow) {
         int floor=low.solidOrIceTopY();
         for (int head=1;head<=4;head++) {
             int y=floor+head;
@@ -165,7 +304,7 @@ final class AlpineWaterways {
                 for (int d=0;d<4;d++) {
                     int nx=x+DX[d], nz=z+DZ[d];
                     if (!visited.add(key(nx,nz))) continue;
-                    if (Math.max(Math.abs(nx-cx),Math.abs(nz-cz))>LIMIT+24
+                    if (Math.max(Math.abs(nx-cx),Math.abs(nz-cz))>(hydrography ? AlpineStreamSurvey.RADIUS-4 : LIMIT+24)
                             || Math.max(Math.abs(nx-low.worldX()),Math.abs(nz-low.worldZ()))>23) { valid=false; break; }
                     var near=base.at(nx,nz);
                     if (near.hasSurfaceWater() || near.iceThicknessBlocks()>0 || near.situationId().contains("cirque")) {
@@ -180,8 +319,15 @@ final class AlpineWaterways {
                     }
                 }
             }
-            if (!valid || leak+q.size()*0.4>flow) break;
-            if (q.size()<16) continue;
+            double evaporation = 0.4;
+            if (hydrography) {
+                var climate = bus.climateAt(low.worldX(),low.worldZ());
+                double mean = climate.meanSeaLevelTempC() - climate.lapseRateCPerM()
+                        * V6WorldIdentity.toTrueElevationMetres(y);
+                evaporation = Math.clamp(0.28 + 0.032 * (mean + 0.4 * climate.seasonalAmpC()), 0.08, 1.4);
+            }
+            if (!valid || leak + q.size() * evaporation > flow) break;
+            if (q.size() < (hydrography ? 5 : 16)) continue;
             var type = barrierType(q,barriers,y);
             for (var c:q) cells.put(key(c.worldX(),c.worldZ()),new Cut(y,type,true));
         }

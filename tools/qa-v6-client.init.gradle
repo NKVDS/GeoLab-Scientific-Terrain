@@ -15,8 +15,8 @@ allprojects { project ->
         def heap = props.gradleProperty('v6ClientHeapMiB').getOrElse('3072')
         def seed = props.gradleProperty('v6ClientSeed').getOrElse('73')
         def valleySurvey = props.gradleProperty('v6ClientValleySurvey').getOrElse('false') == 'true'
-        def format = props.gradleProperty('v6ClientFormat').getOrElse('15')
-        if (!(format in (3..15).collect { it.toString() })) throw new GradleException('Expected client terrain format 3 through 15')
+        def format = props.gradleProperty('v6ClientFormat').getOrElse('16')
+        if (!(format in (3..16).collect { it.toString() })) throw new GradleException('Expected client terrain format 3 through 16')
         def flight = props.gradleProperty('v6ClientFlightSeconds').getOrElse('30')
         def distance = props.gradleProperty('v6ClientRenderDistance').getOrElse('12')
         def simulation = props.gradleProperty('v6ClientSimulationDistance').getOrElse('5')
@@ -171,6 +171,7 @@ inactivityFpsLimit:"minimized"
             systemProperty 'geolab.v6ClientRunId', runId
             systemProperty 'geolab.v6ClientSeed', seed
             systemProperty 'geolab.v6ClientOceanic', props.gradleProperty('v6ClientOceanic').getOrElse('false')
+            systemProperty 'geolab.v6ClientMonsoon', props.gradleProperty('v6ClientMonsoon').getOrElse('false')
             systemProperty 'geolab.v6ClientFlightSeconds', flight
             systemProperty 'geolab.v6ClientRenderDistance', distance
             systemProperty 'geolab.v6ClientSimulationDistance', simulation

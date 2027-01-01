@@ -106,9 +106,13 @@ public final class V6RuntimeSafetyVerificationTest {
         check(transfers.generationIdentity().equals(old.generationIdentity() + "/terrain-14")
                         && transfers.usesAlpineTransfers() && !transfers.usesAlpineWatersheds(),
                 "Format 14 preserves the original slope budgets");
-        check(id.generationIdentity().equals(old.generationIdentity() + "/terrain-15") && id.usesAlpineWatersheds(),
-                "Format 15 binds watershed and habitat decisions");
-        for (var version : new V6WorldIdentity[]{old, revised, reaches, crowns, valley, diverse, structural, basin, valleyIce, basal, margins, regional, surface, transfers, id}) {
+        var watersheds = withVersion(id, V6WorldIdentity.ALPINE_WATERSHED_VERSION);
+        check(watersheds.generationIdentity().equals(old.generationIdentity() + "/terrain-15")
+                && watersheds.usesAlpineWatersheds() && !watersheds.usesHydrography(),
+                "Format 15 preserves its first watershed geometry");
+        check(id.generationIdentity().equals(old.generationIdentity() + "/terrain-16") && id.usesHydrography(),
+                "Format 16 binds the new water and exposure rules");
+        for (var version : new V6WorldIdentity[]{old, revised, reaches, crowns, valley, diverse, structural, basin, valleyIce, basal, margins, regional, surface, transfers, watersheds, id}) {
             var data = new CompoundTag();
             V6WorldNbt.write(data, version);
             check(V6WorldNbt.read(data).orElseThrow().equals(version), "NBT must preserve the exact terrain version");

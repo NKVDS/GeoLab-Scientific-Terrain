@@ -39,7 +39,9 @@ public record V6ColumnProfile(
         double localSlopeTan,
         double geothermalFluxMwM2,
         SurfaceWaterKind surfaceWaterKind,
-        Cover groundCover
+        Cover groundCover,
+        int flowLevel,
+        int groundwaterY
 ) {
     public static final int NO_WATER = Integer.MIN_VALUE;
     public static final int STRATA_DEPTH_M = 96;
@@ -63,7 +65,7 @@ public record V6ColumnProfile(
     }
 
     public enum SurfaceWaterKind {
-        NONE, STANDING, FLOWING
+        NONE, STANDING, FLOWING, ICE_COVERED
     }
 
     public V6ColumnProfile(int worldX, int worldZ, String moduleId, String subsystemId, String situationId,
@@ -91,10 +93,29 @@ public record V6ColumnProfile(
                 depositType, depositThicknessBlocks, erraticClastRock, erraticClastBlocks, icePhase,
                 iceThicknessBlocks, subglacialCavityBlocks, waterSurfaceY, snowBlocks, snowLayers,
                 provenance, localSlopeTan, geothermalFluxMwM2,
-                surfaceWaterKind, Cover.NONE);
+                surfaceWaterKind, Cover.NONE, 0, NO_WATER);
+    }
+
+    public V6ColumnProfile(int worldX, int worldZ, String moduleId, String subsystemId, String situationId,
+                           int bedrockTopY, ScientificRockType basalBedrock, ScientificRockType surfaceBedrock,
+                           ScientificDepositType depositType, int depositThicknessBlocks,
+                           ScientificRockType erraticClastRock, int erraticClastBlocks, IcePhase icePhase,
+                           int iceThicknessBlocks, int subglacialCavityBlocks, int waterSurfaceY,
+                           int snowBlocks, int snowLayers, LithologyProvenanceVector provenance,
+                           double localSlopeTan, double geothermalFluxMwM2, SurfaceWaterKind surfaceWaterKind, Cover cover) {
+        this(worldX, worldZ, moduleId, subsystemId, situationId, bedrockTopY, basalBedrock, surfaceBedrock,
+                depositType, depositThicknessBlocks, erraticClastRock, erraticClastBlocks, icePhase,
+                iceThicknessBlocks, subglacialCavityBlocks, waterSurfaceY, snowBlocks, snowLayers,
+                provenance, localSlopeTan, geothermalFluxMwM2,
+                surfaceWaterKind, cover, 0, NO_WATER);
     }
 
     public V6ColumnProfile {
+        if (flowLevel < 0 || flowLevel > 8 || flowLevel > 0 && surfaceWaterKind != SurfaceWaterKind.FLOWING)
+            throw new IllegalArgumentException("Invalid flow level");
+        if (groundwaterY != NO_WATER && (groundwaterY > bedrockTopY - 2 || groundwaterY < bedrockTopY - STRATA_DEPTH_M
+                || iceThicknessBlocks > 0 || waterSurfaceY != NO_WATER))
+            throw new IllegalArgumentException("Underground water requires a separate, covered horizon");
         Objects.requireNonNull(groundCover, "groundCover");
         if (groundCover != Cover.NONE && (depositThicknessBlocks==0 || iceThicknessBlocks>0
                 || erraticClastBlocks>0 || waterSurfaceY!=NO_WATER || depositType==null || depositType.gravityFalling()))
@@ -157,7 +178,8 @@ public record V6ColumnProfile(
     }
 
     public boolean hasStandingWater() {
-        return surfaceWaterKind == SurfaceWaterKind.STANDING && hasSurfaceWater();
+        return (surfaceWaterKind==SurfaceWaterKind.STANDING || surfaceWaterKind==SurfaceWaterKind.ICE_COVERED)
+                && hasSurfaceWater();
     }
 
     public boolean hasFlowingWater() {
@@ -184,11 +206,13 @@ public record V6ColumnProfile(
         T packedIce();
         T ice();
         T water(boolean falling);
+        default T movingWater(int level) { return water(level == 8); }
         T snow(int layers); // 1..7 thin snow layers or 8 for a full block.
     }
 
     /** Direct 3-D lithology path, independent of the fast prepared strata path. */
     public <T> T materialAt(int y, FoundationFieldBus fieldBus, Palette<T> palette) {
+        if (groundwaterY != NO_WATER && y == groundwaterY) return palette.water(false);
         if (fieldBus != null && isExposedStratum(y)) {
             var rock = fieldBus.lithologyAt(worldX, V6WorldIdentity.toTrueElevationMetres(y), worldZ).rockType();
             return palette.rock(rock);
@@ -201,6 +225,7 @@ public record V6ColumnProfile(
     }
 
     public <T> T materialWithStrata(int y, FoundationFieldBus.LithologyColumn strata, Palette<T> palette) {
+        if (groundwaterY != NO_WATER && y == groundwaterY) return palette.water(false);
         if (y > topY()) {
             return palette.air();
         }
@@ -273,7 +298,10 @@ public record V6ColumnProfile(
         int solidTop = solidOrIceTopY();
         if (hasSurfaceWater()) {
             if (y <= waterSurfaceY) {
-                if (hasFlowingWater() && waterSurfaceY > solidTop + 1 && y > solidTop + 1)
+                if (surfaceWaterKind==SurfaceWaterKind.ICE_COVERED && y==waterSurfaceY) return palette.ice();
+                if (flowLevel > 0 && y == waterSurfaceY) return palette.movingWater(flowLevel);
+                if (hasFlowingWater() && waterSurfaceY > solidTop + 1 && y > solidTop + 1
+                        && !situationId.endsWith("/step_pool"))
                     return palette.water(true);
                 return palette.water(false);
             }

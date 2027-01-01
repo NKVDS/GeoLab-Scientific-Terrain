@@ -27,9 +27,12 @@ public final class AlpineInterpretation {
         if (situation.endsWith("unresolved_basin"))
             host = c.localSlopeTan() > 0.85 ? "冰斗岩壁" : "冰斗坡面";
         if (bar) host = "分汊河道 · 砾石心滩";
-        else if (c.hasFlowingWater() && !situation.endsWith("lake_outlet") && !situation.endsWith("spring") && !situation.endsWith("mountain_stream"))
+        else if (c.hasFlowingWater() && !situation.endsWith("lake_outlet") && !situation.endsWith("spring")
+                && !situation.endsWith("mountain_stream") && !situation.endsWith("losing_stream")
+                && !situation.endsWith("step_pool"))
             host = c.waterSurfaceY() - c.solidOrIceTopY() > 1 ? "支谷跌水"
                     : situation.endsWith("braided_channel") ? "辫状河汊" : "谷底河段";
+        else if (c.surfaceWaterKind()==V6ColumnProfile.SurfaceWaterKind.ICE_COVERED) host = "冰封冰斗湖";
         else if (c.hasStandingWater() && c.iceThicknessBlocks() > 0) host = "冰面融水塘";
         else if (basin != null && basin.wetAt(x,z))
             host = basin.report().belowSill() ? "低水位冰斗湖" : "冰斗湖";
@@ -63,13 +66,16 @@ public final class AlpineInterpretation {
         boolean frozenFall = situation.endsWith("hanging_tributary_mouth") && ice > 0;
         String layer;
         if (y > c.topY()) layer = "地表上方";
+        else if (c.groundwaterY()!=V6ColumnProfile.NO_WATER && y==c.groundwaterY()) layer="裂隙地下水";
         else if (y <= c.bedrockTopY()) {
             var rock = y == c.bedrockTopY() ? c.surfaceBedrock()
                     : y < c.bedrockTopY() - V6ColumnProfile.STRATA_DEPTH_M ? c.basalBedrock()
                     : fields.lithologyAt(x, V6WorldIdentity.toTrueElevationMetres(y), z).rockType();
             layer = V6CommandDiagnostics.rockDisplayNameZh(rock) + "基岩";
         } else if (y > c.solidOrIceTopY()) {
-            if (c.hasStandingWater()) layer = "静水";
+            if (c.surfaceWaterKind()==V6ColumnProfile.SurfaceWaterKind.ICE_COVERED)
+                layer=y==c.waterSurfaceY() ? "湖冰" : "冰下静水";
+            else if (c.hasStandingWater()) layer = "静水";
             else if (c.hasFlowingWater()) layer = "流水";
             else if (patch != null && patch.slideInput() > patch.source().season().snow() * 0.5)
                 layer = "雪崩补给积雪";
@@ -92,8 +98,11 @@ public final class AlpineInterpretation {
 
         String details = "基岩顶 " + c.bedrockTopY() + " · 堆积 " + c.depositThicknessBlocks()
                 + " m · 净冰 " + ice + " m";
-        if (c.hasSurfaceWater()) details += " · 水深 " + (c.waterSurfaceY() - c.solidOrIceTopY()) + " m";
+        if (c.surfaceWaterKind()==V6ColumnProfile.SurfaceWaterKind.ICE_COVERED)
+            details += " · 湖冰 1 m · 冰下水深 " + (c.waterSurfaceY()-c.solidOrIceTopY()-1) + " m";
+        else if (c.hasSurfaceWater()) details += " · 水深 " + (c.waterSurfaceY() - c.solidOrIceTopY()) + " m";
         if (c.hasFlowingWater()) details += " · 河床 Y=" + c.solidOrIceTopY();
+        if (c.groundwaterY()!=V6ColumnProfile.NO_WATER) details += " · 裂隙水 Y=" + c.groundwaterY();
         if (c.subglacialCavityBlocks() > 0) details += " · 冰底空腔 " + c.subglacialCavityBlocks() + " m";
         return new Observation(host, layer, details);
     }
@@ -133,6 +142,19 @@ public final class AlpineInterpretation {
                     "· [上下游] %d 个单元，地表入/出 %.0f/%.0f，地下入/出 %.0f/%.0f，返泉 %.0f，留存 %.0f",
                     reach.sources(),reach.incoming(),reach.outgoing(),reach.groundwaterIn(),reach.groundwaterOut(),
                     reach.spring(),reach.retained()));
+            if (engine.identity().usesHydrography()) {
+                if (source.lakeRecharge()>0 || source.diffuseOverflow()>0)
+                    lines.add(String.format(java.util.Locale.ROOT,
+                            "· [湖盆交换，m³/年] 湖底补入地下水 %.0f · 无整格明渠的溢流 %.0f",
+                            source.lakeRecharge(),source.diffuseOverflow()));
+                lines.add(String.format(java.util.Locale.ROOT,
+                        "· [分流，m³/年] 河床下渗 %.0f · 地下留存 %.0f · 地表留存 %.0f",
+                        reach.channelLoss(),reach.aquiferStorage(),reach.retained()-reach.aquiferStorage()));
+                var n=source.node();
+                lines.add(n.sink() ? "· [谷网] 内流汇水终点" : "· [谷网] 下游单元中心 ("
+                        + (n.nextX()*128+64) + "," + (n.nextZ()*128+64) + ")");
+                if (reach.upstreamCutoffs()>0) lines.add("· 上游调查范围外另有 " + reach.upstreamCutoffs() + " 条来水支路");
+            }
         }
         var cell = graph.cell(Math.floorDiv(x, AlpineSlopeTransfers.STEP), Math.floorDiv(z, AlpineSlopeTransfers.STEP));
         var src = cell.source();

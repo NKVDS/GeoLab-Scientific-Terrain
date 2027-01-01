@@ -42,7 +42,26 @@ final class V6NativeFluidProbe {
         this.fixture = fixture;
     }
 
+    private static Fixture reach(int cx,int cz,int step,int x,int z,int tx,int tz) {
+        var route = new ArrayList<ChunkPos>();
+        for (int dx=-step;dx<=step;dx+=step) for (int dz=-step;dz<=step;dz+=step)
+            route.add(new ChunkPos(cx+dx,cz+dz));
+        return new Fixture(x,z,tx,tz,(cx-step-1)*16,(cx+step+2)*16-1,
+                (cz-step-1)*16,(cz+step+2)*16-1,List.copyOf(route));
+    }
+
     static Fixture locate(V6PipelineEngine engine) {
+        boolean tributary=Boolean.getBoolean("geolab.v6FluidTributary");
+        if (engine.identity().worldSeed()==4293595612900914243L) {
+            if (tributary) return reach(3,-70,2,66,-1090,48,-1151);
+            if (Boolean.getBoolean("geolab.v6FluidOutlet")) return reach(19,-40,2,302,-636,293,-641);
+            return reach(4,-42,2,75,-695,60,-625);
+        }
+        if (engine.identity().worldSeed()==-3788939384591287680L) {
+            if (tributary) return reach(-45,45,1,-716,724,-719,721);
+            // The inlet extends to (711,1352). Keep a dry collar around the whole reach.
+            return reach(41,81,3,625,1259,618,1254);
+        }
         var candidates = new ArrayList<com.geolab.worldgen.v6.spi.MacroLandformModule.BoundaryConnection>();
         for (int z = -1024; z < 2048; z += 1024) {
             for (int x = -1024; x < 2048; x += 1024) {
@@ -133,7 +152,7 @@ final class V6NativeFluidProbe {
         initialUnsupported = unsupported(initial.keySet());
         require(initialUnsupported == 0, "The initial native water has unsupported cells: " + initialUnsupported);
         for (BlockPos pos : initial.keySet()) {
-            if (!flowingColumns.contains(columnKey(pos.getX(), pos.getZ()))) continue;
+            if (!intendedWetColumns.contains(columnKey(pos.getX(), pos.getZ()))) continue;
             require(level.isPositionTickingWithEntitiesLoaded(ChunkPos.pack(pos)),
                     "The natural channel must be entity-loaded and fluid-ticking");
             level.scheduleTick(pos, Fluids.WATER, 1);
@@ -173,14 +192,47 @@ final class V6NativeFluidProbe {
         require(verticalEscape == 0, "Water escaped the monitored vertical envelope");
         require(interiorOffChannel == 0, "Native ticks created an off-channel interior pool");
         require(unsupported <= initialUnsupported, "Native ticks increased unsupported water cells");
-        int gravelWidth = verifySplit(initial);
-        require(verifySplit(after) == gravelWidth, "Water eroded the separating bar during native ticks");
+        require(boundaryFlux==0,"Water left the receiving channel");
+        var finalColumns=new HashSet<Long>();
+        for (var pos:after.keySet()) finalColumns.add(columnKey(pos.getX(),pos.getZ()));
+        long dried=flowingColumns.stream().filter(p->!finalColumns.contains(p)).count();
+        require(dried==0,"Native updates left dry channels: "+dried);
+        boolean monsoon=engine.identity().worldSeed()==4293595612900914243L;
+        boolean pond=engine.identity().worldSeed()==-3788939384591287680L;
+        boolean tributary=Boolean.getBoolean("geolab.v6FluidTributary");
+        if (monsoon && tributary) {
+            require(after.containsKey(new BlockPos(49,2189,-1151)) && after.containsKey(new BlockPos(49,2189,-1152)),
+                    "Backwater disconnected from the pond");
+        }
+        if (pond && !tributary) {
+            require(initial.containsKey(new BlockPos(618,1200,1253)) && after.containsKey(new BlockPos(618,1200,1253)),
+                    "Native pond lost contact with the inflow");
+            require(!after.containsKey(new BlockPos(619,1200,1252)), "Native pond breached its northern bank");
+        }
+        int gravelWidth=0;
+        if (!monsoon && !pond) {
+            gravelWidth=verifySplit(initial);
+            require(verifySplit(after)==gravelWidth, "Water eroded the separating bar during native ticks");
+        } else {
+            verifyContinuity(initial);
+            verifyContinuity(after);
+        }
         Map<String, Object> result = new HashMap<>();
-        result.put("fluid_connected_branches", 2);
+        result.put("fluid_dried_columns",dried);
+        result.put("fluid_connected_branches", monsoon || pond ? 1 : 2);
+        long initialCurrent=initial.values().stream().filter(n->n<8).count();
+        long finalCurrent=after.values().stream().filter(n->n<8).count();
+        if (monsoon || pond) require(initialCurrent>0 && finalCurrent>0,"No native moving water after updates");
+        result.put("fluid_non_source_initial",initialCurrent);
+        result.put("fluid_non_source_final",finalCurrent);
         result.put("fluid_gravel_bar_width", gravelWidth);
         result.put("fluid_test_ticks", 200);
         result.put("fluid_world_reopened", reopened);
-        result.put("fluid_fixture", "seed73_Dc43_ImC_w");
+        String name="seed73_Dc43_ImC_w";
+        if (pond) name=tributary ? "Do45_ImA_f_head" : "Do45_ImA_f_pond";
+        if (monsoon) name=tributary ? "C28_ImA_w_backwater" :
+                Boolean.getBoolean("geolab.v6FluidOutlet") ? "C28_ImA_w_outlet" : "C28_ImA_w_creek";
+        result.put("fluid_fixture",name);
         result.put("fluid_source", fixture.sourceX() + "," + fixture.sourceZ());
         result.put("fluid_target", fixture.targetX() + "," + fixture.targetZ());
         result.put("fluid_bounds", fixture.minX() + "," + fixture.maxX() + "," + fixture.minZ() + "," + fixture.maxZ() + "," + minY + "," + maxY);
@@ -194,6 +246,24 @@ final class V6NativeFluidProbe {
         result.put("fluid_initial_unsupported_cells", initialUnsupported);
         result.put("fluid_final_unsupported_cells", unsupported);
         return result;
+    }
+
+    private void verifyContinuity(Map<BlockPos,Integer> snapshot) {
+        var wet=new HashSet<Long>();
+        for (var pos:snapshot.keySet()) {
+            long id=columnKey(pos.getX(),pos.getZ());
+            if (flowingColumns.contains(id)) wet.add(id);
+        }
+        var work=new ArrayDeque<BlockPos>();
+        require(wet.remove(columnKey(fixture.sourceX(),fixture.sourceZ())),"Dry source");
+        work.add(new BlockPos(fixture.sourceX(),0,fixture.sourceZ()));
+        while (!work.isEmpty()) {
+            var p=work.remove();
+            if (p.getX()==fixture.targetX() && p.getZ()==fixture.targetZ()) return;
+            for (var n:List.of(p.north(),p.south(),p.west(),p.east()))
+                if (wet.remove(columnKey(n.getX(),n.getZ()))) work.add(n);
+        }
+        throw new IllegalStateException("Native water does not reach the downstream witness");
     }
 
     private record Section(int sourceX, int sourceZ, int targetX, int targetZ) {
@@ -255,7 +325,7 @@ final class V6NativeFluidProbe {
                 for (int y = minY; y <= maxY; y++) {
                     cursor.set(x, y, z);
                     var state = level.getFluidState(cursor);
-                    if (state.is(FluidTags.WATER)) result.put(cursor.immutable(), state.getAmount());
+                    if (state.is(FluidTags.WATER)) result.put(cursor.immutable(), state.isSource() ? 8 : state.getAmount()%8);
                 }
             }
         }

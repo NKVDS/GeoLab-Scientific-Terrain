@@ -21,6 +21,7 @@ public final class V6CirqueBasinTest {
         referenceBasin();
         dryControls();
         topologyControls();
+        iceCoverControls();
         drainageDivides();
         naturalBasins();
     }
@@ -87,6 +88,24 @@ public final class V6CirqueBasinTest {
         check(r.state() == expected && r.capacityM3() == 85 && r.retainedSiltM3() == 0 && r.waterM3() == 0
                 && r.annualOverflowM3() == 0 && !b.wetAt(0, 0) && !b.spillwayAt(3, 0),
                 "Unexpected water or dam under " + expected);
+    }
+
+    private static void iceCoverControls() {
+        for (int t:new int[]{-40,-10,5}) {
+            var b=AlpineCirqueBasin.solve(SITE,new AlpineCirqueBasin.Terrain() {
+                @Override public int bedrockY(int x,int z) { return reference(x,z); }
+                @Override public Forcing at(int x,int z,int y) {
+                    return new Forcing(12,60,-16,false,1.2,t,8,125,45);
+                }
+            },true,true,true);
+            check(b.report().iceCovered()==(t==-10),"lake ice requires both water and cold");
+            check(b.wetAt(0,0)==(t!=-40),"snow with no thaw became lake water");
+            if (t==-10) {
+                check(!b.surfaceOutlet() && b.report().waterM3()>0,"open flow through lake ice");
+                check(b.report().stage().flux().precipitation()<b.report().footprintM2()*1.2,
+                        "all snowfall counted as liquid");
+            }
+        }
     }
 
     private static void topologyControls() {

@@ -20,6 +20,7 @@ public final class AlpineWatershed {
     private final AlpineSlopeTransfers slope;
     private final Surface surface;
     private final FoundationFieldBus bus;
+    private final boolean hydrography;
     private final java.util.function.Function<com.geolab.worldgen.v6.mainbatch.CirqueErosion.Site, AlpineCirqueBasin> basins;
     private final AtomicReferenceArray<Budget> budgets = new AtomicReferenceArray<>(1024);
     private final AtomicReferenceArray<Reach> reaches = new AtomicReferenceArray<>(256);
@@ -30,6 +31,8 @@ public final class AlpineWatershed {
     AlpineWatershed(FoundationFieldBus bus, AlpineSlopeTransfers slope, Surface surface,
             java.util.function.Function<com.geolab.worldgen.v6.mainbatch.CirqueErosion.Site, AlpineCirqueBasin> basins) {
         this.bus = bus;
+        hydrography = bus instanceof com.geolab.worldgen.v6.prebatch.V6GeophysicalFieldSampler sampler
+                && sampler.identity().usesHydrography();
         this.basins = basins;
         network = RegionalLandscape.from(bus).network();
         this.slope = slope;
@@ -37,13 +40,21 @@ public final class AlpineWatershed {
     }
 
     public record Budget(ValleyNetwork.Node node, double rain, double melt, double iceLoss, double lakeOverflow,
-                         double evaporation, double quickFlow, double recharge, double mobileDebris) {
-        public double error() { return rain + melt + iceLoss + lakeOverflow - evaporation - quickFlow - recharge; }
+                         double evaporation, double quickFlow, double recharge, double mobileDebris,
+                         double lakeRecharge, double diffuseOverflow) {
+        public double error() {
+            return rain + melt + iceLoss + lakeOverflow + lakeRecharge - evaporation - quickFlow - recharge;
+        }
     }
 
     public record Reach(Budget local, int sources, double incoming, double groundwaterIn, double spring,
                         double outgoing, double groundwaterOut, double retained, double throughSediment,
-                        double deposited, double sedimentIn) {
+                        double deposited, double sedimentIn, double channelLoss, double aquiferStorage,
+                        int upstreamCutoffs) {
+        public double surfaceSupply() { return incoming - channelLoss + local.quickFlow + spring; }
+        public double groundwaterError() {
+            return groundwaterIn + local.recharge + channelLoss - spring - groundwaterOut - aquiferStorage;
+        }
         public double error() {
             return incoming + groundwaterIn + local.quickFlow + local.recharge - outgoing - groundwaterOut - retained;
         }
@@ -60,19 +71,22 @@ public final class AlpineWatershed {
         var prior = reaches.get(slot);
         if (remaining == HOPS && prior != null && prior.local.node.equals(node)) return prior;
         var local = local(node);
-        int sources = 1;
+        int sources = 1, cutoffs = 0;
         double incoming = 0, buried = 0, cargo = 0;
-        if (remaining > 0) {
-            for (int j=-1; j<=1; j++) for (int i=-1; i<=1; i++) {
-                if (i==0 && j==0) continue;
-                var donor = network.node(node.x()+i,node.z()+j);
-                if (donor.nextX()!=node.x() || donor.nextZ()!=node.z()) continue;
-                var upstream = receive(donor,remaining-1);
-                incoming += upstream.outgoing;
-                buried += upstream.groundwaterOut;
-                cargo += upstream.throughSediment;
-                sources += upstream.sources;
+        for (int j=-1; j<=1; j++) for (int i=-1; i<=1; i++) {
+            if (i==0 && j==0) continue;
+            var donor = network.node(node.x()+i,node.z()+j);
+            if (donor.nextX()!=node.x() || donor.nextZ()!=node.z()) continue;
+            if (remaining == 0) {
+                cutoffs++;
+                continue;
             }
+            var upstream = receive(donor,remaining-1);
+            cutoffs += upstream.upstreamCutoffs;
+            incoming += upstream.outgoing;
+            buried += upstream.groundwaterOut;
+            cargo += upstream.throughSediment;
+            sources += upstream.sources;
         }
         var patch = slope.at(node.worldX(),node.worldZ());
         double transfer = smoothRamp(-15,-11.5,patch.source().permeability());
@@ -86,7 +100,8 @@ public final class AlpineWatershed {
         double carried = Math.min(solid,runoff * Math.min(0.05,node.grade()) * 0.035);
         var reach = new Reach(local,sources,incoming,buried,spring,node.sink()?0:runoff,
                 node.sink()?0:aquifer-spring-store,node.sink()?aquifer-spring+runoff:store,
-                node.sink()?0:carried,node.sink()?solid:solid-carried,cargo);
+                node.sink()?0:carried,node.sink()?solid:solid-carried,cargo,loss,
+                node.sink()?aquifer-spring:store,cutoffs);
         if (remaining==HOPS) reaches.set(slot,reach);
         return reach;
     }
@@ -99,12 +114,21 @@ public final class AlpineWatershed {
         // runoff donors from the grid quadrature to avoid reusing their supply.
         var lakes = lakesNear(node);
         double rain=0, melt=0, ice=0, evaporation=0, recharge=0, debris=0, overflow=0;
+        double lakeRecharge=0, diffuse=0;
         for (var lake : lakes) {
             var r = lake.report();
             int x = r.outlet().isEmpty() ? r.site().x() : r.outlet().getFirst().x();
             int z = r.outlet().isEmpty() ? r.site().z() : r.outlet().getFirst().z();
-            if (Math.floorDiv(x,CELL_STEP_M)==node.x() && Math.floorDiv(z,CELL_STEP_M)==node.z())
+            if (Math.floorDiv(x,CELL_STEP_M)==node.x() && Math.floorDiv(z,CELL_STEP_M)==node.z()) {
                 overflow += r.annualOverflowM3();
+                if (hydrography && !lake.surfaceOutlet()) diffuse+=r.annualOverflowM3();
+            }
+            // The lake floor recharges its own rock unit. Never also credit it
+            // to the sill, which may be across a catchment boundary.
+            if (hydrography && r.stage()!=null && Math.floorDiv(r.site().x(),CELL_STEP_M)==node.x()
+                    && Math.floorDiv(r.site().z(),CELL_STEP_M)==node.z()) {
+                lakeRecharge+=r.stage().flux().seepage();
+            }
         }
         for (int j=0;j<N;j++) for (int i=0;i<N;i++) {
             var cell = slope.cell(node.x()*N+i,node.z()*N+j);
@@ -148,7 +172,9 @@ public final class AlpineWatershed {
             if (col.depositThicknessBlocks()>0 && col.iceThicknessBlocks()==0)
                 debris += Math.min(0.04 * col.depositThicknessBlocks()*1024, (available-infiltrated)*0.015*src.grade());
         }
-        var b = new Budget(node,rain,melt,ice,overflow,evaporation,rain+melt+ice+overflow-evaporation-recharge,recharge,debris);
+        double quick=rain+melt+ice+overflow-evaporation-recharge;
+        var b = new Budget(node,rain,melt,ice,overflow,evaporation,quick,
+                recharge+lakeRecharge,debris,lakeRecharge,diffuse);
         budgets.set(slot,b);
         return b;
     }
