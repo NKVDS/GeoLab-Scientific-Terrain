@@ -44,6 +44,10 @@ public final class CirqueErosion {
         }
 
         double cutM(int wx, int wz, double rockM, boolean compound) {
+            return cutM(wx,wz,rockM,compound,false);
+        }
+
+        double cutM(int wx, int wz, double rockM, boolean compound,boolean structural) {
             double u = along(wx, wz) / lengthM;
             double v = across(wx, wz) / widthM;
             double radius2 = u * u + v * v;
@@ -64,6 +68,21 @@ public final class CirqueErosion {
                         + 0.14 + 0.8 * (1 - Math.abs(strike));
                 double spur = smoothRamp(0.05, 0.36, Math.abs(flex)) * (1 - smoothRamp(0, 0.20, Math.abs(u + 0.04)));
                 trough = Math.min(main, arm) + 0.65 * rib * spur;
+                if (structural) {
+                    double transverse=smoothRamp(0.12,0.27,Math.abs(bend));
+                    double partition=transverse*smoothRamp(0.06,0.16,Math.abs(skew));
+                    double fork=0.36*Math.signum(skew);
+                    // Coalescing headwalls leave a median rock rib. In an axial basin
+                    // the resistant shoulder instead separates an upper rock step.
+                    double side=5.4*(u+0.18)*(u+0.18)+8.2*(v-fork)*(v-fork)+0.08;
+                    double step=9.7*(u+0.36)*(u+0.36)+6*lateral*lateral+0.22;
+                    double keel=(1-smoothRamp(0.01,0.16,Math.abs(v-0.5*fork)))
+                            *(1-smoothRamp(0.02,0.33,Math.abs(u+0.18)));
+                    trough-=partition*Math.max(0,trough-side);
+                    trough+=0.52*partition*keel;
+                    trough-=(1-transverse)*smoothRamp(0.07,0.18,Math.abs(skew))*Math.max(0,trough-step);
+                    trough+=0.22*(1-transverse)*(1-smoothRamp(0.015,0.10,Math.abs(u+0.21)));
+                }
             }
             double targetM = floorM + depthM * trough;
             double excess = rockM - targetM;
@@ -112,6 +131,11 @@ public final class CirqueErosion {
                     int x = (int) Math.round(summitX + radius * dx);
                     int z = (int) Math.round(summitZ + radius * dz);
                     var sample = inherited.at(x, z);
+                var frame = com.geolab.worldgen.v6.prebatch.RegionalLandscape.from(bus);
+                if (frame != null && frame.ranges() != null) {
+                    var reach = frame.ranges().at(x,z);
+                    if (reach != null && reach.weight()>0.60) continue;
+                }
                     var s = sample.skeleton();
                     if (s.primarySummitX() != summitX || s.primarySummitZ() != summitZ
                             || s.cirqueBowlAffinity() < 0.51 || s.ridgeCrestAffinity() > 0.48

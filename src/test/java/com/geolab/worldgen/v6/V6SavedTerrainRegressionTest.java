@@ -39,7 +39,9 @@ public final class V6SavedTerrainRegressionTest {
             // V6.14 archived product 98da2e05.
             "6ba75b28b1316fcaa94eedcddac722e150a30e08fdd4c950c5b19b643b774909",
             // V6.15 product d655d315, including cover and the two field surveys.
-            "3c4aca883245843bdd3c9db6900ff21ae1bec4aab63dcc4b97b121f53627b5be"
+            "3c4aca883245843bdd3c9db6900ff21ae1bec4aab63dcc4b97b121f53627b5be",
+            // V6.16 product 6e133077, including native flow levels and subsurface water.
+            "10e41c0d0d981f96f5058a202503c98819e07d30ab0208764f1573aba8a73088"
     };
 
     private V6SavedTerrainRegressionTest() {}
@@ -161,6 +163,10 @@ public final class V6SavedTerrainRegressionTest {
         out.writeInt(c.subglacialCavityBlocks());
         out.writeInt(c.waterSurfaceY());
         out.writeUTF(c.surfaceWaterKind().name());
+        if (format >= V6WorldIdentity.HYDROGRAPHY_VERSION) {
+            out.writeInt(c.flowLevel());
+            out.writeInt(c.groundwaterY());
+        }
         if (format >= V6WorldIdentity.ALPINE_WATERSHED_VERSION) out.writeUTF(c.groundCover().name());
         out.writeInt(c.snowBlocks());
         out.writeInt(c.snowLayers());

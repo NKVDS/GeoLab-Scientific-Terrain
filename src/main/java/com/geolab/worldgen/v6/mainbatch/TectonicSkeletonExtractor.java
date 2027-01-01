@@ -586,6 +586,22 @@ public final class TectonicSkeletonExtractor {
                 double thrustRelief = region != null ? 0.105 : structuralCrownErosion ? 0.15 : 0.08;
                 double azimuthMod = 1.0 + apexFade * (spokeRelief * spokeCos
                         + thrustRelief * ni.thrustProximity() * Math.cos(theta - flankAzimuth) + irregularAspect);
+                if (region!=null && region.ranges()!=null) {
+                    // Opposed cirques attack along joints. Gently dipping beds retain a
+                    // bench on the dip slope; steeply jointed crowns split into buttresses.
+                    double dx=worldX-ni.x(), dz=worldZ-ni.z();
+                    double strike=dx*ni.jointX()+dz*ni.jointZ();
+                    double normal=dz*ni.jointX()-dx*ni.jointZ();
+                    double steep=V6DeterministicHash.smoothRamp(60,78,ni.jointDipDeg());
+                    double attack=ni.cirqueSnowErosion()*steep;
+                    double cleft=1-V6DeterministicHash.smoothRamp(1.5,15,Math.abs(normal+0.08*strike));
+                    double back=V6DeterministicHash.smoothRamp(-30,55,strike);
+                    double shelf=V6DeterministicHash.smoothRamp(0.15,0.27,u)
+                            *(1-V6DeterministicHash.smoothRamp(0.31,0.49,u));
+                    double dip=V6DeterministicHash.smoothRamp(12,50,ni.beddingDipDeg());
+                    azimuthMod+=0.15*shelf*back*(1-dip)-0.13*attack*cleft
+                            *V6DeterministicHash.smoothRamp(6,42,r)*(1-0.5*back);
+                }
                 if (ni.gradeExcess() > 0.0) {
                     // Monotone cubic Hermite flank: rock-dependent apex grade, zero slope at the toe.
                     double grade = ni.apexGrade() * (1.0 - 0.35 * spokeCos);
@@ -679,6 +695,16 @@ public final class TectonicSkeletonExtractor {
                     double signedPerp = ((worldX - qx) * -vz + (worldZ - qz) * vx) / Math.sqrt(lenSq);
                     double steepSide = V6DeterministicHash.smoothRamp(-40.0, 40.0, signedPerp);
                     double flankWidthM = CHORD_HALF_WIDTH_M * (1.0 - 0.36 * asymmetry * steepSide);
+                    if (region!=null && region.ranges()!=null) {
+                        double opposed=Math.min(na.cirqueSnowErosion(),nb.cirqueSnowErosion());
+                        double along=t*Math.sqrt(lenSq);
+                        double spacing=46+0.65*beddingDip;
+                        double crossJoint=1-V6DeterministicHash.smoothRamp(1,15,
+                                Math.abs(Math.IEEEremainder(along+19*thrust,spacing)));
+                        double exposure=opposed*midFactor;
+                        colNotch-=exposure*(0.085*crossJoint+0.11*asymmetry);
+                        flankWidthM*=1-exposure*(0.16+0.18*steepSide);
+                    }
                     uPerp = Math.min(1.0, dPerp / flankWidthM);
                 }
                 double omPerp = 1.0 - uPerp;
@@ -981,13 +1007,18 @@ public final class TectonicSkeletonExtractor {
             double rise = V6DeterministicHash.smoothRamp(14.0, 65.0, wallRiseM);
             continuousBedrockM += exposure * rise * erosion;
         }
+        if (region != null && region.ranges() != null) {
+            var profile=region.ranges().at(worldX,worldZ);
+            if (profile!=null) continuousBedrockM=profile.bed(continuousBedrockM);
+        }
         if (basins && includeShoulder && d1 >= CirqueErosion.MIN_DISTANCE_M - CirqueErosion.MAX_RADIUS_M - 1.0
                 && d1 <= CirqueErosion.MAX_DISTANCE_M + CirqueErosion.MAX_RADIUS_M + 1.0) {
             for (var site : scratch.sitesAt(bus, n1)) {
                 if (!site.contains(worldX, worldZ)) continue;
                 boolean compound = bus instanceof com.geolab.worldgen.v6.prebatch.V6GeophysicalFieldSampler fields
                         && fields.identity().usesAlpineWatersheds();
-                scratch.cirqueCutM = site.cutM(worldX, worldZ, continuousBedrockM, compound);
+                scratch.cirqueCutM = site.cutM(worldX, worldZ, continuousBedrockM, compound,
+                        region!=null && region.ranges()!=null);
                 continuousBedrockM -= scratch.cirqueCutM;
                 scratch.currentSite = site;
                 break;

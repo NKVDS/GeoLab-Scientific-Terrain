@@ -191,7 +191,7 @@ public final class V6AlpineSurfaceTest {
 
     private static void polarContacts() {
         var old = polar(12);
-        var now = polar(V6WorldIdentity.FORMAT_VERSION);
+        var now = polar(V6WorldIdentity.HYDROGRAPHY_VERSION);
         var basin = GlaciatedAlpineModule.basinAt(old.situationDomainForBlock(-3467,-700),-3467,-700).orElseThrow();
         check(basin.spillwayAt(-3467,-700) && basin.report().outlet().size()==70, "lost legacy path");
         int legacy = Math.abs(old.projectColumn(-3467,-700).topY()-old.projectColumn(-3467,-699).topY());
@@ -231,7 +231,7 @@ public final class V6AlpineSurfaceTest {
     }
 
     private static void waterAndIce() {
-        var e = new V6PipelineEngine(climate(V6WorldIdentity.FORMAT_VERSION,73,"Dc",42.5,"Im-B","w",RANGE),REGISTRY);
+        var e = new V6PipelineEngine(climate(V6WorldIdentity.HYDROGRAPHY_VERSION,73,"Dc",42.5,"Im-B","w",RANGE),REGISTRY);
         var c=e.projectColumn(-195,82);
         check(c.hasStandingWater() && AlpineInterpretation.inspect(e,c,c.waterSurfaceY()).layer().equals("静水"),
                 "uncovered tarn lost");
@@ -244,7 +244,7 @@ public final class V6AlpineSurfaceTest {
         check(lobe.situationId().endsWith("relict_rock_glacier_tongue") && lobe.iceThicknessBlocks()==7
                 && !AlpineIceLedger.glacier(lobe), "rock glacier ice conflated with valley glacier");
         check(AlpineInterpretation.inspect(cold,lobe,lobe.topY()).host().equals("含冰石冰川舌"),"unqualified motion");
-        var fall = new V6PipelineEngine(climate(V6WorldIdentity.FORMAT_VERSION,54012,"F",71,"Im-C","f",RANGE),REGISTRY);
+        var fall = new V6PipelineEngine(climate(V6WorldIdentity.HYDROGRAPHY_VERSION,54012,"F",71,"Im-C","f",RANGE),REGISTRY);
         var frozen = fall.projectColumn(-2423,-4257);
         check(!AlpineIceLedger.glacier(frozen) && AlpineInterpretation.inspect(fall,frozen,frozen.topY())
                 .layer().equals("冻结跌水"),"frozen water counted as glacier ice");

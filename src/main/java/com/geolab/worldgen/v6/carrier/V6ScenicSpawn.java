@@ -284,7 +284,7 @@ public final class V6ScenicSpawn {
                 if (near == null || near.hasSurfaceWater() || near.subglacialCavityBlocks() != 0
                         || near.localSlopeTan() > 0.70) return false;
                 // A thin snow layer is safe on top of a solid block, but never use it as the spawn floor.
-                int support = near.topY() - (near.snowLayers() > 0 ? 1 : 0);
+                int support = near.solidOrIceTopY()+near.snowBlocks();
                 if (Math.abs(support - seat.topY()) > Math.max(2, Math.abs(dx) + Math.abs(dz))) return false;
             }
         }
@@ -332,6 +332,11 @@ public final class V6ScenicSpawn {
             if (col == null || col.topY() + 1.0 > lowRayY) return false;
             if (exit >= 1.0) return true;
             if (crossX == crossZ) {
+                // At a corner both side columns can enter the camera ray after rounding.
+                var sideX=terrain.exact(x+stepX,z);
+                var sideZ=terrain.exact(x,z+stepZ);
+                double cornerY=Math.fma(exit,target-eyeY,eyeY);
+                if (sideX==null || sideZ==null || Math.max(sideX.topY(),sideZ.topY())+1>cornerY) return false;
                 x += stepX;
                 z += stepZ;
                 crossX += deltaX;
@@ -354,7 +359,8 @@ public final class V6ScenicSpawn {
     }
 
     private static boolean walkable(V6ColumnProfile col) {
-        return col != null && !col.hasSurfaceWater() && col.subglacialCavityBlocks() == 0 && col.snowLayers() == 0;
+        return col != null && !col.hasSurfaceWater() && col.subglacialCavityBlocks() == 0 && col.snowLayers() == 0
+                && col.plant()==V6ColumnProfile.Plant.NONE;
     }
 
     private static double distance(V6ColumnProfile a, V6ColumnProfile b) {

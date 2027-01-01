@@ -38,6 +38,7 @@ public final class RegionalLandscape {
     private final boolean faultBlocks, plateau;
     private final double normalX, normalZ, offset;
     private final ValleyNetwork network;
+    private final RangeNetwork ranges;
 
     RegionalLandscape(V6GeophysicalFieldSampler fields, PlanetaryClimateSample reference) {
         this.fields = fields;
@@ -47,8 +48,9 @@ public final class RegionalLandscape {
         plateau = "ELEVATED_ALPINE_PLATEAU".equals(style) || "BROAD_OROGENIC_BELT".equals(style);
         double direction = Math.atan2(reference.windV(), reference.windU())
                 + 0.50 * (unitDouble(mix64(seed ^ 0xB00C1L)) - 0.5);
-        normalX = Math.cos(direction);
-        normalZ = Math.sin(direction);
+        ranges = fields.identity().usesRangeNetwork() ? new RangeNetwork(fields,plateau,faultBlocks) : null;
+        normalX = ranges == null ? Math.cos(direction) : ranges.normalX();
+        normalZ = ranges == null ? Math.sin(direction) : ranges.normalZ();
         offset = 560 * (unitDouble(mix64(seed ^ 0xB00C2L)) - 0.5);
         network = new ValleyNetwork(this);
     }
@@ -60,6 +62,7 @@ public final class RegionalLandscape {
     public boolean faultBlocks() { return faultBlocks; }
     public boolean plateau() { return plateau; }
     public ValleyNetwork network() { return network; }
+    public RangeNetwork ranges() { return ranges; }
 
     // A warped family of upthrown blocks. The steep front faces the reference wind.
     public double faultDistanceM(double x, double z) {
@@ -83,6 +86,13 @@ public final class RegionalLandscape {
     double crustFraction(double x, double z, double inherited) {
         double range = gradientNoise2D(seed ^ 0xBC0A12L,
                 (x * normalX + z * normalZ) / 1750, (z * normalX - x * normalZ) / 6250);
+        if (ranges != null) {
+            double load = ranges.support(x,z);
+            double span = fields.envelope().maxIsostaticBaseM() - fields.envelope().minIsostaticBaseM();
+            double fault = faultBlocks ? stratalOffsetM(x,z)/span : 0;
+            return (plateau ? 0.40 : 0.24) + (plateau ? 0.24 : 0.42)*load + fault
+                    + (plateau ? 0.31 : 0.53)*(inherited-0.5) + 0.085*range;
+        }
         if (plateau) return 0.54 + 0.40 * (inherited - 0.5) + 0.08 * range;
         if (faultBlocks) {
             double span = fields.envelope().maxIsostaticBaseM() - fields.envelope().minIsostaticBaseM();
@@ -109,6 +119,11 @@ public final class RegionalLandscape {
         double relief = 235 + 385 * variance + 490 * hierarchy + 80 * stress.thrustProximity();
         if (plateau) relief *= 0.61;
         if (faultBlocks) relief = relief * 0.54 + 0.38 * stratalOffsetM(x, z);
+        if (ranges != null) {
+            double spine=ranges.support(x,z);
+            // Secondary summits still develop on the flanks outside the axial trough.
+            relief *= 0.77 + 0.50*smoothRamp(0.01,0.56,spine) + 0.08*spine;
+        }
         double angle = Math.atan2(normalZ, normalX) + 0.36 * Math.sin(stress.jointStrikeRad());
         m = new Massif(i, j, x, z, Math.min(4930, fields.crustAt(ix, iz).isostaticBaseElevationM() + relief),
                 Math.cos(angle), Math.sin(angle), warpX(x, z), warpZ(x, z));
@@ -245,7 +260,9 @@ public final class RegionalLandscape {
             support = Math.max(support, (m.summitM - base) * profile);
         }
         double tie = 0.05 * unitDouble(hashCoords(seed ^ 0xDA60_71E3L, x, z));
-        return base + support + tie;
+        double potential = base + support + tie;
+        var valley = ranges == null ? null : ranges.at(x,z);
+        return valley == null ? potential : valley.bed(potential);
     }
 
     static void verifyTile(FrozenPreBatchTile tile, List<Violation> sink) {

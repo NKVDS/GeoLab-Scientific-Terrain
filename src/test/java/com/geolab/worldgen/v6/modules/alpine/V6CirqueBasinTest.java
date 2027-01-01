@@ -152,6 +152,7 @@ public final class V6CirqueBasinTest {
         var draft = new V6ClimateDraftSpec("DESIGNATED_SYSTEM", module.moduleId(), "Dc", 42.5, "Im-B", "w",
                 "DEEPLY_INCISED_RANGE");
         naturalBasins(module, draft.resolveIdentity(73L,registry,14));
+        naturalBasins(module, draft.resolveIdentity(73L,registry,16));
         naturalBasins(module, draft.resolveIdentity(73L,registry));
     }
 
@@ -160,7 +161,8 @@ public final class V6CirqueBasinTest {
                 id.climateThermalCode(), id.moistureClass(), id.mountainSkeleton()), 0);
         var counts = new EnumMap<State, Integer>(State.class);
         int water = 0, sediment = 0;
-        for (int cz = -2; cz < 2; cz++) for (int cx = -2; cx < 2; cx++) {
+        int radius=id.usesRangeNetwork() ? 5 : 2;
+        for (int cz = -radius; cz < radius; cz++) for (int cx = -radius; cx < radius; cx++) {
             for (Site site : TectonicSkeletonExtractor.cirquesInCell(fields, cx, cz)) {
                 var b = AlpineCirqueBasin.resolve(fields, site);
                 var r = b.report();
@@ -169,7 +171,10 @@ public final class V6CirqueBasinTest {
                 check(r.samples() <= (limit>0 ? limit*limit : AlpineCirqueBasin.MAX_SAMPLES), "Unbounded flood");
                 if (!r.wet()) continue;
                 if (id.usesAlpineWatersheds()) {
-                    check(r.stage()!=null && r.stage().flux().net()>=0 && r.waterY()<=r.spillY(), "Invalid operating stage");
+                    check(r.stage()!=null && r.waterY()<=r.spillY(), "Invalid operating stage");
+                    if (id.usesRangeNetwork()) check(r.stage().control()!=null && r.stage().supply()!=null
+                            && (!r.belowSill() || !r.stage().spills()), "Ungrounded lake stage");
+                    else check(r.stage().flux().net()>=0,"Deficit at selected stage");
                     check(r.capacityM3() >= r.waterM3()+r.retainedSiltM3() && r.wetAreaM2()<=r.footprintM2(),
                             "Water exceeds available capacity");
                     check(!r.belowSill() || r.annualOverflowM3()==0, "Sub-sill discharge");

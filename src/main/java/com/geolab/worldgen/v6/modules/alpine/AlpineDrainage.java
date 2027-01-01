@@ -26,7 +26,12 @@ public final class AlpineDrainage {
 
     /** Values are evaluated without reading or loading Minecraft chunks. */
     public record TerrainPoint(int bedrockY, double waterBalanceMm, boolean corridorEligible,
-                               ScientificRockType sourceRock, boolean alluvial, double hangingDrop, boolean frozen) {
+                               ScientificRockType sourceRock, boolean alluvial, double hangingDrop, boolean frozen,
+                               AlpineRunoff.Supply supply) {
+        public TerrainPoint(int bedrockY,double waterBalanceMm,boolean corridorEligible,ScientificRockType sourceRock,
+                            boolean alluvial,double hangingDrop,boolean frozen) {
+            this(bedrockY,waterBalanceMm,corridorEligible,sourceRock,alluvial,hangingDrop,frozen,null);
+        }
         public TerrainPoint(int bedrockY, double waterBalanceMm, boolean corridorEligible,
                             ScientificRockType sourceRock, boolean alluvial) {
             this(bedrockY, waterBalanceMm, corridorEligible, sourceRock, alluvial, 0.0, false);
@@ -440,8 +445,8 @@ public final class AlpineDrainage {
                 if (!hydrography && e.receiver!=-2 && !junction && e.braid==null) continue;
                 var toe=terrain.at(e.targetX,e.targetZ);
                 if (toe.alluvial() || hydrography && toe.corridorEligible()) {
-                    double discharge = Math.max(0,toe.waterBalanceMm())*areas[i]/1000.0;
-                    window.flood[i]=spread(e,junction,discharge);
+                    double discharge = toe.supply()==null ? Math.max(0,toe.waterBalanceMm())*areas[i]/1000.0 : 0;
+                    window.flood[i]=spread(e,junction,discharge,toe.supply());
                 }
             }
         }
@@ -479,9 +484,10 @@ public final class AlpineDrainage {
         return best;
     }
 
-    private Floodplain spread(Edge e,boolean junction,double annual) {
+    private Floodplain spread(Edge e,boolean junction,double annual,AlpineRunoff.Supply supply) {
         double grade = (e.sourceFloorY-e.targetFloorY)/e.lengthM;
-        double widthScale = Math.clamp(0.86+0.24*Math.log1p(annual/4000.0)-0.65*grade,0.68,1.45);
+        double widthScale = supply==null ? Math.clamp(0.86+0.24*Math.log1p(annual/4000.0)-0.65*grade,0.68,1.45)
+                : (junction ? 1.36 : supply==AlpineRunoff.Supply.BROOK ? 0.94 : 1.17)*(grade>0.14 ? 0.82 : 1);
         int x0=Math.min(e.sourceX,e.targetX)-18, z0=Math.min(e.sourceZ,e.targetZ)-18;
         int width=Math.abs(e.targetX-e.sourceX)+37, height=Math.abs(e.targetZ-e.sourceZ)+37;
         var wet=new java.util.BitSet(width*height);
@@ -625,8 +631,10 @@ public final class AlpineDrainage {
     private Edge branchIfSupported(Edge edge, Node source, Node target, int[] samples) {
         double grade = (edge.sourceFloorY() - edge.targetFloorY()) / edge.lengthM();
         double supply = Math.min(source.terrain().waterBalanceMm(), target.terrain().waterBalanceMm());
-        if (grade > 0.16 || supply < 20.0) return edge;
-        double power = Math.clamp(supply / 480.0, 0.0, 1.0);
+        var evidence=source.terrain().supply();
+        if (grade > 0.16 || (evidence==null ? supply<20.0 :
+                evidence==AlpineRunoff.Supply.BROOK || !target.terrain().alluvial())) return edge;
+        double power = evidence==null ? Math.clamp(supply/480.0,0.0,1.0) : grade<0.08 ? 1 : 0.5;
         double width = 4.0 + (1.0 - grade / 0.16) * (0.5 + power);
         double span = Math.min(0.68, (22.0 + 12.0 * power) / edge.lengthM());
         int sign = (edge.id() & 1) == 0 ? 1 : -1;
@@ -717,7 +725,7 @@ public final class AlpineDrainage {
     }
 
     private static boolean wetEligible(TerrainPoint point) {
-        return point.corridorEligible() && point.waterBalanceMm() > 0.0;
+        return point.corridorEligible() && (point.supply()==null ? point.waterBalanceMm()>0 : point.supply().sustained());
     }
 
     private static double projection(Edge edge, int x, int z) {

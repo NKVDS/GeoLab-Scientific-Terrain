@@ -176,7 +176,13 @@ public enum AlpineSituation {
     EPHEMERAL_BED("GLACIAL_TROUGH_AND_STEPS", "ephemeral_bed", "季节性冲沟床", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
     STREAM_BANK("GLACIAL_TROUGH_AND_STEPS", "stream_bank", "溪岸冲积带", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
     STEP_POOL("GLACIAL_TROUGH_AND_STEPS", "step_pool", "阶梯深潭", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
-    OUTWASH_PLAIN("PROGLACIAL_OUTLET_MARGIN", "outwash_plain", "冰水冲积地", BaseLevelRegime.PIEDMONT_TRANSITION_BREAK);
+    OUTWASH_PLAIN("PROGLACIAL_OUTLET_MARGIN", "outwash_plain", "冰水冲积地", BaseLevelRegime.PIEDMONT_TRANSITION_BREAK),
+    RANGE_RIVER("MOUNTAIN_VALLEY", "range_river", "山间干流", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
+    VALLEY_TRIBUTARY("MOUNTAIN_VALLEY", "valley_tributary", "支谷河道", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
+    FLOOD_PLAIN("MOUNTAIN_VALLEY", "flood_plain", "河漫滩", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
+    WET_FLOOD_PLAIN("MOUNTAIN_VALLEY", "wet_flood_plain", "湿润河漫滩", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
+    STRUCTURAL_POOL("MOUNTAIN_VALLEY", "structural_pool", "山间构造洼地积水", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
+    RANGE_BRAID("MOUNTAIN_VALLEY", "range_braid", "山间分汊河道", BaseLevelRegime.GLACIAL_VALLEY_FLOOR);
 
     public static final int ROOT_COUNT = ALPINE_ANTECEDENT_GORGE_OUTLET.ordinal() + 1;
 

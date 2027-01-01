@@ -59,8 +59,18 @@ public final class BoundaryPortContract {
 
     public record HydroCryoPhasePort(
             int phaseMask,
-            double specificDischargeM2S
-    ) {}
+            double specificDischargeM2S,
+            int supplyGrade
+    ) {
+        public HydroCryoPhasePort(int phaseMask,double specificDischargeM2S) {
+            this(phaseMask,specificDischargeM2S,-1);
+        }
+        /** Graded supply carries no numerical discharge estimate. */
+        public static HydroCryoPhasePort graded(int mask,int grade) {
+            if (grade<0 || grade>4) throw new IllegalArgumentException("Invalid supply grade");
+            return new HydroCryoPhasePort(mask,0,grade);
+        }
+    }
 
     public record SedimentCargoPort(
             int grainMask,

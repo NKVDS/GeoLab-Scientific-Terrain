@@ -32,6 +32,17 @@ public enum V6BlockPalette implements V6ColumnProfile.Palette<BlockState> {
         };
     }
 
+    @Override public BlockState plant(V6ColumnProfile.Plant plant) {
+        return switch (plant) {
+            case GRASS -> Blocks.SHORT_GRASS.defaultBlockState();
+            case DRY_GRASS -> Blocks.SHORT_DRY_GRASS.defaultBlockState();
+            case SHRUB -> Blocks.BUSH.defaultBlockState();
+            case FERN -> Blocks.FERN.defaultBlockState();
+            case MOSS -> Blocks.MOSS_CARPET.defaultBlockState();
+            case NONE -> air();
+        };
+    }
+
     @Override public BlockState air() { return Blocks.AIR.defaultBlockState(); }
     @Override public BlockState blueIce() { return Blocks.BLUE_ICE.defaultBlockState(); }
     @Override public BlockState packedIce() { return Blocks.PACKED_ICE.defaultBlockState(); }

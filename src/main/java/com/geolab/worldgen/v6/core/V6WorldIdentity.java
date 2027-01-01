@@ -46,7 +46,8 @@ public record V6WorldIdentity(
     public static final int ALPINE_TRANSFER_VERSION = 14;
     public static final int ALPINE_WATERSHED_VERSION = 15;
     public static final int HYDROGRAPHY_VERSION = 16;
-    public static final int FORMAT_VERSION = HYDROGRAPHY_VERSION;
+    public static final int RANGE_NETWORK_VERSION = 17;
+    public static final int FORMAT_VERSION = RANGE_NETWORK_VERSION;
     public static final String ARCHITECTURE_MAJOR = "geolab:v6_scientific_materialist";
     public static final String CONTAINER_TAG = "tall-8192-v1";
     public static final int SEA_LEVEL_Y = -1024;
@@ -122,6 +123,10 @@ public record V6WorldIdentity(
         if ("A".equalsIgnoreCase(climateThermalCode()) && "s".equalsIgnoreCase(seasonCode())) {
             throw new IllegalStateException("V6 C1 violation: Tropical zone A forbids summer-dry s seasonality");
         }
+    }
+
+    public boolean usesRangeNetwork() {
+        return formatVersion >= RANGE_NETWORK_VERSION;
     }
 
     public boolean usesHydrography() {

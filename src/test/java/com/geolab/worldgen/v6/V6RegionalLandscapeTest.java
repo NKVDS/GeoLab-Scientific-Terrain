@@ -159,7 +159,7 @@ public final class V6RegionalLandscapeTest {
     }
 
     private static void verifyChannelBanks() {
-        var engine = new V6PipelineEngine(world(73, "Dc", 43, "Im-C", "w", RANGE), REGISTRY);
+        var engine = new V6PipelineEngine(hydrography(73,43,"Im-C"), REGISTRY);
         int count = 0;
         int[][] neighbours = {{-1,0},{0,1},{1,0},{0,-1}};
         for (int z = 1040; z <= 1151; z++) for (int x = 1296; x <= 1407; x++) {
@@ -178,6 +178,12 @@ public final class V6RegionalLandscapeTest {
         check(count > 0 && engine.projectColumn(1378,1122).hasFlowingWater()
                 && engine.projectColumn(1319,1123).hasFlowingWater(), "natural split channel lost");
         System.out.println("REGIONAL_BANKS tested=" + count);
+    }
+
+    // Hard-coded reference coordinates are from the archived format 16 world.
+    private static V6WorldIdentity hydrography(long seed,double latitude,String moisture) {
+        return new V6ClimateDraftSpec("DESIGNATED_SYSTEM",MODULE.moduleId(),"Dc",latitude,moisture,"w",RANGE)
+                .resolveIdentity(seed,REGISTRY,V6WorldIdentity.HYDROGRAPHY_VERSION);
     }
 
     private static void verifyNetworkAndSeams() {
@@ -204,15 +210,17 @@ public final class V6RegionalLandscapeTest {
                     || Math.floorDiv(node.nextZ(), 16) != Math.floorDiv(node.z(), 16)) cross++;
         }
         check(cross > 0 && joins > 0 && maxLength >= 8, "missing cross-tile trunk and tributaries");
-        var main = TectonicSkeletonExtractor.traceBed(a, first.node(-1, -18), 64);
-        check(main.end().equals(first.node(4,-14)) && main.status() == TectonicSkeletonExtractor.BedEnd.REGIONAL_MINIMUM
+        var reference=fields(hydrography(91_173,42.5,"Im-B"));
+        var oldNetwork=reference.landscape().network();
+        var main = TectonicSkeletonExtractor.traceBed(reference, oldNetwork.node(-1, -18), 64);
+        check(main.end().equals(oldNetwork.node(4,-14)) && main.status() == TectonicSkeletonExtractor.BedEnd.REGIONAL_MINIMUM
                 && main.lengthM() > 1000, "cross-tile main valley lost");
-        check(first.node(0,-16).nextX() == 1 && first.node(0,-16).nextZ() == -15
-                && first.reach(1,-15).inletCount() >= 2, "missing joined tributary");
-        var obstruction = TectonicSkeletonExtractor.traceBed(b, second.node(-15,1), 64);
+        check(oldNetwork.node(0,-16).nextX() == 1 && oldNetwork.node(0,-16).nextZ() == -15
+                && oldNetwork.reach(1,-15).inletCount() >= 2, "missing joined tributary");
+        var obstruction = TectonicSkeletonExtractor.traceBed(reference, oldNetwork.node(-15,1), 64);
         check(obstruction.status() == TectonicSkeletonExtractor.BedEnd.OBSTRUCTED && obstruction.lengthM() == 0,
                 "a rising bed was presented as a confirmed outlet");
-        check(TectonicSkeletonExtractor.traceBed(a, first.node(-1,-18), 1).status()
+        check(TectonicSkeletonExtractor.traceBed(reference, oldNetwork.node(-1,-18), 1).status()
                 == TectonicSkeletonExtractor.BedEnd.LIMIT, "short survey mistaken for an outlet");
         int[][] marks = {{-2049,-1},{-2048,0},{-1025,-1},{-1024,0},{-513,-1},{-512,0},{-17,-1},{-16,0},{-1,0},{0,0}};
         var before = new java.util.ArrayList<com.geolab.worldgen.v6.spi.V6ColumnProfile>();
@@ -266,7 +274,7 @@ public final class V6RegionalLandscapeTest {
         check(aretes > 0 && neutral > 0, "missing measured and neutral ridge examples");
         System.out.printf("REGIONAL_RIDGE bilateral=%d neutral=%d%n", aretes, neutral);
         check(horns > 0 && iceFree > 0 && v > 0 && regimes.size() == 3, "missing regional end member");
-        var engine = new V6PipelineEngine(world(73,"Dc",42.5,"Im-B","w",RANGE),REGISTRY);
+        var engine = new V6PipelineEngine(hydrography(73,42.5,"Im-B"),REGISTRY);
         var wet = engine.projectColumn(-195, 82);
         check(wet.hasStandingWater() && wet.depositThicknessBlocks() > 1, "missing wet reference");
         check(!engine.projectColumn(-840, -720).hasSurfaceWater(), "high leakage control");

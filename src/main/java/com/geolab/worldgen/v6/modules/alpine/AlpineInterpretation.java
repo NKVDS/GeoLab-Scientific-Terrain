@@ -62,10 +62,14 @@ public final class AlpineInterpretation {
                 || situation.endsWith("debris_mantled_semi_ablated_glacier")
                 || situation.endsWith("geothermal_enhanced_collapsing_glacier")))
             host = "冰川地貌区 · 本柱无冰";
+        if (c.subsystemId().equals("MOUNTAIN_VALLEY"))
+            host=V6CommandDiagnostics.situationDisplayNameZh(c.situationId());
         int iceBase = c.mineralGroundTopY();
         boolean frozenFall = situation.endsWith("hanging_tributary_mouth") && ice > 0;
         String layer;
         if (y > c.topY()) layer = "地表上方";
+        else if (c.plant()!=V6ColumnProfile.Plant.NONE && y==c.topY()) layer=c.plant().label();
+        else if (c.groundIceDepth()>0 && y==c.solidOrIceTopY()-c.groundIceDepth()) layer="埋藏土冰层";
         else if (c.groundwaterY()!=V6ColumnProfile.NO_WATER && y==c.groundwaterY()) layer="裂隙地下水";
         else if (y <= c.bedrockTopY()) {
             var rock = y == c.bedrockTopY() ? c.surfaceBedrock()
@@ -103,6 +107,11 @@ public final class AlpineInterpretation {
         else if (c.hasSurfaceWater()) details += " · 水深 " + (c.waterSurfaceY() - c.solidOrIceTopY()) + " m";
         if (c.hasFlowingWater()) details += " · 河床 Y=" + c.solidOrIceTopY();
         if (c.groundwaterY()!=V6ColumnProfile.NO_WATER) details += " · 裂隙水 Y=" + c.groundwaterY();
+        if (c.plant()!=V6ColumnProfile.Plant.NONE) details+=" · "+c.plant().label();
+        if (c.groundIceDepth()>0) details+=" · 土冰埋深 "+c.groundIceDepth()+" m";
+        if (basin!=null && basin.report().stage()!=null && basin.report().stage().control()!=null
+                && (basin.footprintAt(x,z) || basin.shoreAt(x,z) || basin.seepAt(x,z)))
+            details+=" · "+basin.report().stage().control().label;
         if (c.subglacialCavityBlocks() > 0) details += " · 冰底空腔 " + c.subglacialCavityBlocks() + " m";
         return new Observation(host, layer, details);
     }
@@ -132,7 +141,29 @@ public final class AlpineInterpretation {
         lines.add("· [地貌与顶层] " + data.host() + " · " + data.layer());
         var graph = GlaciatedAlpineModule.transfers(engine.situationDomainForBlock(x, z));
         if (graph == null) return;
-        var reach = GlaciatedAlpineModule.runoffAt(engine.situationDomainForBlock(x,z),x,z);
+        var reach = engine.identity().usesRangeNetwork() ? null
+                : GlaciatedAlpineModule.runoffAt(engine.situationDomainForBlock(x,z),x,z);
+        if (engine.identity().usesRangeNetwork()) {
+            var bus=engine.fieldBusForBlock(x,z);
+            var frame=com.geolab.worldgen.v6.prebatch.RegionalLandscape.from(bus);
+            var ranges=frame.ranges();
+            var p=ranges.at(x,z);
+            if (p!=null && p.floor()) {
+                var evidence=AlpineRunoff.region(bus,ranges,p);
+                var target=p.branch() ? ranges.axis(p.axis().belt(),p.junction().station())
+                        : ranges.axis(p.axis().belt(),p.axis().low());
+                int t=(int)Math.round(target.centre());
+                lines.add("· [山系谷网] "+(p.branch()?"支谷汇口":"主谷低点")+" ("
+                        +ranges.x(target.station(),t)+","+ranges.z(target.station(),t)+") · "
+                        +evidence.supply().label+(evidence.confluence()?" · 两谷汇流":""));
+                if (c.situationId().endsWith("wet_flood_plain")) lines.add("· 临水缓地留存细粒沉积，湿润河漫滩");
+            } else {
+                var n=frame.network().node(Math.floorDiv(x,128),Math.floorDiv(z,128));
+                var evidence=AlpineRunoff.local(bus,n,graph.at(n.worldX(),n.worldZ()));
+                lines.add("· [支沟补给] "+evidence.supply().label+(evidence.spring()?" · 透水层下缘返泉条件":"")
+                        +(evidence.infiltration()?" · 可下渗":"")+(n.sink()?" · 局地地形低点":""));
+            }
+        }
         if (reach!=null) {
             var source=reach.local();
             lines.add(String.format(java.util.Locale.ROOT,

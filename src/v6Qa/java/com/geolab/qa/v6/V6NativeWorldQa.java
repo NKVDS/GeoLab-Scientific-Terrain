@@ -366,7 +366,8 @@ public final class V6NativeWorldQa {
         var draft = new com.geolab.worldgen.v6.core.V6ClimateDraftSpec("DESIGNATED_SYSTEM",
                 V6WorldIdentity.GLACIATED_ALPINE_ID, zone, latitude, moisture, season, skeleton);
         var test = new V6ChunkGenerator(generator.getBiomeSource(), java.util.Optional.of(draft));
-        test.restoreWorldIdentity(test.resolveWorldIdentity(seed));
+        test.restoreWorldIdentity(draft.resolveIdentity(seed,generator.pipelineEngine().orElseThrow().registry(),
+                V6WorldIdentity.HYDROGRAPHY_VERSION));
         var chunk = new net.minecraft.world.level.chunk.ProtoChunk(new ChunkPos(x >> 4, z >> 4),
                 net.minecraft.world.level.chunk.UpgradeData.EMPTY, level, level.palettedContainerFactory(), null);
         var blender = net.minecraft.world.level.levelgen.blending.Blender.empty();

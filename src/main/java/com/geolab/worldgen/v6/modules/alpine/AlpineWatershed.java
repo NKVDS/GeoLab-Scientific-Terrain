@@ -61,6 +61,10 @@ public final class AlpineWatershed {
         public double sedimentError() { return local.mobileDebris + sedimentIn - throughSediment - deposited; }
     }
 
+    AlpineRunoff.Route route(ValleyNetwork.Node node) {
+        return AlpineRunoff.local(bus,node,slope.at(node.worldX(),node.worldZ()));
+    }
+
     public Reach at(int x, int z) {
         return receive(network.node(Math.floorDiv(x,CELL_STEP_M),Math.floorDiv(z,CELL_STEP_M)),HOPS);
     }

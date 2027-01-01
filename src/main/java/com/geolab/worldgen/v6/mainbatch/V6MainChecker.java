@@ -364,7 +364,8 @@ public final class V6MainChecker {
         long solidTop = (long) col.bedrockTopY() + col.depositThicknessBlocks() + col.erraticClastBlocks()
                 + (col.icePhase() == V6ColumnProfile.IcePhase.NONE ? 0 : col.iceThicknessBlocks());
         long actualTop = col.waterSurfaceY() != V6ColumnProfile.NO_WATER && col.waterSurfaceY() > solidTop
-                ? col.waterSurfaceY() : solidTop + col.snowBlocks() + (col.snowLayers() > 0 ? 1 : 0);
+                ? col.waterSurfaceY() : solidTop + col.snowBlocks() + (col.snowLayers() > 0 ? 1 : 0)
+                + (col.plant()==V6ColumnProfile.Plant.NONE ? 0 : 1);
         // MC-05: 8192 Tall-world carrier & [-1500, 4000] natural envelope hard guard
         if (col.bedrockTopY() < TallWorldSpec.NATURAL_MIN_Y
                 || solidTop < col.bedrockTopY()
@@ -435,6 +436,8 @@ public final class V6MainChecker {
                 && Double.isFinite(state.grade().longitudinalSlope()) && state.grade().longitudinalSlope() >= 0.0
                 && Double.isFinite(state.grade().crossFloorWidthM()) && state.grade().crossFloorWidthM() > 0.0
                 && Double.isFinite(state.phase().specificDischargeM2S()) && state.phase().specificDischargeM2S() >= 0.0
+                && (state.phase().supplyGrade()==-1 || state.phase().supplyGrade()>=0
+                && state.phase().supplyGrade()<=4 && state.phase().specificDischargeM2S()==0)
                 && validMask(state.phase().phaseMask(), KNOWN_PHASE_MASK)
                 && validMask(state.cargo().grainMask(), KNOWN_GRAIN_MASK)
                 && validProvenance(state.cargo().provenance());

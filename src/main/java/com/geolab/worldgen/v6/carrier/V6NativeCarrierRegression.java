@@ -191,7 +191,9 @@ public final class V6NativeCarrierRegression {
         var draft = new V6ClimateDraftSpec(V6WorldIdentity.ScopeMode.DESIGNATED_SYSTEM.code(),
                 V6WorldIdentity.GLACIATED_ALPINE_ID, thermal, latitude, moisture, season, skeleton);
         var generator = new V6ChunkGenerator(host.getBiomeSource(), Optional.of(draft));
-        generator.restoreWorldIdentity(generator.resolveWorldIdentity(seed));
+        // These archived coordinates assert exact 6.16 block states, including the ice portal.
+        generator.restoreWorldIdentity(draft.resolveIdentity(seed,host.pipelineEngine().orElseThrow().registry(),
+                V6WorldIdentity.HYDROGRAPHY_VERSION));
         return generator;
     }
 

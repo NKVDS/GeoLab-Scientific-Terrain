@@ -3,12 +3,51 @@ package com.geolab.worldgen.v6.modules.alpine;
 
 import com.geolab.worldgen.geology.ScientificDepositType;
 import com.geolab.worldgen.v6.spi.V6ColumnProfile.Cover;
+import com.geolab.worldgen.v6.spi.V6ColumnProfile.Plant;
+import static com.geolab.worldgen.v6.core.V6DeterministicHash.gradientNoise2D;
+import static com.geolab.worldgen.v6.core.V6DeterministicHash.hashCoords;
+import static com.geolab.worldgen.v6.core.V6DeterministicHash.unitDouble;
 import static com.geolab.worldgen.v6.core.V6DeterministicHash.smoothRamp;
 
 /** Substrate, disturbance, available water and length of the thaw season gate vegetation.
  * The soil horizon replaces an existing mineral layer and cannot lift a bank. */
 public final class AlpineHabitat {
     private AlpineHabitat() {}
+
+    static Cover moistureLimit(Cover cover,double moisture,boolean supplied) {
+        if (supplied || moisture>=-15 || cover==Cover.NONE || cover==Cover.SKELETAL) return cover;
+        return moisture<-40 ? Cover.SKELETAL : Cover.STEPPE;
+    }
+
+    static Plant plant(long seed,int x,int z,Cover soil,int depth,double grade,
+                       AlpineSlopeTransfers.Cover climate,int snow,boolean disturbed) {
+        if (soil==Cover.NONE || snow>0 || grade>0.51 || climate.soilIce()>0.32 || disturbed
+                || climate.avalancheMm()>420 || climate.heat()<78) return Plant.NONE;
+        double shelter=1-smoothRamp(0.09,0.37,grade)
+                -smoothRamp(0.13,0.43,climate.windLossMm()/Math.max(5,climate.snowfallMm()));
+        double patch=gradientNoise2D(seed^0x735a31L,x/14.0,z/11.0)
+                +0.55*gradientNoise2D(seed^0x735a32L,x/4.5,z/5.5);
+        double gap=unitDouble(hashCoords(seed^0xf17eL,x,z))-0.38*patch;
+        if (soil==Cover.SKELETAL || soil==Cover.STEPPE)
+            return gap<(soil==Cover.STEPPE ? 0.085 : 0.015) && patch>0.06 ? Plant.DRY_GRASS : Plant.NONE;
+        if (soil==Cover.SNOWBED || climate.heat()<175)
+            return gap<0.16 ? Plant.MOSS : Plant.NONE;
+        boolean moist=soil==Cover.WET_SOIL || climate.rainMm()+climate.meltMm()>550;
+        if (depth>=2 && shelter>0.48 && climate.heat()>320 && moist
+                && climate.persistedMm()<30 && patch>0.14 && gap<0.38) return Plant.SHRUB;
+        if (soil==Cover.WET_SOIL && gap<0.32) return climate.heat()>230 ? Plant.FERN : Plant.MOSS;
+        if (soil==Cover.TUNDRA && gap<0.15) return Plant.MOSS;
+        return gap<(soil==Cover.MEADOW ? 0.38 : 0.18) ? Plant.GRASS : Plant.NONE;
+    }
+
+    static int groundIce(AlpineSlopeTransfers.Cover climate,AlpineSurface.Soil soil,
+                         ScientificDepositType material,int depth,double grade) {
+        if (depth<2 || material==null || material.gravityFalling() || grade>0.33
+                || soil.ground()!=AlpineSurface.Ground.LIKELY_PERMAFROST
+                || climate.soilIce()<0.17 || !Double.isFinite(soil.thawDepth())) return 0;
+        int depthM=Math.max(1,(int)Math.ceil(soil.thawDepth()));
+        return depthM<depth ? depthM : 0;
+    }
 
     static boolean sharpCrest(AlpineSituation site) {
         return switch (site) {

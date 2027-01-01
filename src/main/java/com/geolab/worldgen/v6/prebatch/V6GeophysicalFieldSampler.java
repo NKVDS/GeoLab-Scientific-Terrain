@@ -26,6 +26,8 @@ public final class V6GeophysicalFieldSampler implements FoundationFieldBus {
     private final double reliefRelaxation;
     private final RegionalLandscape landscape;
     private final Object samplerKey = new Object();
+    private final java.util.concurrent.atomic.AtomicReferenceArray<CrustCell> crustCells;
+    private record CrustCell(int x,int z,CrustSample data) {}
     private static final ThreadLocal<ColumnMemo> LAST = ThreadLocal.withInitial(ColumnMemo::new);
 
     // One column per worker. The opaque key distinguishes attempts without retaining a world or tile.
@@ -61,6 +63,7 @@ public final class V6GeophysicalFieldSampler implements FoundationFieldBus {
         this.envelope = envelope;
         this.climateSampler = new V6PlanetaryClimateSampler(identity);
         this.seed = identity.worldSeed();
+        crustCells=identity.usesRangeNetwork() ? new java.util.concurrent.atomic.AtomicReferenceArray<>(512) : null;
         // Bounded PreChecker adjustment factor: tightens extreme tails on attempt 1..2 if needed
         this.reliefRelaxation = Math.max(0.76, 1.0 - preBatchAttempt * 0.10);
         this.landscape = identity.usesRegionalLandforms() ? new RegionalLandscape(this, climateSampler.sampleAt(0, 0)) : null;
@@ -91,6 +94,11 @@ public final class V6GeophysicalFieldSampler implements FoundationFieldBus {
     public CrustSample crustAt(int worldX, int worldZ) {
         var memo = at(worldX, worldZ);
         if (memo.crust != null) return memo.crust;
+        int slot=(worldX&31)+32*(worldZ&15);
+        if (crustCells!=null) {
+            var cached=crustCells.get(slot);
+            if (cached!=null && cached.x==worldX && cached.z==worldZ) return memo.crust=cached.data;
+        }
         double dKm = rawCrustThicknessKm(worldX, worldZ);
         double step = 64.0;
         double gx = (rawCrustThicknessKm(worldX + step, worldZ) - rawCrustThicknessKm(worldX - step, worldZ)) / (2.0 * step);
@@ -101,6 +109,7 @@ public final class V6GeophysicalFieldSampler implements FoundationFieldBus {
         // Airy isostatic base elevation H_iso coupled monotonically to crustal root thickness
         double hIso = V6DeterministicHash.lerp(envelope.minIsostaticBaseM(), envelope.maxIsostaticBaseM(), frac);
         memo.crust = new CrustSample(dKm, hIso, gx, gz);
+        if (crustCells!=null) crustCells.set(slot,new CrustCell(worldX,worldZ,memo.crust));
         return memo.crust;
     }
 

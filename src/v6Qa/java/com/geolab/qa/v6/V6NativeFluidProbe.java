@@ -34,6 +34,7 @@ final class V6NativeFluidProbe {
     private int maxY = Integer.MIN_VALUE;
     private int initialUnsupported;
     private int scheduled;
+    private final Set<BlockPos> plants=new HashSet<>();
 
     V6NativeFluidProbe(ServerLevel level, V6PipelineEngine engine, boolean reopened, Fixture fixture) {
         this.level = level;
@@ -58,6 +59,9 @@ final class V6NativeFluidProbe {
             return reach(4,-42,2,75,-695,60,-625);
         }
         if (engine.identity().worldSeed()==-3788939384591287680L) {
+            if (engine.identity().usesRangeNetwork()) {
+                return reach(191,-45,2,riverX(engine,-745,true),-745,riverX(engine,-698,false),-698);
+            }
             if (tributary) return reach(-45,45,1,-716,724,-719,721);
             // The inlet extends to (711,1352). Keep a dry collar around the whole reach.
             return reach(41,81,3,625,1259,618,1254);
@@ -124,6 +128,15 @@ final class V6NativeFluidProbe {
         throw new IllegalStateException("No native bifurcating FLOWING proof fixture in bounded [-1024,2048) search");
     }
 
+    private static int riverX(V6PipelineEngine engine,int z,boolean edge) {
+        for (int x=3030;x<=3098;x++) {
+            var col=engine.projectColumn(x,z);
+            if (col.hasFlowingWater() && col.subsystemId().equals("MOUNTAIN_VALLEY")
+                    && (!edge || col.waterSurfaceY()-col.solidOrIceTopY()==1)) return x;
+        }
+        throw new IllegalStateException("Missing regional river at z="+z);
+    }
+
     void begin() {
         var source = engine.projectColumn(fixture.sourceX(), fixture.sourceZ());
         var target = engine.projectColumn(fixture.targetX(), fixture.targetZ());
@@ -134,6 +147,13 @@ final class V6NativeFluidProbe {
         for (int z = fixture.minZ(); z <= fixture.maxZ(); z++) {
             for (int x = fixture.minX(); x <= fixture.maxX(); x++) {
                 var column = engine.projectColumn(x, z);
+                if (column.plant()!=com.geolab.worldgen.v6.spi.V6ColumnProfile.Plant.NONE) {
+                    var pos=new BlockPos(x,column.topY(),z);
+                    var state=level.getBlockState(pos);
+                    require(state.equals(com.geolab.worldgen.v6.carrier.V6BlockPalette.INSTANCE.plant(column.plant()))
+                            && state.canSurvive(level,pos),"Unsupported or absent native plant "+column.plant()+" at "+pos);
+                    plants.add(pos);
+                }
                 if (!column.hasSurfaceWater()) continue;
                 intendedWetColumns.add(columnKey(x, z));
                 if (column.hasFlowingWater()) {
@@ -170,6 +190,7 @@ final class V6NativeFluidProbe {
         int interiorOffChannel = 0;
         int boundaryFlux = 0;
         int outerRingGrowth = 0;
+        int inChannelSteps = 0;
         int verticalEscape = 0;
         for (BlockPos pos : after.keySet()) {
             if (pos.getY() == minY || pos.getY() == maxY) verticalEscape++;
@@ -177,7 +198,16 @@ final class V6NativeFluidProbe {
             newCells++;
             boolean outer = pos.getX() < fixture.minX() + 2 || pos.getX() > fixture.maxX() - 2
                     || pos.getZ() < fixture.minZ() + 2 || pos.getZ() > fixture.maxZ() - 2;
-            if (outer) outerRingGrowth++;
+            if (outer) {
+                boolean drop=false;
+                if (engine.identity().usesRangeNetwork() && intendedWetColumns.contains(columnKey(pos.getX(),pos.getZ()))
+                        && initial.containsKey(pos.below())) {
+                    for (var src:List.of(pos.north(),pos.south(),pos.east(),pos.west()))
+                        if (initial.containsKey(src)) drop=true;
+                }
+                LOGGER.info("GEOLAB_V6_OUTER_CELL pos={} inside_initial_step={}",pos,drop);
+                if (drop) inChannelSteps++; else outerRingGrowth++;
+            }
             if (!intendedWetColumns.contains(columnKey(pos.getX(), pos.getZ()))) {
                 if (nearEndpoint(pos)) boundaryFlux++;
                 else interiorOffChannel++;
@@ -204,7 +234,7 @@ final class V6NativeFluidProbe {
             require(after.containsKey(new BlockPos(49,2189,-1151)) && after.containsKey(new BlockPos(49,2189,-1152)),
                     "Backwater disconnected from the pond");
         }
-        if (pond && !tributary) {
+        if (pond && !tributary && !engine.identity().usesRangeNetwork()) {
             require(initial.containsKey(new BlockPos(618,1200,1253)) && after.containsKey(new BlockPos(618,1200,1253)),
                     "Native pond lost contact with the inflow");
             require(!after.containsKey(new BlockPos(619,1200,1252)), "Native pond breached its northern bank");
@@ -218,6 +248,14 @@ final class V6NativeFluidProbe {
             verifyContinuity(after);
         }
         Map<String, Object> result = new HashMap<>();
+        if (engine.identity().usesRangeNetwork() && pond) {
+            require(!plants.isEmpty(),"No riparian plants");
+            for (var pos:plants) {
+                var state=level.getBlockState(pos);
+                require(!state.isAir() && state.canSurvive(level,pos),"Plant lost after fluid updates at "+pos);
+            }
+            result.put("native_plants",plants.size());
+        }
         result.put("fluid_dried_columns",dried);
         result.put("fluid_connected_branches", monsoon || pond ? 1 : 2);
         long initialCurrent=initial.values().stream().filter(n->n<8).count();
@@ -230,6 +268,7 @@ final class V6NativeFluidProbe {
         result.put("fluid_world_reopened", reopened);
         String name="seed73_Dc43_ImC_w";
         if (pond) name=tributary ? "Do45_ImA_f_head" : "Do45_ImA_f_pond";
+        if (pond && engine.identity().usesRangeNetwork()) name="Do45_ImA_f_range";
         if (monsoon) name=tributary ? "C28_ImA_w_backwater" :
                 Boolean.getBoolean("geolab.v6FluidOutlet") ? "C28_ImA_w_outlet" : "C28_ImA_w_creek";
         result.put("fluid_fixture",name);
@@ -243,6 +282,7 @@ final class V6NativeFluidProbe {
         result.put("fluid_endpoint_boundary_flux_cells", boundaryFlux);
         result.put("fluid_off_channel_interior_growth", interiorOffChannel);
         result.put("fluid_collar_growth", outerRingGrowth);
+        result.put("fluid_in_channel_step_growth", inChannelSteps);
         result.put("fluid_initial_unsupported_cells", initialUnsupported);
         result.put("fluid_final_unsupported_cells", unsupported);
         return result;

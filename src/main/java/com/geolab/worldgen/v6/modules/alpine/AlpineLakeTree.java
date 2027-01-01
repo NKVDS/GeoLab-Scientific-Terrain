@@ -10,8 +10,21 @@ public final class AlpineLakeTree {
     private AlpineLakeTree() {}
 
     public enum Storage { SPILL, SUBSILL, WET_FLOOR, DRY, ICE, FILLED, OPEN }
+    public enum Control {
+        SILL("岩槛控制"), SEEPAGE("透水底床下渗"), EVAPORATION("暖季蒸发强、补给弱"),
+        INTERMITTENT("季节补给不足"), FROST("融季短、冰封保水");
+        public final String label;
+        Control(String label) { this.label=label; }
+    }
     public record Stage(Storage storage, int waterY, int floodedArea, int waterVolume, int depth,
-                        Budget flux, int sillY) {
+                        Budget flux, int sillY,Control control,AlpineRunoff.Supply supply) {
+        Stage(Storage storage,int waterY,int floodedArea,int waterVolume,int depth,Budget flux,int sillY) {
+            this(storage,waterY,floodedArea,waterVolume,depth,flux,sillY,null,null);
+        }
+        public boolean spills() {
+            return control==null ? overflow()>0 : storage==Storage.SPILL && control!=Control.FROST
+                    && supply.sustained();
+        }
         public double overflow() { return storage == Storage.SPILL ? Math.max(0, flux.net()) : 0; }
         // A one-block stage is the lower bound of the balance interval.
         public double unresolvedStorageM3() { return storage == Storage.SUBSILL ? flux.net() : 0; }
@@ -32,6 +45,45 @@ public final class AlpineLakeTree {
     }
 
     record Patch(int floorY, Forcing forcing, double evaporation, double runoff) {}
+
+    /** Classify the catchment once. The measured depth distribution only projects the selected stage. */
+    static Stage byEvidence(Patch[] bed,int sill,int bottom,Budget catchment,boolean frozen) {
+        int porous=0,karst=0,thaw=0;
+        for (var patch:bed) {
+            var f=patch.forcing;
+            if (f.permeabilityLog10()>-12.6) porous++;
+            if (f.karst() && f.permeabilityLog10()>-13.5) karst++;
+            if (f.precipitationM()>0) thaw++;
+        }
+        var climate=bed[0].forcing;
+        boolean fed=catchment.runoffAreaM2()>bed.length/2 && climate.moistureIndex()>-30;
+        boolean leaky=porous*3>=bed.length || karst*5>=bed.length;
+        boolean hot=climate.temperatureC()+climate.annualAmplitudeC()>9 && climate.moistureIndex()<0;
+        var source=thaw==0 || climate.moistureIndex()<-45 ? AlpineRunoff.Supply.DRY
+                : climate.moistureIndex()<-20 ? AlpineRunoff.Supply.PULSE
+                : fed && climate.moistureIndex()>24 ? AlpineRunoff.Supply.STREAM : AlpineRunoff.Supply.BROOK;
+        Control reason=frozen ? Control.FROST : leaky ? Control.SEEPAGE :
+                hot ? Control.EVAPORATION : !source.sustained() ? Control.INTERMITTENT : Control.SILL;
+        int capacity=sill-bottom;
+        int drop=switch (reason) {
+            case SILL,FROST -> 0;
+            case SEEPAGE -> Math.max(1,capacity/(fed ? 4 : 2));
+            case EVAPORATION -> Math.max(1,capacity/(fed ? 3 : 2));
+            case INTERMITTENT -> capacity;
+        };
+        boolean openDrain=karst*2>bed.length || porous*5>bed.length*4 && catchment.runoffAreaM2()<bed.length;
+        if (source==AlpineRunoff.Supply.DRY || !frozen && leaky && (openDrain || !fed && !source.sustained())) drop=capacity;
+        int stage=sill-drop,area=0,volume=0;
+        for (var p:bed) {
+            if (p.floorY>=stage) continue;
+            area++;
+            volume+=stage-p.floorY;
+        }
+        Storage storage=area==0 ? (source==AlpineRunoff.Supply.DRY ? Storage.DRY : Storage.WET_FLOOR)
+                : stage<sill ? Storage.SUBSILL : Storage.SPILL;
+        return new Stage(storage,area==0 ? Integer.MIN_VALUE : stage,area,volume,stage-bottom,
+                Budget.EMPTY,sill,reason,source);
+    }
 
     /** Evaluate admissible stages high to low. An exposed strip contributes runoff only,
      * while an inundated strip receives direct precipitation and loses water under its actual head. */

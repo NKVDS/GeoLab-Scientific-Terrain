@@ -40,6 +40,12 @@ final class AlpineMicroforms {
 
     static Layers sample(AlpineSituation situation, AlpinePointContext c, long seed, long clastHash,
                          double slopeTan, PondCandidate pond, boolean routedIce, AlpineIceContact.Profile profile, double firnSlope) {
+        return sample(situation,c,seed,clastHash,slopeTan,pond,routedIce,profile,firnSlope,false);
+    }
+
+    static Layers sample(AlpineSituation situation, AlpinePointContext c, long seed, long clastHash,
+                         double slopeTan, PondCandidate pond, boolean routedIce, AlpineIceContact.Profile profile,
+                         double firnSlope,boolean structural) {
         // Both tongue facies share the same ice and debris fields. A one-block
         // lithology contact under the ice must not switch the whole column.
         if (profile == AlpineIceContact.Profile.WATERSHED && situation == AlpineSituation.CLEAN_RETREATING_ABLATION_TONGUE)
@@ -48,7 +54,7 @@ final class AlpineMicroforms {
             case ACTIVE_VALLEY_GLACIER_TRUNK, CLEAN_RETREATING_ABLATION_TONGUE,
                  DEBRIS_MANTLED_SEMI_ABLATED_GLACIER, GEOTHERMAL_ENHANCED_COLLAPSING_GLACIER ->
                     glacier(situation, c, seed, clastHash, slopeTan, pond, routedIce, profile, firnSlope);
-            case TERMINAL_AND_RECESSIONAL_MORAINE_LOOPS -> moraine(c, seed, clastHash, slopeTan, profile.coupled());
+            case TERMINAL_AND_RECESSIONAL_MORAINE_LOOPS -> moraine(c, seed, clastHash, slopeTan, profile.coupled(),structural);
             case TALUS_CONES_AND_COLLUVIAL_APRONS -> talus(c, seed, clastHash, slopeTan);
             case RELICT_ROCK_GLACIER_TONGUE -> rockGlacier(c, seed, clastHash);
             case PROGLACIAL_BRAIDED_OUTWASH_HEAD -> outwash(c, seed, slopeTan);
@@ -232,7 +238,7 @@ final class AlpineMicroforms {
         return new Layers(deposit, depth, rock, rock == null ? 0 : 1, IcePhase.NONE, 0, 0, false);
     }
 
-    private static Layers moraine(AlpinePointContext c, long seed, long clastHash, double slopeTan, boolean coupled) {
+    private static Layers moraine(AlpinePointContext c, long seed, long clastHash, double slopeTan, boolean coupled,boolean structural) {
         double cross = c.skel().troughCrossDistM();
         double width = Math.max(30.0, c.skel().troughHalfWidthM());
         double drift = gradientNoise2D(seed ^ 0x402A_19EL, c.worldX() / 109.0, c.worldZ() / 109.0);
@@ -247,6 +253,17 @@ final class AlpineMicroforms {
         double height = coupled && c.skel().region() != null
                 ? inheritedMoraine(progress, cross / width, drift, supply, breach, c.skel().region().history().retreat())
                 : moraineHeightM(progress, cross / width, drift, supply, breach);
+        if (structural) {
+            double confined=1-smoothRamp(48,106,width);
+            double fraction=cross/width;
+            double lateral=line(fraction-0.64-0.09*drift,0.025,0.16)
+                    *smoothRamp(0.69,0.75,progress)*(1-smoothRamp(0.795,0.86,progress));
+            double debris=gradientNoise2D(seed^0x7772L,c.worldX()/24.0,c.worldZ()/24.0);
+            double stagnant=smoothRamp(0.45,0.9,c.skel().region().history().retreat())
+                    *(1-confined)*(1-smoothRamp(0.24,0.76,fraction));
+            double hummocks=5*smoothRamp(-0.5,0.42,debris)*stagnant;
+            height=Math.max(height*(1-0.6*confined),supply*(1-breach)*(8*lateral*confined+hummocks));
+        }
         height *= 1.0 - smoothRamp(0.64, 1.10, slopeTan);
         int depth = (int) Math.round(height);
         if (depth <= 0) {

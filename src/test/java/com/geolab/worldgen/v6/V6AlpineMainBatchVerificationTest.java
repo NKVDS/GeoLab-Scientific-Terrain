@@ -180,12 +180,12 @@ public final class V6AlpineMainBatchVerificationTest {
         }
 
         System.out.printf(Locale.ROOT,
-                "[V6-M2] Live multi-climate audit: subsystems=%d/6, distinctSituations=%d, rocks=%d, maxRelief=%dm, horns=%d, broadCaps=%d, semiAblated=%d, tarns=%d, dryCirques=%d, provenancedClasts=%d%n",
+                "[V6-M2] Live multi-climate audit: subsystems=%d/7, distinctSituations=%d, rocks=%d, maxRelief=%dm, horns=%d, broadCaps=%d, semiAblated=%d, tarns=%d, dryCirques=%d, provenancedClasts=%d%n",
                 observedSubsystems.size(), observedSituations.size(), observedRocks.size(), maxObservedRelief,
                 hornColumns, broadCapColumns, semiAblatedColumns, tarnWaterColumns, dryCirqueColumns, provenancedErraticColumns);
 
-        check(observedSubsystems.size() == 6,
-                "All 6 glaciated alpine subsystems must appear in live world generation; got=" + observedSubsystems);
+        check(observedSubsystems.size() == 7 && observedSubsystems.contains("MOUNTAIN_VALLEY"),
+                "Missing alpine subsystem in live world generation; got=" + observedSubsystems);
         check(observedSituations.size() >= 16,
                 "Expected broad natural situation diversity (>= 16 distinct situations across 4 worlds), got=" + observedSituations.size());
         check(observedRocks.size() >= 6,

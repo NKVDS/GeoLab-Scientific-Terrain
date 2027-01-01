@@ -253,16 +253,23 @@ public final class V6CommandDiagnostics {
             case INFILLED -> "粉砂已填至岩槛";
         };
         if (!basin.footprintAt(x,z) && !basin.shoreAt(x,z) && !basin.outflowAt(x,z)
-                && !basin.washAt(x,z) && (r.site().x()!=x || r.site().z()!=z)) return;
+                && !basin.washAt(x,z) && !basin.seepAt(x,z) && (r.site().x()!=x || r.site().z()!=z)) return;
         String point = basin.wetAt(x,z) ? "本柱水深 " + (column.waterSurfaceY()-column.solidOrIceTopY()) + " m"
                 : basin.outflowAt(x,z) ? "溢口明流" : basin.washAt(x,z) ? "间歇泄水床"
                 : basin.shoreAt(x,z) ? "湖岸" : "本柱无湖水";
         lines.add(String.format(Locale.ROOT, "· [冰蚀岩盆] 中心 (%d,%d) | %s | %s",
                 r.site().x(), r.site().z(), state, point));
-        if (r.wet()) lines.add(String.format(Locale.ROOT,
+        boolean graded=r.stage()!=null && r.stage().control()!=null;
+        if (graded) {
+            lines.add("· [湖盆控制] "+r.stage().control().label+" · "+r.stage().supply().label
+                    +" · 岩槛 Y="+r.spillY()+(r.wet()?" · 水面 Y="+r.waterY():" · 无稳定水面"));
+            if (r.belowSill()) lines.add("· 岩槛下出露带 "+(r.spillY()-r.waterY())+" m，无地表溢流");
+            if (basin.seepAt(x,z)) lines.add("· 低于湖面，透水岩段在低渗接触处出露");
+        }
+        if (!graded && r.wet()) lines.add(String.format(Locale.ROOT,
                 "· [实际湖面] 水位 Y=%d，水面 %d m²，岩槛 Y=%d，满溢余量 %.1f m³/年",
                 r.waterY(), r.wetAreaM2(), r.spillY(), r.annualOverflowM3()));
-        if (r.wet() && r.stage()!=null) {
+        if (!graded && r.wet() && r.stage()!=null) {
             var f=r.stage().flux();
             lines.add(String.format(Locale.ROOT,
                     "· [现水位，m³/年] 湖面降水 %.1f · 径流 %.1f · 蒸发 %.1f · 渗漏 %.1f",
@@ -286,7 +293,7 @@ public final class V6CommandDiagnostics {
         lines.add(String.format(Locale.ROOT,
                 "· [局地汇水] 直接岸坡 %d m² | 上游坡面 %d m² | 本柱%s",
                 b.contributingBankM2(), b.contributingUplandM2(), basin.drainsToBasin(x, z) ? "计入汇水" : "未计入坡面汇水"));
-        lines.add(String.format(Locale.ROOT,
+        if (!graded) lines.add(String.format(Locale.ROOT,
                 "· [假设蓄满，m³/年] 降水 %.1f + 坡面径流 %.1f − 蒸发 %.1f − 潜在渗漏 %.1f | 净值 %+.1f",
                 b.precipitation(), b.runoff(), b.evaporation(), b.seepage(), b.net()));
         if (r.retainedSiltM3() > 0) {

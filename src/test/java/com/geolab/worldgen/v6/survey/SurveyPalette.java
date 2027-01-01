@@ -12,6 +12,7 @@ public final class SurveyPalette {
     public static final V6ColumnProfile.Palette<String> NAMES = new V6ColumnProfile.Palette<>() {
         public String rock(ScientificRockType rock) { return rock.name(); }
         public String deposit(ScientificDepositType deposit) { return deposit.name(); }
+        public String plant(V6ColumnProfile.Plant plant) { return plant.name(); }
         public String air() { return "air"; }
         public String blueIce() { return "blue"; }
         public String packedIce() { return "packed"; }

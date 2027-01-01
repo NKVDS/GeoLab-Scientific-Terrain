@@ -101,7 +101,7 @@ public final class V6ScenicSpawnVerificationTest {
                 var near = engine.projectColumn(feet.getX() + dx, feet.getZ() + dz);
                 check(!near.hasSurfaceWater() && near.subglacialCavityBlocks() == 0 && near.localSlopeTan() <= 0.70,
                         "Respawn randomization may reach an unsafe slope");
-                int support = near.topY() - (near.snowLayers() > 0 ? 1 : 0);
+                int support = near.solidOrIceTopY()+near.snowBlocks();
                 check(Math.abs(support - platform.topY()) <= Math.max(2, Math.abs(dx) + Math.abs(dz)),
                         "Respawn area lacks full-height support");
             }

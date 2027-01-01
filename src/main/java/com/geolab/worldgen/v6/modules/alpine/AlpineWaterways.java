@@ -286,6 +286,11 @@ final class AlpineWaterways {
     // Inventory the unmodified floor and the entire closed bank. Reject a survey
     // touching its spatial bound. A genuine sediment barrier must block a lower bedrock passage.
     boolean pond(V6ColumnProfile low, int cx, int cz, Map<Long,Cut> cells, double flow) {
+        return pond(low,cx,cz,cells,flow,null);
+    }
+
+    boolean pond(V6ColumnProfile low, int cx, int cz, Map<Long,Cut> cells, double flow, AlpineRunoff.Route route) {
+        if (route!=null && !route.supply().sustained()) return false;
         int floor=low.solidOrIceTopY();
         for (int head=1;head<=4;head++) {
             int y=floor+head;
@@ -296,11 +301,13 @@ final class AlpineWaterways {
             var barriers = new ArrayList<V6ColumnProfile>();
             boolean valid=true;
             double leak=0;
+            int porous=0;
             for (int k=0;k<q.size() && valid;k++) {
                 var p=q.get(k);
                 int x=p.worldX(), z=p.worldZ();
                 var bed=bus.lithologyAt(x,V6WorldIdentity.toTrueElevationMetres(p.bedrockTopY()),z);
-                leak+=AlpineLakeTree.loss(bed.permeabilityLog10(),y-p.solidOrIceTopY());
+                if (route==null) leak+=AlpineLakeTree.loss(bed.permeabilityLog10(),y-p.solidOrIceTopY());
+                else if (bed.permeabilityLog10()>-12.6) porous++;
                 for (int d=0;d<4;d++) {
                     int nx=x+DX[d], nz=z+DZ[d];
                     if (!visited.add(key(nx,nz))) continue;
@@ -326,7 +333,10 @@ final class AlpineWaterways {
                         * V6WorldIdentity.toTrueElevationMetres(y);
                 evaporation = Math.clamp(0.28 + 0.032 * (mean + 0.4 * climate.seasonalAmpC()), 0.08, 1.4);
             }
-            if (!valid || leak + q.size() * evaporation > flow) break;
+            if (!valid) break;
+            if (route==null ? leak + q.size() * evaporation > flow :
+                    porous*3>q.size() && (head>1 || route.supply()==AlpineRunoff.Supply.BROOK)
+                    || evaporation>0.9 && head>2 && !route.confluence()) break;
             if (q.size() < (hydrography ? 5 : 16)) continue;
             var type = barrierType(q,barriers,y);
             for (var c:q) cells.put(key(c.worldX(),c.worldZ()),new Cut(y,type,true));

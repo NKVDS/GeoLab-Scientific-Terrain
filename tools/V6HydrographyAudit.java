@@ -22,13 +22,13 @@ public final class V6HydrographyAudit {
             new Climate("E",65,"Im-B","f"), new Climate("F",70,"Im-B","f"),
             new Climate("A",9,"Im-A","f")};
 
-    private static int survey(PrintWriter output,Climate c,String land,long seed,int cx,int cz) {
+    private static int survey(PrintWriter output,Climate c,String land,long seed,int cx,int cz,int format,int size) {
         var draft=new V6ClimateDraftSpec("DESIGNATED_SYSTEM",GlaciatedAlpineModule.ID,
                 c.zone,c.latitude,c.moisture,c.season,land);
-        var engine=new V6PipelineEngine(draft.resolveIdentity(seed,MODULES,16),MODULES);
+        var engine=new V6PipelineEngine(draft.resolveIdentity(seed,MODULES,format),MODULES);
         int flow=0, still=0, ice=0, traces=0, fracture=0, crest=0;
         int badBank=0, uneven=0, openRoof=0, vegetation=0, isolated=0;
-        for (int i=cx;i<cx+32;i++) for (int j=cz;j<cz+32;j++) {
+        for (int i=cx;i<cx+size;i++) for (int j=cz;j<cz+size;j++) {
             for (var p:engine.projectChunkColumns(i,j)) {
                 String id=p.situationId();
                 if (id.endsWith("_horn") || id.endsWith("knife_edged_arete")) {
@@ -68,8 +68,8 @@ public final class V6HydrographyAudit {
                 if (p.hasFlowingWater() && neighbors==0 && ++isolated<=3) log("isolated flow",seed,p);
             }
         }
-        output.printf(Locale.ROOT,"%d,%s,%d,%s,%s,%s,%d,%d,262144,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d%n",
-                seed,c.zone,c.latitude,c.moisture,c.season,land,cx*16,cz*16,flow,still,ice,traces,fracture,crest,
+        output.printf(Locale.ROOT,"%d,%s,%d,%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d%n",
+                seed,c.zone,c.latitude,c.moisture,c.season,land,cx*16,cz*16,256*size*size,flow,still,ice,traces,fracture,crest,
                 badBank,uneven,openRoof,vegetation,isolated);
         output.flush();
         int failures=badBank+uneven+openRoof+vegetation+isolated;
@@ -82,13 +82,16 @@ public final class V6HydrographyAudit {
     }
 
     public static void main(String[] args) throws Exception {
-        if (args.length!=1) throw new IllegalArgumentException("Expected a new audit CSV path");
+        if (args.length<1 || args.length>3) throw new IllegalArgumentException("New CSV path [format [side in chunks]]");
+        int format=args.length>1 ? Integer.parseInt(args[1]) : 16;
+        int size=args.length>2 ? Integer.parseInt(args[2]) : 32;
+        if (size<1 || size>128) throw new IllegalArgumentException("Expected 1..128 chunks");
         int failures=0;
         try (var output=new PrintWriter(Files.newBufferedWriter(Path.of(args[0]),StandardOpenOption.CREATE_NEW))) {
             output.println("seed,zone,latitude,moisture,season,skeleton,x,z,columns,flow,still,lake_ice,traces,fractures,crests,low_bank,uneven_lake,exposed_fracture,vegetated_crest,isolated_flow");
             for (int i=0;i<LAND.length;i++) for (int k=0;k<CLIMATES.length;k++) {
                 long seed=53173L+LAND.length*k+i;
-                failures+=survey(output,CLIMATES[k],LAND[i],seed,16*(i-2),16*(k%3-1));
+                failures+=survey(output,CLIMATES[k],LAND[i],seed,16*(i-2),16*(k%3-1),format,size);
             }
             if (output.checkError()) throw new java.io.IOException("Could not write audit");
         }
