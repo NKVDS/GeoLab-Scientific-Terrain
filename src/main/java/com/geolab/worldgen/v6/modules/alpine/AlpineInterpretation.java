@@ -24,21 +24,26 @@ public final class AlpineInterpretation {
         var situation = c.situationId();
         boolean bar = c.depositType() == ScientificDepositType.ALLUVIAL_GRAVEL
                 && GlaciatedAlpineModule.isBar(engine.situationDomainForBlock(x, z), x, z);
+        if (situation.endsWith("unresolved_basin"))
+            host = c.localSlopeTan() > 0.85 ? "冰斗岩壁" : "冰斗坡面";
         if (bar) host = "分汊河道 · 砾石心滩";
-        else if (c.hasFlowingWater()) host = c.waterSurfaceY() - c.solidOrIceTopY() > 1
-                ? "支谷跌水" : "谷底河段";
+        else if (c.hasFlowingWater() && !situation.endsWith("lake_outlet") && !situation.endsWith("spring") && !situation.endsWith("mountain_stream"))
+            host = c.waterSurfaceY() - c.solidOrIceTopY() > 1 ? "支谷跌水"
+                    : situation.endsWith("braided_channel") ? "辫状河汊" : "谷底河段";
         else if (c.hasStandingWater() && c.iceThicknessBlocks() > 0) host = "冰面融水塘";
-        else if (basin != null && basin.spillwayAt(x,z)) host = "冰斗 · 潜在泄水路径";
+        else if (basin != null && basin.wetAt(x,z))
+            host = basin.report().belowSill() ? "低水位冰斗湖" : "冰斗湖";
         else if (basin != null && basin.shoreAt(x,z)) host = "冰斗湖岸";
         if (patch != null && AlpineIceLedger.glacier(c)
                 && (situation.endsWith("active_valley_glacier_trunk") || situation.endsWith("clean_retreating_ablation_tongue"))) {
             var s = com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor.sampleAt(fields, x,z,
                     com.geolab.worldgen.v6.mainbatch.TectonicSkeletonExtractor.Geometry.CIRQUE_BASINS);
             if (AlpineMicroforms.brokenIceSupport(s.region().valley().grade(),c.localSlopeTan(),
-                    s.supraElaIceSupply(),c.iceThicknessBlocks()) > 0.42) host = "陡坎破碎冰带候选";
+                    s.supraElaIceSupply(),c.iceThicknessBlocks()) > 0.42) host = "陡坎裂隙冰带";
         }
         if (situation.endsWith("terminal_and_recessional_moraine_loops"))
-            host = c.depositType() == ScientificDepositType.GLACIAL_TILL ? "冰缘碛脊候选" : "冰缘谷地";
+            host = c.depositType() == ScientificDepositType.GLACIAL_TILL
+                    ? (c.depositThicknessBlocks() >= 3 && crest(engine,c) ? "冰碛垄" : "冰缘堆积带") : "冰缘谷地";
         var parcel = GlaciatedAlpineModule.rockfallAt(engine.situationDomainForBlock(x,z), x,z);
         if (parcel != null && parcel.startsAt(x,z)) host = "崩落源壁";
         else if (c.depositType() == ScientificDepositType.TALUS_BRECCIA && patch != null
@@ -46,20 +51,8 @@ public final class AlpineInterpretation {
             host = "岩壁下倒石堆";
         if (c.depositType() == ScientificDepositType.GLACIAL_TILL && c.erraticClastBlocks() == 1
                 && situation.endsWith("active_valley_glacier_trunk")) host = "谷冰川 · 汇冰中碛";
-        if (situation.endsWith("relict_rock_glacier_tongue")) {
-            host = "石冰川形态候选";
-            if (patch != null) {
-                var src = patch.source();
-                var dest = transfers.receiver(src);
-                host = switch (AlpineSurface.debrisMotion(patch.soil(), c.iceThicknessBlocks(), c.localSlopeTan(),
-                        src.elevation() - dest.elevation())) {
-                    case CREEP_CANDIDATE -> "石冰川 · 蠕动候选";
-                    case TRANSITIONAL_CANDIDATE -> "石冰川 · 过渡候选";
-                    case RELICT_CANDIDATE -> "石冰川 · 遗存候选";
-                    case UNKNOWN -> "石冰川 · 活动性未决";
-                };
-            }
-        }
+        if (situation.endsWith("relict_rock_glacier_tongue"))
+            host = c.iceThicknessBlocks() > 0 ? "含冰石冰川舌" : c.depositThicknessBlocks() > 0 ? "块石堆积舌" : "岩坡";
         int ice = c.iceThicknessBlocks() - c.subglacialCavityBlocks();
         if (ice == 0 && (situation.endsWith("active_valley_glacier_trunk")
                 || situation.endsWith("clean_retreating_ablation_tongue")
@@ -93,24 +86,34 @@ public final class AlpineInterpretation {
         } else if (c.erraticClastBlocks() > 0 && y == (c.icePhase() == V6ColumnProfile.IcePhase.DEBRIS_MANTLED_ICE_CORE
                 ? c.solidOrIceTopY() : iceBase)) {
             layer = V6CommandDiagnostics.rockDisplayNameZh(c.erraticClastRock()) + "岩块";
-        } else layer = V6CommandDiagnostics.depositDisplayNameZh(c.depositType());
+        } else if (y==c.solidOrIceTopY() && c.groundCover()!=V6ColumnProfile.Cover.NONE)
+            layer=c.groundCover().label();
+        else layer = V6CommandDiagnostics.depositDisplayNameZh(c.depositType());
 
         String details = "基岩顶 " + c.bedrockTopY() + " · 堆积 " + c.depositThicknessBlocks()
                 + " m · 净冰 " + ice + " m";
         if (c.hasSurfaceWater()) details += " · 水深 " + (c.waterSurfaceY() - c.solidOrIceTopY()) + " m";
-        if (bar || c.hasFlowingWater()) details += " · 区域源汇待查";
-        else if (ice > 0 && !frozenFall) details += " · 进退未定";
-        if (patch != null && !c.hasSurfaceWater()) details += " · " + ground(patch.soil());
+        if (c.hasFlowingWater()) details += " · 河床 Y=" + c.solidOrIceTopY();
         if (c.subglacialCavityBlocks() > 0) details += " · 冰底空腔 " + c.subglacialCavityBlocks() + " m";
         return new Observation(host, layer, details);
     }
 
+    private static boolean crest(V6PipelineEngine engine, V6ColumnProfile c) {
+        int x=c.worldX(), z=c.worldZ(), y=c.solidOrIceTopY();
+        for (int i=0; i<4; i++) {
+            int dx=i==1 ? 0 : 6, dz=i==0 ? 0 : i==3 ? -6 : 6;
+            if (engine.projectColumn(x+dx,z+dz).solidOrIceTopY() <= y-2
+                    && engine.projectColumn(x-dx,z-dz).solidOrIceTopY() <= y-2) return true;
+        }
+        return false;
+    }
+
     private static String ground(AlpineSurface.Soil soil) {
         return switch (soil.ground()) {
-            case LIKELY_PERMAFROST -> "可能多年冻土";
-            case UNCERTAIN -> "冻土未决";
-            case SEASONAL_FROST -> "季节冻结候选";
-            case UNFROZEN -> "未冻地候选";
+            case LIKELY_PERMAFROST -> "多年冻结温度区";
+            case UNCERTAIN -> "冻结过渡温度区";
+            case SEASONAL_FROST -> "季节冻融区";
+            case UNFROZEN -> "无冻期土壤";
         };
     }
 
@@ -120,6 +123,17 @@ public final class AlpineInterpretation {
         lines.add("· [地貌与顶层] " + data.host() + " · " + data.layer());
         var graph = GlaciatedAlpineModule.transfers(engine.situationDomainForBlock(x, z));
         if (graph == null) return;
+        var reach = GlaciatedAlpineModule.runoffAt(engine.situationDomainForBlock(x,z),x,z);
+        if (reach!=null) {
+            var source=reach.local();
+            lines.add(String.format(java.util.Locale.ROOT,
+                    "· [128 m 谷网单元，m³/年] 降雨 %.0f，融雪 %.0f，融冰 %.0f，湖溢 %.0f，蒸散 %.0f，入渗 %.0f",
+                    source.rain(),source.melt(),source.iceLoss(),source.lakeOverflow(),source.evaporation(),source.recharge()));
+            lines.add(String.format(java.util.Locale.ROOT,
+                    "· [上下游] %d 个单元，地表入/出 %.0f/%.0f，地下入/出 %.0f/%.0f，返泉 %.0f，留存 %.0f",
+                    reach.sources(),reach.incoming(),reach.outgoing(),reach.groundwaterIn(),reach.groundwaterOut(),
+                    reach.spring(),reach.retained()));
+        }
         var cell = graph.cell(Math.floorDiv(x, AlpineSlopeTransfers.STEP), Math.floorDiv(z, AlpineSlopeTransfers.STEP));
         var src = cell.source();
         var dest = graph.receiver(src);
@@ -139,7 +153,7 @@ public final class AlpineInterpretation {
                 AlpineSlopeTransfers.center(src.windJ())));
         if (src.rockDepth() > 0 || src.slideSnow() > 0) lines.add(String.format(locale,
                 "· [顺坡路径] 供屑潜力 %.2f m，%d 段，%s (%d,%d)", src.rockDepth(),graph.route(src).size()-1,
-                dest.grade() > 0.44 ? "截断处，后续未决" : "缓坡单元中心",
+                dest.grade() > 0.44 ? "调查边界" : "缓坡单元中心",
                 AlpineSlopeTransfers.center(dest.i()), AlpineSlopeTransfers.center(dest.j())));
         var parcel = GlaciatedAlpineModule.rockfallAt(engine.situationDomainForBlock(x,z),x,z);
         if (parcel != null) {
@@ -156,9 +170,9 @@ public final class AlpineInterpretation {
             var balance = AlpineIceLedger.account(engine,c);
             lines.add(String.format(locale,"· [冰体年量情景] 积累 %.0f，表融 %.0f，底融上限 %.1f，净值 %+.0f mm 水当量",
                     balance.accumulationMm(),balance.surfaceLossMm(),balance.basalLossMm(),balance.changeMm()));
-            lines.add(String.format(locale,"· [冰床] 压力熔点 %.3f°C，%s，%s，速度与末端进退未决",
-                    balance.pressureMeltingC(),balance.warmBed() ? "可能达熔点" : "冷底候选",
-                    AlpineIceLedger.downhillContact(engine,c) ? "邻柱向低处连续，仅运动候选" : "无局地下行证据"));
+            lines.add(String.format(locale,"· [冰床] 压力熔点 %.3f°C，%s，%s",
+                    balance.pressureMeltingC(),balance.warmBed() ? "热量可达熔点" : "冷底热条件",
+                    AlpineIceLedger.downhillContact(engine,c) ? "邻柱向低处连续" : "无局地下行证据"));
         }
     }
 }

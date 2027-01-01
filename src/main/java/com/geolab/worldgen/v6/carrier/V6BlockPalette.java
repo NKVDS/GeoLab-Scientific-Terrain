@@ -21,6 +21,17 @@ public enum V6BlockPalette implements V6ColumnProfile.Palette<BlockState> {
         return GeoLabRockBlocks.depositBlock(type).defaultBlockState();
     }
 
+    @Override public BlockState soil(V6ColumnProfile.Cover cover, ScientificDepositType parent) {
+        return switch (cover) {
+            case NONE -> deposit(parent);
+            case SKELETAL -> Blocks.COARSE_DIRT.defaultBlockState();
+            case WET_SOIL -> Blocks.MUD.defaultBlockState();
+            case SNOWBED, TUNDRA -> Blocks.MOSS_BLOCK.defaultBlockState();
+            case STEPPE -> Blocks.ROOTED_DIRT.defaultBlockState();
+            case MEADOW -> Blocks.GRASS_BLOCK.defaultBlockState();
+        };
+    }
+
     @Override public BlockState air() { return Blocks.AIR.defaultBlockState(); }
     @Override public BlockState blueIce() { return Blocks.BLUE_ICE.defaultBlockState(); }
     @Override public BlockState packedIce() { return Blocks.PACKED_ICE.defaultBlockState(); }

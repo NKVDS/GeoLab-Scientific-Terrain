@@ -194,9 +194,18 @@ public final class V6AlpineSurfaceTest {
             var budget = AlpineIceLedger.account(now,ice);
             check(budget.netIceM()>0 && budget.basalLossMm()==0, "cold polar pit");
         }
-        for (var engine : new V6PipelineEngine[]{old,now}) {
+        for (var engine : new V6PipelineEngine[]{old,polar(14),now}) {
             for (int[] p : new int[][]{{-3742,-1084},{-3031,-1216},{-481,-584}}) {
-                var bar = engine.projectColumn(p[0],p[1]);
+                int bx=p[0], bz=p[1];
+                if (engine.identity().usesAlpineWatersheds()) {
+                    var hit=com.geolab.worldgen.v6.carrier.V6ObservationSearch.searchSituation(engine,
+                            "gravel_bar",bx+0.5,bz+0.5,20,
+                            new com.geolab.worldgen.v6.carrier.V6ObservationSearch.Bounds(bx-20,bz-20,bx+20,bz+20),
+                            () -> false).match().orElseThrow();
+                    bx=hit.targetX();
+                    bz=hit.targetZ();
+                }
+                var bar = engine.projectColumn(bx,bz);
                 var read = AlpineInterpretation.inspect(engine,bar,bar.bedrockTopY()+1);
                 check(read.host().contains("心滩") && read.layer().contains("砂砾"),"bar identification");
             }
@@ -219,7 +228,7 @@ public final class V6AlpineSurfaceTest {
         var lobe = cold.projectColumn(-288,-672);
         check(lobe.situationId().endsWith("relict_rock_glacier_tongue") && lobe.iceThicknessBlocks()==7
                 && !AlpineIceLedger.glacier(lobe), "rock glacier ice conflated with valley glacier");
-        check(AlpineInterpretation.inspect(cold,lobe,lobe.topY()).host().contains("候选"),"unqualified motion");
+        check(AlpineInterpretation.inspect(cold,lobe,lobe.topY()).host().equals("含冰石冰川舌"),"unqualified motion");
         var fall = new V6PipelineEngine(climate(V6WorldIdentity.FORMAT_VERSION,54012,"F",71,"Im-C","f",RANGE),REGISTRY);
         var frozen = fall.projectColumn(-2423,-4257);
         check(!AlpineIceLedger.glacier(frozen) && AlpineInterpretation.inspect(fall,frozen,frozen.topY())

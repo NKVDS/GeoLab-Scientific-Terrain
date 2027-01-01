@@ -65,7 +65,7 @@ record V6TarnSearch(V6PipelineEngine engine, String key, double originX, double 
         var report = basin.report();
         var site = report.site();
         var lake = engine.projectColumn(tx, tz);
-        if (!lake.hasStandingWater() || lake.waterSurfaceY() != report.spillY()
+        if (!lake.hasStandingWater() || lake.waterSurfaceY() != report.waterY()
                 || !lake.situationId().equals(AlpineSituation.OVERDEEPENED_TARN_CIRQUE.situationId())) return best;
         int r = (int) Math.ceil(site.lengthM());
         int lx = 0, lz = 0, distance2 = Integer.MAX_VALUE;
@@ -86,10 +86,10 @@ record V6TarnSearch(V6PipelineEngine engine, String key, double originX, double 
         if (distance2 == Integer.MAX_VALUE) return best;
         var shore = engine.projectColumn(lx, lz);
         if (shore.hasSurfaceWater() || shore.topY() != shore.bedrockTopY()
-                || shore.topY() < report.spillY() || shore.topY() > report.spillY() + 2) return best;
+                || shore.topY() < report.waterY() || shore.topY() > report.waterY() + 2) return best;
         String detail = String.format(Locale.ROOT,
-                "冰斗湖 %d m² | 蓄水 %d m³ | 最大水深 %d m | 岩槛 Y=%d | 岸边 (%d, %d)",
-                report.footprintM2(), report.waterM3(), report.maxDepthM(), report.spillY(), lx, lz);
+                "冰斗湖 %d m² | 蓄水 %d m³ | 最大水深 %d m | 水面 Y=%d | 岸边 (%d, %d)",
+                report.wetAreaM2(), report.waterM3(), report.maxDepthM(), report.waterY(), lx, lz);
         return new SearchMatch(key, V6ObservationSearch.SITUATION_LABELS.get(key), tx, lake.topY(), tz,
                 lx, shore.topY() + 1, lz, distance(tx, tz), lake.surfaceBedrock(), detail);
     }

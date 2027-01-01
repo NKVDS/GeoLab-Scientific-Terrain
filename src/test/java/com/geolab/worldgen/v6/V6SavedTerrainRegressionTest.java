@@ -35,7 +35,9 @@ public final class V6SavedTerrainRegressionTest {
             "7ffb7a1eb41db9ae544c3999a668207f813470eb4aaf060ba0f1245022e00a54",
             "553a9a18ab7d7fe25bce835859a5cbb573afab36b8bc98254bb5d52cd7ed0b44",
             // V6.13 playtest JAR 59d4a355, before closing the slope budgets.
-            "3db4f01a36a7f8e0247960934c277f58c76ee86aa1985c202670e87b274027f3"
+            "3db4f01a36a7f8e0247960934c277f58c76ee86aa1985c202670e87b274027f3",
+            // V6.14 archived product 98da2e05.
+            "6ba75b28b1316fcaa94eedcddac722e150a30e08fdd4c950c5b19b643b774909"
     };
 
     private V6SavedTerrainRegressionTest() {}

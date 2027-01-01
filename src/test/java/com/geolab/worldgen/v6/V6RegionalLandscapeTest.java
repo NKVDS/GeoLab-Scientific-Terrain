@@ -270,8 +270,13 @@ public final class V6RegionalLandscapeTest {
         var wet = engine.projectColumn(-195, 82);
         check(wet.hasStandingWater() && wet.depositThicknessBlocks() > 1, "missing wet reference");
         check(!engine.projectColumn(-840, -720).hasSurfaceWater(), "high leakage control");
-        check(engine.projectColumn(-275, -219).situationId().equals(AlpineSituation.UNRESOLVED_BASIN.situationId()),
-                "unproved basin relabelled as dry");
+        var legacy = new V6PipelineEngine(new V6ClimateDraftSpec("DESIGNATED_SYSTEM",MODULE.moduleId(),
+                "Dc",42.5,"Im-B","w",RANGE).resolveIdentity(73,REGISTRY,14),REGISTRY);
+        check(legacy.projectColumn(-275,-219).situationId().equals(AlpineSituation.UNRESOLVED_BASIN.situationId()),
+                "legacy investigation changed");
+        var flat = engine.projectColumn(-275,-219);
+        check(flat.situationId().equals(AlpineSituation.INFILLED_BASIN.situationId()) && !flat.hasSurfaceWater()
+                && flat.depositThicknessBlocks()>0, "sediment must occupy the filled basin");
         var bounds = new V6ObservationSearch.Bounds(-8192,-8192,8192,8192);
         var hit = V6ObservationSearch.searchSituation(engine,"active_valley_glacier_trunk",0,0,3072,bounds,()->false)
                 .match().orElseThrow();

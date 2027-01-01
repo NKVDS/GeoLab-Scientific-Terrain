@@ -16,12 +16,13 @@ final class AlpineIceContact {
     private AlpineIceContact() {}
 
     enum Profile {
-        LEGACY, LINKED, PARABOLIC, BRIDGED, COUPLED, ROUTED;
+        LEGACY, LINKED, PARABOLIC, BRIDGED, COUPLED, ROUTED, WATERSHED;
 
-        boolean coupled() { return this == COUPLED || this == ROUTED; }
+        boolean coupled() { return this == COUPLED || this == ROUTED || this == WATERSHED; }
         boolean bridged() { return this == BRIDGED || coupled(); }
 
         static Profile forWorld(V6WorldIdentity identity) {
+            if (identity.usesAlpineWatersheds()) return WATERSHED;
             if (identity.usesAlpineTransfers()) return ROUTED;
             if (identity.usesAlpineSurface()) return COUPLED;
             if (identity.usesBasalOpenings()) return BRIDGED;

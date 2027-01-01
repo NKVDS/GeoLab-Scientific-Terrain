@@ -132,7 +132,11 @@ public final class V6CirqueBasinTest {
         var registry = new V6ModuleRegistry().register(module);
         var draft = new V6ClimateDraftSpec("DESIGNATED_SYSTEM", module.moduleId(), "Dc", 42.5, "Im-B", "w",
                 "DEEPLY_INCISED_RANGE");
-        var id = draft.resolveIdentity(73L, registry);
+        naturalBasins(module, draft.resolveIdentity(73L,registry,14));
+        naturalBasins(module, draft.resolveIdentity(73L,registry));
+    }
+
+    private static void naturalBasins(GlaciatedAlpineModule module, com.geolab.worldgen.v6.core.V6WorldIdentity id) {
         var fields = new V6GeophysicalFieldSampler(id, module.designatedEnvelopeFor(
                 id.climateThermalCode(), id.moistureClass(), id.mountainSkeleton()), 0);
         var counts = new EnumMap<State, Integer>(State.class);
@@ -142,12 +146,22 @@ public final class V6CirqueBasinTest {
                 var b = AlpineCirqueBasin.resolve(fields, site);
                 var r = b.report();
                 counts.merge(r.state(), 1, Integer::sum);
-                check(r.samples() <= AlpineCirqueBasin.MAX_SAMPLES, "Unbounded flood");
+                int limit = id.usesAlpineWatersheds() ? (2*(int)site.lengthM()+1) : 0;
+                check(r.samples() <= (limit>0 ? limit*limit : AlpineCirqueBasin.MAX_SAMPLES), "Unbounded flood");
                 if (!r.wet()) continue;
-                check(r.budget().net() > 0 && r.capacityM3() == r.waterM3() + r.retainedSiltM3(), "Stage closure");
+                if (id.usesAlpineWatersheds()) {
+                    check(r.stage()!=null && r.stage().flux().net()>=0 && r.waterY()<=r.spillY(), "Invalid operating stage");
+                    check(r.capacityM3() >= r.waterM3()+r.retainedSiltM3() && r.wetAreaM2()<=r.footprintM2(),
+                            "Water exceeds available capacity");
+                    check(!r.belowSill() || r.annualOverflowM3()==0, "Sub-sill discharge");
+                } else {
+                    check(r.budget().net() > 0 && r.capacityM3() == r.waterM3() + r.retainedSiltM3(), "Stage closure");
+                    check(!r.outlet().isEmpty(), "Archived receiver missing");
+                }
                 check(r.excavatedM3() >= r.fineSupplyM3() && r.fineSupplyM3() >= r.retainedSiltM3(), "Silt creation");
-                check(r.outlet().getFirst().bedrockY() == r.spillY() && r.outlet().getLast().bedrockY() < r.spillY(),
-                        "Missing downstream receiver");
+                if (!r.outlet().isEmpty())
+                    check(r.outlet().getFirst().bedrockY() == r.spillY() && r.outlet().getLast().bedrockY() < r.spillY(),
+                            "Missing downstream receiver");
                 water += r.waterM3();
                 sediment += r.retainedSiltM3();
             }

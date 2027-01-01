@@ -83,6 +83,17 @@ public final class V6NativeCarrierRegression {
                 -195, 82, SurfaceWaterKind.STANDING, AlpineCirqueBasin.State.TARN, waterKinds);
         verifyWaterFixture(level, generator, 73L, "Dc", 42.5, "Im-B", "w", "DEEPLY_INCISED_RANGE",
                 -840, -720, SurfaceWaterKind.NONE, AlpineCirqueBasin.State.PERMEABLE, waterKinds);
+        long oceanic=-3788939384591287680L;
+        verifyWaterFixture(level,generator,oceanic,"Do",45,"Im-A","f","DEEPLY_INCISED_RANGE",
+                2116,3893,SurfaceWaterKind.STANDING,null,waterKinds);
+        verifyWaterFixture(level,generator,oceanic,"Do",45,"Im-A","f","DEEPLY_INCISED_RANGE",
+                -91,48,SurfaceWaterKind.FLOWING,null,waterKinds);
+        verifyWaterFixture(level,generator,oceanic,"Do",45,"Im-A","f","DEEPLY_INCISED_RANGE",
+                64,-832,SurfaceWaterKind.FLOWING,null,waterKinds);
+        verifyWaterFixture(level,generator,oceanic,"Do",45,"Im-A","f","DEEPLY_INCISED_RANGE",
+                316,-884,SurfaceWaterKind.NONE,null,waterKinds);
+        verifyWaterFixture(level,generator,73,"Dc",43,"Im-C","w","DEEPLY_INCISED_RANGE",
+                64,456,SurfaceWaterKind.STANDING,null,waterKinds);
         verifyPortalFixture(level, generator);
         require(waterKinds[SurfaceWaterKind.NONE.ordinal()] > 0
                         && waterKinds[SurfaceWaterKind.FLOWING.ordinal()] > 0
@@ -90,7 +101,7 @@ public final class V6NativeCarrierRegression {
                 "native fixtures must cover dry, flowing and standing surface water");
         GeoLab.LOGGER.info("GEOLAB_V6_NATIVE_CARRIER_OK chunk={} block_assertions={} fixed_biome_sections={} mixed_basal_cow=true",
                 chunkPos, checkedBlocks, chunk.getSectionsCount());
-        GeoLab.LOGGER.info("GEOLAB_V6_NATIVE_WATER_OK dry_columns={} flowing_columns={} standing_columns={} private_fixture_chunks=4",
+        GeoLab.LOGGER.info("GEOLAB_V6_NATIVE_WATER_OK dry_columns={} flowing_columns={} standing_columns={} private_fixture_chunks=9",
                 waterKinds[SurfaceWaterKind.NONE.ordinal()], waterKinds[SurfaceWaterKind.FLOWING.ordinal()],
                 waterKinds[SurfaceWaterKind.STANDING.ordinal()]);
     }
@@ -110,11 +121,18 @@ public final class V6NativeCarrierRegression {
         var witness = columns[((z & 15) << 4) | (x & 15)];
         require(witness.surfaceWaterKind() == expectedKind && witness.hasSurfaceWater() == (expectedKind != SurfaceWaterKind.NONE),
                 "natural " + expectedKind + " fixture disappeared at " + seed + "/" + x + "/" + z);
+        if (witness.groundCover()!=V6ColumnProfile.Cover.NONE) {
+            int y=witness.solidOrIceTopY();
+            checkBlock(chunk,x,y,z,witness.materialAt(y,engine.fieldBusForBlock(x,z),V6BlockPalette.INSTANCE));
+        }
+        if (seed==-3788939384591287680L && x==316 && z==-884)
+            require(chunk.getBlockState(new BlockPos(x,witness.solidOrIceTopY(),z)).is(Blocks.GRASS_BLOCK),
+                    "Stable oceanic meadow did not project");
         if (expectedBasin != null) {
             var report = GlaciatedAlpineModule.basinAt(engine.situationDomainForBlock(x, z), x, z).orElseThrow().report();
             require(report.state() == expectedBasin, "unexpected cirque state at " + x + "," + z);
             if (expectedKind == SurfaceWaterKind.STANDING) {
-                require(report.wet() && witness.waterSurfaceY() == report.spillY()
+                require(report.wet() && witness.waterSurfaceY() == report.waterY()
                                 && witness.depositType() == ScientificDepositType.ALLUVIAL_SILT
                                 && witness.depositThicknessBlocks() > 1,
                         "natural cirque needs a sediment floor and a verified outlet");

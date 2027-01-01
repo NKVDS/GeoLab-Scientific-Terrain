@@ -40,16 +40,17 @@ public final class V6ObservationSearch {
     static {
         Map<String, String> labels = new LinkedHashMap<>();
         for (AlpineSituation sit : AlpineSituation.values()) {
+            if (sit == AlpineSituation.UNRESOLVED_BASIN) continue;
             String shortKey = sit.situationId().substring("geolab:alpine/".length());
             labels.put(shortKey, sit.displayNameZh() + " [" + sit.subsystemId() + "]");
         }
         labels.put("horn", "角峰全族 (对称/偏斜/窄岩塔/宽基多面角峰)");
         labels.put("broad_summit_cap", "低冰蚀缓倾硬岩宽钝峰帽");
-        labels.put("tarn", "退冰过深无造墙冰斗湖");
+        labels.put("tarn", "冰斗湖");
         labels.put("semi_ablated_glacier", "消融冰舌区（洁净、覆碛、地热异常）");
         labels.put("geothermal_glacier", "地热异常冰川区");
         labels.put("u_trough", "抛物线型 U 形冰川槽谷与岩槛阶地");
-        labels.put("moraine", "物源守恒终碛/退缩碛弧垄");
+        labels.put("moraine", "冰缘堆积带");
         SITUATION_LABELS = Collections.unmodifiableMap(labels);
 
         Map<String, ScientificRockType> rocks = new LinkedHashMap<>();
@@ -110,6 +111,28 @@ public final class V6ObservationSearch {
         if (engine.identity().usesCirqueBasins() && (key.equals("tarn") || key.equals("overdeepened_tarn_cirque"))) {
             var search = new V6TarnSearch(engine, key, originX, originZ, radius, bounds);
             return scanDomains(originX, originZ, radius, bounds, cancelled, search::scan);
+        }
+        if (engine.identity().usesAlpineWatersheds() && switch (key) {
+            case "braided_channel","gravel_bar","spring","mountain_stream","valley_pool","moraine_lake",
+                    "rockfall_lake","lake_outlet" -> true;
+            default -> false;
+        }) {
+            return scanDomains(originX,originZ,radius,bounds,cancelled,(i,j,best) -> {
+                var domain = engine.situationDomainAt(i,j);
+                int size=FrozenSituationDomain.CORE_SIZE_M;
+                var points=com.geolab.worldgen.v6.modules.alpine.GlaciatedAlpineModule.waterPoints(domain,i*size,j*size,key);
+                for (long point:points) {
+                    int x=(int)(point>>32), z=(int)point;
+                    if (!bounds.contains(x,z)) continue;
+                    double dist=Math.hypot(x+0.5-originX,z+0.5-originZ);
+                    if (dist>radius || best!=null && dist>=best.distanceMetres()) continue;
+                    var column=domain.synthesizeColumnAt(x,z);
+                    if (!column.situationId().equals("geolab:alpine/"+key)) continue;
+                    if (key.equals("gravel_bar") ? column.hasSurfaceWater() : !column.hasSurfaceWater()) continue;
+                    best=buildMatch(key,SITUATION_LABELS.get(key),originX,originZ,domain,x,z,NodeWitness.from(column));
+                }
+                return best;
+            });
         }
         return runDomainSpiral(engine, originX, originZ, radius, bounds, cancelled,
                 (domain, wx, wz, col) -> matchesSituationKey(key, col)

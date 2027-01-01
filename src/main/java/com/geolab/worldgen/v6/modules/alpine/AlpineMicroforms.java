@@ -40,6 +40,10 @@ final class AlpineMicroforms {
 
     static Layers sample(AlpineSituation situation, AlpinePointContext c, long seed, long clastHash,
                          double slopeTan, PondCandidate pond, boolean routedIce, AlpineIceContact.Profile profile, double firnSlope) {
+        // Both tongue facies share the same ice and debris fields. A one-block
+        // lithology contact under the ice must not switch the whole column.
+        if (profile == AlpineIceContact.Profile.WATERSHED && situation == AlpineSituation.CLEAN_RETREATING_ABLATION_TONGUE)
+            situation = AlpineSituation.DEBRIS_MANTLED_SEMI_ABLATED_GLACIER;
         return switch (situation) {
             case ACTIVE_VALLEY_GLACIER_TRUNK, CLEAN_RETREATING_ABLATION_TONGUE,
                  DEBRIS_MANTLED_SEMI_ABLATED_GLACIER, GEOTHERMAL_ENHANCED_COLLAPSING_GLACIER ->
@@ -113,16 +117,24 @@ final class AlpineMicroforms {
             case DEBRIS_MANTLED_SEMI_ABLATED_GLACIER -> {
                 double patches = gradientNoise2D(seed ^ 0xDEB2_1501L, c.worldX() / 31.0, c.worldZ() / 31.0);
                 double debrisSupply = 1.0 - smoothRamp(115.0, 190.0, c.bedLitho().ucsMpa());
+                if (profile == AlpineIceContact.Profile.WATERSHED) {
+                    debrisSupply = 0.55 * smoothRamp(0.36,0.73,progress) + 0.45 * smoothRamp(0.25,0.80,transverse);
+                }
                 double debris = smoothRamp(-0.33, 0.40, patches + 0.40 * debrisSupply);
                 double mantleMask = Math.max(debris * (1.0 - 0.95 * runnel), moraineRibbon);
                 cover = (1.0 + 4.0 * mantleMask) * core * smoothRamp(0.08, 0.52, mantleMask);
                 double kettle = pond == null ? 0 : pond.depressionAt(c.worldX(), c.worldZ()) * core;
                 cover *= 1.0 - smoothRamp(0.0, 4.0, kettle);
+                if (profile == AlpineIceContact.Profile.WATERSHED)
+                    cover *= 1 - smoothRamp(0.48, 1.25, firnSlope);
                 if (profile.coupled()) {
                     // Format 14 uses the same retained mantle as the annual ice budget.
-                    double depth = profile == AlpineIceContact.Profile.ROUTED ? Math.round(cover)
+                    double depth = profile != AlpineIceContact.Profile.COUPLED ? Math.round(cover)
                             : 0.02 * mantleMask + 0.46 * mantleMask * mantleMask;
                     shield = 4.0 * (1.0 - AlpineSurface.debrisMeltFactor(depth)) * core - meltIncision;
+                    if (profile == AlpineIceContact.Profile.WATERSHED)
+                        shield = 2.5 * (1 - AlpineSurface.debrisMeltFactor(cover)) * core * smoothRamp(0, 1, cover)
+                                - Math.max(meltIncision, exposedCut * (1 - smoothRamp(0, 2, cover)));
                 } else {
                     shield = 6.5 * (mantleMask - 0.32) * core - meltIncision;
                 }

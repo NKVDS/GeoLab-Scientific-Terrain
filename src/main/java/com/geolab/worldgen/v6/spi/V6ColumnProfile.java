@@ -38,7 +38,8 @@ public record V6ColumnProfile(
         LithologyProvenanceVector provenance,
         double localSlopeTan,
         double geothermalFluxMwM2,
-        SurfaceWaterKind surfaceWaterKind
+        SurfaceWaterKind surfaceWaterKind,
+        Cover groundCover
 ) {
     public static final int NO_WATER = Integer.MIN_VALUE;
     public static final int STRATA_DEPTH_M = 96;
@@ -50,6 +51,15 @@ public record V6ColumnProfile(
         ABLATING_SURFACE_ICE,
         DEBRIS_MANTLED_ICE_CORE,
         COLD_BASED_ICE
+    }
+
+    public enum Cover {
+        NONE(""), SKELETAL("薄层砾质土"), WET_SOIL("湿地泥土"), SNOWBED("雪窝苔藓"),
+        TUNDRA("高山苔原"), STEPPE("干草原土"), MEADOW("草甸土");
+
+        private final String label;
+        Cover(String label) { this.label=label; }
+        public String label() { return label; }
     }
 
     public enum SurfaceWaterKind {
@@ -70,7 +80,25 @@ public record V6ColumnProfile(
                 waterSurfaceY == NO_WATER ? SurfaceWaterKind.NONE : SurfaceWaterKind.STANDING);
     }
 
+    public V6ColumnProfile(int worldX, int worldZ, String moduleId, String subsystemId, String situationId,
+                           int bedrockTopY, ScientificRockType basalBedrock, ScientificRockType surfaceBedrock,
+                           ScientificDepositType depositType, int depositThicknessBlocks,
+                           ScientificRockType erraticClastRock, int erraticClastBlocks, IcePhase icePhase,
+                           int iceThicknessBlocks, int subglacialCavityBlocks, int waterSurfaceY,
+                           int snowBlocks, int snowLayers, LithologyProvenanceVector provenance,
+                           double localSlopeTan, double geothermalFluxMwM2, SurfaceWaterKind surfaceWaterKind) {
+        this(worldX, worldZ, moduleId, subsystemId, situationId, bedrockTopY, basalBedrock, surfaceBedrock,
+                depositType, depositThicknessBlocks, erraticClastRock, erraticClastBlocks, icePhase,
+                iceThicknessBlocks, subglacialCavityBlocks, waterSurfaceY, snowBlocks, snowLayers,
+                provenance, localSlopeTan, geothermalFluxMwM2,
+                surfaceWaterKind, Cover.NONE);
+    }
+
     public V6ColumnProfile {
+        Objects.requireNonNull(groundCover, "groundCover");
+        if (groundCover != Cover.NONE && (depositThicknessBlocks==0 || iceThicknessBlocks>0
+                || erraticClastBlocks>0 || waterSurfaceY!=NO_WATER || depositType==null || depositType.gravityFalling()))
+            throw new IllegalArgumentException("Unstable or submerged ground cover");
         Objects.requireNonNull(moduleId, "moduleId");
         Objects.requireNonNull(subsystemId, "subsystemId");
         Objects.requireNonNull(situationId, "situationId");
@@ -150,6 +178,7 @@ public record V6ColumnProfile(
     public interface Palette<T> {
         T rock(ScientificRockType rock);
         T deposit(ScientificDepositType type);
+        default T soil(Cover cover, ScientificDepositType parent) { return deposit(parent); }
         T air();
         T blueIce();
         T packedIce();
@@ -211,6 +240,7 @@ public record V6ColumnProfile(
         } else {
             int depTop = bedrockTopY + depositThicknessBlocks;
             if (y <= depTop && depositType != null) {
+                if (y==depTop && groundCover!=Cover.NONE) return palette.soil(groundCover,depositType);
                 return palette.deposit(depositType);
             }
             int clastTop = depTop + erraticClastBlocks;

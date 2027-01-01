@@ -985,7 +985,9 @@ public final class TectonicSkeletonExtractor {
                 && d1 <= CirqueErosion.MAX_DISTANCE_M + CirqueErosion.MAX_RADIUS_M + 1.0) {
             for (var site : scratch.sitesAt(bus, n1)) {
                 if (!site.contains(worldX, worldZ)) continue;
-                scratch.cirqueCutM = site.cutM(worldX, worldZ, continuousBedrockM);
+                boolean compound = bus instanceof com.geolab.worldgen.v6.prebatch.V6GeophysicalFieldSampler fields
+                        && fields.identity().usesAlpineWatersheds();
+                scratch.cirqueCutM = site.cutM(worldX, worldZ, continuousBedrockM, compound);
                 continuousBedrockM -= scratch.cirqueCutM;
                 scratch.currentSite = site;
                 break;

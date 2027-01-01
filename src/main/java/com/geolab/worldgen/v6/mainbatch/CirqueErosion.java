@@ -40,6 +40,10 @@ public final class CirqueErosion {
 
         /** Metres of rock removed relative to the inherited flank, before sediment or water. */
         public double cutM(int wx, int wz, double rockM) {
+            return cutM(wx, wz, rockM, false);
+        }
+
+        double cutM(int wx, int wz, double rockM, boolean compound) {
             double u = along(wx, wz) / lengthM;
             double v = across(wx, wz) / widthM;
             double radius2 = u * u + v * v;
@@ -48,6 +52,19 @@ public final class CirqueErosion {
             double lateral = (v - bend * u * u) * (1.0 + skew * v);
             double longitudinal = u * (1.0 + 0.24 * u);
             double trough = 4.6 * longitudinal * longitudinal + 5.5 * lateral * lateral;
+            if (compound) {
+                // Oblique joint sets steer the trough. A resistant rib separates the two scoured hollows.
+                double strike = bend / 0.29;
+                double flex = lateral - 0.18 * strike * Math.sin(6 * u);
+                double rib = smoothRamp(0.06, 0.19, Math.abs(skew)) * smoothRamp(0.13, 0.28, Math.abs(bend));
+                double along = longitudinal + skew * v;
+                double main = 4.9 * along * along + 6.8 * flex * flex;
+                double flank = Math.copySign(0.28, skew);
+                double arm = 7.0 * (u + 0.25) * (u + 0.25) + 14 * (v - flank) * (v - flank)
+                        + 0.14 + 0.8 * (1 - Math.abs(strike));
+                double spur = smoothRamp(0.05, 0.36, Math.abs(flex)) * (1 - smoothRamp(0, 0.20, Math.abs(u + 0.04)));
+                trough = Math.min(main, arm) + 0.65 * rib * spur;
+            }
             double targetM = floorM + depthM * trough;
             double excess = rockM - targetM;
             if (excess <= 0) return 0.0;

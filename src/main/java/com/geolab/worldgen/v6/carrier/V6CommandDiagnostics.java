@@ -170,11 +170,11 @@ public final class V6CommandDiagnostics {
             String regime = switch (history.regime()) {
                 case NON_GLACIAL -> "无显著冰蚀";
                 case INHERITED -> "古冰蚀遗存";
-                case MODERN_SUPPLY -> "现代供冰候选";
+                case MODERN_SUPPLY -> "现代供冰区";
             };
             int net = col.iceThicknessBlocks() - col.subglacialCavityBlocks();
             lines.add(String.format(Locale.ROOT,
-                    "· [峰区历史] %s | 古平衡线估计 %.0f m，现代 %.0f m | 峰心独立凹壁 %s | 本柱净冰 %d m（运动、进退未定）",
+                    "· [峰区历史] %s | 古平衡线估计 %.0f m，现代 %.0f m | 峰心独立凹壁 %s | 本柱净冰 %d m",
                     regime, history.formerElaM(), bus.localElaElevationM((int) Math.round(structure.primarySummitX()),
                     (int) Math.round(structure.primarySummitZ())),
                     structure.distToSummitM() <= 58 ? Integer.toString(structure.region().erodedSides()) : "仅峰区统计", net));
@@ -187,23 +187,23 @@ public final class V6CommandDiagnostics {
             var trace = TectonicSkeletonExtractor.traceBed(bus, reach.node(), 64);
             String endpoint = switch (trace.status()) {
                 case REGIONAL_MINIMUM -> "势能洼地";
-                case OBSTRUCTED -> "基岩阻隔，出流未决";
-                case LIMIT -> "调查范围外，出流未决";
+                case OBSTRUCTED -> "基岩阻隔";
+                case LIMIT -> "越过调查边界";
             };
             var old = region.formerFlow(reach.node());
             String phase = switch (region.exposure(history, V6WorldIdentity.toTrueElevationMetres(col.bedrockTopY()), net)) {
                 case NO_EVIDENCE -> "缺古冰蚀证据";
-                case OUTER_LIMIT -> "外缘先出露候选";
-                case INNER_LIMIT -> "内缘后出露候选";
+                case OUTER_LIMIT -> "外缘出露带";
+                case INNER_LIMIT -> "内缘出露带";
                 case MODERN_ICE -> "现有冰层";
-                case UNRESOLVED -> "出露先后未决";
+                case UNRESOLVED -> "冰缘过渡带";
             };
             lines.add(String.format(Locale.ROOT,
                     "· [相对阶段] %s | 峰心 (%d,%d) | 古冰流情景 %s",
                     phase, Math.round(structure.primarySummitX()), Math.round(structure.primarySummitZ()),
                     old.routed() ? String.format(Locale.ROOT, "冰面 %.0f m，向 (%d,%d)%s", old.surfaceM(),
                             old.nextX() * step + step / 2, old.nextZ() * step + step / 2,
-                            old.crossesDivide() ? "，跨现分水岭候选" : "") : "方向未决"));
+                            old.crossesDivide() ? "，跨现分水岭" : "") : "无下游冰面连线"));
             lines.add(String.format(Locale.ROOT,
                     "· [区域谷网] 格点 (%d,%d) | 支路 %d，局部汇水 %d 格 | %s (%d,%d)，沿程 %.0f m（非实测河道）",
                     reach.node().worldX(), reach.node().worldZ(), reach.inletCount(), reach.localAreaCells(),
@@ -220,7 +220,7 @@ public final class V6CommandDiagnostics {
             String description = switch (trace.state()) {
                 case NO_AIR -> "只有底融水，没有上方空气格";
                 case ENCLOSED -> "封闭冰腔，空气与室外不连通";
-                case UNRESOLVED -> "局部搜索未能确定是否连通";
+                case UNRESOLVED -> "局部冰腔，追踪至调查边界";
                 case OPEN -> {
                     var exit = trace.route().getLast();
                     yield String.format(Locale.ROOT, "经 %d 格空气连通室外 (%d,%d,%d)",
@@ -240,21 +240,25 @@ public final class V6CommandDiagnostics {
         var r = basin.report();
         int x = column.worldX(), z = column.worldZ();
         String state = switch (r.state()) {
-            case TARN -> "年收支有盈余，可蓄水";
+            case TARN -> r.belowSill() ? "低于岩槛蓄水" : "蓄水至岩槛";
             case ARID -> "干旱区，保留干地";
             case WATER_DEFICIT -> "蓄满所需水量不足";
-            case PERMEABLE -> "高渗或岩溶基底，无法确认保水";
-            case ICE_BOUND -> "冻结条件候选，未证实有液态湖水";
-            case GLACIER_FILLED -> "现代供冰覆盖候选，按冰雪判据核查本柱";
+            case PERMEABLE -> "高渗岩床";
+            case ICE_BOUND -> "冻结盆底";
+            case GLACIER_FILLED -> "现代供冰覆盖区";
             case OPEN_BED -> "岩床敞开";
             case SMALL_POCKET -> "洼地过小或过浅";
-            case UNRESOLVED -> "局部未证实封闭性和下泄路径";
+            case UNRESOLVED -> "旧版地形调查止于岩床";
             case INFILLED -> "粉砂已填至岩槛";
         };
-        String point = basin.wetAt(x, z) ? "本柱水深 " + (column.waterSurfaceY() - column.solidOrIceTopY()) + " m"
-                : basin.spillwayAt(x, z) ? "潜在泄水路径，通水未证实" : basin.shoreAt(x, z) ? "岩岸" : "本柱无湖水";
+        if (!basin.footprintAt(x,z) && !basin.shoreAt(x,z) && (r.site().x()!=x || r.site().z()!=z)) return;
+        String point = basin.wetAt(x,z) ? "本柱水深 " + (column.waterSurfaceY()-column.solidOrIceTopY()) + " m"
+                : basin.shoreAt(x,z) ? "湖岸" : "本柱无湖水";
         lines.add(String.format(Locale.ROOT, "· [冰蚀岩盆] 中心 (%d,%d) | %s | %s",
                 r.site().x(), r.site().z(), state, point));
+        if (r.wet()) lines.add(String.format(Locale.ROOT,
+                "· [实际湖面] 水位 Y=%d，水面 %d m²，岩槛 Y=%d，满溢余量 %.1f m³/年",
+                r.waterY(), r.wetAreaM2(), r.spillY(), r.annualOverflowM3()));
         if (r.outlet().isEmpty()) return;
         var sill = r.outlet().getFirst();
         var end = r.outlet().getLast();

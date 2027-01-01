@@ -27,7 +27,7 @@ public final class FrozenSituationDomain {
     public record NodeWitness(String situationId, int topY, boolean hasStandingWater,
                               ScientificRockType surfaceBedrock, ScientificRockType erraticClastRock,
                               double geothermalFluxMwM2, int netIceM) {
-        private static NodeWitness from(V6ColumnProfile column) {
+        public static NodeWitness from(V6ColumnProfile column) {
             return new NodeWitness(column.situationId(), column.topY(), column.hasStandingWater(),
                     column.surfaceBedrock(), column.erraticClastRock(), column.geothermalFluxMwM2(),
                     column.iceThicknessBlocks() - column.subglacialCavityBlocks());
