@@ -16,9 +16,14 @@ final class AlpineIceContact {
     private AlpineIceContact() {}
 
     enum Profile {
-        LEGACY, LINKED, PARABOLIC, BRIDGED;
+        LEGACY, LINKED, PARABOLIC, BRIDGED, COUPLED, ROUTED;
+
+        boolean coupled() { return this == COUPLED || this == ROUTED; }
+        boolean bridged() { return this == BRIDGED || coupled(); }
 
         static Profile forWorld(V6WorldIdentity identity) {
+            if (identity.usesAlpineTransfers()) return ROUTED;
+            if (identity.usesAlpineSurface()) return COUPLED;
             if (identity.usesBasalOpenings()) return BRIDGED;
             if (identity.usesValleyIceProfile()) return PARABOLIC;
             return identity.usesCirqueBasins() ? LINKED : LEGACY;
@@ -51,10 +56,17 @@ final class AlpineIceContact {
         double snowlineSupply = smoothRamp(-110.0, 70.0, c.rawBedElevationM() - c.localElaM());
         double moistureSupply = smoothRamp(-42.0, 36.0, c.climate().moistureIndexIm());
         double slopeRetention = clamp(1.12 - 0.32 * slopeTan, 0.32, 1.0);
-        double thermalLoss = profile == Profile.BRIDGED
+        double thermalLoss = profile.coupled() && !basal(c, 27.0 * bowlCapture * snowlineSupply).temperate()
+                ? 1.0 : profile.bridged()
                 ? 1.0 - 0.55 * smoothRamp(90.0, 105.0, c.geothermal().heatFluxMwM2())
                 : c.geothermal().hydrothermalAnomaly() ? 0.45 : 1.0;
         return 27.0 * (bowlCapture * snowlineSupply * moistureSupply * slopeRetention * thermalLoss);
+    }
+
+    static AlpineSurface.Basal basal(AlpinePointContext c, double thickness) {
+        double temperature = c.climate().meanSeaLevelTempC()
+                - c.climate().lapseRateCPerM() * (c.rawBedElevationM() + thickness);
+        return AlpineSurface.basal(temperature, c.geothermal().heatFluxMwM2(), thickness);
     }
 
     static double valleySupport(double supply, double relativeElevationM) {
@@ -80,7 +92,7 @@ final class AlpineIceContact {
         double firn = firnM(c, slopeTan, profile) * feed;
         double mix = smoothRamp(0.24, 0.68, bowl);
         // Exposed shoulders progressively lose support from the start of the ridge.
-        double crest = 1.0 - smoothRamp(profile == Profile.BRIDGED ? 0.0 : 0.32, 0.56, s.ridgeCrestAffinity());
+        double crest = 1.0 - smoothRamp(profile.bridged() ? 0.0 : 0.32, 0.56, s.ridgeCrestAffinity());
         return crest * ((1.0 - mix) * trunk + mix * firn);
     }
 }

@@ -100,6 +100,7 @@ final class SurveyPlate {
             case OPEN_BED -> tr("敞开的岩床", "An open rock bed");
             case ARID -> tr("干旱冰斗", "An arid cirque");
             case ICE_BOUND -> tr("寒冷冰斗", "A cold cirque");
+            case GLACIER_FILLED -> tr("冰雪覆盖冰斗", "Ice-fed cirque");
         };
         rect(LEFT, 37, 13, 77, WATER);
         title("GEOLAB    /    ALPINE SURVEY    " + String.format(Locale.ROOT, "%02d", survey.id.formatVersion()),

@@ -48,7 +48,8 @@ public record V6ColumnProfile(
         DENSE_GLACIER_CORE,
         TEMPERATE_PACKED_ICE,
         ABLATING_SURFACE_ICE,
-        DEBRIS_MANTLED_ICE_CORE
+        DEBRIS_MANTLED_ICE_CORE,
+        COLD_BASED_ICE
     }
 
     public enum SurfaceWaterKind {
@@ -224,7 +225,7 @@ public record V6ColumnProfile(
                         return y == iceBase + 1 ? palette.water(false) : palette.air();
                     }
                     return switch (icePhase) {
-                        case DENSE_GLACIER_CORE -> (y <= iceTop - 3)
+                        case DENSE_GLACIER_CORE, COLD_BASED_ICE -> (y <= iceTop - 3)
                                 ? palette.blueIce()
                                 : palette.packedIce();
                         case TEMPERATE_PACKED_ICE -> (y <= iceBase + iceThicknessBlocks / 3)

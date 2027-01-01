@@ -164,6 +164,11 @@ public final class GeoLabCommands {
                         .then(Commands.literal("operators").executes(c -> executePerf(c, true))))
                 .then(Commands.literal("list").executes(GeoLabCommands::executeList))
                 .then(Commands.literal("cancel").executes(GeoLabCommands::executeCancel))
+                .then(Commands.literal("surface")
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .executes(c -> executeSurface(c, null))
+                        .then(Commands.argument("pos", ColumnPosArgument.columnPos())
+                                .executes(c -> executeSurface(c, ColumnPosArgument.getColumnPos(c, "pos")))))
                 .then(Commands.literal("skyline")
                         .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .executes(c -> beginV6Skyline(c, false))
@@ -1022,6 +1027,49 @@ public final class GeoLabCommands {
         return 1;
     }
 
+    private static int executeSurface(CommandContext<CommandSourceStack> context, ColumnPos pos)
+            throws CommandSyntaxException {
+        var source = context.getSource();
+        var player = source.getPlayerOrException();
+        var level = player.level();
+        if (source.getLevel() != level || level.dimension() != net.minecraft.world.level.Level.OVERWORLD
+                || requireV6Context(source).isEmpty()) {
+            source.sendFailure(Component.literal("仅可在当前 V6 主世界返回地表。"));
+            return 0;
+        }
+        int x = pos == null ? player.getBlockX() : pos.x();
+        int z = pos == null ? player.getBlockZ() : pos.z();
+        if (!level.getWorldBorder().isWithinBounds(new BlockPos(x, 0, z))) {
+            source.sendFailure(Component.literal("目标超出世界边界。"));
+            return 0;
+        }
+        // Get a full chunk first. An absent heightmap must never be mistaken for the world floor.
+        var chunk = level.getChunk(x >> 4, z >> 4);
+        int top = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15);
+        if (top < level.getMinY() || level.getBlockState(new BlockPos(x, top, z)).isAir()) {
+            source.sendFailure(Component.literal("未找到实际地表，已取消传送。"));
+            return 0;
+        }
+        TeleportResult moved;
+        if (canUseAerialView(player)) {
+            moved = teleportToAir(player, new BlockPos(x, top + 2, z), player.getYRot(), player.getXRot());
+        } else {
+            var dry = landing(level, player, x, z, 4, (a, b) -> true);
+            if (dry == null) {
+                source.sendFailure(Component.literal("目标附近没有安全干燥落点，未传送。"));
+                return 0;
+            }
+            moved = commitLanding(player, dry, (a, b) -> a == (int) Math.floor(dry.x) && b == (int) Math.floor(dry.z));
+        }
+        if (!moved.moved()) {
+            source.sendFailure(Component.literal(moved.message()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
+                "已返回地表 %.1f %.1f %.1f", moved.x(), moved.y(), moved.z())), false);
+        return 1;
+    }
+
     private static boolean canUseAerialView(ServerPlayer player) {
         return player.isSpectator() || player.isCreative() && player.getAbilities().mayfly;
     }
@@ -1030,12 +1078,16 @@ public final class GeoLabCommands {
     public static TeleportResult teleportToV6Skyline(ServerPlayer player, V6ScenicSpawn.AerialView target) {
         if (!canUseAerialView(player))
             return new TeleportResult(false, "空中观景传送仅允许创造或旁观模式。", player.getX(), player.getY(), player.getZ());
+        return teleportToAir(player, new BlockPos(target.cameraX(), target.cameraY(), target.cameraZ()),
+                target.yaw(), target.pitch());
+    }
+
+    private static TeleportResult teleportToAir(ServerPlayer player, BlockPos feet, float yaw, float pitch) {
         ServerLevel level = player.level();
-        double x = target.cameraX() + 0.5, y = target.cameraY(), z = target.cameraZ() + 0.5;
+        double x = feet.getX() + 0.5, y = feet.getY(), z = feet.getZ() + 0.5;
         var event = EventHooks.onEntityTeleportCommand(player, level, x, y, z);
         if (event.isCanceled() || event.getTargetX() != x || event.getTargetY() != y || event.getTargetZ() != z)
             return new TeleportResult(false, "传送被其他模组取消或改动，观景机位未应用。", player.getX(), player.getY(), player.getZ());
-        BlockPos feet = new BlockPos(target.cameraX(), target.cameraY(), target.cameraZ());
         if (!level.getWorldBorder().isWithinBounds(feet) || y < level.getMinY() || y + 2 > level.getMaxY())
             return new TeleportResult(false, "观景机位超出当前世界边界。", player.getX(), player.getY(), player.getZ());
         level.getChunkAt(feet);
@@ -1043,7 +1095,7 @@ public final class GeoLabCommands {
             return new TeleportResult(false, "实机机位被方块占据，未传送。", player.getX(), player.getY(), player.getZ());
         boolean wasFlying = player.getAbilities().flying;
         player.getAbilities().flying = true;
-        boolean moved = player.teleportTo(level, x, y, z, Set.of(), target.yaw(), target.pitch(), true);
+        boolean moved = player.teleportTo(level, x, y, z, Set.of(), yaw, pitch, true);
         if (moved) {
             player.onUpdateAbilities();
             player.setDeltaMovement(Vec3.ZERO);
@@ -1622,6 +1674,12 @@ public final class GeoLabCommands {
         ServerLevel level = player.level();
         Landing landing = landing(level, player, (int) Math.floor(target.x()), (int) Math.floor(target.z()), radius, allowed);
         if (landing == null) return new TeleportResult(false, "目标附近没有安全干燥落点，未传送。", player.getX(), player.getY(), player.getZ());
+        return commitLanding(player, landing, allowed);
+    }
+
+    private static TeleportResult commitLanding(ServerPlayer player, Landing landing,
+            java.util.function.BiPredicate<Integer, Integer> allowed) {
+        ServerLevel level = player.level();
         var event = EventHooks.onEntityTeleportCommand(player, level, landing.x, landing.y, landing.z);
         if (event.isCanceled()) return new TeleportResult(false, "传送被其他模组取消。", player.getX(), player.getY(), player.getZ());
         double px = event.getTargetX(), py = event.getTargetY(), pz = event.getTargetZ();

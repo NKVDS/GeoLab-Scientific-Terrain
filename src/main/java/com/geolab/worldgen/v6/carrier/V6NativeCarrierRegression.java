@@ -77,8 +77,8 @@ public final class V6NativeCarrierRegression {
         int[] waterKinds = verifyWaterColumns(chunk, columns);
         verifyWaterFixture(level, generator, 73L, "Dc", 43.0, "Im-C", "w", "DEEPLY_INCISED_RANGE",
                 1378, 1122, SurfaceWaterKind.FLOWING, null, waterKinds);
-        verifyWaterFixture(level, generator, 51338L, "Do", 46.5, "Im-A", "f", "ELEVATED_ALPINE_PLATEAU",
-                1705, -117, SurfaceWaterKind.STANDING, null, waterKinds);
+        verifyWaterFixture(level, generator, 73L, "Do", 46.5, "Im-A", "f", "ELEVATED_ALPINE_PLATEAU",
+                -1200, -1881, SurfaceWaterKind.STANDING, null, waterKinds);
         verifyWaterFixture(level, generator, 73L, "Dc", 42.5, "Im-B", "w", "DEEPLY_INCISED_RANGE",
                 -195, 82, SurfaceWaterKind.STANDING, AlpineCirqueBasin.State.TARN, waterKinds);
         verifyWaterFixture(level, generator, 73L, "Dc", 42.5, "Im-B", "w", "DEEPLY_INCISED_RANGE",

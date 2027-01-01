@@ -14,7 +14,7 @@
 
 GeoLab 是一个面向 Minecraft Java 版（`26.2` / NeoForge `26.2.0.76` / Java `25`）的**受地球物理与自然地理成因约束的科学教学世界生成模组**。
 
-**当前源码范围。** [构建配置](gradle.properties)声明版本为 `0.4.0-v6.12`（`AGPL-3.0-only`，Gradle Wrapper `9.2.1`）。V6 的 `geolab:v6_scientific_terrain` 采用双批次四职责、8192 高度载体、四页向导和诊断命令。新世界使用[格式 12](src/main/java/com/geolab/worldgen/v6/core/V6WorldIdentity.java)。[高山高寒第一批](docs/v6/PLAYTEST-0.4.0-v6.12.md)把三类山体、古冰蚀与现代供冰、区域主支谷和局部观测分开判断。格式 1 至 11 按原身份续生成。跨域水沙收支、冰体运动与进退、其他地貌系统仍待完成。详见[实时状态卡](docs/v6/README.md)、[冰体测量图集](docs/v6/ICE-GRID.md)和[历史实施审计](docs/v6/08-IMPLEMENTATION-AUDIT-2026-12-13.md)。
+**当前源码范围。** [构建配置](gradle.properties)声明版本为 `0.4.0-v6.14`（`AGPL-3.0-only`，Gradle Wrapper `9.2.1`）。V6 的 `geolab:v6_scientific_terrain` 采用双批次四职责、8192 高度载体和四页向导。新世界使用[格式 14](src/main/java/com/geolab/worldgen/v6/core/V6WorldIdentity.java)。[高山高寒第二批](docs/v6/PLAYTEST-0.4.0-v6.14.md)在[第一批山系与成因](docs/v6/PLAYTEST-0.4.0-v6.12.md)基础上接入坡面雪水、冰底热状态和岩屑路径。按 G 或输入 `/geolab survey` 切换地貌读数。Xaero 默认选点传送按实际地表落点，`/geolab surface` 可原地返回地表。格式 1 至 13 按原身份续生成。全流域水沙收支和冰体实际运动仍待核验。详见[实时状态卡](docs/v6/README.md)。
 
 V6 体系坚守以下八大核心设计铁律（详见 [`docs/v6/README.md`](docs/v6/README.md)）：
 
@@ -74,7 +74,7 @@ JAR 输出到 `build/libs/`。仅需检查地形模型时，可用 JDK 25 直接
 
 GeoLab is a **geophysically and geomorphologically constrained scientific geography teaching world-generation mod** for Minecraft Java Edition (`26.2` / NeoForge `26.2.0.76` / Java `25`).
 
-**Current source scope.** The [build configuration](gradle.properties) declares `0.4.0-v6.12` (`AGPL-3.0-only`, Gradle Wrapper `9.2.1`). The V6 generator uses an 8192-block carrier, a two-batch pipeline and a four-page wizard. New worlds use [format 12](src/main/java/com/geolab/worldgen/v6/core/V6WorldIdentity.java). The [first high mountain and cold alpine playtest](docs/v6/PLAYTEST-0.4.0-v6.12.md) distinguishes three mountain structures, inherited erosion and modern ice supply. It checks regional valley directions against sampled bedrock and reports the actual surface separately. Formats 1–11 retain their original generators. Regional sediment and water budgets, glacier dynamics and other macro systems remain open. See the [live status card](docs/v6/README.md) and [historical audit](docs/v6/08-IMPLEMENTATION-AUDIT-2026-12-13.md).
+**Current source scope.** The [build configuration](gradle.properties) declares `0.4.0-v6.14` (`AGPL-3.0-only`, Gradle Wrapper `9.2.1`). New worlds use [format 14](src/main/java/com/geolab/worldgen/v6/core/V6WorldIdentity.java). The [second alpine playtest](docs/v6/PLAYTEST-0.4.0-v6.14.md) adds slope transfers, ice and debris contacts, basal heat screening and field identification. Press G or run `/geolab survey` for compact, detailed or hidden readings of the ground and target. Use `/geolab surface` to return to the surface. Formats 1–13 retain their original terrain. Glacier motion and catchment-wide water and sediment budgets remain open. See the [live status card](docs/v6/README.md).
 
 Core V6 architectural invariants (see [`docs/v6/README.md`](docs/v6/README.md)):
 

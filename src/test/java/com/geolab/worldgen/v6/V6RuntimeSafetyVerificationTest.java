@@ -92,11 +92,20 @@ public final class V6RuntimeSafetyVerificationTest {
         check(margins.generationIdentity().equals(old.generationIdentity() + "/terrain-11")
                         && margins.usesIceMarginSupport() && !margins.usesRegionalLandforms(),
                 "Format 11 preserves the standalone glacier margin rule");
-        check(id.generationIdentity().equals(old.generationIdentity() + "/terrain-12")
-                        && id.usesRegionalLandforms() && id.usesIceMarginSupport() && id.usesBasalOpenings()
-                        && id.usesValleyIceProfile() && id.usesCirqueBasins(),
-                "Format 12 includes regional landforms");
-        for (var version : new V6WorldIdentity[]{old, revised, reaches, crowns, valley, diverse, structural, basin, valleyIce, basal, margins, id}) {
+        var regional = withVersion(id, V6WorldIdentity.REGIONAL_LANDFORMS_VERSION);
+        check(regional.generationIdentity().equals(old.generationIdentity() + "/terrain-12")
+                        && regional.usesRegionalLandforms() && !regional.usesAlpineSurface()
+                        && regional.usesIceMarginSupport() && regional.usesBasalOpenings()
+                        && regional.usesValleyIceProfile() && regional.usesCirqueBasins(),
+                "Format 12 preserves regional terrain before surface coupling");
+        var surface = withVersion(id, V6WorldIdentity.ALPINE_SURFACE_VERSION);
+        check(surface.generationIdentity().equals(old.generationIdentity() + "/terrain-13")
+                        && surface.usesAlpineSurface() && !surface.usesAlpineTransfers(),
+                "Format 13 retains its first slope transfer rules");
+        check(id.generationIdentity().equals(old.generationIdentity() + "/terrain-14")
+                        && id.usesRegionalLandforms() && id.usesAlpineSurface() && id.usesAlpineTransfers(),
+                "Format 14 couples slope transfers to material budgets");
+        for (var version : new V6WorldIdentity[]{old, revised, reaches, crowns, valley, diverse, structural, basin, valleyIce, basal, margins, regional, surface, id}) {
             var data = new CompoundTag();
             V6WorldNbt.write(data, version);
             check(V6WorldNbt.read(data).orElseThrow().equals(version), "NBT must preserve the exact terrain version");

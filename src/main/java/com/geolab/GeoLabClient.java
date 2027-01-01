@@ -15,6 +15,9 @@ public final class GeoLabClient {
         com.geolab.client.ScientificClientFrameTelemetry.install();
         com.geolab.client.V6DistantHorizonsCompatibility.install();
         GeoLabClientEvents.init();
+        com.geolab.client.gui.FieldSurveyHud.init();
+        modEventBus.addListener(com.geolab.client.gui.FieldSurveyHud::keys);
+        modEventBus.addListener(com.geolab.client.gui.FieldSurveyHud::network);
         NeoForge.EVENT_BUS.addListener(GeoLabClientEvents::registerCommands);
         modEventBus.addListener(GeoLabClientEvents::registerPresetEditor);
         modEventBus.addListener(com.geolab.worldgen.height.TallTransportClientNetworkRegistration::registerPayloads);

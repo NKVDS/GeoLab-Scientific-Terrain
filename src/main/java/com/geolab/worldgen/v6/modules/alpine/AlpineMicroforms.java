@@ -44,7 +44,7 @@ final class AlpineMicroforms {
             case ACTIVE_VALLEY_GLACIER_TRUNK, CLEAN_RETREATING_ABLATION_TONGUE,
                  DEBRIS_MANTLED_SEMI_ABLATED_GLACIER, GEOTHERMAL_ENHANCED_COLLAPSING_GLACIER ->
                     glacier(situation, c, seed, clastHash, slopeTan, pond, routedIce, profile, firnSlope);
-            case TERMINAL_AND_RECESSIONAL_MORAINE_LOOPS -> moraine(c, seed, clastHash, slopeTan);
+            case TERMINAL_AND_RECESSIONAL_MORAINE_LOOPS -> moraine(c, seed, clastHash, slopeTan, profile.coupled());
             case TALUS_CONES_AND_COLLUVIAL_APRONS -> talus(c, seed, clastHash, slopeTan);
             case RELICT_ROCK_GLACIER_TONGUE -> rockGlacier(c, seed, clastHash);
             case PROGLACIAL_BRAIDED_OUTWASH_HEAD -> outwash(c, seed, slopeTan);
@@ -67,6 +67,7 @@ final class AlpineMicroforms {
         double exposure = 1.0;
         if (sharedIce) {
             double heat = smoothRamp(90.0, 105.0, c.geothermal().heatFluxMwM2());
+            if (profile.coupled() && !AlpineIceContact.basal(c, thicknessM).temperate()) heat = 0;
             double retention = heat == 0 ? 1.0 : thermalRetention(c, seed, runnel, heat, profile);
             thicknessM = AlpineIceContact.thicknessM(c, firnSlope, thicknessM, retention, profile);
             exposure = AlpineIceContact.valleyExposure(c.skel().cirqueBowlAffinity()) * (1.0 - heat);
@@ -79,6 +80,14 @@ final class AlpineMicroforms {
                 * smoothRamp(0.22, 0.50, supply);
         double exposedCut = Math.max(crevasse * (0.26 + 0.74 * activeInfluence),
                 meltIncision * (1.0 - 0.45 * activeInfluence));
+        if (profile.coupled() && c.skel().region() != null) {
+            // A steep receiving reach and supported ice are both needed for intersecting fracture bands.
+            double step = brokenIceSupport(c.skel().region().valley().grade(), slopeTan, supply, thicknessM);
+            double crossCut = jitteredRibbon(seed ^ 0xBBC190L, cross + 11 * warp, 14, 0.65, 2.8);
+            double transverseCut = jitteredRibbon(seed ^ 0x1FF119L, progress * 550 + 7 * warp, 21, 0.85, 3.7);
+            exposedCut = Math.max(exposedCut, Math.min(9, thicknessM * 0.48)
+                    * Math.max(crossCut, transverseCut) * core * step);
+        }
         double sideMoraine = line(transverse - 0.64 - 0.07 * warp, 0.018, 0.057)
                 * smoothRamp(0.07, 0.28, progress);
         double medialMoraine = routedIce ? 0 : line(transverse - 0.13 - 0.10 * warp, 0.012, 0.041)
@@ -107,18 +116,26 @@ final class AlpineMicroforms {
                 double debris = smoothRamp(-0.33, 0.40, patches + 0.40 * debrisSupply);
                 double mantleMask = Math.max(debris * (1.0 - 0.95 * runnel), moraineRibbon);
                 cover = (1.0 + 4.0 * mantleMask) * core * smoothRamp(0.08, 0.52, mantleMask);
-                // Insulation above the thick mantle leaves higher ice beside exposed melt hollows.
-                shield = 6.5 * (mantleMask - 0.32) * core - meltIncision;
-                if (pond != null) {
-                    double kettle = pond.depressionAt(c.worldX(), c.worldZ()) * core;
-                    shield -= kettle;
-                    cover *= 1.0 - smoothRamp(0.0, 4.0, kettle);
+                double kettle = pond == null ? 0 : pond.depressionAt(c.worldX(), c.worldZ()) * core;
+                cover *= 1.0 - smoothRamp(0.0, 4.0, kettle);
+                if (profile.coupled()) {
+                    // Format 14 uses the same retained mantle as the annual ice budget.
+                    double depth = profile == AlpineIceContact.Profile.ROUTED ? Math.round(cover)
+                            : 0.02 * mantleMask + 0.46 * mantleMask * mantleMask;
+                    shield = 4.0 * (1.0 - AlpineSurface.debrisMeltFactor(depth)) * core - meltIncision;
+                } else {
+                    shield = 6.5 * (mantleMask - 0.32) * core - meltIncision;
                 }
+                shield -= kettle;
                 icePhase = IcePhase.ABLATING_SURFACE_ICE;
             }
             case GEOTHERMAL_ENHANCED_COLLAPSING_GLACIER -> {
                 double collapsedRoof = collapse(c, seed, runnel);
-                if (profile == AlpineIceContact.Profile.BRIDGED) {
+                if (profile.coupled() && !AlpineIceContact.basal(c, thicknessM).temperate()) {
+                    icePhase = IcePhase.COLD_BASED_ICE;
+                    break;
+                }
+                if (profile.bridged()) {
                     var opening = AlpineBasalMelt.open(thicknessM, runnel, collapsedRoof);
                     thicknessM = opening.grossM();
                     cavity = opening.cavityM();
@@ -155,6 +172,8 @@ final class AlpineMicroforms {
 
     static double linkedFirnM(AlpinePointContext c, double slopeTan, long seed, AlpineIceContact.Profile profile) {
         double heat = smoothRamp(90.0, 105.0, c.geothermal().heatFluxMwM2());
+        if (profile.coupled() && !AlpineIceContact.basal(c,
+                AlpineIceContact.valleyM(c, profile)).temperate()) heat = 0;
         double retention = 1.0;
         if (heat > 0.0) {
             double runnel = runoffThread(seed, c.worldX(), c.worldZ(), c.skel().troughCrossDistM(),
@@ -177,7 +196,7 @@ final class AlpineMicroforms {
     private static double thermalRetention(AlpinePointContext c, long seed, double runnel, double heat,
                                            AlpineIceContact.Profile profile) {
         // Format 10 accounts for local failure separately, after the regional response.
-        double remaining = thermalFactor(c, profile == AlpineIceContact.Profile.BRIDGED ? 0 : collapse(c, seed, runnel));
+        double remaining = thermalFactor(c, profile.bridged() ? 0 : collapse(c, seed, runnel));
         return 1.0 - heat * (1.0 - remaining);
     }
 
@@ -201,15 +220,22 @@ final class AlpineMicroforms {
         return new Layers(deposit, depth, rock, rock == null ? 0 : 1, IcePhase.NONE, 0, 0, false);
     }
 
-    private static Layers moraine(AlpinePointContext c, long seed, long clastHash, double slopeTan) {
+    private static Layers moraine(AlpinePointContext c, long seed, long clastHash, double slopeTan, boolean coupled) {
         double cross = c.skel().troughCrossDistM();
         double width = Math.max(30.0, c.skel().troughHalfWidthM());
         double drift = gradientNoise2D(seed ^ 0x402A_19EL, c.worldX() / 109.0, c.worldZ() / 109.0);
         double breach = runoffThread(seed, c.worldX(), c.worldZ(), cross, width);
         double glacialRelief = c.skel().summitElevationM() - c.localElaM();
         double supply = smoothRamp(-260.0, 360.0, glacialRelief);
-        double height = moraineHeightM(c.skel().longitudinalProgress01(), cross / width, drift, supply, breach)
-                * (1.0 - smoothRamp(0.64, 1.10, slopeTan));
+        if (coupled && c.skel().region() != null) {
+            var history = c.skel().region().history();
+            supply = c.skel().region().inheritedScour() * (0.35 + 0.65 * history.retreat());
+        }
+        double progress = c.skel().longitudinalProgress01();
+        double height = coupled && c.skel().region() != null
+                ? inheritedMoraine(progress, cross / width, drift, supply, breach, c.skel().region().history().retreat())
+                : moraineHeightM(progress, cross / width, drift, supply, breach);
+        height *= 1.0 - smoothRamp(0.64, 1.10, slopeTan);
         int depth = (int) Math.round(height);
         if (depth <= 0) {
             return new Layers(null, 0, null, 0, IcePhase.NONE, 0, 0, false);
@@ -291,6 +317,25 @@ final class AlpineMicroforms {
         double acrossIceM = progress * 520.0 - 0.0018 * crossM * crossM + 8.5 * warp;
         double tensileStress = smoothRamp(0.04, 0.24, slopeTan) * (1.0 - smoothRamp(0.72, 1.24, slopeTan));
         return 8.0 * tensileStress * jitteredRibbon(seed ^ 0xC2E7_455EL, acrossIceM, 31.0, 1.2, 4.7);
+    }
+
+    static double brokenIceSupport(double reachGrade, double slope, double supply, double ice) {
+        return smoothRamp(0.13, 0.48, reachGrade) * smoothRamp(0.28, 0.84, slope)
+                * smoothRamp(0.22, 0.53, supply) * smoothRamp(8, 18, ice);
+    }
+
+    static double inheritedMoraine(double progress, double transverse, double drift, double supply,
+                                    double breach, double retreat) {
+        double arc = progress + 0.095 * transverse * transverse + 0.012 * drift;
+        double outer = 0.796 + 0.032 * supply;
+        double main = 12 * line(arc - outer, 0.003, 0.017);
+        double inner = 9 * line(arc - (outer - 0.048 * retreat), 0.003, 0.016)
+                * smoothRamp(0.25, 0.60, retreat);
+        double late = 5 * line(arc - (outer - 0.089 * retreat), 0.002, 0.013)
+                * smoothRamp(0.60, 0.95, retreat);
+        double extent = smoothRamp(0.71, 0.731, progress) * (1 - smoothRamp(0.825, 0.84, progress));
+        return Math.max(main, Math.max(inner, late)) * extent * supply
+                * (1 - smoothRamp(0.59, 0.84, transverse)) * (1 - breach);
     }
 
     static double moraineHeightM(double progress, double transverse, double drift, double supply, double breach) {

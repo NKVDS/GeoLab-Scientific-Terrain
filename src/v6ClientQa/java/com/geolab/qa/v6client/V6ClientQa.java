@@ -78,6 +78,8 @@ public final class V6ClientQa {
     private int clientChunks;
     private int tick;
     private final boolean valleySurvey = Boolean.getBoolean("geolab.v6ClientValleySurvey");
+    private final String xaeroSha = System.getProperty("geolab.v6ClientXaeroSha", "absent");
+    private int mapDeadline;
     private int surveyIndex;
     private long surveyReadyAt;
     private int targetFrames;
@@ -127,8 +129,13 @@ public final class V6ClientQa {
             }
             var screen = mc.gui.screen();
             if (stage == 0 && screen instanceof TitleScreen) {
-                stage = 1;
-                CreateWorldScreen.openFresh(mc, mc::stop);
+                if (Boolean.getBoolean("geolab.v6ClientReopen")) {
+                    stage = 7;
+                    mc.createWorldOpenFlows().openWorld(WORLD, mc::stop);
+                } else {
+                    stage = 1;
+                    CreateWorldScreen.openFresh(mc, mc::stop);
+                }
             } else if (stage == 1 && screen instanceof CreateWorldScreen create) {
                 var state = create.getUiState();
                 state.setName(WORLD);
@@ -175,8 +182,55 @@ public final class V6ClientQa {
                 nextButtonTick = tick + 200;
                 LOG.info("GEOLAB_V6_CLIENT_VIEW_READY seed={} identity={} peak={},{},{} camera={},{},{} sampled_relief_m={}",
                         seed, view.identity(), view.peakX(), view.peakY(), view.peakZ(), view.cameraX(), view.cameraY(), view.cameraZ(), view.sampledRelief());
+            } else if (stage == 10 && screenshotComplete && surveyIndex == 0
+                    && !"absent".equals(xaeroSha) && !result.containsKey("xaero_surface_verified")) {
+                check(view.peakY() > 2048, "Map regression requires a high summit");
+                mapTeleport(view.peakX(), -1302, view.peakZ(), false);
+                mapDeadline = tick + 200;
+                stage = 13;
+            } else if (stage == 13 || stage == 14) {
+                boolean first = stage == 13;
+                double tx = first ? view.peakX() + 0.5 : view.cameraX();
+                double tz = first ? view.peakZ() + 0.5 : view.cameraZ();
+                double ty = (first ? view.peakY() : view.cameraGroundY()) + 2;
+                check(tick <= mapDeadline, "Map target mismatch: expected " + tx + "," + ty + "," + tz
+                        + ", actual " + mc.player.position());
+                if (mc.player.distanceToSqr(tx, ty, tz) < 0.01) {
+                    result.setProperty(first ? "xaero_negative_y" : "xaero_unknown_y", mc.player.position().toString());
+                    if (first) {
+                        mapTeleport((int) Math.floor(view.cameraX()), 32767, (int) Math.floor(view.cameraZ()), true);
+                        stage = 14;
+                    } else {
+                        result.setProperty("xaero_surface_verified", "true");
+                        stage = 10;
+                    }
+                }
+            } else if (stage == 10 && screenshotComplete && surveyIndex == 0
+                    && Boolean.getBoolean("geolab.v6ClientReopen") && !result.containsKey("recovered_y")) {
+                mc.player.connection.sendCommand("gamemode spectator");
+                mc.player.connection.sendCommand("tp @s " + view.peakX() + " -1302 " + view.peakZ());
+                mapDeadline = tick + 200;
+                stage = 15;
+            } else if (stage == 15) {
+                check(tick <= mapDeadline, "Manual spectator TP did not reach the underground control");
+                if (mc.player.isSpectator() && mc.player.getBlockY() == -1302) {
+                    result.setProperty("underground_y", Integer.toString(mc.player.getBlockY()));
+                    mc.player.connection.sendCommand("geolab surface");
+                    stage = 16;
+                }
+            } else if (stage == 16) {
+                check(tick <= mapDeadline, "In-place spectator recovery failed: " + mc.player.position());
+                if (mc.player.distanceToSqr(view.peakX()+0.5, view.peakY()+2, view.peakZ()+0.5) < 0.01) {
+                    result.setProperty("recovered_y", Integer.toString(mc.player.getBlockY()));
+                    mc.player.connection.sendCommand("gamemode creative");
+                    stage = 17;
+                }
+            } else if (stage == 17) {
+                check(tick <= mapDeadline, "Creative mode did not resume");
+                if (mc.player.isCreative()) stage = 10;
             } else if (stage == 10 && screenshotComplete && surveyIndex < (valleySurvey ? 7 : 4)) {
                 surveyIndex++;
+                if (surveyIndex <= 3) pressSurveyKey(mc);
                 screenshotComplete = false;
                 targetFrames = 0;
                 int index = surveyIndex;
@@ -222,6 +276,26 @@ public final class V6ClientQa {
         } catch (Throwable failure) {
             fail(mc, failure);
         }
+    }
+
+    private static void pressSurveyKey(Minecraft mc) throws ReflectiveOperationException {
+        var input = net.minecraft.client.KeyboardHandler.class.getDeclaredMethod("keyPress", long.class, int.class, KeyEvent.class);
+        input.setAccessible(true);
+        var key = new KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_G, 0, 0);
+        input.invoke(mc.keyboardHandler, mc.getWindow().handle(), 1, key);
+        input.invoke(mc.keyboardHandler, mc.getWindow().handle(), 0, key);
+    }
+
+    // Exercise the installed map's real formatter and sendCommand call, with no compile-time dependency.
+    private static void mapTeleport(int x, int y, int z, boolean dimension) throws ReflectiveOperationException {
+        var session = Class.forName("xaero.map.WorldMapSession").getMethod("getCurrentSession").invoke(null);
+        var processor = session.getClass().getMethod("getMapProcessor").invoke(session);
+        var world = processor.getClass().getMethod("getMapWorld").invoke(processor);
+        var type = Class.forName("xaero.map.teleport.MapTeleporter");
+        var method = type.getMethod("teleport", Screen.class, Class.forName("xaero.map.world.MapWorld"),
+                int.class, int.class, int.class, net.minecraft.resources.ResourceKey.class);
+        method.invoke(type.getConstructor().newInstance(), null, world, x, y, z,
+                dimension ? net.minecraft.world.level.Level.OVERWORLD : null);
     }
 
     private Viewpoint prepare(Minecraft mc) {
@@ -396,9 +470,28 @@ public final class V6ClientQa {
 
     private void capture(Minecraft mc) {
         if (capturePending) return;
-        if (!mc.gui.hud.isHidden()) {
+        boolean survey = surveyIndex <= 2;
+        if (surveyIndex <= 3) {
+            int mode = com.geolab.client.gui.FieldSurveyHud.displayMode();
+            check(mode == (surveyIndex + 1) % 3, "G did not change survey mode exactly once: " + mode);
+            result.setProperty("survey_mode_" + surveyIndex, Integer.toString(mode));
+        }
+        if (mc.gui.hud.isHidden() == survey) {
             mc.gui.hud.toggle();
             return;
+        }
+        if (survey) {
+            var reading = com.geolab.client.gui.FieldSurveyHud.current();
+            if (surveyIndex == 2) {
+                check(reading == null, "Survey toggle did not hide readings");
+                result.setProperty("survey_hidden", "true");
+            } else {
+                check(reading != null, "No server response to field survey");
+                if (surveyIndex == 0) check(!reading.groundInfo().isBlank() && !reading.sightInfo().isBlank(),
+                        "Airborne station must receive both ground and aimed landforms");
+                result.setProperty("survey_below_" + surveyIndex, reading.ground());
+                result.setProperty("survey_aim_" + surveyIndex, reading.sight());
+            }
         }
         captureStarted = true;
         capturePending = true;
@@ -457,6 +550,7 @@ public final class V6ClientQa {
         result.setProperty("sampled_relief_m", Integer.toString(view.sampledRelief()));
         result.setProperty("peak", view.peakX() + "," + view.peakY() + "," + view.peakZ());
         result.setProperty("camera_ground_surface_y", Integer.toString(view.cameraGroundY()));
+        result.setProperty("xaero_sha256", xaeroSha);
         result.setProperty("camera_clearance_m", Integer.toString((int) view.cameraY() - view.cameraGroundY()));
         result.setProperty("camera", view.cameraX() + "," + view.cameraY() + "," + view.cameraZ());
         result.setProperty("crown_visible_frames", Integer.toString(crownFrames));

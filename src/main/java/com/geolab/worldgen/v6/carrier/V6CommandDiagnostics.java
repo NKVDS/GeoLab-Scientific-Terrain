@@ -230,6 +230,7 @@ public final class V6CommandDiagnostics {
             lines.add(String.format(Locale.ROOT, "· [冰下通道] 底融水 Y=%d | 冰顶厚度 %d m | %s",
                     col.mineralGroundTopY() + 1, col.iceThicknessBlocks() - col.subglacialCavityBlocks(), description));
         }
+        com.geolab.worldgen.v6.modules.alpine.AlpineInterpretation.explain(engine, col, lines);
         GlaciatedAlpineModule.basinAt(domain, wx, wz).ifPresent(basin -> explainBasin(lines, basin, col));
         lines.add("· [上游物源向量守恒] 主导母岩=" + formatTopProvenance(col.provenance()));
         return new ExplainReport(wx, wz, col.topY() + 2, lines);
@@ -244,13 +245,14 @@ public final class V6CommandDiagnostics {
             case WATER_DEFICIT -> "蓄满所需水量不足";
             case PERMEABLE -> "高渗或岩溶基底，无法确认保水";
             case ICE_BOUND -> "冻结条件候选，未证实有液态湖水";
+            case GLACIER_FILLED -> "现代供冰覆盖候选，按冰雪判据核查本柱";
             case OPEN_BED -> "岩床敞开";
             case SMALL_POCKET -> "洼地过小或过浅";
             case UNRESOLVED -> "局部未证实封闭性和下泄路径";
             case INFILLED -> "粉砂已填至岩槛";
         };
         String point = basin.wetAt(x, z) ? "本柱水深 " + (column.waterSurfaceY() - column.solidOrIceTopY()) + " m"
-                : basin.spillwayAt(x, z) ? "出水岩槽" : basin.shoreAt(x, z) ? "岩岸" : "本柱无湖水";
+                : basin.spillwayAt(x, z) ? "潜在泄水路径，通水未证实" : basin.shoreAt(x, z) ? "岩岸" : "本柱无湖水";
         lines.add(String.format(Locale.ROOT, "· [冰蚀岩盆] 中心 (%d,%d) | %s | %s",
                 r.site().x(), r.site().z(), state, point));
         if (r.outlet().isEmpty()) return;

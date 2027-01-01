@@ -119,6 +119,7 @@ final class IceBody {
         columns(dir.resolve("ice.csv"), result.ice);
         columns(dir.resolve("margin.csv"), result.rim);
         var id = engine.identity();
+        if (id.usesAlpineSurface()) BalanceSurvey.write(engine, result, dir);
         String data = "seed=" + id.worldSeed() + "\nx=" + x + "\nz=" + z + "\nformat=" + id.formatVersion()
                 + "\nthermal=" + id.climateThermalCode() + "\nlatitude=" + id.spawnLatitudeDeg()
                 + "\nmoisture=" + id.moistureClass() + "\nseason=" + id.seasonCode()

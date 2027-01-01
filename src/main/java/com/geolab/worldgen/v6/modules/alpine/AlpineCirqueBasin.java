@@ -28,7 +28,7 @@ public final class AlpineCirqueBasin {
     private static final byte BASIN = -1, BANK = -2, SPILLWAY = -3;
 
     public enum State {
-        TARN, INFILLED, OPEN_BED, SMALL_POCKET, UNRESOLVED, ICE_BOUND, PERMEABLE, ARID, WATER_DEFICIT
+        TARN, INFILLED, OPEN_BED, SMALL_POCKET, UNRESOLVED, ICE_BOUND, PERMEABLE, ARID, WATER_DEFICIT, GLACIER_FILLED
     }
 
     public record Step(int x, int z, int bedrockY) {}
@@ -136,7 +136,27 @@ public final class AlpineCirqueBasin {
                    double precipitationM, double temperatureC, double annualAmplitudeC,
                    double moistureIndex, double elaY) {}
 
+    private static boolean occupied(FoundationFieldBus bus, Site site) {
+        int cold = 0;
+        // Check the undisturbed shoulder, so cutting the rock does not remove its own ice supply.
+        for (int i = 0; i < 9; i++) {
+            int x = site.x() + (i % 3 - 1) * 14, z = site.z() + (i / 3 - 1) * 14;
+            var p = TectonicSkeletonExtractor.evaluatePoint(bus, x, z, TectonicSkeletonExtractor.Geometry.CIRQUE_BASINS);
+            var s = p.skeleton();
+            double h = p.continuousBedrockElevationM() + p.cirqueCutM();
+            double relative = h - bus.localElaElevationM(x,z);
+            if (s.cirqueBowlAffinity() > 0.38 && relative > -24 && bus.climateAt(x,z).moistureIndexIm() > -18
+                    && (s.supraElaIceSupply() > 0.06 || relative > 35)) cold++;
+        }
+        return cold >= 3;
+    }
+
     public static AlpineCirqueBasin resolve(FoundationFieldBus bus, Site site) {
+        if (bus instanceof com.geolab.worldgen.v6.prebatch.V6GeophysicalFieldSampler sampler
+                && sampler.identity().usesAlpineSurface() && occupied(bus, site)) {
+            return new AlpineCirqueBasin(new Report(site, State.GLACIER_FILLED, 9, UNSEEN, 0, 0, 0, 0, 0,
+                    0, 0, Double.NaN, Budget.EMPTY, List.of()), 0, new byte[0], new BitSet());
+        }
         return solve(site, new Terrain() {
             @Override public int bedrockY(int x, int z) {
                 double bed = TectonicSkeletonExtractor.evaluateBedrockElevationOnly(

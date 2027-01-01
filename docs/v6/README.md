@@ -8,19 +8,19 @@
 
 ## 0. 当前实时状态卡（Single Live Status Card）
 
-| 维度 | 当前权威事实（[0.4.0-v6.12](../../gradle.properties) 开发版 / development build） |
+| 维度 | 当前权威事实（[0.4.0-v6.14](../../gradle.properties) 开发版 / development build） |
 |---|---|
 | **最高总体精神** | 本总纲及 [`01`–`07`](01-SCIENTIFIC-MATERIALISM-AND-JUDGMENT-PARADIGM.md) V6 主干系列规范（独立完整定义，不依赖已封存旧文档作为执行前提） |
-| **开发分支 / Development branch** | 本地 `codex/geolab-alpine-batch1`，从远端 `codex/geolab-v6.11-20261231` 的 `5987a51c` 开发。Local candidate based on the v6.11 snapshot. |
-| **模型验证 / Model verification** | 仓库根目录用 JDK 25 运行 [`java tools/V6Model.java verify`](../../tools/V6Model.java)。24 组模型测试通过，含[格式 1–11 续生成](../../src/test/java/com/geolab/worldgen/v6/V6SavedTerrainRegressionTest.java)共 56,320 柱和[逐米材质](../../src/test/java/com/geolab/worldgen/v6/V6ColumnMaterialTest.java)。24 model runs passed on Java 25, with 3,072 columns each for formats 1–7 and 5,632 for format 8 (361eb53). Formats 9–11 match 7,680 columns from b3ff815, 9,728 from 688735c and 11,776 from cde0846. |
+| **开发分支 / Development branch** | 本地 `codex/geolab-alpine-batch2`，基于 [第一批 30c9176](https://github.com/NKVDS/GeoLab-Scientific-Terrain/commit/30c91767b9ba49f56edca08901d6992ea545183c)。Local candidate based on the first alpine batch. |
+| **模型验证 / Model verification** | JDK 25 下运行 [`java tools/V6Model.java verify`](../../tools/V6Model.java) 共 25 组通过。含[格式 1 至 12 的 71,168 柱回放](../../src/test/java/com/geolab/worldgen/v6/V6SavedTerrainRegressionTest.java)及[极地冰斗和坡面收支](../../src/test/java/com/geolab/worldgen/v6/modules/alpine/V6AlpineSurfaceTest.java)。25 model runs passed including 14,848 format 12 columns captured at 30c9176. |
 | **核心范式** | 双批次四职责、定性判断树与连续单轮构型已实现。V6 规范的完整科学覆盖仍未验收。当前版本只核实到表内列出的局部机制与几何，不能以源码架构宣称全套流程完整 |
 | **世界范围双模式契约** | 已落地 **模式 A：指定地貌系统模式（`DESIGNATED_SYSTEM`，首期默认锚定 `geolab:glaciated_alpine` 合法地球物理与水热成因包络）** 与 **模式 B：行星全域自由耦合模式（`PLANETARY_COUPLED` SPI 已就绪）** |
 | **模块化扩展架构** | 已落地 $O(1)$ 无损模块化 SPI（`FoundationFieldBus` 开放只读总线与纯函数派生通道、`CompiledJudgmentTree`、`BoundaryPortContract` 物理边界端口反拼贴语法、`CheckerRuleRegistry`），实测动态挂载第 2 模块后既有模式 A 世界生成与重开 100% 逐位不变 |
-| **首期专题范围** | 高山高寒综合区域沿用 `geolab:glaciated_alpine` 身份。六个子系统保留原有主判断树，增加中性峰脊、流水谷和冰斗盆地证据分支。见[第一批逐项验收及限制](PLAYTEST-0.4.0-v6.12.md)。大型冰川流域和跨窗口水沙收支仍待完成。 |
-| **生成器与身份 / Generation** | `geolab:v6_scientific_terrain`，容器 `Y=-2048..6143`，海平面 `-1024`。新世界[格式 12](../../src/main/java/com/geolab/worldgen/v6/core/V6WorldIdentity.java)分离古冰蚀与现代供冰，按山体骨架构建区域谷网，独立核查基岩阻隔和本柱净冰。New worlds use `/terrain-12`. Existing worlds retain formats 1–11. [薄冰接触机制](PLAYTEST-0.4.0-v6.11.md)及以下既往专题样本按原格式复现。 |
+| **首期专题范围** | 高山高寒综合区域沿用 `geolab:glaciated_alpine` 身份。六个子系统保留原有主判断树，增加中性峰脊、流水谷和冰斗盆地证据分支。见[第一批](PLAYTEST-0.4.0-v6.12.md)与[第二批逐项验收及限制](PLAYTEST-0.4.0-v6.14.md)。大型冰川流域和跨窗口水沙收支仍待完成。 |
+| **生成器与身份 / Generation** | `geolab:v6_scientific_terrain`，容器 `Y=-2048..6143`，海平面 `-1024`。新世界[格式 14](../../src/main/java/com/geolab/worldgen/v6/core/V6WorldIdentity.java)区分现代供冰与露天湖盆、调查路径与实际水流，加入雪水转移及岩屑源壁判据。按 G 或输入 `/geolab survey` 切换地貌识别。`/geolab surface` 按实机地表定位。New worlds use `/terrain-14`. Existing worlds retain formats 1–13. 以下既往专题样本按原格式复现。 |
 | **历史冰斗验证 / Earlier cirque evidence** | [逐区块回读](../../src/test/java/com/geolab/worldgen/v6/V6CirqueProjectionTest.java)实测 5 个湖和 3 个干地对照，含跨 512 m 和 2,048 m 接缝的等水位湖。`/geolab locate tarn` 逐米查湖面并另选岩岸，`/geolab explain` 显示沉积和收支。冰腔另按[空气连通性](../../src/main/java/com/geolab/worldgen/v6/carrier/V6IcePortal.java)区分洞口、封闭、无空气与未决。已导出[等比例剖块](figures/section-73.png)，可查[复现坐标、成因和限制](PLAYTEST-0.4.0-v6.8.md)。Checked chunk projections for five tarns and three dry controls, including a lake crossing both domain and pre-batch seams. Tarn search checks the water target and dry shore separately. Local overflow potential only. A true-scale cutaway shows the bed beneath the silt. Ice cavities require a six-face air route to qualify as portals. [退水与分池实验 / Seasonal storage](SEASONAL-WATER.md) 单独试算，不改写存档或生成规则。The experiment preserves generated terrain. [冰体追踪 / Connected ice](ICE-BODIES.md) 扣除冰下空气和水。Ice volumes exclude basal voids and water. |
 | **历史冰体采样 / Earlier ice survey** | [同格网对照](ICE-GRID.md)以 1,734 点命中 47 个独立冰体。四个符合面积范围的冰体平均比参照厚 2.73 m。另加两组已有案例后，7 个适用冰体中有 1 个偏薄，平均差 +2.15 m。The grid survey checks shared ice faces and external rings. The reference remains an independent comparison. |
-| **游戏验收 / Native checks** | `verifyV6All jar`、独立服务端存档重开与 200 刻流体核查通过。测试坐标、客户端记录和产品 SHA-256 见 [V6.12 试玩说明](PLAYTEST-0.4.0-v6.12.md)。See the playtest report for sample sizes, receipts and limitations. |
+| **游戏验收 / Native checks** | `verifyV6All jar`、独立服务端存档重开与 200 刻流体核查通过。测试坐标、客户端记录和产品 SHA-256 见 [V6.14 试玩说明](PLAYTEST-0.4.0-v6.14.md)。See the playtest report for sample sizes, receipts and limitations. |
 
 ---
 

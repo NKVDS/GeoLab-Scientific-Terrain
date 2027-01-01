@@ -9,17 +9,21 @@ allprojects { project ->
     project.afterEvaluate {
         def props = project.providers
         def runId = props.gradleProperty('v6ClientRunId').getOrElse('')
+        def reopen = props.gradleProperty('v6ClientReopen').getOrElse('')
+        if (!reopen.isEmpty() && !(reopen ==~ /[A-Za-z0-9_-]{1,64}/))
+            throw new GradleException('Invalid client fixture ID')
         def heap = props.gradleProperty('v6ClientHeapMiB').getOrElse('3072')
         def seed = props.gradleProperty('v6ClientSeed').getOrElse('73')
         def valleySurvey = props.gradleProperty('v6ClientValleySurvey').getOrElse('false') == 'true'
-        def format = props.gradleProperty('v6ClientFormat').getOrElse('12')
-        if (!(format in (3..12).collect { it.toString() })) throw new GradleException('Expected client terrain format 3 through 12')
+        def format = props.gradleProperty('v6ClientFormat').getOrElse('14')
+        if (!(format in (3..14).collect { it.toString() })) throw new GradleException('Expected client terrain format 3 through 14')
         def flight = props.gradleProperty('v6ClientFlightSeconds').getOrElse('30')
         def distance = props.gradleProperty('v6ClientRenderDistance').getOrElse('12')
         def simulation = props.gradleProperty('v6ClientSimulationDistance').getOrElse('5')
         def cap = props.gradleProperty('v6ClientExpectedCap').getOrElse('8')
         def jarProperty = props.gradleProperty('v6ClientProductJar').getOrElse('')
         def dhProperty = props.gradleProperty('v6ClientDhJar').getOrElse('')
+        def xaeroProperty = props.gradleProperty('v6ClientXaeroJar').getOrElse('')
         def collector = props.gradleProperty('v6ClientCollector').getOrElse('G1')
         if (!(collector in ['G1', 'Z']))
             throw new GradleException('v6ClientCollector must be G1 or Z')
@@ -53,6 +57,18 @@ allprojects { project ->
                     || externalProduct.toRealPath() != externalProduct)
                 throw new GradleException('v6ClientProductJar must be a real, workspace-relative JAR: '
                         + jarProperty + ' resolved to ' + externalProduct + ' under ' + workspace)
+        }
+        Path xaero = null
+        if (!xaeroProperty.isEmpty()) {
+            def relative = Path.of(xaeroProperty)
+            xaero = workspace.resolve(relative).normalize()
+            if (relative.isAbsolute() || !xaero.startsWith(workspace)
+                    || !Files.isRegularFile(xaero, LinkOption.NOFOLLOW_LINKS) || xaero.toRealPath() != xaero)
+                throw new GradleException('Expected a workspace-relative Xaero test JAR')
+            new java.util.zip.ZipFile(xaero.toFile()).withCloseable { archive ->
+                if (!archive.getEntry('xaero/map/teleport/MapTeleporter.class'))
+                    throw new GradleException('No Xaero World Map teleporter')
+            }
         }
         Path distantHorizons = null
         if (!dhProperty.isEmpty()) {
@@ -106,12 +122,31 @@ allprojects { project ->
                     throw new GradleException('Client trial already exists: ' + root)
                 Files.createDirectories(root.parent)
                 Files.createDirectory(root)
+                if (!reopen.isEmpty()) {
+                    def original = root.parent.resolve(reopen).resolve('saves/V6ClientQA')
+                    if (original.toRealPath() != original || !Files.isRegularFile(original.resolve('level.dat')))
+                        throw new GradleException('Missing saved QA world')
+                    Files.walk(original).withCloseable { tree ->
+                        tree.forEach { source ->
+                            if (source.toRealPath() != source) throw new GradleException('Redirected QA file')
+                            def destination = root.resolve('saves/V6ClientQA').resolve(original.relativize(source))
+                            if (Files.isDirectory(source)) Files.createDirectories(destination)
+                            else if (source.fileName.toString() != 'session.lock') Files.copy(source, destination)
+                        }
+                    }
+                }
                 def mods = Files.createDirectory(root.resolve('mods'))
                 def candidate = product()
                 def companion = qaJar.get().archiveFile.get().asFile.toPath()
                 Files.copy(candidate, mods.resolve(candidate.fileName))
                 Files.copy(companion, mods.resolve(companion.fileName))
                 if (distantHorizons != null) Files.copy(distantHorizons, mods.resolve(distantHorizons.fileName))
+                if (xaero != null) {
+                    Files.copy(xaero, mods.resolve(xaero.fileName))
+                    // Xaero 1.47.2 uses deprecated logoFile entries. Keep the warnings in the log.
+                    Files.writeString(Files.createDirectory(root.resolve('config')).resolve('neoforge-client.toml'),
+                            'showLoadWarnings = false\n')
+                }
                 Files.writeString(root.resolve('options.txt'), '''onboardAccessibility:false
 pauseOnLostFocus:false
 skipMultiplayerWarning:true
@@ -132,6 +167,7 @@ inactivityFpsLimit:"minimized"
             jvmArgument '-Xlog:gc*,safepoint:file=gc-client.log:time,uptime,level,tags'
             systemProperty 'geolab.v6ClientQa', 'true'
             systemProperty 'geolab.v6ClientValleySurvey', Boolean.toString(valleySurvey)
+            systemProperty 'geolab.v6ClientReopen', Boolean.toString(!reopen.isEmpty())
             systemProperty 'geolab.v6ClientRunId', runId
             systemProperty 'geolab.v6ClientSeed', seed
             systemProperty 'geolab.v6ClientFlightSeconds', flight
@@ -156,11 +192,15 @@ inactivityFpsLimit:"minimized"
                 def stagedProduct = mods.resolve(candidate.fileName)
                 def stagedQa = mods.resolve(companion.fileName)
                 if (!Files.isRegularFile(stagedProduct) || !Files.isRegularFile(stagedQa)
-                        || mods.toFile().listFiles().size() != (distantHorizons == null ? 2 : 3)
+                        || mods.toFile().listFiles().size() != (distantHorizons == null ? 2 : 3) + (xaero == null ? 0 : 1)
                         || digest(stagedProduct) != digest(candidate) || digest(stagedQa) != digest(companion))
                     throw new GradleException('Client run has missing or unexpected staged JARs')
                 if (distantHorizons != null && digest(mods.resolve(distantHorizons.fileName)) != digest(distantHorizons))
                     throw new GradleException('Client compatibility run has mismatched Distant Horizons JAR')
+                if (xaero != null && digest(mods.resolve(xaero.fileName)) != digest(xaero))
+                    throw new GradleException('Client compatibility run has mismatched Xaero JAR')
+                ext.xaeroSha = xaero == null ? 'absent' : digest(xaero)
+                systemProperty 'geolab.v6ClientXaeroSha', ext.xaeroSha
                 ext.productSha = digest(stagedProduct)
                 ext.qaSha = digest(stagedQa)
                 ext.startedAt = System.currentTimeMillis()
@@ -191,6 +231,8 @@ inactivityFpsLimit:"minimized"
                         || receipt.getProperty('distant_horizons') != (distantHorizons == null ? 'absent' : 'present')
                         || receipt.getProperty('dh_guard_active') != Boolean.toString(distantHorizons != null)
                         || receipt.getProperty('dh_sha256') != ext.dhSha
+                        || receipt.getProperty('xaero_sha256') != ext.xaeroSha
+                        || (xaero != null && receipt.getProperty('xaero_surface_verified') != 'true')
                         || !receipt.getProperty('generation_identity', '').endsWith('/terrain-' + format)
                         || receipt.getProperty('sampled_relief_m', '0').toInteger() < 600
                         || receipt.getProperty('flight_samples', '0').toInteger() < 100

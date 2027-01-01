@@ -1,4 +1,8 @@
 {
+  "geolab.survey.mode.0": "Survey hidden",
+  "geolab.survey.mode.1": "Compact survey",
+  "geolab.survey.mode.2": "Detailed survey",
+  "key.geolab.field_survey": "GeoLab field survey (compact / detailed / hidden)",
   "geolab.terrain_config.directory.root": "Regions",
   "geolab.terrain_config.directory.cold": "Cold",
   "geolab.terrain_config.directory.alpine": "Alpine",

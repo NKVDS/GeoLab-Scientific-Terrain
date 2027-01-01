@@ -1,4 +1,8 @@
 {
+  "geolab.survey.mode.0": "地貌识别已隐藏",
+  "geolab.survey.mode.1": "地貌识别 · 精简",
+  "geolab.survey.mode.2": "地貌识别 · 详细",
+  "key.geolab.field_survey": "GeoLab 地貌识别（精简 / 详细 / 隐藏）",
   "geolab.terrain_config.directory.root": "区域目录",
   "geolab.terrain_config.directory.cold": "高寒",
   "geolab.terrain_config.directory.alpine": "高山",

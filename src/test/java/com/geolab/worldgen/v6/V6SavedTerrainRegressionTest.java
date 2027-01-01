@@ -32,7 +32,10 @@ public final class V6SavedTerrainRegressionTest {
             "4036e00c01a3a9b99d15be8003e7c1ccd2f2dc9388c5e069e8a8393f6a62f87a",
             "bafd7971d4730d4a2bcb100bb5a83ee8fbad4e1806f94165956c27723dc3bb55",
             "4df5334b320491f402d14691eb9566b1d88d397b2286c6d186c9b502963afd8b",
-            "7ffb7a1eb41db9ae544c3999a668207f813470eb4aaf060ba0f1245022e00a54"
+            "7ffb7a1eb41db9ae544c3999a668207f813470eb4aaf060ba0f1245022e00a54",
+            "553a9a18ab7d7fe25bce835859a5cbb573afab36b8bc98254bb5d52cd7ed0b44",
+            // V6.13 playtest JAR 59d4a355, before closing the slope budgets.
+            "3db4f01a36a7f8e0247960934c277f58c76ee86aa1985c202670e87b274027f3"
     };
 
     private V6SavedTerrainRegressionTest() {}
@@ -90,10 +93,19 @@ public final class V6SavedTerrainRegressionTest {
                     sample(out, registry, format, 51_338, "Dc", 43, "Im-C", "w", RANGE,
                             503, -695, 529, -703);
                 }
+                // Format 12 reference captured before changing the generator at 30c9176.
+                if (format >= V6WorldIdentity.REGIONAL_LANDFORMS_VERSION) {
+                    sample(out, registry, format, -164967214050149781L, "F", 70, "Im-B", "f", PLATEAU,
+                            -3467, -700, -3445, -709, -3600, -295, -3031, -1216, -481, -584, -3742, -1084);
+                    sample(out, registry, format, 73, "Dc", 42.5, "Im-B", "w", RANGE,
+                            -195, 82, -840, -720, -275, -219, -144, 48);
+                    sample(out, registry, format, 73, "Dc", 43, "Im-C", "w", RANGE, 1378, 1122, 1319, 1123);
+                }
             }
             String actual = HexFormat.of().formatHex(digest.digest());
             System.out.println("format=" + format + " columns="
-                    + (format >= V6WorldIdentity.ICE_MARGIN_SUPPORT_VERSION ? 11776
+                    + (format >= V6WorldIdentity.REGIONAL_LANDFORMS_VERSION ? 14848
+                            : format >= V6WorldIdentity.ICE_MARGIN_SUPPORT_VERSION ? 11776
                     : format >= V6WorldIdentity.BASAL_OPENINGS_VERSION ? 9728
                     : format >= V6WorldIdentity.VALLEY_ICE_PROFILE_VERSION ? 7680
                     : format == V6WorldIdentity.CIRQUE_BASINS_VERSION ? 5632 : 3072) + " sha256=" + actual);

@@ -23,12 +23,12 @@ public enum AlpineSituation {
             BoundaryPortContract.maskOf(GrainClass.BEDROCK_MONOLITH, GrainClass.ANGULAR_BOULDER_TALUS)),
     TALL_NARROW_MONOLITH_HORN(
             "SUMMIT_AND_CREST", "tall_narrow_monolith_horn",
-            "花岗/石英岩高耸窄岩塔峰", BaseLevelRegime.OROGENIC_HIGH_RELIEF,
+            "高耸窄岩塔峰", BaseLevelRegime.OROGENIC_HIGH_RELIEF,
             BoundaryPortContract.maskOf(HydroCryoPhase.SOLID_ACTIVE_ICE, HydroCryoPhase.DRY_EPHEMERAL),
             BoundaryPortContract.maskOf(GrainClass.BEDROCK_MONOLITH, GrainClass.ANGULAR_BOULDER_TALUS)),
     LOW_STOCKY_POLYHEDRAL_HORN(
             "SUMMIT_AND_CREST", "low_stocky_polyhedral_horn",
-            "宽基多面变质沉积岩角峰", BaseLevelRegime.OROGENIC_HIGH_RELIEF,
+            "宽基多面角峰", BaseLevelRegime.OROGENIC_HIGH_RELIEF,
             BoundaryPortContract.maskOf(HydroCryoPhase.SOLID_ACTIVE_ICE, HydroCryoPhase.DRY_EPHEMERAL),
             BoundaryPortContract.maskOf(GrainClass.BEDROCK_MONOLITH, GrainClass.ANGULAR_BOULDER_TALUS)),
     LOW_GLACIATION_BROAD_SUMMIT_CAP(

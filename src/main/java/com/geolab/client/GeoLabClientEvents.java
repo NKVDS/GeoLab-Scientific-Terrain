@@ -99,6 +99,11 @@ public final class GeoLabClientEvents {
 
     public static void registerCommands(RegisterClientCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("geolab")
+                .then(Commands.literal("survey").executes(c -> {
+                    if (com.geolab.client.gui.FieldSurveyHud.cycleMode()) return 1;
+                    c.getSource().sendFailure(Component.literal("地貌识别需要已连接的 V6 主世界。"));
+                    return 0;
+                }))
                 .then(Commands.literal("planet")
                         .executes(c -> {
                             PlanetaryHeaderBanner.trigger();

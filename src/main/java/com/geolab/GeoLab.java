@@ -35,6 +35,7 @@ public class GeoLab {
         modEventBus.addListener(com.geolab.worldgen.height.TallTransportNetworkRegistration::registerPayloads);
         modEventBus.addListener(com.geolab.worldgen.height.TallTransportNetworkRegistration::registerConfigurationTask);
         modEventBus.addListener(com.geolab.worldgen.v5.S2PlanetaryHudSync::registerPayloads);
+        modEventBus.addListener(com.geolab.worldgen.v6.carrier.V6FieldSurvey::register);
         NeoForge.EVENT_BUS.addListener(com.geolab.worldgen.v5.S2PlanetaryHudSync::onPlayerLoggedIn);
         if (Boolean.getBoolean("geolab.runtimeAudit")) {
             NeoForge.EVENT_BUS.addListener(AlpineRuntimeAudit::onStarted);

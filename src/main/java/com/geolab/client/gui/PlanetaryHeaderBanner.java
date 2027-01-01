@@ -67,6 +67,8 @@ public final class PlanetaryHeaderBanner {
         return pinned;
     }
 
+    public static boolean visible() { return syncedIdentity.active() && (pinned || timer > 0); }
+
     public static S2PlanetaryHudPayload currentIdentity() {
         return syncedIdentity;
     }
