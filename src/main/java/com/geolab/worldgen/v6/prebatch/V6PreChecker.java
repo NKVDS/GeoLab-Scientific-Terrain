@@ -79,7 +79,7 @@ public final class V6PreChecker {
         // A negative modern ice budget is a valid climatic end member in format 12.
         if (RegionalLandscape.from(bus) != null) {
             RegionalLandscape.verifyTile(tile, sink);
-            return;
+            if (RegionalLandscape.from(bus).relief()==null || !sink.isEmpty()) return;
         }
         for (int gz = 0; gz < FrozenPreBatchTile.GRID_DIM; gz += 2) {
             int wz = tile.cellCenterZ(gz);
@@ -119,8 +119,13 @@ public final class V6PreChecker {
             FrozenPreBatchTile tile,
             List<Violation> sink
     ) {
-        if (!envelope.requiresSufficientReliefAboveEla()) return;
         FoundationFieldBus bus = tile.fieldBus();
+        var landscape=RegionalLandscape.from(bus);
+        if (landscape!=null && landscape.relief()!=null) {
+            checkCatchments(tile,landscape.relief(),sink);
+            return;
+        }
+        if (!envelope.requiresSufficientReliefAboveEla()) return;
         double maxSummitCapableM = Double.NEGATIVE_INFINITY;
         double minLocalElaM = Double.POSITIVE_INFINITY;
         for (int gz = FrozenPreBatchTile.HALO_CELLS; gz < FrozenPreBatchTile.HALO_CELLS + FrozenPreBatchTile.CORE_CELLS; gz++) {
@@ -139,6 +144,43 @@ public final class V6PreChecker {
                     tile.windowMinX(), tile.windowMinZ(),
                     "Max summit capability " + maxSummitCapableM + "m too far below ELA " + minLocalElaM + "m",
                     AdjustmentDirective.CLAMP_ENVELOPE_AND_RECHECK));
+        }
+    }
+
+    // A cold or arid massif may legitimately lack modern ice. Verify the actual
+    // structural divides and receiving beds instead of imposing a modern ELA.
+    private static void checkCatchments(FrozenPreBatchTile tile,CatchmentRelief relief,List<Violation> sink) {
+        int start=FrozenPreBatchTile.HALO_CELLS;
+        int end=start+FrozenPreBatchTile.CORE_CELLS;
+        for (int j=start;j<end;j++) for (int i=start;i<end;i++) {
+            int x=tile.cellCenterX(i),z=tile.cellCenterZ(j);
+            int s=relief.station(x,z);
+            var fold=relief.foldAt(x,z);
+            var a=relief.axis(fold,s);
+            var b=relief.axis(fold,s+Integer.compare(a.low(),s));
+            var branch=relief.inlet(fold,s);
+            boolean valid=fold.left()<fold.low() && fold.low()<fold.right()
+                    && a.elevationM()>=b.elevationM() && b.elevationM()>=a.baseM()
+                    && Double.isFinite(a.elevationM()) && a.widthM()>0;
+            if (branch!=null) {
+                int mouth=branch.mouth().s();
+                int mt=(int)Math.round(branch.mouth().centre());
+                int mx=relief.x(mouth,mt),mz=relief.z(mouth,mt);
+                var receiver=relief.at(mx,mz);
+                int t=(int)Math.round(branch.mouth().centre()+branch.side()*fold.span(fold.low()+branch.side())*0.53);
+                double flank=tile.fieldBus().crustAt(relief.x(mouth,t),relief.z(mouth,t)).isostaticBaseElevationM();
+                valid &= branch.saddle().left()<mouth && mouth<branch.saddle().right()
+                        && branch.reach()<fold.span(fold.low()+branch.side())
+                        && flank>branch.mouth().elevationM() && branch.climb(branch.reach())>0
+                        && receiver!=null && receiver.axis().transverse().low()==fold.low()
+                        && receiver.valleyM()<=branch.mouth().elevationM();
+            }
+            if (!valid) {
+                sink.add(new Violation("PC-02-CATCHMENT", "structural_drainage",x,z,
+                        "Divide, contributing flank or receiving valley is inconsistent",
+                        AdjustmentDirective.FATAL_UNRECOVERABLE));
+                return;
+            }
         }
     }
 

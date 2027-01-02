@@ -113,9 +113,13 @@ public final class V6RuntimeSafetyVerificationTest {
         var hydrography=withVersion(id,V6WorldIdentity.HYDROGRAPHY_VERSION);
         check(hydrography.generationIdentity().equals(old.generationIdentity() + "/terrain-16")
                 && hydrography.usesHydrography() && !hydrography.usesRangeNetwork(),"Format 16 water and exposure");
-        check(id.generationIdentity().equals(old.generationIdentity() + "/terrain-17") && id.usesRangeNetwork(),
+        var ranges=withVersion(id,V6WorldIdentity.RANGE_NETWORK_VERSION);
+        check(ranges.generationIdentity().equals(old.generationIdentity() + "/terrain-17")
+                && ranges.usesRangeNetwork() && !ranges.usesCatchmentJudgment(),
                 "Format 17 range network and vegetation");
-        for (var version : new V6WorldIdentity[]{old, revised, reaches, crowns, valley, diverse, structural, basin, valleyIce, basal, margins, regional, surface, transfers, watersheds, hydrography, id}) {
+        check(id.generationIdentity().equals(old.generationIdentity()+"/terrain-18") && id.usesCatchmentJudgment(),
+                "Format 18 shared catchment decisions");
+        for (var version : new V6WorldIdentity[]{old, revised, reaches, crowns, valley, diverse, structural, basin, valleyIce, basal, margins, regional, surface, transfers, watersheds, hydrography, ranges, id}) {
             var data = new CompoundTag();
             V6WorldNbt.write(data, version);
             check(V6WorldNbt.read(data).orElseThrow().equals(version), "NBT must preserve the exact terrain version");

@@ -70,7 +70,7 @@ final class V6RangeAudit {
     }
 
     private static void benchmark() {
-        for (int version:new int[]{16,17,17,16}) {
+        for (int version:new int[]{17,18,18,17}) {
             var engine=engine(-3788939384591287680L,version);
             long start=System.nanoTime();
             long fingerprint=0;

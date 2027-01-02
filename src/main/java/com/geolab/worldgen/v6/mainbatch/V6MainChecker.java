@@ -72,6 +72,7 @@ public final class V6MainChecker {
         rules.add(V6MainChecker::checkMc02And05DomainContinuityAndBounds);
         rules.add(V6MainChecker::checkMc03And04DomainColumnsAndModuleRules);
         rules.add(V6MainChecker::checkMc01And02ProvedConnections);
+        rules.add(V6FluvialGate::domain);
         return CheckerRuleRegistry.runMainChecks(attempt, domain, rules);
     }
 

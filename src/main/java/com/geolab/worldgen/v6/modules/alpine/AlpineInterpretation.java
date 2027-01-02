@@ -147,8 +147,18 @@ public final class AlpineInterpretation {
             var bus=engine.fieldBusForBlock(x,z);
             var frame=com.geolab.worldgen.v6.prebatch.RegionalLandscape.from(bus);
             var ranges=frame.ranges();
-            var p=ranges.at(x,z);
-            if (p!=null && p.floor()) {
+            var p=ranges==null ? null : ranges.at(x,z);
+            var valley=frame.relief()==null ? null : frame.relief().at(x,z);
+            if (valley!=null && valley.floor()) {
+                var info=AlpineReach.evidence(bus,frame.relief(),valley);
+                var a=valley.axis();
+                var target=valley.lateral() ? valley.inlet().mouth() : frame.relief().axis(a.transverse(),a.low());
+                int t=(int)Math.round(target.centre());
+                lines.add("· [山谷] "+(valley.lateral()?"汇口":"低地")+" ("
+                        +frame.relief().x(target.s(),t)+","+frame.relief().z(target.s(),t)+") · "
+                        +info.feed().label+" · "+info.supply().label);
+                if (c.situationId().endsWith("flood_plain")) lines.add("· 缓坡可受洪水漫淹，细粒沉积厚 "+c.depositThicknessBlocks()+" m");
+            } else if (p!=null && p.floor()) {
                 var evidence=AlpineRunoff.region(bus,ranges,p);
                 var target=p.branch() ? ranges.axis(p.axis().belt(),p.junction().station())
                         : ranges.axis(p.axis().belt(),p.axis().low());

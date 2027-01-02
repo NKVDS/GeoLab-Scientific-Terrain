@@ -39,6 +39,7 @@ public final class RegionalLandscape {
     private final double normalX, normalZ, offset;
     private final ValleyNetwork network;
     private final RangeNetwork ranges;
+    private final CatchmentRelief relief;
 
     RegionalLandscape(V6GeophysicalFieldSampler fields, PlanetaryClimateSample reference) {
         this.fields = fields;
@@ -48,9 +49,10 @@ public final class RegionalLandscape {
         plateau = "ELEVATED_ALPINE_PLATEAU".equals(style) || "BROAD_OROGENIC_BELT".equals(style);
         double direction = Math.atan2(reference.windV(), reference.windU())
                 + 0.50 * (unitDouble(mix64(seed ^ 0xB00C1L)) - 0.5);
-        ranges = fields.identity().usesRangeNetwork() ? new RangeNetwork(fields,plateau,faultBlocks) : null;
-        normalX = ranges == null ? Math.cos(direction) : ranges.normalX();
-        normalZ = ranges == null ? Math.sin(direction) : ranges.normalZ();
+        relief = fields.identity().usesCatchmentJudgment() ? new CatchmentRelief(fields,plateau,faultBlocks) : null;
+        ranges = relief==null && fields.identity().usesRangeNetwork() ? new RangeNetwork(fields,plateau,faultBlocks) : null;
+        normalX = relief!=null ? relief.normalX() : ranges == null ? Math.cos(direction) : ranges.normalX();
+        normalZ = relief!=null ? relief.normalZ() : ranges == null ? Math.sin(direction) : ranges.normalZ();
         offset = 560 * (unitDouble(mix64(seed ^ 0xB00C2L)) - 0.5);
         network = new ValleyNetwork(this);
     }
@@ -63,9 +65,12 @@ public final class RegionalLandscape {
     public boolean plateau() { return plateau; }
     public ValleyNetwork network() { return network; }
     public RangeNetwork ranges() { return ranges; }
+    public CatchmentRelief relief() { return relief; }
+    public boolean structural() { return ranges!=null || relief!=null; }
 
     // A warped family of upthrown blocks. The steep front faces the reference wind.
     public double faultDistanceM(double x, double z) {
+        if (relief!=null) return relief.faultDistance(x,z);
         double station = x * normalX + z * normalZ + offset
                 + 390 * gradientNoise2D(seed ^ 0xB00C3L, x / 2900, z / 2900)
                 + 720 * gradientNoise2D(seed ^ 0xB00C4L, x / 6900, z / 6900);
@@ -80,14 +85,18 @@ public final class RegionalLandscape {
         if (!faultBlocks) return 0;
         double d = faultDistanceM(x, z);
         double throwM = 240 + 105 * gradientNoise2D(seed ^ 0xB00C5L, x / 1550, z / 1550);
+        if (relief!=null) {
+            double support=relief.support(x,z);
+            return throwM*smoothRamp(-125,125,d)*smoothRamp(0.29,0.76,support);
+        }
         return throwM * (smoothRamp(-125, 125, d) - smoothRamp(175, 3160, d));
     }
 
     double crustFraction(double x, double z, double inherited) {
         double range = gradientNoise2D(seed ^ 0xBC0A12L,
                 (x * normalX + z * normalZ) / 1750, (z * normalX - x * normalZ) / 6250);
-        if (ranges != null) {
-            double load = ranges.support(x,z);
+        if (structural()) {
+            double load = relief!=null ? relief.support(x,z) : ranges.support(x,z);
             double span = fields.envelope().maxIsostaticBaseM() - fields.envelope().minIsostaticBaseM();
             double fault = faultBlocks ? stratalOffsetM(x,z)/span : 0;
             return (plateau ? 0.40 : 0.24) + (plateau ? 0.24 : 0.42)*load + fault
@@ -117,6 +126,15 @@ public final class RegionalLandscape {
         // Suppress secondary centres in intermontane lowlands. A seed cell need not
         // grow an independent high summit when the orogenic support is weak.
         double relief = 235 + 385 * variance + 490 * hierarchy + 80 * stress.thrustProximity();
+        if (this.relief!=null) {
+            double spine=this.relief.support(x,z);
+            double compression=stress.compressiveIntensity();
+            double cohesion=smoothRamp(0.12,0.69,spine+0.28*hierarchy+0.22*compression);
+            // A sample nucleus in a structural low need not develop a summit.
+            double rockSupport=smoothRamp(74,238,fields.lithologyAt(ix,
+                    (int)Math.round(fields.crustAt(ix,iz).isostaticBaseElevationM()),iz).ucsMpa());
+            relief*=0.44+cohesion*(0.48+0.14*compression+0.12*rockSupport);
+        }
         if (plateau) relief *= 0.61;
         if (faultBlocks) relief = relief * 0.54 + 0.38 * stratalOffsetM(x, z);
         if (ranges != null) {
@@ -261,6 +279,10 @@ public final class RegionalLandscape {
         }
         double tie = 0.05 * unitDouble(hashCoords(seed ^ 0xDA60_71E3L, x, z));
         double potential = base + support + tie;
+        if (relief!=null) {
+            var p=relief.at(x,z);
+            return p==null ? potential : p.bed(potential);
+        }
         var valley = ranges == null ? null : ranges.at(x,z);
         return valley == null ? potential : valley.bed(potential);
     }

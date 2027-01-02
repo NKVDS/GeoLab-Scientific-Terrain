@@ -44,7 +44,76 @@ public final class AlpineLakeTree {
         return Math.pow(10.0, logPermeability) * (1000 * 9.81 / 0.0015) * 31_557_600.0 * head / (20.0 + head);
     }
 
-    record Patch(int floorY, Forcing forcing, double evaporation, double runoff) {}
+    record Patch(int floorY, Forcing forcing, double evaporation, double runoff, int accessY) {
+        Patch(int floorY,Forcing forcing,double evaporation,double runoff) {
+            this(floorY,forcing,evaporation,runoff,floorY);
+        }
+    }
+
+    // Bin once by actual sediment top. Evaluate each newly submerged strip,
+    // including a permeable shelf that may fall dry at the next lower stage.
+    static Stage fromShorelines(Patch[] bed,int sill,int bottom,Budget catchment,boolean frozen) {
+        int depth=sill-bottom;
+        int[] cells=new int[depth],fractures=new int[depth],drains=new int[depth];
+        int[] intake=new int[depth];
+        int thaw=0,humid=0,arid=0,hot=0;
+        for (var patch:bed) {
+            int i=patch.accessY-bottom;
+            if (i<0 || i>=depth || patch.floorY<bottom || patch.floorY>patch.accessY)
+                throw new IllegalArgumentException("Invalid floor or crossing in surveyed basin");
+            intake[i]+=patch.accessY-patch.floorY;
+            cells[i]++;
+            var f=patch.forcing;
+            if (f.precipitationM()>0) thaw++;
+            if (f.moistureIndex()>20) humid++;
+            if (f.moistureIndex()<-20) arid++;
+            if (f.temperatureC()+f.annualAmplitudeC()>9 && f.moistureIndex()<0) hot++;
+            if (f.permeabilityLog10()>-13) fractures[i]++;
+            if (f.karst() && f.permeabilityLog10()>-12 || f.permeabilityLog10()>-11.7) drains[i]++;
+        }
+        int area=0,porous=0,karst=0,volume=0,retained=0,wet=0,level=bottom;
+        Control reason=frozen ? Control.FROST : Control.SILL;
+        for (int i=0;i<depth;i++) {
+            area+=cells[i];
+            porous+=fractures[i];
+            karst+=drains[i];
+            volume+=area+intake[i];
+            if (area==0) continue;
+            int shore=bed.length-area;
+            boolean fed=catchment.runoffAreaM2()+shore>=area && arid*2<bed.length;
+            boolean recharge=humid*2>=bed.length && thaw>0;
+            if (thaw==0) {
+                reason=frozen ? Control.FROST : Control.INTERMITTENT;
+                break;
+            }
+            if (!frozen) {
+                boolean bypass=karst*2>=area && (!recharge || !fed);
+                boolean leaky=porous*2>=area && (!fed || !recharge && i>0);
+                if (bypass || leaky || karst*3>area && i>0) {
+                    reason=Control.SEEPAGE;
+                    break;
+                }
+                if (hot*2>=bed.length && !fed) { reason=Control.EVAPORATION; break; }
+                if (arid*2>=bed.length && !recharge && catchment.runoffAreaM2()<area) {
+                    reason=Control.INTERMITTENT;
+                    break;
+                }
+            }
+            level=bottom+i+1;
+            wet=area;
+            retained=volume;
+        }
+        var supply=thaw==0 ? AlpineRunoff.Supply.DRY : arid*2>=bed.length
+                ? AlpineRunoff.Supply.PULSE : humid*2>=bed.length && catchment.runoffAreaM2()>wet
+                ? AlpineRunoff.Supply.STREAM : AlpineRunoff.Supply.BROOK;
+        if (level==bottom) {
+            boolean damp=thaw>0 && catchment.runoffAreaM2()>0 && reason!=Control.SEEPAGE;
+            return new Stage(damp ? Storage.WET_FLOOR : Storage.DRY,Integer.MIN_VALUE,
+                    0,0,0,Budget.EMPTY,sill,reason,supply);
+        }
+        return new Stage(level==sill ? Storage.SPILL : Storage.SUBSILL,level,wet,retained,
+                level-bottom,Budget.EMPTY,sill,reason,supply);
+    }
 
     /** Classify the catchment once. The measured depth distribution only projects the selected stage. */
     static Stage byEvidence(Patch[] bed,int sill,int bottom,Budget catchment,boolean frozen) {

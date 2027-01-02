@@ -121,6 +121,7 @@ public final class FrozenPreBatchTile {
     public long estimatedBytes() {
         var frame=RegionalLandscape.from(fieldBus);
         return 64L*1024 + (frame==null ? 0 : RegionalLandscape.CACHE_BYTES)
-                + (frame!=null && frame.ranges()!=null ? 320L*1024 : 0);
+                + (frame!=null && frame.ranges()!=null ? 320L*1024 : 0)
+                + (frame!=null && frame.relief()!=null ? 640L*1024 : 0);
     }
 }

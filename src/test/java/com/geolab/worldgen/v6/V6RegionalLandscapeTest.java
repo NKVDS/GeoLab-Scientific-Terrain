@@ -143,7 +143,22 @@ public final class V6RegionalLandscapeTest {
                 }
             }
             check(changed > 3000 && lifted > 3000 && maxStep <= 260, "skeleton geometry lost or discontinuous");
-            check(scarp > 0 && back > 0 && front / scarp > rear / back && rangeSpan > plateauSpan, "wrong structural contrast");
+            // A transect centred on spawn need not cross any fault. Extend across
+            // the entire mapped interfluve before comparing front and back slopes.
+            var structure=fault.landscape().relief();
+            var fold=structure.foldAt(0,0);
+            for (int s=-1024;s<1024;s+=64) for (int t=(int)structure.centre(fold,s);
+                    t<structure.centre(fold,s)+fold.right()-fold.low()+512;t+=32) {
+                int x=structure.x(s,t),z=structure.z(s,t);
+                double distance=Math.abs(fault.landscape().faultDistanceM(x,z));
+                var crust=fault.crustAt(x,z);
+                double gradient=Math.hypot(crust.gradientX(),crust.gradientZ());
+                if (distance<50) { front+=gradient; scarp++; }
+                if (distance>450) { rear+=gradient; back++; }
+            }
+            check(scarp > 0 && back > 0 && front / scarp > rear / back && rangeSpan > plateauSpan,
+                    "wrong structural contrast: "+scarp+" "+back+" "+front/scarp+" "+rear/back
+                            +" span="+rangeSpan+" plateau="+plateauSpan);
             System.out.printf(Locale.ROOT, "REGIONAL_PAIR seed=%d points=4096 faults=%d plateau=%d front/back=%.2f max_step=%.2f%n",
                     seed, changed, lifted, (front / scarp) / (rear / back), maxStep);
         }

@@ -3,6 +3,7 @@ package com.geolab.worldgen.v6.core;
 import com.geolab.worldgen.performance.ByteBudgetSingleFlightCache;
 import com.geolab.worldgen.v6.mainbatch.FrozenSituationDomain;
 import com.geolab.worldgen.v6.mainbatch.V6MainChecker;
+import com.geolab.worldgen.v6.mainbatch.V6FluvialGate;
 import com.geolab.worldgen.v6.modules.alpine.GlaciatedAlpineModule;
 import com.geolab.worldgen.v6.prebatch.FrozenPreBatchTile;
 import com.geolab.worldgen.v6.prebatch.V6PreChecker;
@@ -127,6 +128,7 @@ public final class V6PipelineEngine {
         }
         V6MainChecker.requireValidChunkColumns(cols, domain.module(), (worldX, worldZ) ->
                 domain.synthesizer().expectedUpstreamProvenance(domain.fieldBus(), worldX, worldZ));
+        if (identity.usesCatchmentJudgment()) V6FluvialGate.chunk(domain,cols);
         return cols;
     }
 

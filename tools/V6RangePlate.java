@@ -29,10 +29,10 @@ final class V6RangePlate {
         };
     }
 
-    static void panel(Graphics2D g,int left,String moisture,String season,int x,int z) {
+    static void panel(Graphics2D g,int left,String moisture,String season,int x,int z,long seed,int version,String belt,double latitude) {
         var spec=new V6ClimateDraftSpec("DESIGNATED_SYSTEM",GlaciatedAlpineModule.ID,
-                "Dc",43,moisture,season,"DEEPLY_INCISED_RANGE");
-        var engine=new V6PipelineEngine(spec.resolveIdentity(SEED,REGISTRY,17),REGISTRY);
+                belt,latitude,moisture,season,"DEEPLY_INCISED_RANGE");
+        var engine=new V6PipelineEngine(spec.resolveIdentity(seed,REGISTRY,version),REGISTRY);
         int[] floor=new int[N*N];
         int[] tones=new int[N*N];
         int flow=0,plants=0,ice=0,wet=0;
@@ -58,7 +58,7 @@ final class V6RangePlate {
         }
         g.setColor(new Color(0x263233));
         g.setFont(new Font("SansSerif",Font.BOLD,19));
-        g.drawString("Dc   /   "+moisture+"   /   "+season,left,39);
+        g.drawString("6."+version+"     "+belt+"   /   "+moisture+"   /   "+season+"       X "+x+"   Z "+z,left,39);
         g.setFont(new Font("SansSerif",Font.PLAIN,15));
         g.drawString("Flowing water   "+flow+"      Wet soil   "+wet+"      Plants   "+plants,left,662);
         System.out.println(moisture+" flowing="+flow+" wet="+wet+" plant="+plants+" groundIce="+ice);
@@ -71,9 +71,17 @@ final class V6RangePlate {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setColor(new Color(0xf5f7f5));
         g.fillRect(0,0,image.getWidth(),image.getHeight());
-        panel(g,24,"Im-A","f",x,z);
-        panel(g,624,"Im-D_E","f",x,z);
-        g.drawString("GeoLab 6.17     /     X "+x+"    Z "+z+"     /     288 m per panel     /     North up",24,700);
+        long seed=args.length>=4 ? Long.parseLong(args[3]) : SEED;
+        if (args.length==4 || args.length==6) {
+            panel(g,24,"Im-A","f",x,z,seed,args.length==4 ? 17 : 18,"Do",45);
+            panel(g,624,"Im-A","f",args.length==4 ? x : Integer.parseInt(args[4]),
+                    args.length==4 ? z : Integer.parseInt(args[5]),seed,18,"Do",45);
+        } else {
+            int version=args.length==5 ? Integer.parseInt(args[4]) : 17;
+            panel(g,24,"Im-A","f",x,z,seed,version,"Dc",43);
+            panel(g,624,"Im-D_E","f",x,z,seed,version,"Dc",43);
+        }
+        g.drawString("GeoLab     /     Seed "+seed+"     /     288 m per panel     /     North up",24,700);
         g.fillRect(1098,694,100,3);
         g.drawString("50 m",1047,700);
         g.dispose();

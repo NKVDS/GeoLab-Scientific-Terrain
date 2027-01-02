@@ -136,6 +136,10 @@ public final class CirqueErosion {
                     var reach = frame.ranges().at(x,z);
                     if (reach != null && reach.weight()>0.60) continue;
                 }
+                if (frame!=null && frame.relief()!=null) {
+                    var reach=frame.relief().at(x,z);
+                    if (reach!=null && (reach.edge()<MAX_RADIUS_M || reach.weight()>0.60)) continue;
+                }
                     var s = sample.skeleton();
                     if (s.primarySummitX() != summitX || s.primarySummitZ() != summitZ
                             || s.cirqueBowlAffinity() < 0.51 || s.ridgeCrestAffinity() > 0.48

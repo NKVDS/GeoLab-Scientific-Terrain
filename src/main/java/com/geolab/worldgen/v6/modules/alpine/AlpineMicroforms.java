@@ -48,16 +48,17 @@ final class AlpineMicroforms {
                          double firnSlope,boolean structural) {
         // Both tongue facies share the same ice and debris fields. A one-block
         // lithology contact under the ice must not switch the whole column.
-        if (profile == AlpineIceContact.Profile.WATERSHED && situation == AlpineSituation.CLEAN_RETREATING_ABLATION_TONGUE)
+        if (profile.watershed() && situation == AlpineSituation.CLEAN_RETREATING_ABLATION_TONGUE)
             situation = AlpineSituation.DEBRIS_MANTLED_SEMI_ABLATED_GLACIER;
         return switch (situation) {
             case ACTIVE_VALLEY_GLACIER_TRUNK, CLEAN_RETREATING_ABLATION_TONGUE,
                  DEBRIS_MANTLED_SEMI_ABLATED_GLACIER, GEOTHERMAL_ENHANCED_COLLAPSING_GLACIER ->
                     glacier(situation, c, seed, clastHash, slopeTan, pond, routedIce, profile, firnSlope);
-            case TERMINAL_AND_RECESSIONAL_MORAINE_LOOPS -> moraine(c, seed, clastHash, slopeTan, profile.coupled(),structural);
+            case TERMINAL_AND_RECESSIONAL_MORAINE_LOOPS ->
+                    moraine(c,seed,clastHash,slopeTan,profile,structural);
             case TALUS_CONES_AND_COLLUVIAL_APRONS -> talus(c, seed, clastHash, slopeTan);
             case RELICT_ROCK_GLACIER_TONGUE -> rockGlacier(c, seed, clastHash);
-            case PROGLACIAL_BRAIDED_OUTWASH_HEAD -> outwash(c, seed, slopeTan);
+            case PROGLACIAL_BRAIDED_OUTWASH_HEAD -> outwash(c,seed,slopeTan,profile);
             default -> null;
         };
     }
@@ -83,7 +84,17 @@ final class AlpineMicroforms {
             exposure = AlpineIceContact.valleyExposure(c.skel().cirqueBowlAffinity()) * (1.0 - heat);
         }
         double core = smoothRamp(4.0, 13.0, thicknessM) * exposure;
-        double crevasse = crevasseCutM(seed, progress, cross, warp, slopeTan) * core;
+        boolean responsive=profile==AlpineIceContact.Profile.CATCHMENT;
+        double span=Math.sqrt(thicknessM*halfWidth);
+        double extension=smoothRamp(0.04,0.31,slopeTan)*smoothRamp(0.16,0.52,supply);
+        double along=progress*Math.max(halfWidth,c.skel().cirqueOuterReachM());
+        double crevasse;
+        if (responsive) {
+            double spacing=Math.max(1,span*(0.95-0.5*extension));
+            double stressArc=along+span*(0.29*warp-0.43*transverse*transverse);
+            crevasse=thicknessM*0.32*extension*jitteredRibbon(seed^0xC2E7_455EL,
+                    stressArc,spacing,spacing*0.025,spacing*0.14)*core;
+        } else crevasse=crevasseCutM(seed, progress, cross, warp, slopeTan)*core;
         double meltIncision = 3.8 * runnel * core * smoothRamp(0.33, 0.58, progress);
         double activeInfluence = (1.0 - smoothRamp(0.41, 0.57, progress))
                 * smoothRamp(-500.0, -290.0, c.rawBedElevationM() - c.localElaM())
@@ -93,13 +104,18 @@ final class AlpineMicroforms {
         if (profile.coupled() && c.skel().region() != null) {
             // A steep receiving reach and supported ice are both needed for intersecting fracture bands.
             double step = brokenIceSupport(c.skel().region().valley().grade(), slopeTan, supply, thicknessM);
-            double crossCut = jitteredRibbon(seed ^ 0xBBC190L, cross + 11 * warp, 14, 0.65, 2.8);
-            double transverseCut = jitteredRibbon(seed ^ 0x1FF119L, progress * 550 + 7 * warp, 21, 0.85, 3.7);
+            double crossCut = responsive ? smoothRamp(0.2,0.73,transverse)
+                    *jitteredRibbon(seed^0xBBC190L,cross+along+span*warp,Math.max(1,span),0.55,2.8)
+                    : jitteredRibbon(seed ^ 0xBBC190L, cross + 11 * warp, 14, 0.65, 2.8);
+            double transverseCut = responsive ? crevasse/Math.max(1,thicknessM*0.32)
+                    : jitteredRibbon(seed ^ 0x1FF119L, progress * 550 + 7 * warp, 21, 0.85, 3.7);
             exposedCut = Math.max(exposedCut, Math.min(9, thicknessM * 0.48)
                     * Math.max(crossCut, transverseCut) * core * step);
         }
-        double sideMoraine = line(transverse - 0.64 - 0.07 * warp, 0.018, 0.057)
-                * smoothRamp(0.07, 0.28, progress);
+        double edge=responsive ? 0.84*(1-0.23*AlpineIceContact.limits(c).confinement()
+                -0.14*smoothRamp(0,1,supply)) : 0.64;
+        double sideMoraine = line(transverse-edge-0.07*warp,0.018,0.057)
+                *smoothRamp(0.07,0.28,progress);
         double medialMoraine = routedIce ? 0 : line(transverse - 0.13 - 0.10 * warp, 0.012, 0.041)
                 * smoothRamp(0.47, 0.84, supply)
                 * smoothRamp(0.18, 0.65, c.skel().hangingTributaryAffinity());
@@ -123,7 +139,7 @@ final class AlpineMicroforms {
             case DEBRIS_MANTLED_SEMI_ABLATED_GLACIER -> {
                 double patches = gradientNoise2D(seed ^ 0xDEB2_1501L, c.worldX() / 31.0, c.worldZ() / 31.0);
                 double debrisSupply = 1.0 - smoothRamp(115.0, 190.0, c.bedLitho().ucsMpa());
-                if (profile == AlpineIceContact.Profile.WATERSHED) {
+                if (profile.watershed()) {
                     debrisSupply = 0.55 * smoothRamp(0.36,0.73,progress) + 0.45 * smoothRamp(0.25,0.80,transverse);
                 }
                 double debris = smoothRamp(-0.33, 0.40, patches + 0.40 * debrisSupply);
@@ -131,14 +147,14 @@ final class AlpineMicroforms {
                 cover = (1.0 + 4.0 * mantleMask) * core * smoothRamp(0.08, 0.52, mantleMask);
                 double kettle = pond == null ? 0 : pond.depressionAt(c.worldX(), c.worldZ()) * core;
                 cover *= 1.0 - smoothRamp(0.0, 4.0, kettle);
-                if (profile == AlpineIceContact.Profile.WATERSHED)
+                if (profile.watershed())
                     cover *= 1 - smoothRamp(0.48, 1.25, firnSlope);
                 if (profile.coupled()) {
                     // Format 14 uses the same retained mantle as the annual ice budget.
                     double depth = profile != AlpineIceContact.Profile.COUPLED ? Math.round(cover)
                             : 0.02 * mantleMask + 0.46 * mantleMask * mantleMask;
                     shield = 4.0 * (1.0 - AlpineSurface.debrisMeltFactor(depth)) * core - meltIncision;
-                    if (profile == AlpineIceContact.Profile.WATERSHED)
+                    if (profile.watershed())
                         shield = 2.5 * (1 - AlpineSurface.debrisMeltFactor(cover)) * core * smoothRamp(0, 1, cover)
                                 - Math.max(meltIncision, exposedCut * (1 - smoothRamp(0, 2, cover)));
                 } else {
@@ -238,7 +254,46 @@ final class AlpineMicroforms {
         return new Layers(deposit, depth, rock, rock == null ? 0 : 1, IcePhase.NONE, 0, 0, false);
     }
 
-    private static Layers moraine(AlpinePointContext c, long seed, long clastHash, double slopeTan, boolean coupled,boolean structural) {
+    static boolean moraineCandidate(AlpinePointContext c) {
+        var m=AlpineIceContact.limits(c);
+        double p=c.skel().longitudinalProgress01();
+        return c.skel().region().inheritedScour()>0 && m.former()>m.front()
+                && p>=m.front() && p<=m.former()+m.belt();
+    }
+
+    static boolean outwashCandidate(AlpinePointContext c) {
+        var m=AlpineIceContact.limits(c);
+        return c.skel().longitudinalProgress01()>Math.max(m.front(),m.former()+m.belt())
+                && c.skel().region().inheritedScour()>0 && c.skel().region().valley().grade()<0.28
+                && (c.skel().supraElaIceSupply()>0 || c.skel().region().history().retreat()>0);
+    }
+
+    private static double preservedRidge(AlpinePointContext c,double drift,double supply,double breach) {
+        var s=c.skel();
+        var m=AlpineIceContact.limits(c);
+        double gap=m.former()-m.front();
+        if (gap<=0 || supply<=0) return 0;
+        double cross=s.troughCrossDistM()/s.troughHalfWidthM();
+        double source=supply*(1-0.47*smoothRamp(90,235,c.bedLitho().ucsMpa()));
+        double band=Math.min(m.belt(),gap)*Math.sqrt(source);
+        double arc=s.longitudinalProgress01()+band*(cross*cross+0.24*drift);
+        double end=line(arc-m.former(),band*0.08,band);
+        // A secondary ridge needs a separate bedrock pinning point within
+        // the deglaciated reach. Close or unconfined margins can leave none.
+        double pin=smoothRamp(0.12,0.52,s.region().valley().grade())*m.confinement();
+        double retreat=s.region().history().retreat();
+        double setback=gap*retreat*(0.36+0.44*pin);
+        double inner=setback>band ? pin*line(arc-m.former()+setback,band*0.07,band*0.75) : 0;
+        double lateral=line(cross-0.79+0.19*m.confinement()-0.09*drift,0.02,0.13);
+        double flank=lateral*m.confinement()*smoothRamp(0,band,arc-m.front())
+                *(1-smoothRamp(m.former()-band,m.former()+band,arc));
+        double height=Math.sqrt(s.troughHalfWidthM())*source*(1-breach);
+        return height*Math.max(flank,Math.max(end,inner)*(1-smoothRamp(0.56,0.9,cross)));
+    }
+
+    private static Layers moraine(AlpinePointContext c,long seed,long clastHash,double slopeTan,
+                                  AlpineIceContact.Profile profile,boolean structural) {
+        boolean coupled=profile.coupled();
         double cross = c.skel().troughCrossDistM();
         double width = Math.max(30.0, c.skel().troughHalfWidthM());
         double drift = gradientNoise2D(seed ^ 0x402A_19EL, c.worldX() / 109.0, c.worldZ() / 109.0);
@@ -250,10 +305,11 @@ final class AlpineMicroforms {
             supply = c.skel().region().inheritedScour() * (0.35 + 0.65 * history.retreat());
         }
         double progress = c.skel().longitudinalProgress01();
-        double height = coupled && c.skel().region() != null
+        double height = profile==AlpineIceContact.Profile.CATCHMENT ? preservedRidge(c,drift,supply,breach)
+                : coupled && c.skel().region() != null
                 ? inheritedMoraine(progress, cross / width, drift, supply, breach, c.skel().region().history().retreat())
                 : moraineHeightM(progress, cross / width, drift, supply, breach);
-        if (structural) {
+        if (structural && profile!=AlpineIceContact.Profile.CATCHMENT) {
             double confined=1-smoothRamp(48,106,width);
             double fraction=cross/width;
             double lateral=line(fraction-0.64-0.09*drift,0.025,0.16)
@@ -326,14 +382,24 @@ final class AlpineMicroforms {
                 IcePhase.DEBRIS_MANTLED_ICE_CORE, ice, 0, false);
     }
 
-    private static Layers outwash(AlpinePointContext c, long seed, double slopeTan) {
+    private static Layers outwash(AlpinePointContext c,long seed,double slopeTan,AlpineIceContact.Profile profile) {
         double cross = c.skel().troughCrossDistM();
         double width = Math.max(30.0, c.skel().troughHalfWidthM());
         double channel = runoffThread(seed, c.worldX(), c.worldZ(), cross, width);
         double widthMask = 1.0 - smoothRamp(0.49, 0.81, cross / width);
-        double downstream = smoothRamp(0.84, 0.96, c.skel().longitudinalProgress01());
+        double downstream, capacity;
+        if (profile==AlpineIceContact.Profile.CATCHMENT) {
+            var m=AlpineIceContact.limits(c);
+            double edge=Math.max(m.front(),m.former()+m.belt());
+            downstream=smoothRamp(edge,1,c.skel().longitudinalProgress01());
+            double supply=c.skel().region().inheritedScour()*c.skel().region().history().retreat();
+            capacity=Math.sqrt(width)*supply*(1-m.confinement());
+        } else {
+            downstream=smoothRamp(0.84,0.96,c.skel().longitudinalProgress01());
+            capacity=6;
+        }
         double fan = widthMask * downstream * (1.0 - smoothRamp(0.22, 0.60, slopeTan));
-        int barDepth = (int) Math.round(6.0 * fan * (1.0 - 0.94 * channel));
+        int barDepth = (int) Math.round(capacity * fan * (1.0 - 0.94 * channel));
         if (barDepth <= 0) {
             return new Layers(null, 0, null, 0, IcePhase.NONE, 0, 0, false);
         }

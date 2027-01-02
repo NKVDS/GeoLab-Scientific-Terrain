@@ -8,19 +8,19 @@
 
 ## 0. 当前实时状态卡（Single Live Status Card）
 
-| 维度 | 当前权威事实（[0.4.0-v6.17](../../gradle.properties) 开发版 / development build） |
+| 维度 | 当前权威事实（[0.4.0-v6.18](../../gradle.properties) 开发版 / development build） |
 |---|---|
 | **最高总体精神** | 本总纲及 [`01`–`07`](01-SCIENTIFIC-MATERIALISM-AND-JUDGMENT-PARADIGM.md) V6 主干系列规范（独立完整定义，不依赖已封存旧文档作为执行前提） |
-| **开发分支 / Development branch** | `codex/geolab-alpine-hydrography`，基于[6.16 bea5b87](https://github.com/NKVDS/GeoLab-Scientific-Terrain/commit/bea5b8745d7c2a9205c315f62018caeadf1b32fb)。 |
-| **模型验证 / Model verification** | JDK 25，`java tools/V6Model.java verify` 包含 28 组检查。[历史地形回放](../../src/test/java/com/geolab/worldgen/v6/V6SavedTerrainRegressionTest.java)覆盖格式 1 至 16 共 136,704 柱。见[跨气候抽样](../../tools/V6HydrographyAudit.java)、[长剖面](../../tools/V6RangeAudit.java)、[同地点干湿对照](../../tools/V6RangePlate.java)。 |
+| **开发分支 / Development branch** | `codex/geolab-alpine-hydrography`，基于 [6.17 5957ea0](https://github.com/NKVDS/GeoLab-Scientific-Terrain/commit/5957ea04f601882c4687058f7d4c60f292b01905)。 |
+| **模型验证 / Model verification** | JDK 25。`verifyV6All` 增加[集水、冰缘和湖岸对照](../../src/test/java/com/geolab/worldgen/v6/modules/alpine/V6CatchmentJudgmentTest.java)。[历史回放](../../src/test/java/com/geolab/worldgen/v6/V6SavedTerrainRegressionTest.java)核对格式 1 至 17 共 156,160 柱。另有[逐米断面与汇口](../../tools/V6ContactAudit.java)、[跨气候抽样](../../tools/V6HydrographyAudit.java)及[实测柱平面图](../../tools/V6RangePlate.java)。 |
 | **核心范式** | 双批次四职责、定性判断树与连续单轮构型已实现。V6 规范的完整科学覆盖仍未验收。当前版本只核实到表内列出的局部机制与几何，不能以源码架构宣称全套流程完整 |
 | **世界范围双模式契约** | 已落地 **模式 A：指定地貌系统模式（`DESIGNATED_SYSTEM`，首期默认锚定 `geolab:glaciated_alpine` 合法地球物理与水热成因包络）** 与 **模式 B：行星全域自由耦合模式（`PLANETARY_COUPLED` SPI 已就绪）** |
 | **模块化扩展架构** | 已落地 $O(1)$ 无损模块化 SPI（`FoundationFieldBus` 开放只读总线与纯函数派生通道、`CompiledJudgmentTree`、`BoundaryPortContract` 物理边界端口反拼贴语法、`CheckerRuleRegistry`），实测动态挂载第 2 模块后既有模式 A 世界生成与重开 100% 逐位不变 |
-| **首期专题范围** | 高山高寒综合区域沿用 `geolab:glaciated_alpine` 身份。[山系、谷地和植被](PLAYTEST-0.4.0-v6.17.md)采用区域主支谷、局地沟谷和分级来水判断。长距离实测限于所列样本，局地溪流仍有调查范围限制。 |
-| **生成器与身份 / Generation** | `geolab:v6_scientific_terrain`，容器 `Y=-2048..6143`，海平面 `-1024`。新世界[格式 17](../../src/main/java/com/geolab/worldgen/v6/core/V6WorldIdentity.java)。按 G 或输入 `/geolab survey` 切换地貌识别，`/geolab surface` 按实机地表定位。New worlds use `/terrain-17`. Existing worlds retain formats 1–16. 以下既往专题样本按原格式复现。 |
+| **首期专题范围** | `geolab:glaciated_alpine`。[6.18 体系纠偏与实测边界](PLAYTEST-0.4.0-v6.18.md)涵盖构造与谷系、冰雪与沉积、湖盆与流水、土壤植被和跨域检查。局地调查有界，区域低地以外的全流域去向仍需单独证明。 |
+| **生成器与身份 / Generation** | `geolab:v6_scientific_terrain`，容器 `Y=-2048..6143`，海平面 `-1024`。新世界[格式 18](../../src/main/java/com/geolab/worldgen/v6/core/V6WorldIdentity.java)。按 G 或输入 `/geolab survey` 切换地貌识别，`/geolab surface` 按实机地表定位。New worlds use `/terrain-18`. Existing worlds retain formats 1–17. 以下既往专题样本按原格式复现。 |
 | **历史冰斗验证 / Earlier cirque evidence** | [逐区块回读](../../src/test/java/com/geolab/worldgen/v6/V6CirqueProjectionTest.java)实测 5 个湖和 3 个干地对照，含跨 512 m 和 2,048 m 接缝的等水位湖。`/geolab locate tarn` 逐米查湖面并另选岩岸，`/geolab explain` 显示沉积和收支。冰腔另按[空气连通性](../../src/main/java/com/geolab/worldgen/v6/carrier/V6IcePortal.java)区分洞口、封闭、无空气与未决。已导出[等比例剖块](figures/section-73.png)，可查[复现坐标、成因和限制](PLAYTEST-0.4.0-v6.8.md)。Checked chunk projections for five tarns and three dry controls, including a lake crossing both domain and pre-batch seams. Tarn search checks the water target and dry shore separately. Local overflow potential only. A true-scale cutaway shows the bed beneath the silt. Ice cavities require a six-face air route to qualify as portals. [退水与分池实验 / Seasonal storage](SEASONAL-WATER.md) 单独试算，不改写存档或生成规则。The experiment preserves generated terrain. [冰体追踪 / Connected ice](ICE-BODIES.md) 扣除冰下空气和水。Ice volumes exclude basal voids and water. |
 | **历史冰体采样 / Earlier ice survey** | [同格网对照](ICE-GRID.md)以 1,734 点命中 47 个独立冰体。四个符合面积范围的冰体平均比参照厚 2.73 m。另加两组已有案例后，7 个适用冰体中有 1 个偏薄，平均差 +2.15 m。The grid survey checks shared ice faces and external rings. The reference remains an independent comparison. |
-| **游戏验收 / Native checks** | [6.17 复查说明](PLAYTEST-0.4.0-v6.17.md)列出隔离服验证范围。既往 G 键和地图传送的客户端验收属于 [6.16](PLAYTEST-0.4.0-v6.16.md)。 |
+| **游戏验收 / Native checks** | [6.18 复查说明](PLAYTEST-0.4.0-v6.18.md)记录隔离服新建、重开、汇口流体和植物检查。既往 G 键和地图传送的客户端验收属于 [6.16](PLAYTEST-0.4.0-v6.16.md)。 |
 
 ---
 
@@ -32,10 +32,34 @@
 2. **时间步迭代造成灾难性的性能与调参泥潭**：$O(N_{\text{grid}} \times T_{\text{steps}})$ 的耦合循环导致服务端区块生成严重落后、长距离飞行卡顿，且每改一个微物理系数都会引发连锁副作用。
 3. **科学唯物主义的正确解法——“详尽判断树 + 单轮参数化科学计算”**：
    - 自然地理学早已将地貌规律提炼为**分层次的存在条件判据（定性必然性）**与**地貌范式体的形态—物质定量关系（定量规律性）**。
-   - **判断树负责“定性与边缘情况”**：一棵足够大、足够详尽、覆盖充分边缘情况的科学判断树，能够在纳秒级（比时间步微积分快 $10^4$ 倍以上）精准裁决“在当前地壳厚度、地热、岩性、节理与水热条件下，必然发育哪一种宏观地形系统、哪一种具体地貌情况及哪一种特殊边缘变体”，且极易无损扩充新分支。
+   - **判断树负责定性、分级和条件选择**。同一地貌可由多棵判断树共同判定，获得新的空间证据后可以再次判断。详见下文的项目记忆。
    - **单轮计算负责“定量、多样性与科学融合”**：判断树的每一个叶子节点**绝不输出死板的固定预制模板**，而是绑定一组**受连续地球物理场驱动的单轮闭式参数化构型方程与三维物源融合算子**。地壳厚薄、岩浆变质晕、大地热流、岩石抗压强度、节理产状与汇冰面积的连续变化，使同一判断分支下的每一座角峰、每一条冰川谷、每一处半消融冰舌都拥有独一无二且严格符合地学定律的三维几何与岩层剖面。
 
 ---
+
+### 项目记忆：判断树可以有多棵，也可以多次执行
+
+2027-01-02 项目约定，适用于全部地貌系统。以下是设计和验收要求，6.17 尚未全部满足。
+
+**“单轮”约束地貌演化的计算方式。** 同一处地形可以先判断成立条件，再依据候选剖面、相邻地貌及物质来源，复判局部形态和下游影响。树可以串联、分支、复用。先有新证据，再重判相关部分。正常的多次判断与检查器驳回后的修正是两种不同操作。两者都要有明确的输入、作用范围和终止条件，保持同种子、不同加载顺序的结果一致。禁止用多时间步积分、无限重抽或不断累加假精确的水沙账来替代判断。
+
+**区分工程常量和自然结果。** 米格换算、世界边界、缓存容量和调查预算可以固定。调查到边界只能说明本次调查结束，跨域关系要交给相邻域继续核验。山系间距、谷长、支流数与间距、出水位置、滩宽、堆积厚度和变体是否出现，都要由当地条件判出。物理判据和尺度参数应有依据、适用范围及反例。随机性可用于构造背景、历史差异和多个合理解之间的选择。给默认等距骨架加抖动、把常数搬进配置或把固定尺寸改成等级查表，仍会复制同一结构。
+
+**双预双主的分工**沿用[四职责与冻结边界](02-DUAL-BATCH-FOUR-ROLE-ARCHITECTURE.md)。
+
+| 职责 | 要作出的判断 | 以山地河谷为例 |
+|---|---|---|
+| 预生成器 PG | 提出有成因依据的区域候选关系，保留合理的缺席情况 | 以构造、岩性、冰蚀史、分水岭和气候判断谷系、源区、受水区和跨域去向。干谷可以没有常流，主谷可以没有某侧支谷 |
+| 预检查器 PC | 独立核验候选的成立条件和跨域关系，合格后冻结 | 核查支谷对应的汇水空间、分水岭、可能出口与受水端。区域排水图无环，仍需排查虚构源头和人为终点 |
+| 主生成器 MG | 读取冻结底座，在候选地形上反复作相关判断，统一生成接触带 | 先看实际谷床与岸坡，再判出水、下渗或汇入。依据接收水位、局地坡降、可用物源和洪水可达范围，复判冲刷、沉积、土壤及植被。不得回写已冻结的区域事实 |
+| 主检查器 MC | 从实际方块、剖面和独立证据反查成因，并核对遗漏的关系 | 从一侧来水追到另一侧实际受水体。即使生成器没有登记汇口，也要检查被截断的水、低岸绕流、架空堆积和突兀接边。失败按所属批次的有界修正规则处理 |
+
+**6.17 反例要保留。** 2027-01-02 的四张截图对应 01:05:13 的突发水头、01:05:21 和 01:06:11 的高起砂砾带、01:05:39 的两水接近却未见汇通。截图没有提供地下剖面，不能据此断言地下必然有水或无水。对应版本为 [5957ea0](https://github.com/NKVDS/GeoLab-Scientific-Terrain/commit/5957ea04f601882c4687058f7d4c60f292b01905)。
+
+- [RangeNetwork](../../src/main/java/com/geolab/worldgen/v6/prebatch/RangeNetwork.java) 用 6600、10400、1980 米组织区域间距、半段和支谷候选，非冲刷区默认两格沉积。[AlpineCorridor](../../src/main/java/com/geolab/worldgen/v6/modules/alpine/AlpineCorridor.java) 还以距源头超过 60 米作为明水必要条件，并将剩余干地兜底标为河漫滩。这些数值记录的是旧实现，不能继承为科学规则。
+- [区域谷底提前返回](../../src/main/java/com/geolab/worldgen/v6/modules/alpine/GlaciatedAlpineModule.java)与[局地溪流排除该区域](../../src/main/java/com/geolab/worldgen/v6/modules/alpine/AlpineStreamSurvey.java)使两套路径可能缺少共同的接收断面。两端应共用汇口位置、床面、水面、去向和物源证据。只有在地形和介质支持时，才允许解释为潜流、伏流或失水。
+- 山谷不必有河漫滩。受限岩峡可以直抵基岩，宽谷可发育单侧、断续或多级滩面。判断应比较河床、常水位、洪水可达面和周围原地面。局部高出常水位一两米可以成立，沿坡等厚覆盖并截断来水必须另查。湖泊也要先有容水地形，低水位要能解释，不能靠垒岸、挖坑或事后补标签成湖。
+- **验收同时看成立与不成立。** 同地貌跨条件对照形态，同条件跨种子检查重复间距、左右对称、等厚沉积及出水位置。抽看没有被登记为河道的来水末端，核对实际汇口、跨区块断面、游戏视角和识别读数。长距离主槽走通只能证明所查路径连通。保留性能、缓存、顺序无关和旧存档回放对照。
 
 ## 2. V6 不可动摇的八大核心铁律
 
@@ -95,3 +119,4 @@
 - **格式 12 至 14**：高山高寒前两批的山系成因、雪水转移、冰体、岩屑及实机操作，见[第一批](PLAYTEST-0.4.0-v6.12.md)和[第二批](PLAYTEST-0.4.0-v6.14.md)。
 - **格式 15**：高山高寒[第三批](PLAYTEST-0.4.0-v6.15.md)引入分级蓄水、河汊汇合、局地水沙预算与地表覆盖。
 - **格式 16** 见[河湖和坡面](PLAYTEST-0.4.0-v6.16.md)，新增流体等级、冰封湖、地下水以及锐峰覆土约束。
+- **格式 17** 见[山系、谷地和植被](PLAYTEST-0.4.0-v6.17.md)。等距谷系、统一滩高和汇口失联的反例保留在上方项目记忆。

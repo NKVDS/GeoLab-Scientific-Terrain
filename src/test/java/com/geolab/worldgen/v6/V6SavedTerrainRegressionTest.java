@@ -41,7 +41,9 @@ public final class V6SavedTerrainRegressionTest {
             // V6.15 product d655d315, including cover and the two field surveys.
             "3c4aca883245843bdd3c9db6900ff21ae1bec4aab63dcc4b97b121f53627b5be",
             // V6.16 product 6e133077, including native flow levels and subsurface water.
-            "10e41c0d0d981f96f5058a202503c98819e07d30ab0208764f1573aba8a73088"
+            "10e41c0d0d981f96f5058a202503c98819e07d30ab0208764f1573aba8a73088",
+            // 6.17 product 26a0d321, including the original structural corridors and plant layer.
+            "a50904e680ec8e3ecba3a8ac5cc3aae170d429e3b95e8de79a7395edb2b2fd76"
     };
 
     private V6SavedTerrainRegressionTest() {}
@@ -113,10 +115,17 @@ public final class V6SavedTerrainRegressionTest {
                     sample(out, registry, format, -3788939384591287680L, "Do", 45, "Im-A", "f", RANGE,
                             -91, 48, -89, 52, 64, -832, 700, -960, 2116, 3893, 316, -884);
                 }
+                if (format >= V6WorldIdentity.RANGE_NETWORK_VERSION) {
+                    sample(out, registry, format, -3788939384591287680L, "Dc", 43, "Im-A", "f", RANGE,
+                            4618,-6674, 4669,-7007);
+                    sample(out, registry, format, -3788939384591287680L, "Do", 45, "Im-A", "f", RANGE,
+                            4797,-9153, 3089,-745, 3072,-698, 3118,-725);
+                }
             }
             String actual = HexFormat.of().formatHex(digest.digest());
             System.out.println("format=" + format + " columns="
-                    + (format >= V6WorldIdentity.ALPINE_WATERSHED_VERSION ? 17920
+                    + (format >= V6WorldIdentity.RANGE_NETWORK_VERSION ? 19456
+                    : format >= V6WorldIdentity.ALPINE_WATERSHED_VERSION ? 17920
                             : format >= V6WorldIdentity.REGIONAL_LANDFORMS_VERSION ? 14848
                             : format >= V6WorldIdentity.ICE_MARGIN_SUPPORT_VERSION ? 11776
                     : format >= V6WorldIdentity.BASAL_OPENINGS_VERSION ? 9728
@@ -168,6 +177,10 @@ public final class V6SavedTerrainRegressionTest {
             out.writeInt(c.groundwaterY());
         }
         if (format >= V6WorldIdentity.ALPINE_WATERSHED_VERSION) out.writeUTF(c.groundCover().name());
+        if (format >= V6WorldIdentity.RANGE_NETWORK_VERSION) {
+            out.writeUTF(c.plant().name());
+            out.writeInt(c.groundIceDepth());
+        }
         out.writeInt(c.snowBlocks());
         out.writeInt(c.snowLayers());
         // Ignore sub-nanounit variation between JVM implementations of trigonometry.

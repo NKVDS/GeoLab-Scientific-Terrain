@@ -40,6 +40,9 @@ public final class V6ScenicSpawnVerificationTest {
                     var view = aerial.orElseThrow();
                     check(aerial.equals(V6ScenicSpawn.findAerial(engine, 0, 0, () -> false)), "aerial view must be deterministic");
                     verifyAerial(engine, view);
+                } else {
+                    System.out.printf(Locale.ROOT, "[V6 aerial] %s seed=%d no-site%n",
+                            identity.climateThermalCode(), seed);
                 }
                 check(engine.mainDomainCacheMetrics().loads() <= 4, "spawn planning exceeded four domains");
                 check(engine.preBatchCacheMetrics().loads() <= 4, "spawn planning exceeded four pre-batch tiles");

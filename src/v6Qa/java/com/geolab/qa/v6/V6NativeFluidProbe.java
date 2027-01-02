@@ -59,6 +59,10 @@ final class V6NativeFluidProbe {
             return reach(4,-42,2,75,-695,60,-625);
         }
         if (engine.identity().worldSeed()==-3788939384591287680L) {
+            if (engine.identity().usesCatchmentJudgment()) {
+                // Across the lateral inlet, actual receiving bed and next trunk step.
+                return reach(26,27,2,394,417,445,467);
+            }
             if (engine.identity().usesRangeNetwork()) {
                 return reach(191,-45,2,riverX(engine,-745,true),-745,riverX(engine,-698,false),-698);
             }
@@ -269,6 +273,7 @@ final class V6NativeFluidProbe {
         String name="seed73_Dc43_ImC_w";
         if (pond) name=tributary ? "Do45_ImA_f_head" : "Do45_ImA_f_pond";
         if (pond && engine.identity().usesRangeNetwork()) name="Do45_ImA_f_range";
+        if (pond && engine.identity().usesCatchmentJudgment()) name="Do45_ImA_f_junction";
         if (monsoon) name=tributary ? "C28_ImA_w_backwater" :
                 Boolean.getBoolean("geolab.v6FluidOutlet") ? "C28_ImA_w_outlet" : "C28_ImA_w_creek";
         result.put("fluid_fixture",name);

@@ -182,7 +182,9 @@ public enum AlpineSituation {
     FLOOD_PLAIN("MOUNTAIN_VALLEY", "flood_plain", "河漫滩", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
     WET_FLOOD_PLAIN("MOUNTAIN_VALLEY", "wet_flood_plain", "湿润河漫滩", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
     STRUCTURAL_POOL("MOUNTAIN_VALLEY", "structural_pool", "山间构造洼地积水", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
-    RANGE_BRAID("MOUNTAIN_VALLEY", "range_braid", "山间分汊河道", BaseLevelRegime.GLACIAL_VALLEY_FLOOR);
+    RANGE_BRAID("MOUNTAIN_VALLEY", "range_braid", "山间分汊河道", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
+    VALLEY_MANTLE("MOUNTAIN_VALLEY", "valley_mantle", "山谷风化缓坡", BaseLevelRegime.GLACIAL_VALLEY_FLOOR),
+    VALLEY_ROCK("MOUNTAIN_VALLEY", "valley_rock", "山谷岩床", BaseLevelRegime.GLACIAL_VALLEY_FLOOR);
 
     public static final int ROOT_COUNT = ALPINE_ANTECEDENT_GORGE_OUTLET.ordinal() + 1;
 

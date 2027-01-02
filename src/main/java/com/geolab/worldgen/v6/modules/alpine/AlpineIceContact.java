@@ -16,12 +16,14 @@ final class AlpineIceContact {
     private AlpineIceContact() {}
 
     enum Profile {
-        LEGACY, LINKED, PARABOLIC, BRIDGED, COUPLED, ROUTED, WATERSHED;
+        LEGACY, LINKED, PARABOLIC, BRIDGED, COUPLED, ROUTED, WATERSHED, CATCHMENT;
 
-        boolean coupled() { return this == COUPLED || this == ROUTED || this == WATERSHED; }
+        boolean watershed() { return this == WATERSHED || this == CATCHMENT; }
+        boolean coupled() { return this == COUPLED || this == ROUTED || watershed(); }
         boolean bridged() { return this == BRIDGED || coupled(); }
 
         static Profile forWorld(V6WorldIdentity identity) {
+            if (identity.usesCatchmentJudgment()) return CATCHMENT;
             if (identity.usesAlpineWatersheds()) return WATERSHED;
             if (identity.usesAlpineTransfers()) return ROUTED;
             if (identity.usesAlpineSurface()) return COUPLED;
@@ -39,8 +41,40 @@ final class AlpineIceContact {
         }
     }
 
+    // Distances are normalised to the surveyed valley, with separate modern
+    // and inherited margins. Weak supply can leave no tongue or preserved ridge.
+    record Limits(double front, double former, double belt, double confinement) {}
+
+    static Limits limits(AlpinePointContext c) {
+        var s=c.skel();
+        var history=s.region().history();
+        double relief=Math.max(1,s.summitElevationM()-s.valleyFloorBaseM());
+        double width=s.troughHalfWidthM();
+        double confinement=smoothRamp(0.75,3.5,Math.sqrt(relief)/Math.sqrt(width*5))
+                *smoothRamp(0,0.32,s.longitudinalSlope());
+        double formerHead=clamp((s.summitElevationM()-history.formerElaM())/relief,0,1);
+        double inherited=smoothRamp(0.08,0.86,history.scour());
+        double former=clamp(Math.sqrt(formerHead*inherited)*(0.78+0.19*confinement),0,1);
+        double modernHead=clamp((s.summitElevationM()-c.localElaM())/relief,0,1);
+        double supply=smoothRamp(0.15,0.88,s.supraElaIceSupply());
+        double front=clamp(Math.sqrt(modernHead*supply)*(0.86+0.12*confinement)
+                *(1-0.22*history.retreat()),0,1);
+        double belt=width/(relief+width)*(0.64+0.36*inherited);
+        return new Limits(front,former,belt,confinement);
+    }
+
     static double valleyM(AlpinePointContext c, Profile profile) {
         double transverse = c.skel().troughCrossDistM() / Math.max(30.0, c.skel().troughHalfWidthM());
+        if (profile==Profile.CATCHMENT) {
+            var m=limits(c);
+            double front=m.front()*(1-(0.14+0.15*m.confinement())*transverse*transverse);
+            if (front<=0 || c.skel().longitudinalProgress01()>=front) return 0;
+            double supply=smoothRamp(0.14,1.1,c.skel().supraElaIceSupply());
+            double feed=c.skel().troughHalfWidthM()*Math.sqrt(supply)*(0.44+0.23*m.confinement());
+            double run=c.skel().longitudinalProgress01()/front;
+            return ContactTransitionOperators.ablationSnoutIceThicknessM(feed*profile.section(transverse),
+                    (run-0.46)/0.54);
+        }
         double iceFront = 0.71 - 0.10 * transverse * transverse;
         double widthMask = profile.section(transverse);
         return ContactTransitionOperators.ablationSnoutIceThicknessM(

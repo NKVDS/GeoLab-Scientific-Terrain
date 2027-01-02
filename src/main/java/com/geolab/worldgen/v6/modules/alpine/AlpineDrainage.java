@@ -79,18 +79,18 @@ public final class AlpineDrainage {
 
     private record Edge(long id, int sourceX, int sourceZ, int targetX, int targetZ,
                         int sourceFloorY, int targetFloorY, int receiver, double lengthM, int[] floors,
-                        Braid braid, Cascade cascade, double bend) {
+                        Braid braid, Cascade cascade, double bend,double radius) {
         Edge withBraid(Braid branch) {
-            return new Edge(id, sourceX, sourceZ, targetX, targetZ, sourceFloorY, targetFloorY, receiver, lengthM, floors, branch, null, bend);
+            return new Edge(id, sourceX, sourceZ, targetX, targetZ, sourceFloorY, targetFloorY, receiver, lengthM, floors, branch, null, bend,radius);
         }
 
         Edge withCascade(Cascade fall) {
-            return new Edge(id, sourceX, sourceZ, targetX, targetZ, sourceFloorY, targetFloorY, receiver, lengthM, floors, null, fall, bend);
+            return new Edge(id, sourceX, sourceZ, targetX, targetZ, sourceFloorY, targetFloorY, receiver, lengthM, floors, null, fall, bend,radius);
         }
 
         Edge deflected(double distance) {
             return new Edge(id,sourceX,sourceZ,targetX,targetZ,sourceFloorY,targetFloorY,receiver,lengthM,
-                    new int[floors.length],null,null,distance);
+                    new int[floors.length],null,null,distance,radius);
         }
 
         double shift(double t) {
@@ -140,6 +140,11 @@ public final class AlpineDrainage {
     private final boolean regional;
     private final boolean mobileBed;
     private final boolean hydrography;
+    // Only short, independently supported losing reaches are assigned to the
+    // supplementary sampler. Through-going streams use the shared surface survey.
+    record Contact(boolean donor,boolean permeable,double opening) {}
+    @FunctionalInterface interface Contacts { Contact at(int x,int z); }
+    private final Contacts contacts;
 
     public AlpineDrainage(long seed, TerrainSampler terrain) {
         this(seed, terrain, false);
@@ -154,6 +159,12 @@ public final class AlpineDrainage {
     }
 
     AlpineDrainage(long seed, TerrainSampler terrain, boolean regional, boolean mobileBed, boolean hydrography) {
+        this(seed,terrain,regional,mobileBed,hydrography,null);
+    }
+
+    AlpineDrainage(long seed,TerrainSampler terrain,boolean regional,boolean mobileBed,boolean hydrography,
+                   Contacts contacts) {
+        this.contacts=contacts;
         this.hydrography=hydrography;
         this.mobileBed=mobileBed;
         this.seed = seed;
@@ -201,22 +212,22 @@ public final class AlpineDrainage {
                 if (braid != null && t > braid.start() && t < braid.end()) {
                     double offset = braid.lateral(t);
                     double separation = Math.abs(edge.lateral(worldX, worldZ) - offset);
-                    if (distanceSq > CHANNEL_RADIUS_M * CHANNEL_RADIUS_M && separation <= braid.radius()) {
+                    if (distanceSq > edge.radius * edge.radius && separation <= braid.radius()) {
                         secondary = true;
                         distanceSq = separation * separation;
-                    } else if (includeGravelBars && distanceSq > CHANNEL_RADIUS_M * CHANNEL_RADIUS_M
+                    } else if (includeGravelBars && distanceSq > edge.radius * edge.radius
                             && separation < Math.abs(offset) && edge.lateral(worldX, worldZ) / offset < 1.0) {
                         int floor = edge.floorAt(t);
                         bar = new ChannelSample(edge.id(), floor, floor + 1, vx / edge.lengthM(), vz / edge.lengthM(),
                                 (edge.sourceFloorY() - edge.targetFloorY()) / edge.lengthM(), window.areas[index],
                                 edge.receiver() < 0, window.cargo[index], 0.0, false);
                     }
-                    if (Math.abs(offset) > CHANNEL_RADIUS_M + braid.radius()) {
-                        double sideShare = braid.radius() / (CHANNEL_RADIUS_M + braid.radius());
+                    if (Math.abs(offset) > edge.radius + braid.radius()) {
+                        double sideShare = braid.radius() / (edge.radius + braid.radius());
                         share = secondary ? sideShare : 1.0 - sideShare;
                     }
                 }
-                if (distanceSq > CHANNEL_RADIUS_M*CHANNEL_RADIUS_M) {
+                if (distanceSq > edge.radius*edge.radius) {
                     var sheet=window.flood[index];
                     if (sheet==null || !sheet.contains(worldX,worldZ)) continue;
                 }
@@ -351,6 +362,8 @@ public final class AlpineDrainage {
                 Node source = nodes[paddedIndex(x, z)];
                 cargoWeights[index][source.terrain().sourceRock().ordinal()] = areas[index];
                 if (!wetEligible(source.terrain())) continue;
+                Contact head=contacts==null ? null : contacts.at(source.x,source.z);
+                if (head!=null && !head.donor()) continue;
                 Node target = null;
                 int tx = 0;
                 int tz = 0;
@@ -361,6 +374,7 @@ public final class AlpineDrainage {
                     Node candidate = nodes[paddedIndex(cx, cz)];
                     int drop = source.terrain().bedrockY() - candidate.terrain().bedrockY();
                     if (drop < 2 || !wetEligible(candidate.terrain())) continue;
+                    if (contacts!=null && !contacts.at(candidate.x,candidate.z).permeable()) continue;
                     double grade = drop / Math.hypot(candidate.x() - source.x(), candidate.z() - source.z());
                     if (grade > steepest) {
                         steepest = grade;
@@ -373,10 +387,12 @@ public final class AlpineDrainage {
                 int receiver = tx >= 0 && tx < NODES_PER_SIDE && tz >= 0 && tz < NODES_PER_SIDE
                         ? tz * NODES_PER_SIDE + tx : -1;
                 double length = Math.hypot(target.x() - source.x(), target.z() - source.z());
+                double radius=head==null ? CHANNEL_RADIUS_M : Math.clamp(
+                        Math.sqrt(length)*head.opening()/(1+steepest),1,4);
                 Edge edge = new Edge(V6DeterministicHash.hashCoords(seed ^ 0xE06E_64L,
                         minNodeX + x, minNodeZ + z), source.x(), source.z(), target.x(), target.z(),
                         source.terrain().bedrockY() - 2, target.terrain().bedrockY() - 2,
-                        receiver, length, new int[(int) Math.ceil(length) + 1], null, null, 0);
+                        receiver, length, new int[(int) Math.ceil(length) + 1], null, null, 0,radius);
                 if (proveEdge(edge, samples)) {
                     edges[index] = source.terrain().alluvial() && target.terrain().alluvial()
                             ? branchIfSupported(edge, source, target, samples) : edge;
@@ -428,7 +444,7 @@ public final class AlpineDrainage {
         if (mobileBed) {
             for (var edge:edges) if (edge!=null && edge.receiver>=0) inlets[edge.receiver]++;
             for (int i=0;i<edges.length;i++) {
-                if (inlets[i]<2 || edges[i]!=null) continue;
+                if (contacts!=null || inlets[i]<2 || edges[i]!=null) continue;
                 var start=nodes[paddedIndex(i%NODES_PER_SIDE,i/NODES_PER_SIDE)];
                 if (!start.terrain().alluvial()) continue;
                 edges[i]=lowerReach(start,edges,i,samples);
@@ -477,7 +493,7 @@ public final class AlpineDrainage {
                 double span=Math.hypot(x-start.x,z-start.z);
                 var e=new Edge(V6DeterministicHash.hashCoords(seed^0xE0CDL,start.x,start.z),start.x,start.z,x,z,
                         start.terrain.bedrockY()-2,dest.bedrockY()-2,-2,span,new int[(int)Math.ceil(span)+1],
-                        null,null,Math.copySign(span*0.08,Math.sin(theta-direction)));
+                        null,null,Math.copySign(span*0.08,Math.sin(theta-direction)),CHANNEL_RADIUS_M);
                 if (proveEdge(e,samples)) { best=e; score=merit; }
             }
         }
@@ -487,6 +503,7 @@ public final class AlpineDrainage {
     private Floodplain spread(Edge e,boolean junction,double annual,AlpineRunoff.Supply supply) {
         double grade = (e.sourceFloorY-e.targetFloorY)/e.lengthM;
         double widthScale = supply==null ? Math.clamp(0.86+0.24*Math.log1p(annual/4000.0)-0.65*grade,0.68,1.45)
+                : contacts!=null ? e.radius/(1+grade)*(junction ? Math.sqrt(2) : 1)
                 : (junction ? 1.36 : supply==AlpineRunoff.Supply.BROOK ? 0.94 : 1.17)*(grade>0.14 ? 0.82 : 1);
         int x0=Math.min(e.sourceX,e.targetX)-18, z0=Math.min(e.sourceZ,e.targetZ)-18;
         int width=Math.abs(e.targetX-e.sourceX)+37, height=Math.abs(e.targetZ-e.sourceZ)+37;
@@ -496,7 +513,7 @@ public final class AlpineDrainage {
         int n=0;
         for (int z=z0;z<z0+height;z++) for (int x=x0;x<x0+width;x++) {
             double t=projection(e,x,z);
-            if (distanceSq(e,x,z,t)>CHANNEL_RADIUS_M*CHANNEL_RADIUS_M) continue;
+            if (distanceSq(e,x,z,t)>e.radius*e.radius) continue;
             int k=(z-z0)*width+x-x0;
             queue[n++]=k;
             seen.set(k);
@@ -580,7 +597,7 @@ public final class AlpineDrainage {
         }
         if (edge.floors()[0] != edge.sourceFloorY() || previousFloor != edge.targetFloorY()) return false;
         // Check every voxel of the short channel footprint and its exposed lateral shore.
-        int pad=edge.bend()==0 ? 2 : 7;
+        int pad=(int)Math.ceil(edge.radius+1.25*Math.abs(edge.bend));
         int minX = Math.min(edge.sourceX(), edge.targetX()) - pad;
         int maxX = Math.max(edge.sourceX(), edge.targetX()) + pad;
         int minZ = Math.min(edge.sourceZ(), edge.targetZ()) - pad;
@@ -588,7 +605,7 @@ public final class AlpineDrainage {
         for (int z = minZ; z <= maxZ; z++) {
             for (int x = minX; x <= maxX; x++) {
                 double t = projection(edge, x, z);
-                if (distanceSq(edge, x, z, t) > CHANNEL_RADIUS_M * CHANNEL_RADIUS_M) continue;
+                if (distanceSq(edge, x, z, t) > edge.radius * edge.radius) continue;
                 int floor = edge.floorAt(t);
                 TerrainPoint point = sample(x, z, samples);
                 if (!wetEligible(point) || point.bedrockY() < floor + 1
@@ -598,7 +615,7 @@ public final class AlpineDrainage {
                     int nx = x + NEIGHBOR_X[neighbor];
                     int nz = z + NEIGHBOR_Z[neighbor];
                     double nt = projection(edge, nx, nz);
-                    if (distanceSq(edge, nx, nz, nt) <= CHANNEL_RADIUS_M * CHANNEL_RADIUS_M) continue;
+                    if (distanceSq(edge, nx, nz, nt) <= edge.radius * edge.radius) continue;
                     if (sample(nx, nz, samples).bedrockY() < bankHead) return false;
                 }
             }
@@ -613,7 +630,7 @@ public final class AlpineDrainage {
         for (int i = 0; i < 4; i++) {
             int nx = x + NEIGHBOR_X[i], nz = z + NEIGHBOR_Z[i];
             double t = projection(edge, nx, nz);
-            if (distanceSq(edge, nx, nz, t) <= CHANNEL_RADIUS_M * CHANNEL_RADIUS_M
+            if (distanceSq(edge, nx, nz, t) <= edge.radius * edge.radius
                     || (branch != null && insideBranch(edge, branch, nx, nz, t))) {
                 head = Math.max(head, edge.floorAt(t) + 1);
             }
@@ -637,6 +654,10 @@ public final class AlpineDrainage {
         double power = evidence==null ? Math.clamp(supply/480.0,0.0,1.0) : grade<0.08 ? 1 : 0.5;
         double width = 4.0 + (1.0 - grade / 0.16) * (0.5 + power);
         double span = Math.min(0.68, (22.0 + 12.0 * power) / edge.lengthM());
+        if (contacts!=null) {
+            width=edge.radius*(2+Math.sqrt(power/(1+grade)));
+            span=Math.min(0.92,Math.sqrt(width/edge.lengthM())*(1+power));
+        }
         int sign = (edge.id() & 1) == 0 ? 1 : -1;
         for (int side = 0; side < 2; side++) {
             var branch = new Braid(0.5 - span / 2, 0.5 + span / 2, sign * width, 1.0 + 0.18 * power);
@@ -657,7 +678,7 @@ public final class AlpineDrainage {
             for (int x = minX; x <= maxX; x++) {
                 double t = projection(edge, x, z);
                 if (t <= branch.start() || t >= branch.end()
-                        || distanceSq(edge, x, z, t) <= CHANNEL_RADIUS_M * CHANNEL_RADIUS_M) continue;
+                        || distanceSq(edge, x, z, t) <= edge.radius * edge.radius) continue;
                 if (!insideBranch(edge, branch, x, z, t)) {
                     double across = edge.lateral(x, z) / branch.lateral(t);
                     if (across > 0 && across < 1) {
@@ -671,12 +692,12 @@ public final class AlpineDrainage {
                 var point = sample(x, z, samples);
                 if (!wetEligible(point) || !point.alluvial() || point.bedrockY() < floor + 1
                         || point.bedrockY() - floor > MAX_INCISION_M) return false;
-                if (Math.abs(branch.lateral(t)) > CHANNEL_RADIUS_M + branch.radius() + 1) separateCells++;
+                if (Math.abs(branch.lateral(t)) > edge.radius + branch.radius() + 1) separateCells++;
             int bankHead = regional ? bankHead(edge, branch, x, z, floor) : floor + 1;
                 for (int i = 0; i < 4; i++) {
                     int nx = x + NEIGHBOR_X[i], nz = z + NEIGHBOR_Z[i];
                     double nt = projection(edge, nx, nz);
-                    if (distanceSq(edge, nx, nz, nt) <= CHANNEL_RADIUS_M * CHANNEL_RADIUS_M
+                    if (distanceSq(edge, nx, nz, nt) <= edge.radius * edge.radius
                             || insideBranch(edge, branch, nx, nz, nt)) continue;
                     if (sample(nx, nz, samples).bedrockY() < bankHead) return false;
                 }
@@ -696,7 +717,7 @@ public final class AlpineDrainage {
             for (int side = -1; side <= 1; side += 2) {
                 int dx = alongX ? 0 : side, dz = alongX ? side : 0;
                 int x = cx + dx, z = cz + dz;
-                while (distanceSq(edge, x, z, projection(edge, x, z)) <= CHANNEL_RADIUS_M * CHANNEL_RADIUS_M) {
+                while (distanceSq(edge, x, z, projection(edge, x, z)) <= edge.radius * edge.radius) {
                     x += dx;
                     z += dz;
                 }

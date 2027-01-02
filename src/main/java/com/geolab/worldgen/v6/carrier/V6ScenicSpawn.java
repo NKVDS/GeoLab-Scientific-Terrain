@@ -221,11 +221,20 @@ public final class V6ScenicSpawn {
                 || cancelled.getAsBoolean()) return Optional.empty();
         var terrain = new NearbyTerrain(engine,
                 Math.floorDiv(originX, DOMAIN_SIZE), Math.floorDiv(originZ, DOMAIN_SIZE));
-        List<V6ColumnProfile> peaks = nearbyPeaks(terrain, originX, originZ);
+        var view=aerialView(terrain,originX,originZ,cancelled,true);
+        if (view.isPresent() || !identity.usesCatchmentJudgment() || cancelled.getAsBoolean()) return view;
+        // The 32 m witness grid can miss a narrow summit. Recheck topographic
+        // maxima in the same four domains, without reclassifying the landform.
+        return aerialView(terrain,originX,originZ,cancelled,false);
+    }
+
+    private static Optional<AerialView> aerialView(NearbyTerrain terrain,int originX,int originZ,
+                                                   BooleanSupplier cancelled,boolean named) {
+        List<V6ColumnProfile> peaks = nearbyPeaks(terrain,originX,originZ,named);
         for (int i = 0; i < Math.min(peaks.size(), MAX_PEAKS); i++) {
             if (cancelled.getAsBoolean()) return Optional.empty();
             V6ColumnProfile peak = refinePeak(terrain, peaks.get(i));
-            if (!SUMMIT_SITUATIONS.contains(peak.situationId())) continue;
+            if (named ? !SUMMIT_SITUATIONS.contains(peak.situationId()) : peak.hasSurfaceWater()) continue;
             for (int rise : new int[]{24, 8, -16}) {
                 for (int direction = 0; direction < 8; direction++) {
                     if (cancelled.getAsBoolean()) return Optional.empty();
@@ -245,11 +254,15 @@ public final class V6ScenicSpawn {
     }
 
     private static List<V6ColumnProfile> nearbyPeaks(NearbyTerrain terrain, int originX, int originZ) {
+        return nearbyPeaks(terrain,originX,originZ,true);
+    }
+
+    private static List<V6ColumnProfile> nearbyPeaks(NearbyTerrain terrain,int originX,int originZ,boolean named) {
         List<V6ColumnProfile> peaks = new ArrayList<>();
         for (int z = 1; z < WIDTH - 1; z++) {
             for (int x = 1; x < WIDTH - 1; x++) {
                 V6ColumnProfile col = terrain.coarse(x, z);
-                if (!SUMMIT_SITUATIONS.contains(col.situationId())) continue;
+                if (named && !SUMMIT_SITUATIONS.contains(col.situationId())) continue;
                 if (terrain.coarse(x - 1, z).topY() <= col.topY() && terrain.coarse(x + 1, z).topY() <= col.topY()
                         && terrain.coarse(x, z - 1).topY() <= col.topY() && terrain.coarse(x, z + 1).topY() <= col.topY()) {
                     peaks.add(col);

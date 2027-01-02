@@ -219,7 +219,9 @@ public final class AlpineCirqueBasin {
                 bus instanceof com.geolab.worldgen.v6.prebatch.V6GeophysicalFieldSampler f
                 && f.identity().usesHydrography(),
                 bus instanceof com.geolab.worldgen.v6.prebatch.V6GeophysicalFieldSampler v
-                && v.identity().usesRangeNetwork()).build();
+                && v.identity().usesRangeNetwork(),
+                bus instanceof com.geolab.worldgen.v6.prebatch.V6GeophysicalFieldSampler r
+                && r.identity().usesCatchmentJudgment()).build();
     }
 
     static AlpineCirqueBasin solve(Site site, Terrain terrain) {
@@ -235,7 +237,7 @@ public final class AlpineCirqueBasin {
     }
 
     static AlpineCirqueBasin solve(Site site, Terrain terrain, boolean regional, boolean staged, boolean hydrography) {
-        return new Builder(site,terrain,regional,staged,hydrography,false).build();
+        return new Builder(site,terrain,regional,staged,hydrography,false,false).build();
     }
 
     private static final class Builder {
@@ -260,8 +262,11 @@ public final class AlpineCirqueBasin {
         private AlpineLakeTree.Stage stage;
 
         private final boolean ordinal;
+        private final boolean hypsometry;
 
-        Builder(Site site, Terrain terrain, boolean regional, boolean staged, boolean hydrography,boolean ordinal) {
+        Builder(Site site, Terrain terrain, boolean regional, boolean staged, boolean hydrography,boolean ordinal,
+                boolean hypsometry) {
+            this.hypsometry=hypsometry;
             this.ordinal=ordinal;
             this.hydrography = hydrography;
             this.staged = staged;
@@ -519,10 +524,37 @@ public final class AlpineCirqueBasin {
             }
         }
 
+        // A second hollow may sit below the current stage but behind a dry
+        // saddle. Record the lowest crossing from the principal depression
+        // over the sediment surface, not just its height at full storage.
+        private int[] connectedFloor() {
+            int[] access=new int[mask.length];
+            Arrays.fill(access,Integer.MAX_VALUE);
+            int start=center;
+            for (int i=0;i<mask.length;i++) {
+                if (mask[i]>0 && bed[i]+mask[i]<bed[start]+mask[start]) start=i;
+            }
+            var frontier=new PriorityQueue<Integer>(Comparator.<Integer>comparingInt(i->access[i])
+                    .thenComparingInt(i->i));
+            access[start]=bed[start]+mask[start]-1;
+            frontier.add(start);
+            while (!frontier.isEmpty()) {
+                int i=frontier.remove();
+                for (int d:offsets) {
+                    int n=i+d;
+                    if (mask[n]<=0 || access[n]!=Integer.MAX_VALUE) continue;
+                    access[n]=Math.max(access[i],bed[n]+mask[n]-1);
+                    frontier.add(n);
+                }
+            }
+            return access;
+        }
+
         private AlpineCirqueBasin selectStage(State full) {
             settle();
             if (silt == capacity) return finish(State.INFILLED);
             var patches = new AlpineLakeTree.Patch[area];
+            int[] access=hypsometry ? connectedFloor() : null;
             int j = 0, bottom = spill;
             for (int i = 0; i < mask.length; i++) {
                 if (mask[i] <= 0) continue;
@@ -530,7 +562,7 @@ public final class AlpineCirqueBasin {
                 bottom = Math.min(bottom, floor);
                 var f = liquid(terrain.at(x(i), z(i), bed[i]));
                 if (ordinal) {
-                    patches[j++]=new AlpineLakeTree.Patch(floor,f,0,0);
+                    patches[j++]=new AlpineLakeTree.Patch(floor,f,0,0,hypsometry ? access[i] : floor);
                     continue;
                 }
                 double infiltration = V6DeterministicHash.smoothRamp(-15, -10.5, f.permeabilityLog10());
@@ -538,16 +570,22 @@ public final class AlpineCirqueBasin {
                 patches[j++] = new AlpineLakeTree.Patch(floor, f, evaporated,
                         Math.max(0, f.precipitationM() * (1 - infiltration) - evaporated));
             }
-            stage = ordinal ? AlpineLakeTree.byEvidence(patches,spill,bottom,budget,full==State.ICE_BOUND)
+            stage = hypsometry ? AlpineLakeTree.fromShorelines(patches,spill,bottom,budget,full==State.ICE_BOUND)
+                    : ordinal ? AlpineLakeTree.byEvidence(patches,spill,bottom,budget,full==State.ICE_BOUND)
                     : AlpineLakeTree.select(patches, spill, bottom, budget);
             if (stage.waterVolume() == 0) {
                 // No lacustrine sediment without evidence of deposition in standing water.
                 silt = 0;
                 for (int i=0; i<mask.length; i++) if (mask[i]>0) mask[i]=BASIN;
+                if (hypsometry && full!=State.ICE_BOUND) return finish(switch(stage.control()) {
+                    case SEEPAGE -> State.PERMEABLE;
+                    case EVAPORATION -> State.ARID;
+                    default -> State.WATER_DEFICIT;
+                });
                 return finish(full == State.TARN ? State.WATER_DEFICIT : full);
             }
             for (int i=0; i<mask.length; i++) {
-                if (mask[i]>0 && bed[i] + mask[i] - 1 >= stage.waterY())
+                if (mask[i]>0 && (hypsometry ? access[i] : bed[i]+mask[i]-1)>=stage.waterY())
                     mask[i] = hydrography ? (byte)(EXPOSED_SILT - (mask[i]-1)) : BASIN;
             }
             if (full==State.ICE_BOUND) return finish(State.ICE_BOUND);

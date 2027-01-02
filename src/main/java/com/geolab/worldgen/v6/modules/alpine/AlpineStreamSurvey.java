@@ -9,6 +9,7 @@ import com.geolab.worldgen.v6.prebatch.ValleyNetwork;
 import com.geolab.worldgen.v6.spi.FoundationFieldBus;
 import com.geolab.worldgen.v6.spi.FoundationFieldBus.PlanetaryClimateSample;
 import com.geolab.worldgen.v6.spi.V6ColumnProfile;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -36,6 +37,7 @@ final class AlpineStreamSurvey {
     private final PlanetaryClimateSample climate;
     private final long seed;
     private final AlpineRunoff.Route route;
+    private final boolean shared;
     private final Map<Long, V6ColumnProfile> sampled = new HashMap<>();
     private final Map<Long, Cut> cells = new HashMap<>();
 
@@ -51,7 +53,8 @@ final class AlpineStreamSurvey {
         this.source = source;
         this.climate = climate;
         seed = bus.worldSeed();
-        route=RegionalLandscape.from(bus).ranges()==null ? null : rivers.drainage.route(source);
+        route=RegionalLandscape.from(bus).structural() ? rivers.drainage.route(source) : null;
+        shared=RegionalLandscape.from(bus).relief()!=null;
     }
 
     private V6ColumnProfile at(int x, int z) {
@@ -68,9 +71,10 @@ final class AlpineStreamSurvey {
         return Math.max(Math.abs(x - source.worldX()), Math.abs(z - source.worldZ()));
     }
 
-    private static boolean open(V6ColumnProfile c) {
+    private boolean open(V6ColumnProfile c) {
         String id = c.situationId();
-        return !c.subsystemId().equals("MOUNTAIN_VALLEY") && !c.hasSurfaceWater() && c.iceThicknessBlocks() == 0 && c.erraticClastBlocks() == 0
+        return (!c.subsystemId().equals("MOUNTAIN_VALLEY") || shared)
+                && !c.hasSurfaceWater() && c.iceThicknessBlocks() == 0 && c.erraticClastBlocks() == 0
                 && c.solidOrIceTopY() > -480 && c.localSlopeTan() < 1.08
                 && !c.subsystemId().equals("SUMMIT_AND_CREST") && !id.contains("cirque")
                 && !id.endsWith("exposed_shore") && !id.endsWith("gravel_bar")
@@ -138,7 +142,7 @@ final class AlpineStreamSurvey {
         int tx = goal == null ? receiver.worldX() : goal.worldX();
         int tz = goal == null ? receiver.worldZ() : goal.worldZ();
         var line = trace(origin,tx,tz,water);
-        if (line.size() < 6) {
+        if (line.size() < 6 && (!shared || line.size()<2 || !receivingWater(line.getLast()))) {
             if (cells.isEmpty() && spring && origin.localSlopeTan()<0.32) seep(origin,flux);
             return finish();
         }
@@ -149,6 +153,15 @@ final class AlpineStreamSurvey {
         boolean perennial;
         if (route!=null) {
             perennial=route.supply().sustained();
+            if (shared) {
+                var end=line.getLast();
+                var low=at(end.x,end.z);
+                boolean drainsIntoBed=drains(low) && route.infiltration();
+                boolean joins=receivingWater(end);
+                // A spring or an upstream confluence can establish the supply,
+                // but neither proves the downstream fate of this reach.
+                if (!joins && !drainsIntoBed) perennial=false;
+            }
         } else {
             double summer = ref.precipitationMm() * 12 / Math.max(1,climate.annualPrecipMm());
             double contribution = Math.min(water, flux.spring() + flux.local().iceLoss());
@@ -239,8 +252,11 @@ final class AlpineStreamSurvey {
                 if (value>score) { score=value; next=c; }
             }
             if (stage < h-1 || previous!=Integer.MAX_VALUE && previous-stage>1) break;
+            if (shared && !joins && bypass.isEmpty() && (goal<=1 || next==null || score<=0))
+                findReceiver(here,seen,bypass);
             if (!joins && !bypass.isEmpty()) {
                 next=bypass.removeFirst();
+                if (shared) goal=Double.POSITIVE_INFINITY;
             } else if (!joins && (next==null || score<=0 || goal<=1)) {
                 if (impound(here,water)) break;
                 if (goal>1 && score<=0) {
@@ -260,6 +276,49 @@ final class AlpineStreamSurvey {
             here=next;
         }
         return path;
+    }
+
+    private boolean receivingWater(Point p) {
+        for (int d=0;d<4;d++) {
+            int x=p.x+DX[d],z=p.z+DZ[d];
+            var c=at(x,z);
+            if (c.hasSurfaceWater() && c.waterSurfaceY()<=p.stage && c.waterSurfaceY()>=p.stage-1) return true;
+            var pool=cells.get(key(x,z));
+            if (pool!=null && pool.wet() && pool.y()<=p.stage && pool.y()>=p.stage-1) return true;
+        }
+        return false;
+    }
+
+    // Search the actual receiving cross-section. Follow face contacts across a
+    // flood bench. Only gravelOutlet may rework a lip with a confirmed lower bed.
+    private void findReceiver(V6ColumnProfile start,Set<Long> visited,java.util.ArrayDeque<V6ColumnProfile> path) {
+        var p=RegionalLandscape.from(bus).relief().at(start.worldX(),start.worldZ());
+        if (p==null || p.weight()<0.90 || p.edge()>p.width() || !route.supply().sustained()) return;
+        record Visit(V6ColumnProfile column,int level,Visit parent,double order) {}
+        var openSet=new java.util.PriorityQueue<Visit>(java.util.Comparator.comparingDouble(Visit::order)
+                .thenComparingInt(v->v.column.worldX()).thenComparingInt(v->v.column.worldZ()));
+        var seen=new HashSet<Long>();
+        openSet.add(new Visit(start,start.solidOrIceTopY(),null,0));
+        for (int i=0;i<192 && !openSet.isEmpty();i++) {
+            Visit from=openSet.remove();
+            for (int d=0;d<4;d++) {
+                int x=from.column.worldX()+DX[d],z=from.column.worldZ()+DZ[d];
+                long k=key(x,z);
+                if (distance(x,z)>RADIUS-9 || visited.contains(k) || !seen.add(k)) continue;
+                var c=at(x,z);
+                if (c.hasSurfaceWater()) {
+                    if (from.level<c.waterSurfaceY() || from.level>c.waterSurfaceY()+1) continue;
+                    for (Visit v=from;v.parent!=null;v=v.parent) path.addFirst(v.column);
+                    return;
+                }
+                if (!open(c)) continue;
+                int height=c.solidOrIceTopY();
+                if (height>from.level || height<from.level-1) continue;
+                var target=RegionalLandscape.from(bus).relief().at(x,z);
+                if (target==null || target.thalweg()>p.thalweg()+p.radius()) continue;
+                openSet.add(new Visit(c,height,from,target.thalweg()+0.5*(height-start.solidOrIceTopY())));
+            }
+        }
     }
 
     // Only rework a single loose gravel lip after proving a lower outlet
@@ -332,6 +391,27 @@ final class AlpineStreamSurvey {
 
     // Most recharge remains pore water. Resolve a water-filled fracture only
     // where joints, hydraulic supply and an intact rock roof coexist.
+    private void wetContact(V6ColumnProfile floor,AlpineWatershed.Reach flux) {
+        // Constrain discharge to a connected low bench at the aquifer contact.
+        var work=new ArrayDeque<V6ColumnProfile>();
+        var seen=new HashSet<Long>();
+        work.add(floor);
+        int level=floor.solidOrIceTopY();
+        double loss=smoothRamp(-16,-11,permeability(floor));
+        double spread=Math.sqrt(RegionalLandscape.from(bus).network().reach(source.x(),source.z()).localAreaCells())
+                *(1-loss*0.65)/(0.3+floor.localSlopeTan());
+        while (!work.isEmpty() && seen.size()<128) {
+            var c=work.removeFirst();
+            int x=c.worldX(),z=c.worldZ();
+            if (!seen.add(key(x,z)) || !open(c) || distance(x,z)>=RADIUS-1) continue;
+            double dist=Math.hypot(x-floor.worldX(),z-floor.worldZ());
+            if (dist>spread || c.localSlopeTan()>0.38 || Math.abs(c.solidOrIceTopY()-level)>1) continue;
+            if (dist>0 && !gravel(c) && c.depositThicknessBlocks()==0 && permeability(c)<-14) continue;
+            traceBed(new Point(x,z,c.solidOrIceTopY(),NO_WATER),SEEP,fissure(c,flux));
+            for (int d=0;d<4;d++) work.add(at(x+DX[d],z+DZ[d]));
+        }
+    }
+
     private int fissure(V6ColumnProfile c, AlpineWatershed.Reach flux) {
         int x=c.worldX(), z=c.worldZ();
         if ((route!=null ? !route.infiltration() && !route.spring() : flux.groundwaterIn()+flux.local().recharge()<1800) || permeability(c)<-14
@@ -349,6 +429,7 @@ final class AlpineStreamSurvey {
     }
 
     private void seep(V6ColumnProfile floor, AlpineWatershed.Reach flux) {
+        if (shared) { wetContact(floor,flux); return; }
         int x=floor.worldX(), z=floor.worldZ();
         for (int i=-2;i<=2;i++) for (int j=-2;j<=2;j++) {
             if (i*i+j*j>5) continue;
@@ -380,8 +461,17 @@ final class AlpineStreamSurvey {
             }
         }
         // Estimated wetted envelope for a high-flow season, capped by valley confinement.
-        double radius = route==null ? Math.clamp(1.12 + 1.13*Math.sqrt(through/130000.0),0.85,3.8)
-                : switch (route.supply()) { case RIVER -> 3.65; case STREAM -> 2.55; default -> 1.62; };
+        var basin=shared ? RegionalLandscape.from(bus).network().reach(source.x(),source.z()) : null;
+        double radius;
+        if (shared) {
+            double area=Math.sqrt(basin.localAreaCells())+Math.sqrt(basin.tributaryCells());
+            double slope=(line.getFirst().stage-line.getLast().stage)/(double)line.size();
+            double capture=Math.sqrt(area)*(1+smoothRamp(-25,55,climate.moistureIndexIm()));
+            radius=capture/(1+Math.max(0,slope))/(route.infiltration()?1.4:1);
+        } else {
+            radius = route==null ? Math.clamp(1.12 + 1.13*Math.sqrt(through/130000.0),0.85,3.8)
+                    : switch (route.supply()) { case RIVER -> 3.65; case STREAM -> 2.55; default -> 1.62; };
+        }
         var last=line.getLast();
         boolean joins=false;
         for (int d=0;d<4;d++) {
@@ -397,7 +487,8 @@ final class AlpineStreamSurvey {
                 continue;
             }
             boolean returning = i==gain || i==0 && (route!=null ? route.spring() : flux.spring()>500) && c.localSlopeTan() < 0.5;
-            boolean sinking = i+1==loss && gain>=0 || i==n-1 && !joins && drains(c);
+            boolean sinking = i+1==loss && gain>=0 || i==n-1 && !joins && drains(c)
+                    && (!shared || route.infiltration());
             int drop = i>0 ? line.get(i-1).stage-p.stage : 0;
             boolean scour = drop>0 && i+1<n && line.get(i+1).stage==p.stage
                     && (gravel(c) || c.localSlopeTan()<0.48) && (route!=null ? competent() : through>65000);
@@ -418,7 +509,11 @@ final class AlpineStreamSurvey {
             double bar = gradientNoise2D(seed^0x736bcL,p.x/9.0,p.z/9.0);
             double bank = (gravel(c) ? 0.42 : 0) - 0.72*Math.min(1,c.localSlopeTan());
             double width = radius + bank + 1.6*bar + (cut.type()==STEP_POOL ? 0.65 : 0);
-            if (i<3 || i>=n-3 && !joins) width*=0.75;
+            if (shared) {
+                double head=route.spring() ? 1 : Math.sqrt((i+1)/(double)n);
+                double taper=!joins && route.infiltration() ? Math.sqrt((n-i)/(double)n) : 1;
+                width=Math.max(0,width)*head*taper;
+            } else if (i<3 || i>=n-3 && !joins) width*=0.75;
             int limit = (int)Math.min(4, Math.floor(width+0.4));
             for (int d=0;d<4;d++) for (int side=1; side<=limit; side++) {
                 int px=p.x+DX[d]*side, pz=p.z+DZ[d]*side;
@@ -460,7 +555,7 @@ final class AlpineStreamSurvey {
                     }
                 }
             }
-            if (drains(c) || c.localSlopeTan()<0.25) seep(c,flux);
+            if (shared ? route.infiltration() && drains(c) : drains(c) || c.localSlopeTan()<0.25) seep(c,flux);
         }
     }
 

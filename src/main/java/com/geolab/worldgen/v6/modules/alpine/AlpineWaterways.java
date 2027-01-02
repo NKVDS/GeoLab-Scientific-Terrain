@@ -212,7 +212,17 @@ final class AlpineWaterways {
         var network = RegionalLandscape.from(bus).network();
         var n = network.node(i,j);
         var empty = new Plan(i,j,Map.of());
-        if (!n.sink() && network.reach(i,j).localAreaCells()<2) return empty;
+        var catchments=RegionalLandscape.from(bus).relief();
+        if (catchments!=null) {
+            var valley=catchments.at(n.worldX(),n.worldZ());
+            if (valley!=null && valley.floor()) return empty;
+            var reach=network.reach(i,j);
+            if (!n.sink() && reach.inletCount()==0 && reach.localAreaCells()<3) return empty;
+            if (!n.sink() && reach.inletCount()<2) {
+                var supply=drainage.route(n);
+                if (!supply.spring() && (reach.tributaryCells()==0 || !supply.supply().sustained())) return empty;
+            }
+        } else if (!n.sink() && network.reach(i,j).localAreaCells()<2) return empty;
         var climate = bus.climateAt(n.worldX(),n.worldZ());
         if (!hydrography && climate.moistureIndexIm() < -25) return empty;
         if (hydrography) {
